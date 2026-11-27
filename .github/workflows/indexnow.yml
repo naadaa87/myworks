@@ -1,0 +1,33 @@
+# 홈페이지가 바뀌면 바뀐 주소를 IndexNow로 검색엔진에 바로 알립니다.
+# IndexNow에 보낸 주소는 참여하는 검색엔진(빙·네이버·얀덱스 등)이 서로 나눠 받습니다. 구글은 참여하지 않으므로 사이트맵으로 읽습니다.
+# main 에 HTML이 바뀐 커밋이 올라오면 Cloudflare Pages 배포를 기다린 뒤 바뀐 주소만 보냅니다.
+# 처음 한 번이나 전체를 다시 알리고 싶을 때는 Actions 탭 → indexnow → Run workflow 에서 '전체'를 켜고 실행합니다.
+name: indexnow
+on:
+  push:
+    branches: [main]
+    paths: ["**.html", "sitemap.xml", "llms.txt"]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "사이트맵의 모든 주소 보내기"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 배포를 기다리고 바뀐 주소 보내기
+        env:
+          BEFORE: ${{ github.event.before }}
+          ALL: ${{ inputs.all }}
+        run: node .github/indexnow.mjs

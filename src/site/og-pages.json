@@ -1,0 +1,331 @@
+[
+ {
+  "key": "home",
+  "title": "혼자 하는 일을 끝까지 처리하는 일터",
+  "kicker": "1인 사업자 · 프리랜서 · 소규모 팀 업무관리",
+  "color": "#FF4712",
+  "sub": "오늘 결정할 것 · 일 · 거래 · 돈 · 사람"
+ },
+ {
+  "key": "store",
+  "title": "매장과 공간을 하루 단위로 굴린다",
+  "kicker": "마이웍스 확장판 · 마이스토어",
+  "color": "#1F7A5A",
+  "sub": "지점 · 예약 · 오픈·마감 점검 · 일 마감 · 근무자 · 소모품 · 리뷰를 한 흐름으로"
+ },
+ {
+  "key": "building",
+  "title": "임대차와 건물 관리를 혼자서 챙긴다",
+  "kicker": "마이웍스 확장판 · 마이빌딩",
+  "color": "#2B4FD6",
+  "sub": "호실 · 계약 · 수납 · 공실 · 시설 점검 · 정산을 달력과 알림으로"
+ },
+ {
+  "key": "tax",
+  "title": "숫자와 세금 준비를 평소에 끝내 둔다",
+  "kicker": "마이웍스 확장판 · 마이택스",
+  "color": "#6B4ED6",
+  "sub": "손익 구조 · 매출·현금 흐름 · KPI · 신고 자료 · 증빙 · 세금 달력 · 절세·지원사업"
+ },
+ {
+  "key": "people",
+  "title": "함께 일하는 사람과 근무·급여를 한곳에서 챙긴다",
+  "kicker": "마이웍스 확장판 · 마이피플",
+  "color": "#C2410C",
+  "sub": "파트너 · 레퍼런스 · 명함 · 근무표 · 출퇴근 · 급여 · 임금명세서"
+ },
+ {
+  "key": "seller",
+  "title": "주문·송장·재고·정산을 하루 한 번에 끝낸다",
+  "kicker": "마이웍스 확장판 · 마이셀러",
+  "color": "#0E8A8A",
+  "sub": "채널 · 주문 · 송장 · 재고 · 발주 · 반품·교환 · 문의 · 정산"
+ },
+ {
+  "key": "marketing",
+  "title": "광고비가 어디로 가고 무엇이 돌아오는지 본다",
+  "kicker": "마이웍스 확장판 · 마이마케팅",
+  "color": "#D6336C",
+  "sub": "채널 · 캠페인 · 성과 · 콘텐츠 · 키워드 · 최적화 · 부스터"
+ },
+ {
+  "key": "creator",
+  "title": "협찬 문의부터 입금까지 한 줄로 챙긴다",
+  "kicker": "마이웍스 확장판 · 마이크리에이터",
+  "color": "#65A30D",
+  "sub": "채널 · 협찬 · 콘텐츠 · 수익 · 단가·견적 · 미디어킷"
+ },
+ {
+  "key": "edu",
+  "title": "출결과 수강료를 한 장부로, 보호자에게는 링크 하나로",
+  "kicker": "마이웍스 확장판 · 마이에듀",
+  "color": "#B45309",
+  "sub": "오늘 수업 · 수강생 · 반·시간표 · 수강료 · 기록·리포트 · 상담 · 운영 점검"
+ },
+ {
+  "key": "pricing",
+  "title": "지금은 모두 무료입니다",
+  "kicker": "마이웍스 가격",
+  "color": "#FF4712",
+  "sub": "결제 시작 전에 앱 공지로 먼저 알립니다"
+ },
+ {
+  "key": "guide",
+  "title": "마이웍스 사용 안내",
+  "kicker": "마이웍스 가이드",
+  "color": "#FF4712",
+  "sub": "처음 시작부터 확장판, 알림, AI 접속까지"
+ },
+ {
+  "key": "notice",
+  "title": "업데이트 소식",
+  "kicker": "마이웍스 공지사항",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "start",
+  "title": "시작하기 — 마이웍스 무료 가입 안내",
+  "kicker": "마이웍스",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "terms",
+  "title": "이용약관",
+  "kicker": "마이웍스",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "privacy",
+  "title": "개인정보처리방침",
+  "kicker": "마이웍스",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "features",
+  "title": "매일 여는 다섯 메뉴",
+  "kicker": "마이웍스 기본 기능",
+  "color": "#FF4712",
+  "sub": "오늘 결정할 것 · 일 · 거래 · 돈 · 사람"
+ },
+ {
+  "key": "faq",
+  "title": "궁금한 점을 모았습니다",
+  "kicker": "마이웍스 자주 묻는 질문",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "about",
+  "title": "직접 쓰려고 만든 업무 도구입니다",
+  "kicker": "회사 소개 · ㈜블랭크",
+  "color": "#FF4712",
+  "sub": "10년 넘게 340개가 넘는 공간을 기획·운영해 온 회사"
+ },
+ {
+  "key": "blog",
+  "title": "혼자 일하는 사람을 위한 업무 노트",
+  "kicker": "마이웍스 블로그",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-minimum-wage-2027",
+  "title": "2027년 최저임금 10,700원, 사장님이 1월 전에 고칠 것 다섯 가지",
+  "kicker": "마이웍스 블로그 · 사람·급여",
+  "color": "#C2410C",
+  "sub": ""
+ },
+ {
+  "key": "blog-weekly-holiday-pay",
+  "title": "주휴수당 계산법 — 아르바이트 사장님이 헷갈리는 조건 네 가지",
+  "kicker": "마이웍스 블로그 · 사람·급여",
+  "color": "#C2410C",
+  "sub": ""
+ },
+ {
+  "key": "blog-payslip-requirements",
+  "title": "임금명세서 필수 항목과 주는 법 — 5인 미만 가게도 의무입니다",
+  "kicker": "마이웍스 블로그 · 사람·급여",
+  "color": "#C2410C",
+  "sub": ""
+ },
+ {
+  "key": "blog-part-time-labor-contract",
+  "title": "아르바이트 근로계약서, 꼭 적어야 할 항목과 안 쓰면 생기는 일",
+  "kicker": "마이웍스 블로그 · 사람·급여",
+  "color": "#C2410C",
+  "sub": ""
+ },
+ {
+  "key": "blog-freelancer-income-tax-return",
+  "title": "프리랜서 종합소득세, 3.3% 떼였는데 5월에 또 신고하는 이유",
+  "kicker": "마이웍스 블로그 · 세금·돈",
+  "color": "#6B4ED6",
+  "sub": ""
+ },
+ {
+  "key": "blog-simplified-vs-general-taxpayer",
+  "title": "간이과세자와 일반과세자 차이 — 기준 금액 1억 400만 원과 부가세 계산",
+  "kicker": "마이웍스 블로그 · 세금·돈",
+  "color": "#6B4ED6",
+  "sub": ""
+ },
+ {
+  "key": "blog-customer-sms-info-vs-ad",
+  "title": "고객 안내 문자, 정보성과 광고성은 어디서 갈리나 — 견적·입금 안내 보낼 때",
+  "kicker": "마이웍스 블로그 · 외주·거래",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-roas-cpa-small-business",
+  "title": "ROAS·CPA 계산법 — 작은 가게가 광고 성과를 보는 세 가지 숫자",
+  "kicker": "마이웍스 블로그 · 광고·홍보",
+  "color": "#D6336C",
+  "sub": ""
+ },
+ {
+  "key": "blog-sponsorship-rate-card",
+  "title": "유튜브·인스타 협찬 단가 정하는 법 — 시세 대신 내 숫자로",
+  "kicker": "마이웍스 블로그 · 크리에이터",
+  "color": "#65A30D",
+  "sub": ""
+ },
+ {
+  "key": "blog-sponsored-content-disclosure",
+  "title": "협찬 광고 표시하는 법 — 블로그·유튜브·인스타그램 위치와 문구",
+  "kicker": "마이웍스 블로그 · 크리에이터",
+  "color": "#65A30D",
+  "sub": ""
+ },
+ {
+  "key": "blog-creator-tax-guide",
+  "title": "유튜버·인플루언서 세금 — 사업자등록, 업종코드 940306·921505, 협찬 수입",
+  "kicker": "마이웍스 블로그 · 크리에이터",
+  "color": "#65A30D",
+  "sub": ""
+ },
+ {
+  "key": "blog-academy-tuition-refund",
+  "title": "학원 수강료 환불 기준 계산법 — 학원법 교습비 반환 기준 정리",
+  "kicker": "마이웍스 블로그 · 학원·교육",
+  "color": "#B45309",
+  "sub": ""
+ },
+ {
+  "key": "blog-academy-attendance-tuition",
+  "title": "학원 출결·수강료 관리, 종이 출석부와 엑셀에서 옮길 때 챙길 것",
+  "kicker": "마이웍스 블로그 · 학원·교육",
+  "color": "#B45309",
+  "sub": ""
+ },
+ {
+  "key": "blog-work-management-tool-checklist",
+  "title": "업무관리 프로그램 고르는 법 — 1인 사업자·소규모 팀이 따져 볼 일곱 가지",
+  "kicker": "마이웍스 블로그 · 업무관리",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-solo-business-work-management",
+  "title": "1인 사업자 업무관리, 엑셀·카톡·메모장에 흩어진 일을 한곳으로 모으는 법",
+  "kicker": "마이웍스 블로그 · 업무관리",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-when-to-move-from-excel",
+  "title": "업무관리 엑셀, 언제 바꿔야 할까 — 엑셀이 한계에 다다랐다는 다섯 가지 신호",
+  "kicker": "마이웍스 블로그 · 업무관리",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-assign-work-without-kakao",
+  "title": "직원·아르바이트 업무 지시, 카톡 대신 체크리스트로 남기는 법",
+  "kicker": "마이웍스 블로그 · 업무관리",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-party-room-operation-checklist",
+  "title": "무인 파티룸·공간대여 운영 체크리스트 — 예약부터 청소, 정산까지",
+  "kicker": "마이웍스 블로그 · 매장·공간 운영",
+  "color": "#1F7A5A",
+  "sub": ""
+ },
+ {
+  "key": "blog-unmanned-store-checklist",
+  "title": "무인매장 관리, 여러 지점을 혼자 챙기는 순회 점검표 만들기",
+  "kicker": "마이웍스 블로그 · 매장·공간 운영",
+  "color": "#1F7A5A",
+  "sub": ""
+ },
+ {
+  "key": "blog-staff-customer-data-privacy",
+  "title": "근무자에게 고객 연락처를 보여 주지 않아도 되는 이유 — 작은 가게의 고객 정보 관리",
+  "kicker": "마이웍스 블로그 · 매장·공간 운영",
+  "color": "#1F7A5A",
+  "sub": ""
+ },
+ {
+  "key": "blog-freelancer-quote-approval",
+  "title": "프리랜서 견적서 작성법과 승인받는 법 — 견적·납품·청구를 한 줄로 잇기",
+  "kicker": "마이웍스 블로그 · 외주·거래",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-receivables-management",
+  "title": "외주 대금 미수금 관리 — 받을 돈을 놓치지 않는 기록 습관",
+  "kicker": "마이웍스 블로그 · 외주·거래",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "blog-small-business-tax-calendar",
+  "title": "개인사업자 세금 신고 일정 한눈에 보기 — 부가세·종합소득세·원천세 달력",
+  "kicker": "마이웍스 블로그 · 세금·돈",
+  "color": "#6B4ED6",
+  "sub": ""
+ },
+ {
+  "key": "blog-monthly-profit-check",
+  "title": "매장·사업 월 손익 계산하는 법 — 매출에서 수수료·인건비까지 빼 보기",
+  "kicker": "마이웍스 블로그 · 세금·돈",
+  "color": "#1F7A5A",
+  "sub": ""
+ },
+ {
+  "key": "blog-small-landlord-lease-management",
+  "title": "작은 건물주를 위한 임대관리 — 계약 만기, 월세 입금, 법정 점검 챙기는 법",
+  "kicker": "마이웍스 블로그 · 건물·임대",
+  "color": "#2B4FD6",
+  "sub": ""
+ },
+ {
+  "key": "blog-multichannel-seller-order-management",
+  "title": "스마트스토어·쿠팡 주문을 한곳에서 — 1인 셀러의 주문·재고 관리법",
+  "kicker": "마이웍스 블로그 · 온라인 판매",
+  "color": "#0E8A8A",
+  "sub": ""
+ },
+ {
+  "key": "blog-ai-assistant-claude-mcp",
+  "title": "AI에게 내 업무를 물어보는 법 — 클로드를 업무 도구에 연결하기(MCP)",
+  "kicker": "마이웍스 블로그 · AI·자동화",
+  "color": "#FF4712",
+  "sub": ""
+ },
+ {
+  "key": "glossary",
+  "title": "1인 사업자 업무 용어 사전",
+  "kicker": "마이웍스 용어 사전",
+  "color": "#FF4712",
+  "sub": "세금 · 사람과 급여 · 거래 · 매장 · 광고 · 학원 · 크리에이터"
+ }
+]

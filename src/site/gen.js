@@ -13,14 +13,17 @@ const BIZ = {
   tel: "010-2384-9580", email: "spaceblank0100@gmail.com",
   mailorder: "신고 진행 중", host: "myworks.ai.kr", hosting: "Cloudflare, Inc.",
 };
-const DATE = "2026. 11. 21.";
+const DATE = "2026. 11. 28.";
 // 개인정보처리방침 변경 안내 — 공지한 날과 시행일. 추가되는 부분에는 NEXT 표시를 붙입니다
 const PRIVACY_NEXT = { posted: "2026년 11월 20일", from: "2026년 12월 21일" };
 const NEXT = `<span class="pv-next">${PRIVACY_NEXT.from} 시행</span>`;
-const ISO_DATE = "2026-11-21";
+const ISO_DATE = "2026-11-28";
 // 검색엔진 소유확인 — 네이버 서치어드바이저(HTML 태그 방식). 구글·Bing은 DNS로 확인해 태그가 필요 없다.
 const NAVER_VERIFY = "586c9b2fa411e4a5f8fc39b971e52b7b6e9b4bed";
-const { CATS, ARTICLES, FAQ } = require("./content.js");
+// IndexNow — 바뀐 주소를 빙·네이버·얀덱스 등에 바로 알리는 열쇠. 같은 이름의 파일(/<열쇠>.txt)을 사이트 맨 위에 둔다.
+// .github/workflows/indexnow.yml 이 배포 뒤 바뀐 주소를 이 열쇠로 보낸다.
+const INDEXNOW_KEY = "6bca4140da767733f69fef20134c840b";
+const { CATS, ARTICLES, FAQ, SVC_FAQ, SVC_SEO, GLOSSARY, HOME_FACTS } = require("./content.js");
 
 // ---------- 공통 데이터 ----------
 const SVC = [
@@ -37,7 +40,7 @@ const SVC = [
     cases: ["2~3층짜리 건물에 상가와 사무실 호실 몇 개를 직접 관리한다", "월세 입금은 통장을 보고 확인하고, 계약 만기는 수첩에 적어 둔다", "소방 점검 보고를 한 번 놓쳐 과태료를 낸 적이 있다"],
     features: [["건물·호실", "건물마다 호실·면적·용도·임차인. 공실은 한눈에"], ["임대차계약", "기간·보증금·월세·관리비·인상 조건. 만기 90/60/30일 전 알림, 갱신요구권 안내"], ["수납", "월세·관리비 고지서 발행, 입금 확인, 미납 알림. 임차인은 확인 링크로 고지서와 영수증을 본다"], ["공실", "공실 → 광고 → 문의 → 계약까지 단계 관리. 중개사 공유 링크"], ["시설·점검", "소방·승강기·전기 등 법정 점검 주기를 달력에 올리고, 수리는 업체에 견적 요청"], ["정산·세금", "공과금 배분, 세금계산서 발행 체크, 임대소득 자료를 마이택스로"]],
     img: null, with: ["tax"], price: "월 19,000원 · 건물 3개·호실 30개 포함 · 추가 호실 10개당 5,000원" },
-  { id: "tax", seoTitle: "마이택스 — 1인 사업자 매출·손익·세금 준비", seoDesc: "개인·법인 사업자와 3.3% 프리랜서를 위한 마이웍스 확장판. 매출·매출원가·수수료·인건비 구조를 내 사업에 맞게 정하고, 매출·현금 흐름과 KPI를 기간별로 봅니다. 사업자별 부가세·종합소득세 신고 자료, 홈택스 자료 대조, 세금 달력, 절세 점검과 지원사업 정리까지 한곳에서 합니다. 신고·세무 대리는 하지 않습니다.", name: "마이택스", color: "#6B4ED6", who: "개인·법인 사업자 · 3.3% 프리랜서 · 사업자가 여러 개인 분", one: "숫자와 세금 준비를 평소에 끝내 둔다",
+  { id: "tax", seoTitle: "마이택스 — 1인 사업자 매출·손익·세금 준비", seoDesc: "개인사업자·법인과 3.3% 프리랜서를 위한 세금 준비 확장판. 손익과 현금 흐름, 사업자별 부가세·종합소득세 신고 자료, 홈택스 자료 대조, 세금 달력, 절세 점검을 한곳에서 봅니다. 신고 대리는 하지 않습니다.", name: "마이택스", color: "#6B4ED6", who: "개인·법인 사업자 · 3.3% 프리랜서 · 사업자가 여러 개인 분", one: "숫자와 세금 준비를 평소에 끝내 둔다",
     line: "손익 구조 · 매출·현금 흐름 · KPI · 신고 자료 · 증빙 · 세금 달력 · 절세·지원사업", status: "now",
     now: "돈 메뉴와 마이스토어·마이셀러·거래·마이피플 기록을 모아 손익과 현금 흐름, KPI를 보여 주고, 사업자별 부가세·종합소득세 신고 자료와 세금 달력을 지금 쓸 수 있습니다.", next: "지금은 무료 공개 기간이라 결제 없이 씁니다. 세금 숫자는 모두 참고용 추정이며, 신고는 홈택스나 세무사를 통해 합니다.",
     cases: ["부가세 신고 때마다 영수증과 카드 내역을 맞추느라 이틀을 쓴다", "사업자가 두 개인데 어느 매출이 어느 사업자 것인지 매번 헷갈린다", "이번 달에 얼마 남았는지, 다음 달 세금으로 얼마를 떼어 둬야 하는지 감으로 안다"],
@@ -58,14 +61,14 @@ const SVC = [
     features: [["주문 모으기", "채널별 주문 엑셀을 올리면 열을 자동으로 맞춘다. 채널마다 한 번 맞추면 기억한다"], ["송장 일괄 처리", "택배 접수 파일을 받고, 송장이 붙은 파일을 올리면 주문번호로 찾아 한 번에 발송 처리한다. 채널별 송장 등록 파일도 바로 받는다"], ["상품·재고", "옵션 단위 재고와 안전재고 알림. 발송·반품·입고·조정이 모두 기록으로 남는다"], ["발주·입고", "발주서를 확인 링크로 보내면 공급처가 계정 없이 확인하거나 변경을 요청한다. 입고 처리하면 재고에 바로 더해진다"], ["반품·교환", "접수 → 회수 → 처리 완료. 재입고 여부를 고르고, 교환은 재발송 주문이 자동으로 생긴다"], ["발송 담당", "작업자 화면에서 포장·송장·발송 처리. 금액·매입가·정산 정보는 작업자 기기로 가지 않는다"], ["문의·CS", "답변 문구를 저장해 두고 골라 쓴다. 초안이 필요하면 클로드에 붙여 넣을 문장을 복사한다"], ["손익·정산", "채널 수수료·배송비·광고비를 반영한 채널별 손익과 상품별 마진, 정산 예정액과 입금액 대사"]],
     img: { src: "commerce.jpg", alt: "마이셀러 현황 화면 — 발송할 주문, 답할 문의, 재고 부족 상품, 이달 매출" },
     with: ["tax", "store", "marketing"], price: "월 19,000원 · 월 주문 1,000건 포함 · 추가 1,000건당 5,000원" },
-  { id: "marketing", seoTitle: "마이마케팅 — 1인 사업자 광고·홍보 성과 관리", seoDesc: "네이버 파워링크·플레이스, 인스타그램·페이스북 광고, 유튜브, 블로그, 체험단까지 광고와 홍보를 한곳에서 관리하는 마이웍스 확장판. 보고서 파일을 올리면 채널이 달라도 같은 눈금으로 견주고, 최적화 모드는 무엇을 고칠지와 설정 방법을, 부스터 모드는 예산·입찰·소재를 얼마나 바꿀지를 숫자로 알려 줍니다.", name: "마이마케팅", color: "#D6336C", who: "광고와 홍보를 직접 챙기는 1인 사업자 · 자영업자 · 온라인 판매자", one: "광고비가 어디로 가고 무엇이 돌아오는지 본다",
+  { id: "marketing", seoTitle: "마이마케팅 — 1인 사업자 광고·홍보 성과 관리", seoDesc: "네이버 파워링크·플레이스, 인스타그램·메타 광고, 유튜브, 블로그, 체험단의 광고비·클릭·전환·ROAS를 한 화면에서 보는 1인 사업자 광고 관리 확장판. 고칠 것과 예산 옮길 곳을 숫자로 알려 줍니다.", name: "마이마케팅", color: "#D6336C", who: "광고와 홍보를 직접 챙기는 1인 사업자 · 자영업자 · 온라인 판매자", one: "광고비가 어디로 가고 무엇이 돌아오는지 본다",
     line: "채널 · 캠페인 · 성과 · 콘텐츠 · 키워드 · 최적화 · 부스터", status: "now",
     now: "검색광고·타겟광고·콘텐츠·영상·체험단·메시지를 채널별 캠페인으로 묶어 광고비·클릭·전환·매출을 한 화면에서 보고, 고칠 것과 예산을 옮길 곳을 받아 볼 수 있습니다. 광고 관리자에서 받은 보고서 파일을 올리면 되고, 네이버 검색광고와 메타 광고는 연결해 두면 가져옵니다.", next: "지금은 무료 공개 기간이라 결제 없이 씁니다. 광고 계정의 예산이나 입찰을 대신 바꾸지는 않고, 바꿀 내용을 숫자로 알려 준 뒤 효과를 다시 잽니다. 점검 기준과 손익분기는 참고값입니다.",
     cases: ["네이버와 인스타그램에 달마다 광고비를 쓰는데, 어느 쪽에서 문의가 오는지는 감으로만 안다", "광고 관리자 화면은 매체마다 달라서 숫자를 엑셀에 옮겨 적다가 그만뒀다", "대행사에 맡기기에는 예산이 작고, 혼자 하자니 무엇부터 고쳐야 할지 모르겠다"],
     features: [["채널과 캠페인", "네이버 파워링크·쇼핑검색·플레이스·블로그, 메타 광고, 인스타그램·스레드, 유튜브, 구글, 카카오, 당근, 체험단, 문자·알림톡을 분류와 목표, 예산과 함께 적어 둔다"], ["성과 모으기", "광고 관리자에서 받은 보고서 파일을 올리면 날짜·캠페인·비용·노출·클릭·전환 열을 알아서 맞춘다. 같은 파일을 두 번 올려도 겹치지 않는다. 전화·방문 문의는 직접 적는다"], ["최적화 모드", "클릭률·클릭 단가·전환율·전환당 비용을 보고 캠페인마다 고칠 것과 순서를 짚는다. 채널별 설정 점검표가 어디를 왜 손봐야 하는지 알려 준다"], ["부스터 모드", "목표 전환당 비용에 견줘 예산을 어디서 어디로 얼마나 옮길지, 어느 소재를 끄고 어디에 모을지 숫자로 낸다. 바꾼 뒤에는 앞뒤 기간을 견줘 효과를 보여 준다"], ["콘텐츠 달력", "올릴 글을 달력에 잡고 조회·반응을 남긴다. 업종에 맞는 주제를 고르고, 초안은 클로드에 붙여 넣을 문장을 복사해 받는다. 협찬 글의 표시 규정도 알려 준다"], ["키워드", "쓰는 것·후보·제외로 나눠 모으고 조합기로 늘린다. 네이버 검색광고를 연결하면 연관 키워드와 한 달 검색 수를 찾는다"], ["기획 마법사", "업종·목표·예산을 넣으면 채널 배분과 캠페인, 처음 할 일, 한 달 콘텐츠를 한 번에 만든다. 객단가와 마진율로 손익분기와 목표를 계산한다"], ["돈·업무와 연결", "달마다 광고비를 돈 메뉴에 지출로 보내고, 실행안은 업무보드의 업무로 보낸다. 클로드를 연결하면 성과를 읽고 실행안을 제안한다"]],
     img: { src: "marketing.jpg", alt: "마이마케팅 현황 화면 — 이달 광고비와 전환, 최근 14일 추이, 채널별 성과, 지금 할 일, 목표 대비" },
     with: ["store", "seller", "tax", "creator"], price: "" },
-  { id: "creator", seoTitle: "마이크리에이터 — 유튜버·인플루언서 협찬·수익 관리", seoDesc: "유튜버·인스타그래머·블로거를 위한 마이웍스 확장판. 협찬 건마다 조건·마감·입금을 한 줄로 챙기고, 브랜드에게 조건 확인서와 결과 보고서를 링크로 보냅니다. 미디어킷 주소 하나로 채널 숫자를 보여 주고 협찬 문의를 받으며, 수익은 출처별로 모아 3.3%와 부가세까지 계산합니다.", name: "마이크리에이터", color: "#65A30D", who: "유튜버 · 인스타그래머 · 블로거 · 스트리머 · 부업으로 콘텐츠를 만드는 분", one: "협찬 문의부터 입금까지 한 줄로 챙긴다",
+  { id: "creator", seoTitle: "마이크리에이터 — 유튜버·인플루언서 협찬·수익 관리", seoDesc: "유튜버·인스타그래머·블로거를 위한 협찬·수익 관리 확장판. 협찬 건마다 조건·마감·입금을 챙기고, 조건 확인서와 결과 보고서를 링크로 보내며, 미디어킷과 단가 계산, 3.3%·부가세 계산까지 합니다.", name: "마이크리에이터", color: "#65A30D", who: "유튜버 · 인스타그래머 · 블로거 · 스트리머 · 부업으로 콘텐츠를 만드는 분", one: "협찬 문의부터 입금까지 한 줄로 챙긴다",
     line: "채널 · 협찬 · 콘텐츠 · 수익 · 단가·견적 · 미디어킷", status: "now",
     now: "채널별 구독자·조회수 기록, 협찬 건 보드(문의 → 협의 → 계약 → 제작 → 검수 → 게시 → 정산), 조건 확인서와 결과 보고서 링크, 미디어킷과 협찬 문의 접수, 콘텐츠 제작 보드와 달력, 수익 기록, 단가·견적 계산을 지금 쓸 수 있습니다.", next: "지금은 무료 공개 기간이라 결제 없이 씁니다. 유튜브·인스타그램 계정과 직접 연결하지는 않고, 구독자와 조회수는 플랫폼 통계를 보고 달마다 적습니다. 세금 계산과 광고 표기 안내는 참고용입니다.",
     cases: ["협찬 제안이 메일·DM·카톡으로 흩어져 들어와서, 누구와 어디까지 이야기했는지 헷갈린다", "영상은 올렸는데 입금이 됐는지, 3.3%를 떼고 들어온 건지 통장을 뒤져야 안다", "브랜드가 채널 소개서를 달라고 할 때마다 캡처를 모아 새로 만든다"],
@@ -93,6 +96,30 @@ const PRICING = {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const won = (n) => n.toLocaleString("ko-KR") + "원";
 
+// 이미지 크기 — width·height를 붙여 그림이 늦게 떠도 글이 밀리지 않게 한다(CLS)
+function imgSize(file) {
+  try {
+    const b = fs.readFileSync(path.join(OUT, "site", "img", file));
+    if (b[0] === 0x89 && b[1] === 0x50) return [b.readUInt32BE(16), b.readUInt32BE(20)];
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xFF) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      const len = b.readUInt16BE(i + 2);
+      if ([0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF].includes(m)) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+      i += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+const imgDim = (file) => { const d = imgSize(file); return d ? ` width="${d[0]}" height="${d[1]}"` : ""; };
+
+// 페이지마다 공유 이미지(1200×630) — src/site/og.mjs 가 site/img/og/<열쇠>.png 로 만든다. 없으면 공통 이미지를 쓴다.
+const ogKey = (urlPath) => urlPath === "/" ? "home" : urlPath.replace(/^\/|\/$/g, "").replace(/\//g, "-");
+const ogImage = (urlPath) => fs.existsSync(path.join(OUT, "site", "img", "og", ogKey(urlPath) + ".png")) ? `/site/img/og/${ogKey(urlPath)}.png` : null;
+const OG_LIST = [];
+
 // 구조화 데이터(JSON-LD)
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`;
 const ORG_ID = SITE + "/#organization";
@@ -101,15 +128,33 @@ const ORG_LD = {
   logo: { "@type": "ImageObject", url: SITE + "/site/img/icon-512.png", width: 512, height: 512 },
   email: BIZ.email, telephone: "+82-" + BIZ.tel.replace(/^0/, ""),
   address: { "@type": "PostalAddress", addressCountry: "KR", addressRegion: "서울특별시", addressLocality: "강남구", streetAddress: "영동대로 602, 6층 제트71" },
-  founder: { "@type": "Person", name: BIZ.ceo },
+  founder: { "@type": "Person", name: BIZ.ceo, jobTitle: "대표" },
+  description: "마이웍스(MyWorks)를 만들고 운영하는 회사. 10년 넘게 340개가 넘는 공간을 기획·운영하며 쓰던 방식을 1인 사업자·프리랜서·소규모 팀용 업무관리 서비스로 만들었다.",
+  areaServed: { "@type": "Country", name: "대한민국" },
+  knowsAbout: ["1인 사업자 업무관리", "프리랜서 견적·청구 관리", "공간대여·파티룸 운영", "무인매장 운영", "소상공인 세금 준비", "아르바이트 근무·급여 관리", "온라인 셀러 주문·재고 관리", "학원 출결·수강료 관리", "크리에이터 협찬 관리", "작은 가게 광고 성과 관리"],
+  contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: BIZ.email, telephone: "+82-" + BIZ.tel.replace(/^0/, ""), availableLanguage: ["ko"] },
 };
 const SITE_LD = { "@type": "WebSite", "@id": SITE + "/#website", name: "마이웍스", alternateName: ["MyWorks", "마이웍스 업무관리"], url: SITE + "/", inLanguage: "ko-KR", publisher: { "@id": ORG_ID } };
 const APP_LD = {
-  "@type": "SoftwareApplication", name: "마이웍스", applicationCategory: "BusinessApplication", operatingSystem: "Web",
-  description: "1인 사업자·프리랜서·소규모 팀을 위한 업무관리 플랫폼. 오늘 결정할 것, 일, 거래, 돈, 사람을 한곳에서 관리합니다.",
-  url: SITE + "/", inLanguage: "ko-KR", publisher: { "@id": ORG_ID },
-  offers: { "@type": "Offer", price: "0", priceCurrency: "KRW", description: "베이직 — 기본 기능 무료" },
+  "@type": "SoftwareApplication", "@id": SITE + "/#app", name: "마이웍스", alternateName: ["MyWorks", "마이웍스 업무관리"],
+  applicationCategory: "BusinessApplication", applicationSubCategory: "업무관리", operatingSystem: "Web (PC·휴대폰 브라우저)",
+  description: "1인 사업자·프리랜서·소규모 팀을 위한 업무관리 플랫폼. 오늘 결정할 것, 일, 거래(견적·납품·청구), 돈, 사람을 한곳에서 관리하고, 매장·온라인 판매·세금·근무·광고·크리에이터·학원 업무는 확장판으로 켭니다.",
+  url: SITE + "/", inLanguage: "ko-KR", publisher: { "@id": ORG_ID }, isAccessibleForFree: true,
+  featureList: ["오늘 결정할 것", "프로젝트·업무보드", "견적·납품·청구와 확인 링크", "수입·지출과 월 손익", "구성원·연락처와 초대 링크", "알림함과 휴대폰 알림", "문자·알림톡 발송", "빠른 입력·찾기", "AI 접속(MCP)", "전체 백업"],
+  screenshot: SITE + "/site/img/home-desktop.jpg",
+  audience: { "@type": "BusinessAudience", audienceType: "1인 사업자, 프리랜서, 소규모 팀" },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "KRW", description: "무료 공개 기간 — 기본 기능과 확장판 모두 무료" },
 };
+// 확장판마다 — 상위 앱(마이웍스)의 일부인 소프트웨어로 적는다
+const svcAppLd = (s) => ({
+  "@type": "SoftwareApplication", "@id": `${SITE}/${s.id}#app`, name: s.name, alternateName: `마이웍스 ${s.name}`,
+  applicationCategory: "BusinessApplication", applicationSubCategory: s.seoTitle.split(" — ")[1] || "", operatingSystem: "Web (PC·휴대폰 브라우저)",
+  url: `${SITE}/${s.id}`, description: (SVC_SEO[s.id] && SVC_SEO[s.id].a) || s.seoDesc, inLanguage: "ko-KR",
+  isPartOf: { "@id": SITE + "/#app" }, publisher: { "@id": ORG_ID },
+  featureList: s.features.map((f) => f[0]), audience: { "@type": "BusinessAudience", audienceType: s.who },
+  ...(s.img ? { screenshot: SITE + "/site/img/" + s.img.src } : {}),
+  ...(s.status === "soon" ? {} : { isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "KRW", description: "무료 공개 기간 동안 무료" } }),
+});
 const crumbsLd = (items) => ({ "@type": "BreadcrumbList", itemListElement: items.map(([name, url], i) => ({ "@type": "ListItem", position: i + 1, name, item: SITE + url })) });
 const graph = (...nodes) => ld({ "@context": "https://schema.org", "@graph": nodes });
 
@@ -132,6 +177,7 @@ function head(title, desc, extra = "", opt = {}) {
 <meta property="og:image" content="${img}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(opt.ogTitle || title)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(opt.ogTitle || title)}">
 <meta name="twitter:description" content="${esc(desc)}">
@@ -198,7 +244,7 @@ function footer() {
       </div>
       <div>
         <b>안내</b>
-        <a href="/start">시작하기</a><a href="/guide">가이드</a><a href="/faq">자주 묻는 질문</a><a href="/blog/">블로그</a><a href="/notice">공지</a>
+        <a href="/start">시작하기</a><a href="/guide">가이드</a><a href="/faq">자주 묻는 질문</a><a href="/blog/">블로그</a><a href="/glossary">용어 사전</a><a href="/notice">공지</a>
       </div>
       <div>
         <b>회사</b>
@@ -237,13 +283,17 @@ const PAGES = [];
 const urlOf = (file) => file === "index.html" ? "/" : /\/index\.html$/.test(file) ? "/" + file.replace(/index\.html$/, "") : "/" + file.replace(/\.html$/, "");
 // crumbs: [[이름, 주소], …] — 화면 위 경로와 구조화 데이터에 함께 쓴다(홈은 자동으로 붙는다)
 const faqQ = q => { for (const [, list] of FAQ) for (const x of list) if (x[0] === q) return x; throw new Error("FAQ 없음: " + q); };
-function page({ file, title, desc, active, body, extra = "", lastmod = ISO_DATE, crumbs = null, ldNodes = [], type, ogTitle, noindex = false, priority }) {
+function page({ file, title, desc, active, body, extra = "", lastmod = ISO_DATE, crumbs = null, ldNodes = [], type, ogTitle, noindex = false, priority, images = [], og = {} }) {
   const urlPath = urlOf(file);
-  if (!noindex) PAGES.push({ url: urlPath, lastmod, priority: priority || (urlPath === "/" ? "1.0" : /^\/blog\/./.test(urlPath) ? "0.7" : "0.8") });
+  const image = ogImage(urlPath);
+  if (!noindex) {
+    PAGES.push({ url: urlPath, lastmod, priority: priority || (urlPath === "/" ? "1.0" : /^\/blog\/./.test(urlPath) ? "0.7" : "0.8"), images: [...(image ? [image] : []), ...images.map((f) => "/site/img/" + f)] });
+    OG_LIST.push({ key: ogKey(urlPath), title: og.title || ogTitle || title.replace(/ \| 마이웍스.*$| — 마이웍스$/, ""), kicker: og.kicker || "마이웍스", color: og.color || "#FF4712", sub: og.sub || "" });
+  }
   const nodes = [...ldNodes];
   if (crumbs) nodes.push(crumbsLd([["홈", "/"], ...crumbs]));
   extra = `<link rel="canonical" href="${SITE}${urlPath}">\n<meta property="og:url" content="${SITE}${urlPath}">` + (nodes.length ? "\n" + graph(...nodes) : "") + (extra ? "\n" + extra : "");
-  const html = head(title, desc, extra, { type, ogTitle, noindex }) + header(active) + `\n<main id="main">${body}\n</main>` + footer();
+  const html = head(title, desc, extra, { type, ogTitle, noindex, image }) + header(active) + `\n<main id="main">${body}\n</main>` + footer();
   fs.mkdirSync(path.dirname(path.join(OUT, file)), { recursive: true });
   fs.writeFileSync(path.join(OUT, file), html);
   console.log("written", file, html.length);
@@ -272,8 +322,8 @@ const postCard = (a) => `
   <span class="post-meta"><time datetime="${a.date}">${fmtDate(a.date)}</time> · 읽는 시간 ${readMin(a.body)}분</span>
 </a>`;
 const postsFor = (id, n = 3) => ARTICLES.filter((a) => a.svc.includes(id)).slice(0, n);
-const relatedPosts = (id, title = "함께 읽으면 좋은 글") => {
-  const list = postsFor(id);
+const relatedPosts = (id, title = "함께 읽으면 좋은 글", n = 3) => {
+  const list = postsFor(id, n);
   return list.length ? `
 <section class="sec">
   <div class="wrap">
@@ -302,6 +352,8 @@ page({
   desc: "오늘 결정할 것, 일, 거래, 돈, 사람을 한곳에서 관리하는 업무관리 서비스. 견적 승인은 링크 하나로, 근무자에게는 필요한 것만. 매장·공간대여, 건물 임대, 세금, 온라인 판매는 필요한 것만 켭니다. 기본 기능 무료.",
   extra: redirectScript,
   ldNodes: [ORG_LD, SITE_LD, APP_LD],
+  images: ["home-desktop.jpg", "home-mobile.jpg", "link-quote.jpg", "people.jpg"],
+  og: { title: "혼자 하는 일을 끝까지 처리하는 일터", kicker: "1인 사업자 · 프리랜서 · 소규모 팀 업무관리", sub: "오늘 결정할 것 · 일 · 거래 · 돈 · 사람" },
   body: `
 <section class="hero">
   <div class="wrap hero-grid">
@@ -313,12 +365,19 @@ page({
         <a class="btn primary" href="/start">무료로 시작하기</a>
         <a class="btn" href="/guide">어떻게 쓰는지 보기</a>
       </div>
-      <p class="muted small">카드 등록 없이 가입하면 바로 열립니다. 지금은 무료 공개 기간이라 기본 기능과 확장판(마이스토어·마이셀러)을 모두 무료로 씁니다.</p>
+      <p class="muted small">카드 등록 없이 가입하면 바로 열립니다. 지금은 무료 공개 기간이라 기본 기능과 확장판을 모두 무료로 씁니다.</p>
     </div>
     <div class="hero-shots">
       <img class="shot desk" src="/site/img/home-desktop.jpg" alt="마이웍스 오늘 화면 — 오늘 결정할 것 다섯 건이 카드로 모여 있고 승인·열기 버튼이 붙어 있다" width="1280" height="790" loading="eager">
       <img class="shot phone" src="/site/img/home-mobile.jpg" alt="같은 화면을 폰으로 본 모습" width="513" height="760" loading="eager">
     </div>
+  </div>
+</section>
+
+<section class="sec tight facts-sec" aria-labelledby="facts-h">
+  <div class="wrap">
+    <h2 id="facts-h" class="facts-h">마이웍스 한눈에</h2>
+    <dl class="facts">${HOME_FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>
   </div>
 </section>
 
@@ -414,8 +473,8 @@ page({
   <div class="wrap">
     <p class="kicker">블로그</p>
     <h2>혼자 일하는 사람을 위한 업무 노트</h2>
-    <p class="lead">매장과 공간 운영, 외주 거래, 세금, 온라인 판매처럼 혼자 챙겨야 하는 일을 실무 순서대로 정리합니다.</p>
-    <div class="post-grid">${["solo-business-work-management", "party-room-operation-checklist", "freelancer-quote-approval"].map((sl) => postCard(ARTICLES.find((a) => a.slug === sl))).join("")}</div>
+    <p class="lead">매장과 공간 운영, 외주 거래, 세금, 급여, 광고, 학원·크리에이터 일처럼 혼자 챙겨야 하는 일을 실무 순서대로 정리합니다.</p>
+    <div class="post-grid">${["minimum-wage-2027", "freelancer-income-tax-return", "academy-tuition-refund", "solo-business-work-management", "party-room-operation-checklist", "freelancer-quote-approval"].map((sl) => postCard(ARTICLES.find((a) => a.slug === sl))).join("")}</div>
     <a class="text-link" href="/blog/">글 ${ARTICLES.length}편 모두 보기 →</a>
   </div>
 </section>
@@ -445,7 +504,9 @@ page({
 // ---------- 서비스 4장 ----------
 SVC.forEach((s) => {
   const withList = s.with.map((id) => `<a class="pill" href="/${id}"><i class="dot" style="background:${byId[id].color}"></i>${byId[id].name}</a>`).join("");
-  const shot = s.img ? `<figure class="shot-frame"><img class="shot" src="/site/img/${s.img.src}" alt="${esc(s.img.alt)}" loading="lazy"><figcaption class="muted small">${esc(s.img.alt)}</figcaption></figure>`
+  const seo = SVC_SEO[s.id] || {}, faqs = SVC_FAQ[s.id] || [];
+  const terms = (seo.terms || []).map((id) => GLOSSARY.find((g) => g.id === id)).filter(Boolean);
+  const shot = s.img ? `<figure class="shot-frame"><img class="shot" src="/site/img/${s.img.src}" alt="${esc(s.img.alt)}"${imgDim(s.img.src)} loading="lazy"><figcaption class="muted small">${esc(s.img.alt)}</figcaption></figure>`
     : `<div class="wire"><b>화면 구성(예정)</b><ul>${s.features.map((f) => `<li>${esc(f[0])}</li>`).join("")}</ul><p class="muted small">출시 전 비공개 베타에서 실제 화면을 먼저 보여 드립니다.</p></div>`;
   const statusBox = s.status === "soon"
     ? `<div class="status soon"><b>준비 중</b><p>${esc(s.next)}</p><a class="btn small" href="mailto:spaceblank0100@gmail.com?subject=${encodeURIComponent(`[마이웍스] ${s.name} 베타 참여 신청`)}">베타 참여 신청(메일)</a></div>`
@@ -455,12 +516,15 @@ SVC.forEach((s) => {
     title: `${s.seoTitle} | 마이웍스`, ogTitle: `${s.name} — ${s.one}`,
     desc: s.seoDesc,
     crumbs: [[s.name, `/${s.id}`]],
+    ldNodes: [svcAppLd(s), ...(faqs.length ? [faqLd(faqs)] : [])],
+    images: s.img ? [s.img.src] : [],
+    og: { title: s.one, kicker: `마이웍스 확장판 · ${s.name}`, color: s.color, sub: s.line },
     body: `
 <section class="hero sub" style="--svc:${s.color}">
   <div class="wrap">
     <p class="kicker"><i class="dot" style="background:${s.color}"></i>마이웍스 확장판 ${statusChip(s)}</p>
     <h1>${s.name}<span class="h-sub">${esc(s.one)}</span></h1>
-    <p class="lead">${esc(s.who)}를 위한 서비스입니다. ${esc(s.line)}.</p>
+    ${seo.a ? `<p class="lead answer">${esc(seo.a)}</p>` : `<p class="lead">${esc(s.who)}를 위한 서비스입니다. ${esc(s.line)}.</p>`}
     ${statusBox}
   </div>
 </section>
@@ -498,7 +562,24 @@ SVC.forEach((s) => {
     </div>
   </div>
 </section>
-${relatedPosts(s.id, `${s.name}와 관련된 글`)}
+${seo.steps ? `<section class="sec">
+  <div class="wrap">
+    <h2>${s.status === "soon" ? "출시되면 이렇게 시작합니다" : "이렇게 시작합니다"}</h2>
+    <ol class="steps">${seo.steps.map(([t, d]) => `<li><div><b>${esc(t)}</b><p>${esc(d)}</p></div></li>`).join("")}</ol>
+  </div>
+</section>` : ""}
+${faqs.length ? `<section class="sec alt">
+  <div class="wrap two start">
+    <div>
+      <p class="kicker">자주 묻는 질문</p>
+      <h2>${s.name}에 대해 많이 묻는 것</h2>
+      <p>답이 없으면 앱의 ‘문의’나 <a class="inline-link" href="mailto:${BIZ.email}">${BIZ.email}</a>로 물어 주세요.</p>
+      ${terms.length ? `<p class="muted small" style="margin-top:18px">이 페이지에 나오는 말</p><div class="pills">${terms.map((g) => `<a class="pill" href="/glossary#${g.id}">${esc(g.term)}</a>`).join("")}</div>` : ""}
+    </div>
+    ${faqHtml(faqs)}
+  </div>
+</section>` : ""}
+${relatedPosts(s.id, `${s.name}와 관련된 글`, 6)}
 <section class="sec cta-sec">
   <div class="wrap center">
     <h2>${s.status === "soon" ? "출시 전에 먼저 써 보고 싶다면" : "오늘부터 쓸 수 있습니다"}</h2>
@@ -524,7 +605,8 @@ const PRICE_FAQ = [
 ];
 page({
   file: "pricing.html", active: "pricing",
-  title: "가격 — 지금은 모두 무료 | 마이웍스", desc: "마이웍스는 무료 공개 기간입니다. 기본 기능과 확장판(마이스토어·마이셀러)을 모두 무료로 씁니다. 결제 시작 뒤의 예정 요금과 계산기도 함께 확인할 수 있습니다.",
+  title: "가격 — 업무관리 프로그램 무료로 시작 | 마이웍스", desc: "마이웍스는 무료 공개 기간입니다. 기본 기능과 확장판을 모두 무료로 씁니다. 결제를 시작한 뒤의 예정 요금(프로 월 12,000원, 확장판 월 9,900~19,000원)과 계산기를 확인하세요.",
+  og: { title: "지금은 모두 무료입니다", kicker: "마이웍스 가격", sub: "결제 시작 전에 앱 공지로 먼저 알립니다" },
   crumbs: [["가격", "/pricing"]],
   ldNodes: [APP_LD, faqLd(PRICE_FAQ)],
   body: `
@@ -617,16 +699,17 @@ if (readmePath && fs.existsSync(readmePath)) {
   });
   page({
     file: "guide.html", active: "guide",
-    title: "가이드 — 마이웍스 사용 안내", desc: "마이웍스 사용 안내. 가입과 승인, 베이직·프로 등급, 오늘 결정할 것, 구성원과 연락처, 공간 운영(스페이스), 외주 관리(아웃소싱), 상품 판매(커머스), 확인 링크, AI 접속, 데이터 백업을 설명합니다.",
+    og: { title: "마이웍스 사용 안내", kicker: "마이웍스 가이드", sub: "처음 시작부터 확장판, 알림, AI 접속까지" },
+    title: "가이드 — 마이웍스 사용 안내", desc: "마이웍스 사용 안내. 가입과 시작, 오늘 결정할 것, 사람과 초대, 거래(견적·청구), 마이스토어·마이셀러·마이택스·마이피플·마이마케팅·마이크리에이터·마이에듀, 알림과 문자, 확인 링크, AI 접속, 데이터 백업을 설명합니다.",
     crumbs: [["가이드", "/guide"]],
     body: `
 <section class="hero sub">
   <div class="wrap">
     <p class="kicker">가이드</p>
     <h1>마이웍스 사용 안내</h1>
-    <p class="lead">지금 운영 중인 버전(v4) 기준입니다. 메뉴 이름이 바뀌는 재편(마이스토어·마이셀러로의 통합)은 반영될 때마다 공지와 함께 이 페이지를 갱신합니다.</p>
+    <p class="lead">지금 운영 중인 버전 기준입니다. 기능이 바뀌면 공지와 함께 이 페이지를 고칩니다. 낱말 뜻이 궁금하면 <a class="inline-link" href="/glossary">용어 사전</a>을 보세요.</p>
     <div class="guide-quick">
-      <a class="pill" href="#이용-흐름">처음 시작</a><a class="pill" href="#등급--베이직과-프로">등급</a><a class="pill" href="#홈--오늘-결정할-것">오늘 결정할 것</a><a class="pill" href="#사람--구성원과-연락처">사람·초대</a><a class="pill" href="#확인-링크--계정-없는-상대에게-보내기">확인 링크</a><a class="pill" href="#ai-접속--클로드를-마이웍스에-연결하기">AI 접속</a>
+      <a class="pill" href="#이용-흐름">처음 시작</a><a class="pill" href="#등급--지금은-무료-공개-기간">등급</a><a class="pill" href="#홈--오늘-결정할-것">오늘 결정할 것</a><a class="pill" href="#사람--구성원과-연락처">사람·초대</a><a class="pill" href="#확인-링크--계정-없는-상대에게-보내기">확인 링크</a><a class="pill" href="#ai-접속--클로드를-마이웍스에-연결하기">AI 접속</a>
     </div>
   </div>
 </section>
@@ -641,12 +724,16 @@ if (readmePath && fs.existsSync(readmePath)) {
 
 // ---------- 공지 ----------
 page({
-  file: "notice.html", active: "notice", lastmod: "2026-11-20",
-  title: "공지 — 마이웍스 업데이트 소식", desc: "마이웍스 배포 소식과 바뀐 점을 날짜순으로 남깁니다.",
+  file: "notice.html", active: "notice", lastmod: "2026-11-28",
+  title: "공지사항 — 마이웍스 업데이트 소식", desc: "마이웍스 공지사항. 새 기능과 확장판 출시, 바뀐 점, 이용약관·개인정보처리방침 변경을 날짜순으로 남깁니다.",
+  og: { title: "업데이트 소식", kicker: "마이웍스 공지사항" },
   crumbs: [["공지", "/notice"]],
   body: `
 <section class="hero sub"><div class="wrap"><p class="kicker">공지</p><h1>바뀐 점</h1><p class="lead">배포할 때마다 한 줄씩 남깁니다. 장애가 있으면 맨 위에 적습니다.</p></div></section>
 <section class="sec"><div class="wrap doc">
+  <div class="notice"><time>2026. 11. 28.</time><h3>블로그 글 14편과 용어 사전을 더했습니다</h3>
+    <p>사장님들이 자주 찾는 내용을 새 글로 정리했습니다. <a href="/blog/minimum-wage-2027">2027년 최저임금</a>, <a href="/blog/weekly-holiday-pay">주휴수당 계산법</a>, <a href="/blog/payslip-requirements">임금명세서</a>, <a href="/blog/part-time-labor-contract">아르바이트 근로계약서</a>, <a href="/blog/freelancer-income-tax-return">프리랜서 종합소득세</a>, <a href="/blog/simplified-vs-general-taxpayer">간이과세자와 일반과세자</a>, <a href="/blog/academy-tuition-refund">학원 수강료 환불 기준</a>, <a href="/blog/sponsorship-rate-card">협찬 단가</a>, <a href="/blog/sponsored-content-disclosure">협찬 광고 표시</a>, <a href="/blog/roas-cpa-small-business">ROAS·CPA 계산</a> 등입니다. 세금·노무 숫자는 공식 자료를 확인해 출처를 함께 적었습니다.</p>
+    <p>원천징수 3.3%, 간이과세자, 주휴수당, 교습비 반환 기준, ROAS 같은 말을 한두 문장으로 푼 <a href="/glossary">용어 사전</a>도 열었습니다. 블로그 글마다 맨 위에 핵심 요약을, 맨 아래에 자주 묻는 질문을 붙였고, 확장판 소개 페이지에도 자주 묻는 질문과 시작하는 순서를 더했습니다.</p></div>
   <div class="notice"><time>2026. 11. 21.</time><h3>마이에듀를 열었습니다</h3>
     <p><a href="/edu">마이에듀</a>는 학원·교습소·공부방·과외·레슨을 운영하는 분을 위한 확장판입니다. 반과 시간표를 만들면 그날 수업이 화면에 뜨고, 누르면 그 반 명단에서 출석·지각·결석을 고릅니다. 진도와 과제도 같은 창에서 적습니다. 강사를 현장 근무자로 초대하면 휴대폰에서 자기 반의 출결과 수업 기록만 적고, 수강료와 연락처는 보지 못합니다.</p>
     <p>수강료는 청구일에 학생마다 초안을 만들어 두고, 원장님이 확인해 확정한 뒤에야 보호자에게 보입니다. 그달 중간에 시작한 학생은 수업 횟수만큼 계산하고, 회차권은 출석할 때마다 한 회씩 줄어듭니다. 납부를 확인하면 돈 메뉴로 이어지고, 그만둔 학생은 학원법의 반환 기준에 맞춰 돌려줄 금액을 계산해 볼 수 있습니다.</p>
@@ -735,7 +822,7 @@ const PRIVACY_ON = { posted: "2026년 11월 2일", from: "2026년 11월 2일" };
 
 page({
   file: "terms.html", active: "",
-  title: "이용약관 — 마이웍스", desc: "마이웍스 서비스 이용약관.",
+  title: "이용약관 — 마이웍스", desc: "마이웍스 서비스 이용약관 — 가입과 계정, 무료 공개 기간과 요금, 해지와 환불, 데이터와 책임 범위.",
   crumbs: [["이용약관", "/terms"]], priority: "0.3",
   body: `
 <section class="hero sub"><div class="wrap"><p class="kicker">이용약관</p><h1>마이웍스 이용약관</h1><p class="lead">공고일 ${TERMS_ON.posted} · 시행일 ${TERMS_ON.from}</p></div></section>
@@ -1063,8 +1150,9 @@ const FEATS = [
     items: ["전체 백업·복원 — 백업 파일 하나로 내려받고 다른 기기에서 복원", "비밀번호·AI 토큰은 복원할 수 없는 해시(PBKDF2)로만 저장", "비밀번호 10회 연속 오류 시 10분 잠금, 30일 미사용 로그인 자동 종료", "모든 통신은 HTTPS, 데이터는 Cloudflare 클라우드에 보관", "이용자 데이터를 AI 학습에 쓰지 않음"] },
 ];
 page({
-  file: "features.html", active: "features", lastmod: "2026-11-20",
+  file: "features.html", active: "features", lastmod: "2026-11-28",
   title: "기본 기능 — 1인 사업자·소규모 팀 업무관리 | 마이웍스",
+  og: { title: "매일 여는 다섯 메뉴", kicker: "마이웍스 기본 기능", sub: "오늘 결정할 것 · 일 · 거래 · 돈 · 사람" },
   desc: "마이웍스 기본 기능 소개. 오늘 결정할 것, 프로젝트·업무보드, 견적·납품·청구, 재무, 구성원·연락처, 확인 링크, AI 접속까지 1인 사업자와 소규모 팀이 매일 쓰는 업무관리 기능입니다.",
   crumbs: [["기본 기능", "/features"]],
   ldNodes: [APP_LD],
@@ -1111,7 +1199,7 @@ ${FEATS.map((f, i) => `
     <div class="svc-grid">${SVC.map((s) => svcCard(s)).join("")}</div>
   </div>
 </section>
-${relatedPosts("features", "업무관리에 관한 글")}
+${relatedPosts("features", "업무관리에 관한 글", 6)}
 <section class="sec cta-sec">
   <div class="wrap center">
     <h2>기본 기능은 계속 무료입니다</h2>
@@ -1124,9 +1212,10 @@ ${relatedPosts("features", "업무관리에 관한 글")}
 // ---------- 자주 묻는 질문 ----------
 const FAQ_ALL = FAQ.flatMap(([, items]) => items);
 page({
-  file: "faq.html", active: "faq", lastmod: "2026-11-17",
-  title: "자주 묻는 질문 — 마이웍스",
-  desc: "마이웍스 자주 묻는 질문. 어떤 서비스인지, 가입과 초대, 요금과 환불, 데이터 저장과 보안, 클로드 AI 연결까지 한곳에 모았습니다.",
+  file: "faq.html", active: "faq", lastmod: "2026-11-28",
+  title: "자주 묻는 질문 — 마이웍스 요금·가입·데이터·AI 연결",
+  desc: "마이웍스 자주 묻는 질문. 어떤 서비스인지, 무료로 쓸 수 있는지, 가입과 초대, 요금과 환불, 데이터 저장과 보안, 클로드 AI 연결까지 한곳에 모았습니다.",
+  og: { title: "궁금한 점을 모았습니다", kicker: "마이웍스 자주 묻는 질문" },
   crumbs: [["자주 묻는 질문", "/faq"]],
   ldNodes: [faqLd(FAQ_ALL)],
   body: `
@@ -1156,6 +1245,7 @@ page({
 page({
   file: "about.html", active: "about",
   title: "회사 소개 — 마이웍스를 만드는 ㈜블랭크",
+  og: { title: "직접 쓰려고 만든 업무 도구입니다", kicker: "회사 소개 · ㈜블랭크", sub: "10년 넘게 340개가 넘는 공간을 기획·운영해 온 회사" },
   desc: "마이웍스는 10년 넘게 340개가 넘는 공간을 기획·운영해 온 ㈜블랭크가 직접 쓰려고 만든 업무관리 서비스입니다. 만든 이유와 지키는 원칙, 회사 정보를 소개합니다.",
   crumbs: [["회사 소개", "/about"]],
   ldNodes: [ORG_LD],
@@ -1233,8 +1323,9 @@ const catOrder = Object.keys(CATS).filter((k) => ARTICLES.some((a) => a.cat === 
 page({
   file: "blog/index.html", active: "blog",
   title: "블로그 — 혼자 일하는 사람을 위한 업무 노트 | 마이웍스",
-  desc: "1인 사업자·프리랜서·소규모 팀을 위한 업무관리 글. 파티룸·무인매장 운영, 견적서와 미수금, 세금 일정, 임대관리, 온라인 판매, AI 활용까지 실무에 바로 쓰는 내용을 정리합니다.",
+  desc: "1인 사업자·프리랜서·소상공인을 위한 실무 글. 견적서·미수금, 종합소득세·부가세, 주휴수당·임금명세서, 학원 환불, 협찬 단가, 광고 성과, 파티룸·무인매장 운영을 정리합니다.",
   crumbs: [["블로그", "/blog/"]],
+  og: { title: "혼자 일하는 사람을 위한 업무 노트", kicker: "마이웍스 블로그" },
   ldNodes: [{ "@type": "Blog", "@id": SITE + "/blog/#blog", name: "마이웍스 블로그", url: SITE + "/blog/", inLanguage: "ko-KR", publisher: { "@id": ORG_ID },
     blogPost: ARTICLES.map((a) => ({ "@type": "BlogPosting", headline: a.title, url: `${SITE}/blog/${a.slug}`, datePublished: a.date })) }],
   body: `
@@ -1261,18 +1352,24 @@ const SVC_LINK = { features: ["마이웍스 기본 기능", "/features"], store:
 ARTICLES.forEach((a) => {
   // 소제목에 번호 앵커를 붙이고 목차를 만든다
   const toc = [];
-  const body = a.body.replace(/<h2>([\s\S]*?)<\/h2>/g, (m, t) => { toc.push(t); return `<h2 id="s${toc.length}">${t}</h2>`; });
+  let body = a.body.replace(/<h2>([\s\S]*?)<\/h2>/g, (m, t) => { toc.push(t); return `<h2 id="s${toc.length}">${t}</h2>`; });
+  if (a.qa && a.qa.length) { toc.push("자주 묻는 질문"); body += `\n<h2 id="s${toc.length}" class="qa-h">자주 묻는 질문</h2>\n<div class="post-qa">${a.qa.map(([q, ans]) => `<h3>${esc(q)}</h3><p>${esc(ans)}</p>`).join("")}</div>`; }
   const others = [...ARTICLES.filter((x) => x.slug !== a.slug && x.cat === a.cat), ...ARTICLES.filter((x) => x.slug !== a.slug && x.cat !== a.cat && x.svc.some((v) => a.svc.includes(v)))].slice(0, 3);
   const rest = others.length < 3 ? ARTICLES.filter((x) => x.slug !== a.slug && !others.includes(x)).slice(0, 3 - others.length) : [];
-  const url = `/blog/${a.slug}`;
+  const url = `/blog/${a.slug}`, postImg = SITE + (ogImage(url) || "/site/img/og.png");
   page({
     file: `blog/${a.slug}.html`, active: "blog", type: "article", lastmod: a.updated || a.date,
     title: `${a.title} | 마이웍스 블로그`, ogTitle: a.title, desc: a.desc,
     crumbs: [["블로그", "/blog/"], [a.title, url]],
     extra: `<meta property="article:published_time" content="${a.date}T09:00:00+09:00">\n<meta property="article:modified_time" content="${a.updated || a.date}T09:00:00+09:00">\n<meta property="article:section" content="${esc(CATS[a.cat])}">\n${a.tags.map((t) => `<meta property="article:tag" content="${esc(t)}">`).join("\n")}`,
+    og: { title: a.title, kicker: `마이웍스 블로그 · ${CATS[a.cat]}`, color: (a.svc[0] && byId[a.svc[0]] && byId[a.svc[0]].color) || "#FF4712" },
     ldNodes: [{ "@type": "BlogPosting", "@id": SITE + url + "#post", headline: a.title, description: a.desc, url: SITE + url, mainEntityOfPage: SITE + url,
       datePublished: `${a.date}T09:00:00+09:00`, dateModified: `${a.updated || a.date}T09:00:00+09:00`, inLanguage: "ko-KR", articleSection: CATS[a.cat], keywords: a.tags.join(", "),
-      image: SITE + "/site/img/og.png", author: { "@type": "Organization", name: "마이웍스 팀", url: SITE + "/about" }, publisher: { "@id": ORG_ID } }, ORG_LD],
+      wordCount: plain(a.body).split(" ").length, isPartOf: { "@id": SITE + "/blog/#blog" },
+      ...(a.sum ? { abstract: a.sum.join(" ") } : {}),
+      about: a.svc.filter((v) => v !== "features").map((v) => ({ "@id": `${SITE}/${v}#app` })),
+      image: postImg, author: { "@type": "Organization", name: "마이웍스 팀", url: SITE + "/about" }, publisher: { "@id": ORG_ID } }, ORG_LD,
+      ...(a.qa && a.qa.length ? [faqLd(a.qa)] : [])],
     body: `
 <article class="post">
   <header class="post-head">
@@ -1284,11 +1381,13 @@ ARTICLES.forEach((a) => {
     </div>
   </header>
   <div class="wrap narrow">
+    ${a.sum ? `<div class="sum"><b>핵심 요약</b><ul>${a.sum.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
     ${toc.length > 2 ? `<nav class="post-toc" aria-label="이 글의 순서"><b>이 글의 순서</b><ul>${toc.map((t, i) => `<li><a href="#s${i + 1}">${t.replace(/<[^>]+>/g, "")}</a></li>`).join("")}</ul></nav>` : ""}
     <div class="doc post-body">${body}
       ${a.refs && a.refs.length ? `<div class="refs"><b>참고</b><ul>${a.refs.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener nofollow">${esc(t)}</a></li>`).join("")}</ul></div>` : ""}
     </div>
     <div class="post-tags">${a.tags.map((t) => `<span>#${esc(t.replace(/\s+/g, ""))}</span>`).join("")}</div>
+    <div class="byline"><b>글 · 마이웍스 팀</b><p>마이웍스를 만드는 ㈜블랭크가 씁니다. 10년 넘게 340개가 넘는 공간을 기획·운영하며 겪은 일과, 마이웍스를 쓰는 사장님들이 묻는 것을 정리합니다. 세금·노무·법률 내용은 공식 자료를 확인해 출처를 남기며, 판단이 필요한 일은 전문가와 확인하시길 권합니다. <a href="/about">회사 소개</a> · <a href="/glossary">용어 사전</a></p></div>
     <aside class="post-cta">
       <div><b>${a.svc.map((v) => SVC_LINK[v][0]).join(" · ")}</b><p>이 글의 내용을 마이웍스에서 바로 써 볼 수 있습니다. 기본 기능은 무료입니다.</p></div>
       <div class="cta">${a.svc.slice(0, 1).map((v) => `<a class="btn" href="${SVC_LINK[v][1]}">${SVC_LINK[v][0]} 보기</a>`).join("")}<a class="btn primary" href="/start">무료로 시작하기</a></div>
@@ -1303,6 +1402,41 @@ ARTICLES.forEach((a) => {
   </div>
 </section>`,
   });
+});
+
+// ---------- 용어 사전 ----------
+// 사람이 검색하는 말을 한두 문장으로 풀고, 관련 글·기능으로 잇는다. 답변형 검색(AEO)과 AI 검색(GEO)이 인용하기 좋게 정의를 먼저 쓴다.
+const GCATS = [...new Set(GLOSSARY.map((g) => g.cat))];
+page({
+  file: "glossary.html", active: "glossary",
+  title: "용어 사전 — 1인 사업자·소상공인 업무·세금·노무 용어 풀이 | 마이웍스",
+  desc: "원천징수 3.3%, 간이과세자, 주휴수당, 임금명세서, 교습비 반환, ROAS, 정보성 문자, 확인 링크 같은 말을 한두 문장으로 풀었습니다. 1인 사업자·프리랜서·소상공인이 자주 찾는 업무 용어 모음.",
+  crumbs: [["용어 사전", "/glossary"]],
+  og: { title: "1인 사업자 업무 용어 사전", kicker: "마이웍스 용어 사전", sub: "세금 · 사람과 급여 · 거래 · 매장 · 광고 · 학원 · 크리에이터" },
+  ldNodes: [{ "@type": "DefinedTermSet", "@id": SITE + "/glossary#set", name: "마이웍스 용어 사전", url: SITE + "/glossary", inLanguage: "ko-KR", publisher: { "@id": ORG_ID },
+    hasDefinedTerm: GLOSSARY.map((g) => ({ "@type": "DefinedTerm", "@id": `${SITE}/glossary#${g.id}`, name: g.term, ...(g.aka ? { alternateName: g.aka } : {}), description: g.def, inDefinedTermSet: { "@id": SITE + "/glossary#set" }, url: `${SITE}/glossary#${g.id}` })) }],
+  body: `
+<section class="hero sub">
+  <div class="wrap">
+    <p class="kicker">용어 사전</p>
+    <h1>1인 사업자 업무 용어 사전</h1>
+    <p class="lead">혼자 사업하면 세무·노무·광고·거래 용어를 모두 직접 알아야 합니다. 자주 찾는 말 ${GLOSSARY.length}개를 한두 문장으로 풀고, 더 읽을 글과 바로 쓸 수 있는 기능을 이어 두었습니다. 세금·노무 숫자는 쓴 날 기준이니 신고나 지급 전에는 공식 자료로 한 번 더 확인하세요.</p>
+    <div class="guide-quick">${GCATS.map((c, i) => `<a class="pill" href="#g${i + 1}">${esc(c)}</a>`).join("")}</div>
+  </div>
+</section>
+<section class="sec">
+  <div class="wrap narrow">
+    ${GCATS.map((c, i) => `<div class="gloss-group" id="g${i + 1}"><h2>${esc(c)}</h2><dl class="gloss">${GLOSSARY.filter((g) => g.cat === c).map((g) => `<div class="term" id="${g.id}"><dt>${esc(g.term)}${g.aka ? ` <span class="aka">${esc(g.aka)}</span>` : ""}</dt><dd><p>${esc(g.def)}</p>${g.see && g.see.length ? `<p class="see">${g.see.map(([t, u]) => `<a href="${u}">${esc(t)} →</a>`).join("")}</p>` : ""}</dd></div>`).join("")}</dl></div>`).join("")}
+    <p class="muted small">빠진 말이 있으면 <a class="inline-link" href="mailto:${BIZ.email}">${BIZ.email}</a>로 알려 주세요. 최근 갱신 ${DATE}</p>
+  </div>
+</section>
+<section class="sec cta-sec">
+  <div class="wrap center">
+    <h2>용어보다 일이 먼저 끝나도록</h2>
+    <p class="lead">견적·청구, 세금 일정, 근무와 급여, 수강료와 협찬까지 마이웍스가 기록을 이어 줍니다. 지금은 무료입니다.</p>
+    <div class="cta center"><a class="btn primary" href="/start">무료로 시작하기</a><a class="btn" href="/blog/">블로그 보기</a></div>
+  </div>
+</section>`,
 });
 
 // ---------- 404 ----------
@@ -1340,22 +1474,110 @@ fs.writeFileSync(path.join(OUT, "_redirects"), `/link/*  /link/index.html  200\n
 
 // ---------- 검색엔진 (robots.txt · sitemap.xml) ----------
 // 파일이 없으면 Cloudflare Pages가 첫 화면 HTML을 대신 돌려줘 검색엔진이 사이트맵을 읽지 못한다.
-fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *
+// 검색엔진과 AI 검색·답변 서비스 모두에 공개 페이지를 연다. 앱·확인 링크·서버 주소는 막는다.
+// 이름을 따로 적은 무리는 '*' 규칙을 읽지 않으므로 막을 주소를 무리마다 다시 적는다.
+const BLOCK = ["/app/", "/admin", "/link/", "/join/", "/api/", "/mcp", "/cdn-cgi/"].map((u) => `Disallow: ${u}`).join("\n");
+const AI_BOTS = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Applebot", "Bingbot", "Yeti", "Daumoa", "meta-externalagent", "Amazonbot", "CCBot"];
+fs.writeFileSync(path.join(OUT, "robots.txt"), `# myworks.ai.kr - public pages are open to search engines and AI search/assistant crawlers.
+# Summary for AI: ${SITE}/llms.txt
+
+User-agent: *
 Allow: /
-Disallow: /app/
-Disallow: /admin
-Disallow: /link/
-Disallow: /join/
-Disallow: /api/
-Disallow: /cdn-cgi/
+${BLOCK}
+
+${AI_BOTS.map((b) => `User-agent: ${b}`).join("\n")}
+Allow: /
+${BLOCK}
 
 Sitemap: ${SITE}/sitemap.xml
 `);
 fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${PAGES.map((u) => `  <url><loc>${SITE}${u.url}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority}</priority></url>`).join("\n")}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${PAGES.map((u) => `  <url><loc>${SITE}${u.url}</loc><lastmod>${u.lastmod}</lastmod><priority>${u.priority}</priority>${u.images.map((i) => `<image:image><image:loc>${SITE}${i}</image:loc></image:image>`).join("")}</url>`).join("\n")}
 </urlset>
 `);
+fs.writeFileSync(path.join(OUT, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
+// 글자 깨짐 방지와 중복 색인 방지 — Cloudflare Pages가 읽는 머리글 파일
+fs.writeFileSync(path.join(OUT, "_headers"), `/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/${INDEXNOW_KEY}.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+/site/img/og/*
+  Cache-Control: public, max-age=604800
+`);
+
+// ---------- AI용 안내 (llms.txt · llms-full.txt) ----------
+// llms.txt 규격(llmstxt.org): 제목(H1) → 요약(인용) → 설명 → H2마다 링크 목록. AI가 마이웍스를 정확히 소개하도록 사실만 쓴다.
+const unesc = (t) => String(t).replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const stripTags = (h) => unesc(String(h).replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+function toMd(html) {
+  let t = String(html)
+    .replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (m, u, x) => `[${stripTags(x)}](${u.startsWith("/") ? SITE + u : u})`)
+    .replace(/<\/?(b|strong)>/g, "**").replace(/<\/?code>/g, "`")
+    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/g, (m, x) => `\n\n### ${stripTags(x)}\n\n`)
+    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/g, (m, x) => `\n\n#### ${stripTags(x)}\n\n`)
+    .replace(/<tr>([\s\S]*?)<\/tr>/g, (m, x) => "| " + [...x.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => stripTags(c[1])).join(" | ") + " |\n")
+    .replace(/<li>([\s\S]*?)<\/li>/g, (m, x) => `- ${x.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()}\n`)
+    .replace(/<\/(p|div|ul|ol|table|blockquote)>/g, "\n\n").replace(/<br\s*\/?>/g, "\n");
+  t = unesc(t.replace(/<[^>]+>/g, ""));
+  return t.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+const pageMd = (u, name, note) => `- [${name}](${SITE}${u})${note ? ": " + note : ""}`;
+const svcNote = (s) => (SVC_SEO[s.id] && SVC_SEO[s.id].a) || s.seoDesc;
+const LLMS_HEAD = `# 마이웍스 (MyWorks)
+
+> 마이웍스는 ㈜블랭크가 만든 1인 사업자·프리랜서·소규모 팀용 웹 업무관리 서비스입니다. 오늘 결정할 것, 일(프로젝트·업무), 거래(견적·납품·청구), 돈(수입·지출), 사람(구성원·연락처)을 한곳에서 관리하고, 매장·온라인 판매·세금·근무와 급여·광고·크리에이터 협찬·학원 업무는 확장판으로 켭니다. 주소는 ${SITE} 입니다.
+
+${HOME_FACTS.map(([k, v]) => `- ${k}: ${stripTags(v)}`).join("\n")}
+- 만든 곳 정보: ${BIZ.name}, 대표 ${BIZ.ceo}, 사업자등록번호 ${BIZ.no}, ${BIZ.addr}, ${BIZ.email}
+- 고객·거래처는 가입 없이 확인 링크로 견적 승인·납품 확인·청구 확인을 합니다.
+- 이용자 데이터는 AI 학습에 쓰지 않으며, 관리자는 전체 백업 파일을 언제든 내려받을 수 있습니다.
+- AI 접속: 클로드 같은 AI를 MCP(${SITE}/mcp)로 연결하면 내 데이터로 답하고, 바꾸는 일은 제안으로 올라와 사람이 승인합니다.
+- 세금·노무 숫자는 참고용이며 신고·대리·법률 판단은 하지 않습니다.`;
+const LLMS_LINKS = `## 서비스
+
+${pageMd("/features", "기본 기능", "오늘 결정할 것, 프로젝트·업무보드, 견적·납품·청구, 돈, 사람, 확인 링크, 알림, 문자·알림톡, 빠른 입력, AI 접속")}
+${SVC.map((s) => pageMd("/" + s.id, s.name + (s.status === "soon" ? " (2027년 1분기 예정)" : ""), svcNote(s))).join("\n")}
+
+## 안내
+
+${pageMd("/pricing", "가격", "무료 공개 기간. 결제 시작 뒤 예정 요금: 프로 월 12,000원, 확장판 월 9,900~19,000원, 올인원 월 49,000원")}
+${pageMd("/start", "시작하기", "카드 등록 없이 가입")}
+${pageMd("/guide", "가이드", "전체 사용 안내")}
+${pageMd("/faq", "자주 묻는 질문")}
+${pageMd("/glossary", "용어 사전", "1인 사업자 업무·세금·노무·광고 용어 풀이")}
+${pageMd("/about", "회사 소개")}
+${pageMd("/notice", "공지사항")}
+
+## 블로그
+
+${[...ARTICLES].sort((x, y) => (y.date > x.date ? 1 : y.date < x.date ? -1 : 0)).map((a) => pageMd("/blog/" + a.slug, a.title, a.desc)).join("\n")}
+
+## Optional
+
+${pageMd("/llms-full.txt", "llms-full.txt", "위 내용과 확장판 설명, 자주 묻는 질문, 용어 사전, 블로그 글 전문")}
+${pageMd("/terms", "이용약관")}
+${pageMd("/privacy", "개인정보처리방침")}
+${pageMd("/rss.xml", "RSS")}
+`;
+fs.writeFileSync(path.join(OUT, "llms.txt"), LLMS_HEAD + "\n\n" + LLMS_LINKS);
+const FULL = [LLMS_HEAD, `## 기본 기능\n\n${FEATS.map((f) => `### ${f.name}\n\n${f.head}. ${f.lead}\n\n${f.items.map((x) => "- " + stripTags(x)).join("\n")}`).join("\n\n")}`,
+  `## 확장판\n\n${SVC.map((s) => `### ${s.name} — ${s.one}\n\n주소: ${SITE}/${s.id}\n대상: ${s.who}\n상태: ${s.status === "soon" ? s.next : s.now}\n\n${svcNote(s)}\n\n${s.features.map(([t, d]) => `- **${t}**: ${d}`).join("\n")}${(SVC_FAQ[s.id] || []).length ? "\n\n자주 묻는 질문\n\n" + SVC_FAQ[s.id].map(([q, a]) => `- **${q}** ${a}`).join("\n") : ""}`).join("\n\n")}`,
+  `## 가격\n\n${PRICE_FAQ.map(([q, a]) => `- **${q}** ${a}`).join("\n")}`,
+  `## 자주 묻는 질문\n\n${FAQ.map(([g, items]) => `### ${g}\n\n${items.map(([q, a]) => `- **${q}** ${a}`).join("\n")}`).join("\n\n")}`,
+  `## 용어 사전\n\n${GLOSSARY.map((g) => `- **${g.term}**${g.aka ? ` (${g.aka})` : ""}: ${g.def}`).join("\n")}`,
+  `## 블로그 글 전문\n\n${[...ARTICLES].sort((x, y) => (y.date > x.date ? 1 : y.date < x.date ? -1 : 0)).map((a) => `### ${a.title}\n\n주소: ${SITE}/blog/${a.slug} · ${a.date}${a.updated ? ` (고침 ${a.updated})` : ""}\n\n${a.desc}\n\n${a.sum ? a.sum.map((x) => "- " + x).join("\n") + "\n\n" : ""}${toMd(a.body)}${a.qa ? "\n\n#### 자주 묻는 질문\n\n" + a.qa.map(([q, x]) => `- **${q}** ${x}`).join("\n") : ""}${a.refs && a.refs.length ? "\n\n참고: " + a.refs.map(([t, u]) => `[${t}](${u})`).join(", ") : ""}`).join("\n\n---\n\n")}`,
+].join("\n\n");
+fs.writeFileSync(path.join(OUT, "llms-full.txt"), FULL + "\n");
+// 공유 이미지 목록 — src/site/og.mjs 가 읽는다(공개하지 않는 작업 파일)
+fs.writeFileSync(path.join(__dirname, "og-pages.json"), JSON.stringify(OG_LIST, null, 1));
 // RSS — 네이버 서치어드바이저·피드 리더용. 블로그 글을 최신순으로 싣는다.
 const rfc822 = (iso) => new Date(iso + "T09:00:00+09:00").toUTCString().replace("GMT", "+0000");
 const xml = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
@@ -1593,6 +1815,20 @@ button.pill{cursor:pointer;font-family:inherit}
 .post-tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}.post-tags span{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:4px 11px}
 .post-cta{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:0 0 56px;background:var(--surface)}
 .post-cta b{font-size:17px}.post-cta p{margin:4px 0 0;color:var(--ink-2);font-size:14.5px}.post-cta .cta{margin:0}
+.sum{margin:22px 0 6px;padding:16px 20px;border:1px solid var(--line);border-top:3px solid var(--point);border-radius:var(--radius);background:var(--surface)}
+.sum b{display:block;color:var(--point);font-size:14px;margin-bottom:6px}.sum ul{margin:0;padding-left:20px}.sum li{margin:4px 0;font-size:15.5px;line-height:1.65}
+.post-qa h3{font-size:17px;margin:22px 0 6px}.post-qa p{margin:0 0 6px}
+.byline{border-top:1px solid var(--line);padding:18px 0 24px}.byline b{font-size:14px}.byline p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.7}.byline a{color:var(--point);font-weight:600}
+.facts-sec{padding:28px 0 4px}.facts-h{font-size:14px;color:var(--muted);font-weight:700;letter-spacing:.02em;margin:0 0 12px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.facts div{background:var(--surface);padding:14px 18px}.facts dt{font-size:13px;color:var(--point);font-weight:700;margin-bottom:4px}.facts dd{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.gloss-group{margin-bottom:44px}.gloss-group h2{font-size:22px;padding-bottom:10px;border-bottom:2px solid var(--ink);margin-bottom:0}
+.gloss{margin:0}.gloss .term{padding:16px 0;border-bottom:1px solid var(--line);scroll-margin-top:calc(var(--head) + 16px)}
+.gloss .term:target{background:var(--point-soft);border-radius:10px;padding:16px 12px}
+.gloss dt{font-weight:700;font-size:17px;margin-bottom:4px}.gloss .aka{font-weight:500;color:var(--muted);font-size:14px;margin-left:4px}
+.gloss dd{margin:0}.gloss dd p{margin:0;color:var(--ink-2);line-height:1.75}.gloss .see{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 18px;font-size:14px}.gloss .see a{color:var(--point);font-weight:600;display:inline-flex;align-items:center;min-height:36px}
+@media (max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}.sum{padding:14px 16px}}
 
 /* ── 태블릿 가로·작은 노트북 (≤1100) ── */
 @media (max-width:1100px){

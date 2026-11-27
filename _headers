@@ -1,0 +1,13 @@
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/6bca4140da767733f69fef20134c840b.txt
+  Content-Type: text/plain; charset=utf-8
+  X-Robots-Tag: noindex
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+/site/img/og/*
+  Cache-Control: public, max-age=604800

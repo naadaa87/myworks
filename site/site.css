@@ -206,6 +206,20 @@ button.pill{cursor:pointer;font-family:inherit}
 .post-tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 26px}.post-tags span{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:4px 11px}
 .post-cta{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:0 0 56px;background:var(--surface)}
 .post-cta b{font-size:17px}.post-cta p{margin:4px 0 0;color:var(--ink-2);font-size:14.5px}.post-cta .cta{margin:0}
+.sum{margin:22px 0 6px;padding:16px 20px;border:1px solid var(--line);border-top:3px solid var(--point);border-radius:var(--radius);background:var(--surface)}
+.sum b{display:block;color:var(--point);font-size:14px;margin-bottom:6px}.sum ul{margin:0;padding-left:20px}.sum li{margin:4px 0;font-size:15.5px;line-height:1.65}
+.post-qa h3{font-size:17px;margin:22px 0 6px}.post-qa p{margin:0 0 6px}
+.byline{border-top:1px solid var(--line);padding:18px 0 24px}.byline b{font-size:14px}.byline p{margin:6px 0 0;color:var(--muted);font-size:14px;line-height:1.7}.byline a{color:var(--point);font-weight:600}
+.facts-sec{padding:28px 0 4px}.facts-h{font-size:14px;color:var(--muted);font-weight:700;letter-spacing:.02em;margin:0 0 12px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.facts div{background:var(--surface);padding:14px 18px}.facts dt{font-size:13px;color:var(--point);font-weight:700;margin-bottom:4px}.facts dd{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.gloss-group{margin-bottom:44px}.gloss-group h2{font-size:22px;padding-bottom:10px;border-bottom:2px solid var(--ink);margin-bottom:0}
+.gloss{margin:0}.gloss .term{padding:16px 0;border-bottom:1px solid var(--line);scroll-margin-top:calc(var(--head) + 16px)}
+.gloss .term:target{background:var(--point-soft);border-radius:10px;padding:16px 12px}
+.gloss dt{font-weight:700;font-size:17px;margin-bottom:4px}.gloss .aka{font-weight:500;color:var(--muted);font-size:14px;margin-left:4px}
+.gloss dd{margin:0}.gloss dd p{margin:0;color:var(--ink-2);line-height:1.75}.gloss .see{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 18px;font-size:14px}.gloss .see a{color:var(--point);font-weight:600;display:inline-flex;align-items:center;min-height:36px}
+@media (max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}.sum{padding:14px 16px}}
 
 /* ── 태블릿 가로·작은 노트북 (≤1100) ── */
 @media (max-width:1100px){
