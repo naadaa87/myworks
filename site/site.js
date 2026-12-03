@@ -19,6 +19,18 @@
   // 가이드 목차: 좁은 화면에서는 접어 둔다
   if(window.matchMedia && window.matchMedia("(max-width:900px)").matches){ document.querySelectorAll("details.guide-toc").forEach(function(d){ d.removeAttribute("open"); d.querySelectorAll("a").forEach(function(a){ a.addEventListener("click",function(){ d.removeAttribute("open"); }); }); }); }
 })();
+// 첫 화면: 하는 일 탭 — 스크립트가 없으면 모든 칸이 펼쳐진 채로 보인다
+(function(){
+  [].slice.call(document.querySelectorAll("[data-tabs]")).forEach(function(box){
+    var tabs=[].slice.call(box.querySelectorAll("[role=tab]")); if(!tabs.length) return;
+    box.classList.add("js");
+    function pick(t,focus){ tabs.forEach(function(x){ var on=x===t; x.classList.toggle("on",on); x.setAttribute("aria-selected",on?"true":"false"); x.setAttribute("tabindex",on?"0":"-1"); var p=document.getElementById(x.getAttribute("aria-controls")); if(p) p.classList.toggle("on",on); }); if(focus) t.focus(); }
+    tabs.forEach(function(t,i){
+      t.addEventListener("click",function(){ pick(t); });
+      t.addEventListener("keydown",function(e){ var n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?tabs.length-1:null; if(n===null) return; e.preventDefault(); pick(tabs[(n+tabs.length)%tabs.length],true); });
+    });
+  });
+})();
 // 블로그: 주제별로 보기
 (function(){
   var btns=[].slice.call(document.querySelectorAll("[data-filter]")), list=document.getElementById("post-list"); if(!btns.length||!list) return;

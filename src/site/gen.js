@@ -13,17 +13,17 @@ const BIZ = {
   tel: "010-2384-9580", email: "spaceblank0100@gmail.com",
   mailorder: "신고 진행 중", host: "myworks.ai.kr", hosting: "Cloudflare, Inc.",
 };
-const DATE = "2026. 11. 28.";
+const DATE = "2026. 12. 3.";
 // 개인정보처리방침 변경 안내 — 공지한 날과 시행일. 추가되는 부분에는 NEXT 표시를 붙입니다
 const PRIVACY_NEXT = { posted: "2026년 11월 20일", from: "2026년 12월 21일" };
 const NEXT = `<span class="pv-next">${PRIVACY_NEXT.from} 시행</span>`;
-const ISO_DATE = "2026-11-28";
+const ISO_DATE = "2026-12-03";
 // 검색엔진 소유확인 — 네이버 서치어드바이저(HTML 태그 방식). 구글·Bing은 DNS로 확인해 태그가 필요 없다.
 const NAVER_VERIFY = "586c9b2fa411e4a5f8fc39b971e52b7b6e9b4bed";
 // IndexNow — 바뀐 주소를 빙·네이버·얀덱스 등에 바로 알리는 열쇠. 같은 이름의 파일(/<열쇠>.txt)을 사이트 맨 위에 둔다.
 // .github/workflows/indexnow.yml 이 배포 뒤 바뀐 주소를 이 열쇠로 보낸다.
 const INDEXNOW_KEY = "6bca4140da767733f69fef20134c840b";
-const { CATS, ARTICLES, FAQ, SVC_FAQ, SVC_SEO, GLOSSARY, HOME_FACTS } = require("./content.js");
+const { CATS, ARTICLES, FAQ, SVC_FAQ, SVC_SEO, GLOSSARY, HOME_FACTS, COLLAB } = require("./content.js");
 
 // ---------- 공통 데이터 ----------
 const SVC = [
@@ -140,8 +140,8 @@ const APP_LD = {
   applicationCategory: "BusinessApplication", applicationSubCategory: "업무관리", operatingSystem: "Web (PC·휴대폰 브라우저)",
   description: "1인 사업자·프리랜서·소규모 팀을 위한 업무관리 플랫폼. 오늘 결정할 것, 일, 거래(견적·납품·청구), 돈, 사람을 한곳에서 관리하고, 매장·온라인 판매·세금·근무·광고·크리에이터·학원 업무는 확장판으로 켭니다.",
   url: SITE + "/", inLanguage: "ko-KR", publisher: { "@id": ORG_ID }, isAccessibleForFree: true,
-  featureList: ["오늘 결정할 것", "프로젝트·업무보드", "견적·납품·청구와 확인 링크", "수입·지출과 월 손익", "구성원·연락처와 초대 링크", "알림함과 휴대폰 알림", "문자·알림톡 발송", "빠른 입력·찾기", "AI 접속(MCP)", "전체 백업"],
-  screenshot: SITE + "/site/img/home-desktop.jpg",
+  featureList: ["오늘 결정할 것", "프로젝트·업무보드", "검수 요청과 승인", "견적·납품·청구와 확인 링크", "진행 상황 공유 링크", "수입·지출과 월 손익", "역할별 초대와 데이터 범위", "의견과 알림함", "문자·알림톡 발송", "빠른 입력·찾기", "AI 접속(MCP)", "전체 백업"],
+  screenshot: [SITE + "/site/img/today-desktop.jpg", SITE + "/site/img/board.jpg"],
   audience: { "@type": "BusinessAudience", audienceType: "1인 사업자, 프리랜서, 소규모 팀" },
   offers: { "@type": "Offer", price: "0", priceCurrency: "KRW", description: "무료 공개 기간 — 기본 기능과 확장판 모두 무료" },
 };
@@ -218,6 +218,7 @@ function header(active = "") {
           <a href="/edu"${a("edu")}><i class="dot" style="background:#B45309"></i>마이에듀</a>
         </div>
       </div>
+      <a href="/collaboration"${a("collab")}>함께 일하기</a>
       <a href="/pricing"${a("pricing")}>가격</a>
       <a href="/blog/"${a("blog")}>블로그</a>
       <a href="/guide"${a("guide")}>가이드</a>
@@ -236,11 +237,11 @@ function footer() {
     <div class="foot-grid">
       <div>
         <div class="logo small"><span class="mark"></span>마이웍스</div>
-        <p class="muted">혼자 하는 일을 끝까지 처리하는 일터.<br>㈜블랭크가 만들고 직접 씁니다.</p>
+        <p class="muted">혼자 시작한 일을 함께 끝내는 일터.<br>㈜블랭크가 만들고 직접 씁니다.</p>
       </div>
       <div>
         <b>서비스</b>
-        <a href="/features">기본 기능</a><a href="/store">마이스토어</a><a href="/building">마이빌딩</a><a href="/tax">마이택스</a><a href="/seller">마이셀러</a><a href="/people">마이피플</a><a href="/marketing">마이마케팅</a><a href="/creator">마이크리에이터</a><a href="/edu">마이에듀</a><a href="/pricing">가격</a>
+        <a href="/features">기본 기능</a><a href="/collaboration">함께 일하기</a><a href="/store">마이스토어</a><a href="/building">마이빌딩</a><a href="/tax">마이택스</a><a href="/seller">마이셀러</a><a href="/people">마이피플</a><a href="/marketing">마이마케팅</a><a href="/creator">마이크리에이터</a><a href="/edu">마이에듀</a><a href="/pricing">가격</a>
       </div>
       <div>
         <b>안내</b>
@@ -345,31 +346,52 @@ const redirectScript = `<script>
 }catch(e){}})();
 </script>`;
 
+// ---------- 함께 일하기 조각 (첫 화면 · /collaboration 이 같이 쓴다) ----------
+const ACTOR = { me: "나", client: "고객", partner: "파트너", both: "나 · 고객" };
+const flowHtml = () => `<ol class="flow">${COLLAB.flow.map(([w, t, d]) => `<li class="a-${w}"><span class="actor">${ACTOR[w]}</span><b>${esc(t)}</b><p>${esc(d)}</p></li>`).join("")}</ol>`;
+const PHONES = [
+  ["link-approve.jpg", "고객", "견적 확인 링크", "가입 없이 열어 승인하거나 수정을 요청합니다", "고객이 휴대폰으로 여는 견적 확인 링크 — 항목과 합계, ‘견적을 승인합니다’와 ‘수정을 요청합니다’ 버튼 (예시 데이터)"],
+  ["review-request.jpg", "외주 파트너", "검수 요청", "결과물 링크와 메모를 붙여 보냅니다", "협력사 휴대폰의 검수 요청 창 — 납품물 링크와 요청 메모를 적고 ‘검수 요청 보내기’ (예시 데이터)"],
+  ["share-progress.jpg", "고객", "진행 상황 공유", "진행률과 업무 목록만 보입니다", "로그인 없이 보는 진행 상황 공유 페이지 — 진행률과 진행 중·검토 중·할 일·완료 업무 (예시 데이터)"],
+];
+const phonesHtml = () => `<div class="phones">${PHONES.map(([f, who, t, d, alt]) => `<figure><img class="shot phone-shot" src="/site/img/${f}" alt="${esc(alt)}"${imgDim(f)} loading="lazy"><figcaption><span class="who-tag">${esc(who)}</span><b>${esc(t)}</b>${esc(d)}</figcaption></figure>`).join("")}</div>`;
+const rolesHtml = () => `<div class="role-grid">${COLLAB.roles.map((r) => `<div class="role"><div class="role-h"><b>${esc(r.name)}</b><span>${esc(r.who)}</span></div><dl><div><dt>들어오는 법</dt><dd>${esc(r.how)}</dd></div><div><dt>보는 것</dt><dd>${esc(r.sees)}</dd></div><div class="no"><dt>${r.notLabel || "가지 않는 것"}</dt><dd>${esc(r.not)}</dd></div></dl></div>`).join("")}</div>`;
+const tabsHtml = () => `<div class="tabs" data-tabs>
+      <div class="tab-list" role="tablist" aria-label="하는 일">${COLLAB.uses.map((u, i) => `<button type="button" class="tab${i ? "" : " on"}" role="tab" id="tab-${u.id}" aria-controls="panel-${u.id}" aria-selected="${i ? "false" : "true"}"${i ? ' tabindex="-1"' : ""}>${esc(u.name)}</button>`).join("")}</div>
+      ${COLLAB.uses.map((u, i) => `<div class="tab-panel${i ? "" : " on"}" role="tabpanel" id="panel-${u.id}" aria-labelledby="tab-${u.id}" tabindex="0">
+        <div class="tp-text"><h3>${esc(u.name)}</h3><p>${esc(u.text)}</p><div class="pills">${u.links.map(([n, h]) => `<a class="pill" href="${h}">${esc(n)} →</a>`).join("")}</div></div>
+        <div class="tp-side"><b>함께하는 사람</b><ul class="with">${u.with.map((w) => `<li>${esc(w)}</li>`).join("")}</ul><b>일의 흐름</b><ol class="line">${u.line.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>
+      </div>`).join("")}
+    </div>`;
+const trustHtml = () => `<div class="trust-grid">${COLLAB.trust.map(([t, d]) => `<div><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join("")}</div>`;
+const startHtml = () => `<ol class="steps">${COLLAB.start.map(([t, d]) => `<li><div><b>${esc(t)}</b><p>${esc(d)}</p></div></li>`).join("")}</ol>`;
+const HOME_FAQ = ["마이웍스는 누가 만들었나요?", "고객이나 거래처도 가입해야 하나요?", "외주 파트너에게 금액이나 고객 연락처가 보이나요?", "슬랙이나 카카오톡과 같이 써도 되나요?", "운영자가 우리 회사 업무 내용을 볼 수 있나요?", "무료로 쓸 수 있나요?"].map(faqQ);
+
 page({
   file: "index.html", active: "home",
   title: "마이웍스 — 1인 사업자·프리랜서·소규모 팀을 위한 업무관리 플랫폼",
-  ogTitle: "마이웍스 — 혼자 하는 일을 끝까지 처리하는 일터",
-  desc: "오늘 결정할 것, 일, 거래, 돈, 사람을 한곳에서 관리하는 업무관리 서비스. 견적 승인은 링크 하나로, 근무자에게는 필요한 것만. 매장·공간대여, 건물 임대, 세금, 온라인 판매는 필요한 것만 켭니다. 기본 기능 무료.",
+  ogTitle: "마이웍스 — 혼자 시작한 일을 함께 끝내는 일터",
+  desc: "오늘 결정할 것, 일, 거래, 돈, 사람을 한곳에서 관리하는 업무관리 서비스. 외주 파트너·직원·근무자는 역할에 맞게 초대하고, 고객은 가입 없이 링크로 견적을 승인합니다. 기본 기능 무료.",
   extra: redirectScript,
-  ldNodes: [ORG_LD, SITE_LD, APP_LD],
-  images: ["home-desktop.jpg", "home-mobile.jpg", "link-quote.jpg", "people.jpg"],
-  og: { title: "혼자 하는 일을 끝까지 처리하는 일터", kicker: "1인 사업자 · 프리랜서 · 소규모 팀 업무관리", sub: "오늘 결정할 것 · 일 · 거래 · 돈 · 사람" },
+  ldNodes: [ORG_LD, SITE_LD, APP_LD, faqLd(HOME_FAQ)],
+  images: ["today-desktop.jpg", "today-mobile.jpg", "link-approve.jpg", "review-request.jpg", "share-progress.jpg", "invite.jpg", "inbox.jpg"],
+  og: { title: "혼자 시작한 일을 함께 끝내는 일터", kicker: "1인 사업자 · 프리랜서 · 소규모 팀 업무관리", sub: "오늘 결정할 것 · 일 · 거래 · 돈 · 사람" },
   body: `
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-text">
       <p class="kicker">1인 사업자 · 프리랜서 · 소규모 팀을 위한 업무관리 플랫폼</p>
-      <h1>혼자 하는 일을<br>끝까지 처리하는 일터.</h1>
-      <p class="lead">오늘 결정할 것, 일, 거래, 돈, 사람을 한곳에 둡니다. 매장·건물·세금·판매는 필요한 것만 켭니다. 함께 일할 사람은 역할에 맞게 부르고, 고객은 계정 없이 링크 하나로 승인합니다.</p>
+      <h1>혼자 시작한 일을<br>함께 끝내는 일터.</h1>
+      <p class="lead">오늘 결정할 것, 일, 거래, 돈, 사람을 한 화면에 모았습니다. 직원과 외주 파트너는 역할에 맞게 초대하고, 고객은 가입 없이 링크 하나로 승인합니다. 누가 무엇을 볼지는 역할이 정합니다.</p>
       <div class="cta">
         <a class="btn primary" href="/start">무료로 시작하기</a>
-        <a class="btn" href="/guide">어떻게 쓰는지 보기</a>
+        <a class="btn" href="/collaboration">함께 일하는 방식 보기</a>
       </div>
       <p class="muted small">카드 등록 없이 가입하면 바로 열립니다. 지금은 무료 공개 기간이라 기본 기능과 확장판을 모두 무료로 씁니다.</p>
     </div>
     <div class="hero-shots">
-      <img class="shot desk" src="/site/img/home-desktop.jpg" alt="마이웍스 오늘 화면 — 오늘 결정할 것 다섯 건이 카드로 모여 있고 승인·열기 버튼이 붙어 있다" width="1280" height="790" loading="eager">
-      <img class="shot phone" src="/site/img/home-mobile.jpg" alt="같은 화면을 폰으로 본 모습" width="513" height="760" loading="eager">
+      <img class="shot desk" src="/site/img/today-desktop.jpg" alt="마이웍스 홈 화면 — ‘오늘 결정할 것’에 AI 제안, 외주 파트너의 검수 요청, 고객의 견적 수정 요청, 입금 기한 지난 청구서가 모여 있고 승인·보완·견적 고치기·입금 확인 버튼이 붙어 있다 (예시 데이터)" width="1280" height="800" loading="eager" fetchpriority="high">
+      <img class="shot phone" src="/site/img/today-mobile.jpg" alt="같은 홈 화면을 휴대폰으로 본 모습" width="513" height="760" loading="eager">
     </div>
   </div>
 </section>
@@ -378,6 +400,17 @@ page({
   <div class="wrap">
     <h2 id="facts-h" class="facts-h">마이웍스 한눈에</h2>
     <dl class="facts">${HOME_FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join("")}</dl>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <p class="kicker">이런 적 있으시죠</p>
+    <h2>일은 사람 사이에서 멈춥니다</h2>
+    <p class="lead">혼자 하는 일은 메모장으로도 굴러갑니다. 막히는 건 고객, 외주 파트너, 근무자가 끼는 순간입니다. 답을 기다리고, 다시 묻고, 누가 무엇을 봤는지 모르게 됩니다.</p>
+    <div class="pain-grid">${COLLAB.pains.map(([t, was, now]) => `
+      <div class="pain"><b>${esc(t)}</b><div class="was"><span>지금까지</span><p>${esc(was)}</p></div><div class="now"><span>마이웍스에서</span><p>${esc(now)}</p></div></div>`).join("")}
+    </div>
   </div>
 </section>
 
@@ -391,7 +424,41 @@ page({
       <div><b>일</b><p>프로젝트와 업무, 주간 플랜. 맡기고, 검수 요청을 받고, 승인으로 끝냅니다.</p></div>
       <div><b>거래</b><p>고객 → 견적 → 납품 → 청구·입금. 상대방은 링크에서 승인합니다.</p></div>
       <div><b>돈</b><p>수입·지출과 월별 손익. 각 서비스의 매출·비용이 여기로 모입니다.</p></div>
-      <div><b>사람</b><p>직원·근무자·파트너·전문가는 구성원으로, 고객·거래처는 연락처로.</p></div>
+      <div><b>사람</b><p>함께 일하는 사람은 역할로, 고객·거래처는 연락처로.</p></div>
+    </div>
+    <a class="text-link" href="/features">기본 기능 자세히 →</a>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <p class="kicker">한 건이 끝나기까지</p>
+    <h2>견적에서 입금까지, 각자 버튼 하나씩</h2>
+    <p class="lead">한 건의 일에는 여러 사람이 끼지만 각자 할 일은 하나씩입니다. 누가 눌렀는지는 모두 기록되고, 내가 움직일 차례가 되면 ‘오늘 결정할 것’에 올라옵니다.</p>
+    <p class="flow-key"><span class="a-me">나</span><span class="a-client">고객</span><span class="a-partner">파트너</span></p>
+    ${flowHtml()}
+    <p class="muted small flow-note">진행 중에는 ‘진행 상황 공유’ 링크로 고객이 진행률과 업무 목록을 봅니다. 예산·메모·담당자 이름은 나가지 않습니다.</p>
+    ${phonesHtml()}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <p class="kicker">함께 일하는 사람</p>
+    <h2>필요한 사람만, 보여 줄 만큼만</h2>
+    <p class="lead">같은 프로젝트에 있어도 사람마다 받는 데이터가 다릅니다. 화면에서 가리는 것이 아니라, 보여 주지 않을 내용은 처음부터 그 사람 기기로 보내지 않습니다.</p>
+    ${rolesHtml()}
+    <div class="two role-more">
+      <figure class="shot-frame">
+        <img class="shot" src="/site/img/invite.jpg" alt="사람 초대 창 — 초대할 사람, 역할(협력사)과 그 역할이 볼 수 있는 범위 안내, 함께할 프로젝트, 보낼 메시지, 링크 유효 기간 (예시 데이터)"${imgDim("invite.jpg")} loading="lazy">
+        <figcaption class="muted small">사람 초대 창. 역할을 고르면 그 사람이 볼 수 있는 범위가 바로 안내됩니다.</figcaption>
+      </figure>
+      <div>
+        <h3>초대는 사람마다 링크 하나</h3>
+        <p>연락처에서 사람을 고르고 역할과 프로젝트를 정하면 사람마다 다른 초대 링크가 만들어집니다. 카카오톡·문자·메일로 보내면 받은 사람이 아이디를 만들고 승인 없이 바로 참여합니다.</p>
+        <p>보낸 초대는 열어 봤는지, 참여했는지가 보이고 다시 보내거나 취소할 수 있습니다. 결제를 시작한 뒤에도 요금이 붙는 자리는 관리자·직원 좌석뿐이고, 외주 파트너와 현장 근무자는 무료 게스트입니다(등급마다 인원 한도가 있습니다).</p>
+        <a class="text-link" href="/collaboration#roles">역할별로 보이는 범위 전체 →</a>
+      </div>
     </div>
   </div>
 </section>
@@ -399,15 +466,9 @@ page({
 <section class="sec alt">
   <div class="wrap">
     <p class="kicker">이런 분들이 씁니다</p>
-    <h2>혼자서, 또는 몇 명이서 여러 일을 굴리는 분</h2>
-    <div class="who-grid">
-      <a class="who" href="/store"><b>공간대여·파티룸 운영자</b><p>예약이 들어오면 청소 일정이 생기고, 근무자는 폰으로 체크리스트를 냅니다.</p><span class="more">마이스토어 →</span></a>
-      <a class="who" href="/features#deal"><b>프리랜서·외주 수주</b><p>견적은 링크로 승인받고, 납품·청구·입금까지 한 줄로 이어집니다.</p><span class="more">거래 기능 →</span></a>
-      <a class="who" href="/seller"><b>1인 온라인 셀러</b><p>채널별 주문 엑셀을 올리면 한 표로 모이고, 발송하면 재고가 빠집니다.</p><span class="more">마이셀러 →</span></a>
-      <a class="who" href="/features#work"><b>작은 팀의 대표</b><p>맡기고, 검수 요청을 받고, 승인으로 끝냅니다. 협력사에게는 맡은 일만 보입니다.</p><span class="more">일 기능 →</span></a>
-      <a class="who" href="/building"><b>작은 건물 임대인</b><p>계약 만기, 월세 입금, 법정 점검을 달력과 알림으로 챙깁니다. 2027년 1분기 예정.</p><span class="more">마이빌딩 →</span></a>
-      <a class="who" href="/tax"><b>세금 준비가 버거운 사장님</b><p>매출·비용 구조와 현금 흐름을 보고, 신고 자료와 세금 일정을 평소에 맞춰 둡니다.</p><span class="more">마이택스 →</span></a>
-    </div>
+    <h2>하는 일마다 함께하는 사람이 다릅니다</h2>
+    <p class="lead">혼자 일해도 함께하는 사람은 있습니다. 하는 일을 고르면 누구와 어떻게 일하게 되는지 보입니다.</p>
+    ${tabsHtml()}
   </div>
 </section>
 
@@ -423,33 +484,56 @@ page({
 <section class="sec alt">
   <div class="wrap two">
     <div>
-      <p class="kicker">함께 일하기</p>
-      <h2>‘나’를 중심으로 사람을 부릅니다</h2>
-      <p>직원과 관리자는 좌석을 쓰고, 현장 근무자·파트너·세무사 같은 전문가는 무료로 초대합니다. 초대하기 전에 그 사람이 보게 될 화면을 미리 봅니다.</p>
-      <p>보이는 범위는 화면에서 숨기는 것이 아니라 서버가 애초에 보내지 않는 방식으로 지킵니다. 근무자 기기에는 예약자 이름·연락처·금액이 가지 않습니다.</p>
-      <p>고객·임차인·공급처에게는 가입을 요구하지 않습니다. 견적서, 납품물, 청구서, 고지서는 확인 링크 하나로 보내고, 상대가 누른 결과는 내 ‘오늘 결정할 것’에 올라옵니다.</p>
-      <a class="text-link" href="/guide#확인-링크--계정-없는-상대에게-보내기">확인 링크가 어떻게 동작하는지 →</a>
+      <p class="kicker">알림과 의견</p>
+      <h2>다시 묻지 않아도 되게</h2>
+      <p>내가 움직일 차례가 되면 알림함에 쌓입니다. 견적 승인과 수정 요청, 납품 확인, 업무 배정, 검수 요청, 의견이 사람마다 따로 갑니다.</p>
+      <ul class="checks">
+        <li><b>의견</b> — 프로젝트와 매장마다 남기면 함께하는 사람에게 알림이 갑니다</li>
+        <li><b>때 맞춘 알림</b> — 업무 마감 전날, 입금 기한·견적 유효기간 전날</li>
+        <li><b>아침 요약</b> — 오늘 마감·지연·챙길 것을 하루 한 번. 없는 날은 보내지 않습니다</li>
+        <li><b>휴대폰 푸시</b> — ${PRIVACY_NEXT.from}부터 기기마다 켭니다</li>
+      </ul>
     </div>
     <figure class="shot-frame">
-      <img class="shot" src="/site/img/link-quote.jpg" alt="고객이 받는 견적 확인 링크 페이지 — 견적 항목과 합계, 승인 버튼 하나" width="1100" height="1013" loading="lazy">
-      <figcaption class="muted small">고객이 받는 확인 링크. 로그인 없이 한 페이지, 버튼 하나.</figcaption>
+      <img class="shot" src="/site/img/inbox.jpg" alt="알림함 — 클로드 제안, 견적 수정 요청, 견적 승인, 직원과 외주 파트너가 남긴 의견이 차례로 쌓여 있다 (예시 데이터)"${imgDim("inbox.jpg")} loading="lazy">
+      <figcaption class="muted small">알림함. 누가 무엇을 했는지 한 줄씩 쌓이고, 누르면 그 화면으로 갑니다.</figcaption>
     </figure>
   </div>
 </section>
 
 <section class="sec">
-  <div class="wrap two rev">
-    <figure class="shot-frame">
-      <img class="shot" src="/site/img/people.jpg" alt="사람 메뉴 — 구성원과 연락처 탭, 고객·거래처·외주 구분" width="1280" height="790" loading="lazy">
-      <figcaption class="muted small">사람 메뉴. 구성원은 역할별로, 바깥 사람은 연락처로.</figcaption>
-    </figure>
+  <div class="wrap two">
     <div>
       <p class="kicker">AI</p>
-      <h2>클로드를 연결하면 내 데이터로 답합니다</h2>
+      <h2>클로드도 같은 규칙으로 일합니다</h2>
       <p>개인 토큰으로 클로드를 커넥터(MCP)로 연결하면 “오늘 뭐 해야 해?”, “외주 미수금 얼마야?”에 내 워크스페이스 데이터로 답합니다.</p>
-      <p>변경은 제안으로만 올라옵니다. 업무 추가, 상태 변경, 연락처 추가 같은 제안은 ‘오늘 결정할 것’에서 승인해야 반영됩니다. AI가 만든 것에는 AI 표시가 붙습니다.</p>
+      <p>토큰은 만든 사람의 권한 안에서만 읽고, 바꾸는 일은 제안으로만 올라옵니다. 업무 추가나 상태 변경 같은 제안은 ‘오늘 결정할 것’에서 승인해야 반영됩니다.</p>
       <a class="text-link" href="/guide#ai-접속--클로드를-마이웍스에-연결하기">AI 접속 설정 방법 →</a>
     </div>
+    <div class="ai-box">
+      <div><b>AI가 하는 일</b><ul><li>내 데이터로 묻는 말에 답하기</li><li>업무·연락처·안건 추가를 제안하기</li><li>상태 변경과 메모를 제안하기</li></ul></div>
+      <div class="no"><b>AI가 하지 않는 일</b><ul><li>승인 없이 데이터 바꾸기 (자동 반영은 고른 종류만)</li><li>토큰을 만든 사람이 못 보는 것 보기</li><li>협력사·현장 근무자 계정으로 접속하기 (토큰을 만들 수 없음)</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt">
+  <div class="wrap">
+    <p class="kicker">맡겨도 되는 이유</p>
+    <h2>함께 일할수록 기록이 남고, 새는 곳은 줄어듭니다</h2>
+    ${trustHtml()}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap two start">
+    <div>
+      <p class="kicker">이렇게 시작합니다</p>
+      <h2>첫날은 세 가지면 충분합니다</h2>
+      <p>설치할 것이 없습니다. PC나 휴대폰 브라우저에서 가입하고, 휴대폰은 홈 화면에 추가하면 앱처럼 열립니다.</p>
+      <div class="cta"><a class="btn primary" href="/start">무료로 시작하기</a><a class="btn" href="/guide">가이드 보기</a></div>
+    </div>
+    ${startHtml()}
   </div>
 </section>
 
@@ -464,7 +548,7 @@ page({
       <div class="price-cell"><b>확장판</b><div class="p">월 9,900~19,000원</div><p class="muted small">서비스마다. 2개 이상이면 10% 할인</p></div>
       <div class="price-cell"><b>올인원</b><div class="p">월 49,000원</div><p class="muted small">프로 + 서비스 4개 전부</p></div>
     </div>
-    <p class="muted small">예정 요금은 정식 결제를 시작할 때 확정합니다. 비공개 베타 참여자에게 약속한 1년 가격 고정은 그대로 지킵니다. 근무자·파트너·전문가 초대와 확인 링크 상대방은 요금이 없습니다.</p>
+    <p class="muted small">예정 요금은 정식 결제를 시작할 때 확정합니다. 비공개 베타 참여자에게 약속한 1년 가격 고정은 그대로 지킵니다. 외주 파트너·현장 근무자 초대와 확인 링크 상대방은 요금이 없습니다.</p>
     <a class="text-link" href="/pricing">전체 가격표와 계산기 →</a>
   </div>
 </section>
@@ -474,7 +558,7 @@ page({
     <p class="kicker">블로그</p>
     <h2>혼자 일하는 사람을 위한 업무 노트</h2>
     <p class="lead">매장과 공간 운영, 외주 거래, 세금, 급여, 광고, 학원·크리에이터 일처럼 혼자 챙겨야 하는 일을 실무 순서대로 정리합니다.</p>
-    <div class="post-grid">${["minimum-wage-2027", "freelancer-income-tax-return", "academy-tuition-refund", "solo-business-work-management", "party-room-operation-checklist", "freelancer-quote-approval"].map((sl) => postCard(ARTICLES.find((a) => a.slug === sl))).join("")}</div>
+    <div class="post-grid">${["collaboration-guest-access", "minimum-wage-2027", "freelancer-income-tax-return", "freelancer-quote-approval", "party-room-operation-checklist", "academy-tuition-refund"].map((sl) => postCard(ARTICLES.find((a) => a.slug === sl))).join("")}</div>
     <a class="text-link" href="/blog/">글 ${ARTICLES.length}편 모두 보기 →</a>
   </div>
 </section>
@@ -488,7 +572,7 @@ page({
       <a class="text-link" href="/about">만든 이유와 원칙 →</a><br>
       <a class="text-link" href="/faq">자주 묻는 질문 전체 →</a>
     </div>
-    ${faqHtml([FAQ[0][1][0], faqQ("고객이나 거래처도 가입해야 하나요?"), FAQ[2][1][0], FAQ[3][1][1], FAQ[4][1][1]])}
+    ${faqHtml(HOME_FAQ)}
   </div>
 </section>
 
@@ -1120,19 +1204,270 @@ ${ltable(["구분", "내용"], [
 });
 
 // ---------- 기본 기능 ----------
+// ---------- 함께 일하기 ----------
+const ROLE_TABLE = [
+  ["관리자", "대표, 운영 책임자", "가입한 본인, 또는 초대 링크·아이디 발급", "모든 메뉴와 설정, 구성원·연락처, 금액 기록, 확장판 켜기, AI 자동 반영 설정, 백업·복원", "다른 사람의 플랜"],
+  ["직원", "함께 일하는 팀원", "초대 링크, 팀 초대 코드(관리자 승인), 아이디 발급", "참여·담당 프로젝트와 전체 매장, 거래·돈·연락처, 검수 승인, 확인 링크, 본인 AI 토큰", "다른 사람의 플랜"],
+  ["협력사", "외주 파트너, 프리랜서, 편집자", "초대 링크(승인 없이 바로 참여)", "초대받은 프로젝트와 배정된 매장, 본인 업무 상태 변경·검수 요청, 점검 기록, 의견", "예산·매출·재무, 연락처, AI 제안, 반복 업무·템플릿, 다른 사람의 플랜·활동 기록"],
+  ["현장 근무자", "청소·발송 담당, 강사", "아이디 발급 또는 초대 링크, 휴대폰 로그인", "오늘 청소·시설 신고·오늘 발송·내 수업, 체크리스트와 일 마감 제출", "프로젝트·매장 정보·재무, 다른 사람의 단가, 예약자 이름·연락처·금액, 주문 금액·원가"],
+  ["시설 담당", "시설 관리를 맡은 사람", "아이디 발급 또는 초대 링크", "현황·시설 관리·청소 현황, 시설 이슈의 상태·담당·비용·기록", "프로젝트·재무, 예약자 이름·연락처·금액, 다른 사람의 단가"],
+  ["링크를 받는 사람", "고객, 거래처, 공급처, 보호자, 브랜드 담당자", "계정 없음 — 확인 링크·공유 링크", "그 링크에 담긴 문서 한 건. 승인·확인·수정 요청만", "연락처, 내부 메모, 다른 업무 정보"],
+];
+const LINK_TABLE = [
+  ["견적 승인", "고객", "승인 · 수정 요청", "거래"],
+  ["납품 확인", "고객", "확인 · 수정 요청", "업무 검수"],
+  ["청구서 확인", "고객", "확인 · 문의", "거래"],
+  ["진행 상황 공유", "고객", "보기만 (열어 본 횟수 확인, 공유 중지)", "프로젝트"],
+  ["발주서 확인", "공급처", "확인 · 변경 요청", "마이셀러"],
+  ["임금명세서", "근무자", "받았습니다 · 문의합니다", "마이피플"],
+  ["협찬 조건 확인서", "브랜드 담당자", "확인 · 수정 요청", "마이크리에이터"],
+  ["미디어킷 · 결과 보고서", "브랜드 담당자", "보기 · 협업 문의(미디어킷)", "마이크리에이터"],
+  ["보호자 페이지", "보호자", "시간표·출결·수강료 보기, 결석·늦음 미리 알리기", "마이에듀"],
+];
+const CMP = [
+  ["대표 서비스", "슬랙, 잔디", "플로우, 아사나", "노션", "—"],
+  ["중심에 두는 것", "채널과 대화", "프로젝트와 업무", "페이지와 데이터베이스", "나의 하루와 돈이 걸린 결정"],
+  ["바깥 사람", "게스트 계정으로 초대", "게스트로 프로젝트에 초대", "페이지 단위 게스트 초대, 공개 링크", "직원·파트너는 역할로 초대, 고객은 가입 없이 확인 링크"],
+  ["견적·청구·입금", "보통 다른 도구와 함께", "보통 다른 도구와 함께", "표를 직접 만들어 관리", "기본 기능 — 견적·납품·청구·입금이 한 안건으로"],
+  ["현장 근무자", "대화방에 함께 들어옴", "업무 담당자로 참여", "페이지를 공유", "휴대폰에 오늘 할 일만, 금액·예약자 정보는 전송하지 않음"],
+  ["잘 맞는 곳", "하루 종일 대화가 오가는 팀", "여러 팀이 일을 나눠 맡는 조직", "문서와 지식을 쌓는 팀", "1인~소규모, 고객·외주·근무자와 주고받는 일이 많은 사업"],
+];
+const COLLAB_FAQ = FAQ.find(([g]) => g === "함께 일하기")[1];
+const COLLAB_NAV = [["ways", "들어오는 길"], ["roles", "역할별 범위"], ["review", "맡기기와 검수"], ["links", "확인 링크"], ["notify", "의견과 알림"], ["ai", "AI"], ["manage", "기록과 정리"], ["compare", "다른 협업툴과"], ["faq", "자주 묻는 질문"]];
+page({
+  file: "collaboration.html", active: "collab",
+  title: "협업 기능 — 외주 파트너·직원·근무자·고객과 함께 일하기 | 마이웍스",
+  desc: "마이웍스 협업 기능. 외주 파트너·직원·현장 근무자는 역할에 맞게 초대하고, 고객·거래처는 가입 없이 확인 링크로 승인합니다. 역할마다 서버가 보내는 데이터가 달라 금액·연락처가 새지 않습니다.",
+  crumbs: [["함께 일하기", "/collaboration"]],
+  ldNodes: [faqLd(COLLAB_FAQ)],
+  images: ["invite.jpg", "review-request.jpg", "board.jpg", "link-approve.jpg", "share-progress.jpg", "inbox.jpg"],
+  og: { title: "필요한 사람만, 보여 줄 만큼만", kicker: "마이웍스 · 함께 일하기", sub: "초대 · 역할 · 검수 · 확인 링크 · 알림" },
+  body: `
+<section class="hero sub">
+  <div class="wrap">
+    <p class="kicker">마이웍스 · 함께 일하기</p>
+    <h1>함께 일하기<span class="h-sub">필요한 사람만, 보여 줄 만큼만</span></h1>
+    <p class="lead answer">${esc(COLLAB.a)}</p>
+    <div class="guide-quick">${COLLAB_NAV.map(([id, n]) => `<a class="pill" href="#${id}">${n}</a>`).join("")}</div>
+  </div>
+</section>
+
+<section class="sec" id="ways">
+  <div class="wrap">
+    <h2>들어오는 길은 두 가지입니다</h2>
+    <p class="lead">매일 함께 일하는 사람은 계정으로, 한두 번 확인만 하면 되는 사람은 링크로 들어옵니다.</p>
+    <div class="ways">
+      <div>
+        <b>계정으로 함께 일하는 사람</b>
+        <p class="muted small">직원, 외주 파트너, 현장 근무자, 시설 담당</p>
+        <ul class="checks">
+          <li><b>사람 초대 링크</b> — 사람마다 다른 링크. 받은 사람이 아이디를 만들면 승인 없이 정한 프로젝트에 바로 참여합니다. 유효 기간은 7·14·30일</li>
+          <li><b>팀 초대 코드</b> — 여러 사람에게 같은 주소를 보내고, 들어온 신청을 관리자가 역할을 골라 승인합니다</li>
+          <li><b>아이디 직접 발급</b> — 아이디와 임시 비밀번호를 정해 바로 만들어 줍니다. 근무자라면 단가와 담당 지점도 함께</li>
+        </ul>
+      </div>
+      <div>
+        <b>계정 없이 답하는 사람</b>
+        <p class="muted small">고객, 거래처, 공급처, 보호자, 브랜드 담당자</p>
+        <ul class="checks">
+          <li><b>확인 링크</b> — 견적서·납품물·청구서·발주서 한 건을 보고 승인·확인·수정 요청만 합니다</li>
+          <li><b>진행 상황 공유</b> — 프로젝트 진행률과 업무 목록을 읽기 전용으로 봅니다</li>
+          <li><b>확장판 링크</b> — 임금명세서, 협찬 조건 확인서·미디어킷, 보호자 페이지</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" id="roles">
+  <div class="wrap">
+    <h2>역할별로 보이는 범위</h2>
+    <p class="lead">역할마다 서버가 보내는 데이터가 다릅니다. 아래 ‘보내지 않는 것’은 화면에서 가리는 것이 아니라 그 사람 기기로 아예 전송되지 않습니다.</p>
+    <div class="table-wrap stack-wrap"><table class="stack">
+      <thead><tr><th>역할</th><th>이런 사람</th><th>들어오는 법</th><th>보는 것 · 하는 일</th><th>보내지 않는 것</th></tr></thead>
+      <tbody>${ROLE_TABLE.map(([r, w, h, s, n]) => `<tr><td>${esc(r)}</td><td data-label="이런 사람">${esc(w)}</td><td data-label="들어오는 법">${esc(h)}</td><td data-label="보는 것 · 하는 일">${esc(s)}</td><td data-label="보내지 않는 것">${esc(n)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <div class="two role-more">
+      <figure class="shot-frame">
+        <img class="shot" src="/site/img/invite.jpg" alt="사람 초대 창 — 초대할 사람, 역할(협력사)과 그 역할이 볼 수 있는 범위 안내, 함께할 프로젝트, 보낼 메시지, 링크 유효 기간 (예시 데이터)"${imgDim("invite.jpg")} loading="lazy">
+        <figcaption class="muted small">역할을 고르면 그 사람이 볼 수 있는 범위가 창 안에 안내됩니다.</figcaption>
+      </figure>
+      <div>
+        <h3>누가 누구를 부를 수 있나</h3>
+        <ul class="checks">
+          <li>관리자는 모든 역할로, 직원은 자기가 담당·참여한 프로젝트에 협력사로만 초대합니다</li>
+          <li>현장 근무자는 마이스토어나 마이셀러를, 시설 담당은 마이스토어를 켜면 고를 수 있습니다</li>
+          <li>플랜(일·주·월 계획)은 역할과 관계없이 본인만 봅니다</li>
+          <li>결제를 시작한 뒤 요금이 붙는 자리는 관리자·직원 좌석뿐입니다. 협력사·현장 근무자·시설 담당은 무료 게스트(등급마다 인원 한도)이고, 링크를 받는 사람은 계정이 필요 없습니다</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="review">
+  <div class="wrap two start">
+    <div>
+      <h2>맡기기와 검수</h2>
+      <p class="lead">‘다 했어요?’를 묻지 않아도 됩니다. 맡은 사람이 결과물을 올리면 맡긴 쪽 화면에 결정할 일로 올라옵니다.</p>
+      <ol class="steps">
+        <li><div><b>맡기기</b><p>프로젝트나 매장에 업무를 만들고 담당자와 마감을 정합니다. 맡은 사람에게 알림이 갑니다.</p></div></li>
+        <li><div><b>검수 요청</b><p>담당자가 업무에서 ‘검수 요청’을 누르고 납품물 링크(“제목 | 링크”)와 메모를 적습니다. 업무는 ‘검토’로 바뀝니다.</p></div></li>
+        <li><div><b>승인 또는 보완</b><p>관리자나 그 프로젝트에서 일하는 직원이 ‘오늘 결정할 것’에서 승인하거나 사유를 적어 보완을 요청합니다. 본인이 맡은 업무는 본인이 승인할 수 없습니다.</p></div></li>
+        <li><div><b>고객 확인이 필요하면</b><p>납품 확인 링크를 보내 고객이 직접 확인하게 합니다. 고객이 확인하면 업무가 완료되고, 수정을 요청하면 사유와 함께 담당자에게 돌아갑니다.</p></div></li>
+      </ol>
+    </div>
+    <figure class="shot-frame phone-frame">
+      <img class="shot phone-shot" src="/site/img/review-request.jpg" alt="협력사 휴대폰의 검수 요청 창 — 납품물 링크와 요청 메모를 적고 ‘검수 요청 보내기’ (예시 데이터)"${imgDim("review-request.jpg")} loading="lazy">
+      <figcaption class="muted small">외주 파트너의 휴대폰. 결과물 링크와 메모를 붙여 검수를 요청합니다.</figcaption>
+    </figure>
+  </div>
+  <div class="wrap">
+    <figure class="shot-frame board-frame">
+      <img class="shot" src="/site/img/board.jpg" alt="업무보드 — 대기·진행중·검토·완료 칸에 업무가 담당자와 마감일과 함께 놓여 있고, 검토 칸의 업무에 ‘검수 요청’ 표시가 붙어 있다 (예시 데이터)"${imgDim("board.jpg")} loading="lazy">
+      <figcaption class="muted small">업무보드. 프로젝트와 매장의 업무를 대기 → 진행중 → 검토 → 완료로 한눈에 봅니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec alt" id="links">
+  <div class="wrap">
+    <h2>확인 링크 — 계정 없는 상대에게</h2>
+    <p class="lead">받은 사람은 로그인 없이 내용을 보고 정해진 버튼만 누릅니다. 누른 결과는 보낸 사람의 활동 기록과 ‘오늘 결정할 것’에 바로 남고, 알림함으로도 알려 줍니다.</p>
+    <div class="table-wrap stack-wrap"><table class="stack">
+      <thead><tr><th>링크</th><th>받는 사람</th><th>할 수 있는 것</th><th>만드는 곳</th></tr></thead>
+      <tbody>${LINK_TABLE.map(([l, w, a, f]) => `<tr><td>${esc(l)}</td><td data-label="받는 사람">${esc(w)}</td><td data-label="할 수 있는 것">${esc(a)}</td><td data-label="만드는 곳">${esc(f)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <div class="two links-more">
+      <div>
+        <h3>링크의 규칙</h3>
+        <ul class="checks">
+          <li>확인 링크는 30일(견적은 만들 때 정한 기간) 동안 열리고, 같은 대상으로 새 링크를 만들면 이전 링크는 닫힙니다</li>
+          <li>링크 페이지에는 고객 연락처, 내부 메모, 다른 업무 정보가 나가지 않습니다</li>
+          <li>수정 요청이 온 견적은 고친 뒤 같은 링크로 다시 승인받습니다</li>
+          <li>진행 상황 공유는 몇 번 열어 봤는지 보이고, ‘공유 중지’를 누르면 바로 닫힙니다. 예산·메모·의견·담당자 이름은 나가지 않습니다</li>
+          <li>링크를 만드는 창마다 ‘문자·알림톡’ 버튼이 있어 받는 사람과 문구가 채워진 채로 보냅니다</li>
+        </ul>
+      </div>
+      <div class="phones two-phones">
+        <figure><img class="shot phone-shot" src="/site/img/link-approve.jpg" alt="고객이 휴대폰으로 여는 견적 확인 링크 — 항목과 합계, ‘견적을 승인합니다’와 ‘수정을 요청합니다’ 버튼 (예시 데이터)"${imgDim("link-approve.jpg")} loading="lazy"><figcaption><span class="who-tag">고객</span><b>견적 확인 링크</b></figcaption></figure>
+        <figure><img class="shot phone-shot" src="/site/img/share-progress.jpg" alt="로그인 없이 보는 진행 상황 공유 페이지 — 진행률과 진행 중·검토 중·할 일·완료 업무 (예시 데이터)"${imgDim("share-progress.jpg")} loading="lazy"><figcaption><span class="who-tag">고객</span><b>진행 상황 공유</b></figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="notify">
+  <div class="wrap two">
+    <div>
+      <h2>의견과 알림</h2>
+      <p class="lead">마이웍스에는 채팅방이 없습니다. 대신 일에 붙은 의견과, 내가 움직일 차례를 알려 주는 알림이 있습니다.</p>
+      <ul class="checks">
+        <li><b>의견</b> — 프로젝트와 매장마다 남기면 함께하는 사람에게 알림이 갑니다. 협력사도 씁니다</li>
+        <li><b>알림함</b> — 견적 승인·수정 요청, 납품 확인, 청구서 문의, 업무 배정, 검수 요청, 참여 요청, 초대 수락이 사람마다 쌓입니다</li>
+        <li><b>때 맞춘 알림</b> — 내 업무 마감 전날 오후 5시, 입금 기한·견적 유효기간 전날</li>
+        <li><b>아침 요약</b> — 하루 한 번(기본 8시 30분) 오늘 마감·지연·챙길 것. 없는 날은 보내지 않습니다</li>
+        <li><b>알림 설정</b> — 받을 종류와 방해 금지 시간(기본 밤 10시~아침 8시)을 사람마다 정합니다</li>
+        <li><b>휴대폰 푸시</b> — ${PRIVACY_NEXT.from}부터 기기마다 켭니다. 아이폰은 홈 화면에 추가한 마이웍스에서 켭니다</li>
+        <li><b>문자·알림톡</b> — 내 솔라피 계정을 연결하면 고객 휴대폰으로 바로 보냅니다. 요금은 솔라피에 직접 내고, 마이웍스가 따로 받는 돈은 없습니다</li>
+      </ul>
+    </div>
+    <figure class="shot-frame">
+      <img class="shot" src="/site/img/inbox.jpg" alt="알림함 — 클로드 제안, 견적 수정 요청, 견적 승인, 직원과 외주 파트너가 남긴 의견이 차례로 쌓여 있다 (예시 데이터)"${imgDim("inbox.jpg")} loading="lazy">
+      <figcaption class="muted small">알림함. 누르면 그 화면으로 가고 읽음으로 바뀝니다.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="sec alt" id="ai">
+  <div class="wrap two start">
+    <div>
+      <h2>AI도 같은 규칙을 따릅니다</h2>
+      <p class="lead">클로드 같은 AI를 MCP로 연결하면 내 데이터로 답하고, 바꾸는 일은 사람에게 제안으로 올립니다.</p>
+      <a class="text-link" href="/guide#ai-접속--클로드를-마이웍스에-연결하기">AI 접속 설정 방법 →</a>
+    </div>
+    <ul class="checks">
+      <li>토큰은 만든 사람의 역할·권한 범위 안에서만 읽습니다</li>
+      <li>협력사와 현장 근무자는 토큰을 만들 수 없습니다</li>
+      <li>쓰기 토큰도 데이터를 바로 고치지 않고 제안을 올립니다. ‘오늘 결정할 것’에서 승인해야 반영되고, 자동 반영은 관리자가 고른 종류만 됩니다</li>
+      <li>AI가 만든 업무·연락처에는 AI 표시가 붙습니다</li>
+      <li>역할이 바뀌거나 비활성화·삭제되면 그 사람의 토큰도 함께 회수됩니다</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="manage">
+  <div class="wrap">
+    <h2>기록과 정리</h2>
+    <p class="lead">함께 일한 흔적은 남기고, 끝난 관계는 깔끔하게 닫습니다.</p>
+    ${trustHtml()}
+    <ul class="checks two-col-list">
+      <li><b>보낸 초대</b> — 보냄 · 열어 봄 · 참여함 · 기한 지남 · 취소함이 보이고, 다시 보내거나 취소합니다</li>
+      <li><b>팀 초대 코드</b> — 주소가 밖으로 퍼졌다면 ‘코드 다시 만들기’로 이전 주소를 막습니다</li>
+      <li><b>삭제</b> — 계정이 지워지고 맡았던 업무는 미배정으로 바뀝니다</li>
+      <li><b>비밀번호</b> — 서버에는 복원할 수 없는 해시로만 저장하고, 비밀번호를 바꾸면 다른 기기는 다시 로그인해야 합니다</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec alt" id="compare">
+  <div class="wrap">
+    <h2>다른 협업툴과 함께 쓰기</h2>
+    <p class="lead">메신저형·프로젝트 관리형·문서형 협업툴은 저마다 잘하는 일이 있습니다. 마이웍스는 그 자리를 대신하기보다, 바깥 사람과 주고받는 결정과 돈이 걸린 일을 맡습니다.</p>
+    <div class="table-wrap stack-wrap cmp-wrap"><table class="stack cmp">
+      <thead><tr><th>구분</th><th>메신저형</th><th>프로젝트 관리형</th><th>문서형</th><th>마이웍스</th></tr></thead>
+      <tbody>${CMP.map(([k, a, b, c, d]) => `<tr><td>${esc(k)}</td><td data-label="메신저형">${esc(a)}</td><td data-label="프로젝트 관리형">${esc(b)}</td><td data-label="문서형">${esc(c)}</td><td data-label="마이웍스" class="me">${esc(d)}</td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="muted small">각 협업툴의 기능과 요금은 바뀔 수 있습니다. 2026년 12월 각 서비스의 공개 안내를 바탕으로 유형별로 정리했습니다. 게스트 규칙 비교는 <a class="inline-link" href="/blog/collaboration-guest-access">협업툴 게스트 권한 비교</a> 글에 있습니다.</p>
+    <h3>함께 쓰는 법</h3>
+    <ul class="checks">
+      <li><b>대화는 메신저에서, 결정은 마이웍스에</b> — 견적 승인, 검수, 입금처럼 나중에 다시 찾을 일은 마이웍스에 남깁니다</li>
+      <li><b>링크는 어디로든</b> — 확인 링크와 초대 링크는 카카오톡·문자·메일·메신저 어디에 붙여 넣어도 열립니다</li>
+      <li><b>문서는 있던 곳에</b> — 노션이나 구글 드라이브 문서는 프로젝트의 링크나 업무의 납품물 칸에 주소로 붙입니다</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" id="faq">
+  <div class="wrap two start">
+    <div>
+      <p class="kicker">자주 묻는 질문</p>
+      <h2>함께 일하기에 대해 많이 묻는 것</h2>
+      <p>답이 없으면 앱의 ‘문의’나 <a class="inline-link" href="mailto:${BIZ.email}">${BIZ.email}</a>로 물어 주세요.</p>
+      <a class="text-link" href="/guide#사람--구성원과-연락처">가이드: 사람 — 구성원과 연락처 →</a>
+    </div>
+    ${faqHtml(COLLAB_FAQ)}
+  </div>
+</section>
+<section class="sec alt">
+  <div class="wrap">
+    <h2>함께 읽으면 좋은 글</h2>
+    <div class="post-grid">${["collaboration-guest-access", "assign-work-without-kakao", "staff-customer-data-privacy", "freelancer-quote-approval", "receivables-management", "work-management-tool-checklist"].map((sl) => postCard(ARTICLES.find((a) => a.slug === sl))).join("")}</div>
+    <a class="text-link" href="/blog/">블로그 전체 보기 →</a>
+  </div>
+</section>
+<section class="sec cta-sec">
+  <div class="wrap center">
+    <h2>함께 일할 사람 한 명부터 불러 보세요</h2>
+    <p class="lead">가입하고 프로젝트 하나를 만든 뒤 초대 링크를 보내면 됩니다. 지금은 기본 기능과 확장판이 모두 무료입니다.</p>
+    <div class="cta center"><a class="btn primary" href="/start">무료로 시작하기</a><a class="btn" href="/features">기본 기능 보기</a></div>
+  </div>
+</section>`,
+});
+
 const FEATS = [
   { id: "today", name: "오늘", head: "아침에 열면 결정할 것부터 보입니다",
     lead: "마이웍스의 첫 화면은 할 일 목록이 아니라 ‘오늘 결정할 것’입니다. 내가 손대지 않으면 멈춰 있는 일을 먼저 처리하게 합니다.",
     items: ["오늘 브리핑 — 지연, 오늘 마감, 검토 대기, 결정할 것의 개수", "검수 요청 — 담당자가 결과물을 올리고 확인을 요청한 업무를 승인하거나 보완 요청", "견적 수정 요청 — 고객이 확인 링크에서 수정을 요청한 견적", "입금 기한이 지난 청구서 — 입금 확인 또는 청구 링크 다시 보내기", "AI 제안 — 클로드가 올린 업무 추가·상태 변경·연락처 제안을 승인하거나 거절", "합류 요청 — 초대 링크로 들어온 팀원 승인"] },
   { id: "work", name: "일", head: "맡기고, 검수 요청을 받고, 승인으로 끝냅니다",
     lead: "프로젝트와 매장의 업무를 한 보드에서 대기 → 진행중 → 검토 → 완료로 관리합니다. ‘다 했어요?’를 묻지 않아도 됩니다.",
-    items: ["프로젝트 — 브랜드별 카드, 업무 목록, 목표, 메모, 링크, 의견, 예산", "매장 — 지점별 업무, 정기 점검, 매출·비용, 메모", "업무보드 — 프로젝트·매장 업무를 한 보드에서, 검수와 AI 표시 포함", "검수 흐름 — 담당자가 납품물 링크와 메모를 붙여 요청, 본인 업무는 본인이 승인할 수 없음", "반복 업무와 템플릿 — 매주·매월 자동 생성, 자주 쓰는 업무 묶음 저장", "플랜 — 일·주·월 계획과 체크리스트를 나만 보는 공간에서"] },
+    items: ["프로젝트 — 브랜드별 카드, 업무 목록, 목표, 메모, 링크, 의견, 예산", "매장 — 지점별 업무, 정기 점검, 매출·비용, 메모", "업무보드 — 프로젝트·매장 업무를 한 보드에서, 검수와 AI 표시 포함", "검수 흐름 — 담당자가 납품물 링크와 메모를 붙여 요청, 본인 업무는 본인이 승인할 수 없음", "의견 — 프로젝트·매장마다 남기면 함께하는 사람에게 알림, 협력사도 작성", "반복 업무와 템플릿 — 매주·매월 자동 생성, 자주 쓰는 업무 묶음 저장", "플랜 — 일·주·월 계획과 체크리스트를 나만 보는 공간에서"] },
   { id: "deal", name: "거래", head: "견적에서 입금까지 한 줄로 잇습니다",
     lead: "고객 → 견적 → 진행·납품 → 청구 → 입금 확인이 한 안건으로 이어집니다. 어느 단계에서 멈춘 거래인지 바로 보입니다.",
-    items: ["연락처 — 고객·거래처·외주를 이름·회사·구분·메모로 관리하고 검색", "견적 — 항목·수량·단가를 넣으면 공급가·부가세·합계 계산, 단가표에서 골라 넣기 (프로 · 아웃소싱)", "견적 승인 — 고객이 확인 링크에서 승인하면 안건이 ‘진행’으로, 승인된 견적은 수정 불가 (프로)", "납품 확인 — 결과물 확인 링크를 보내고 확인 또는 수정 요청을 받음 (베이직 포함)", "청구 — 부가세 10% 별도 / 3.3% 원천징수 / 없음 중 선택해 받을 금액 계산 (프로)", "입금 확인과 미수금 — 입금되면 안건이 완료되고 재무에 수입으로 기록"] },
+    items: ["연락처 — 고객·거래처·외주를 이름·회사·구분·메모로 관리하고 검색", "견적 — 항목·수량·단가를 넣으면 공급가·부가세·합계 계산, 단가표에서 골라 넣기", "견적 승인 — 고객이 확인 링크에서 승인하면 안건이 ‘진행’으로, 승인된 견적은 수정 불가 (프로)", "납품 확인 — 결과물 확인 링크를 보내고 확인 또는 수정 요청을 받음 (베이직 포함)", "청구 — 부가세 10% 별도 / 3.3% 원천징수 / 없음 중 선택해 받을 금액 계산 (프로)", "입금 확인과 미수금 — 입금되면 안건이 완료되고 재무에 수입으로 기록"] },
   { id: "money", name: "돈", head: "매출과 비용이 한곳으로 모입니다",
-    lead: "프로젝트 예산, 매장 매출·비용, 외주 입금, 판매 손익이 재무로 모입니다. 월말에 통장을 다시 계산하지 않아도 됩니다.",
-    items: ["재무 기록 — 수입·지출을 프로젝트·매장별로 기록", "이달 재무 — 홈에서 이번 달 수입·지출·손익 확인", "모듈 손익 보내기 — 공간 운영·판매의 월 손익을 버튼 하나로 재무에 기록", "CSV 내보내기 — 세무사에게 보낼 자료를 엑셀로 열 수 있는 형식으로"] },
+    lead: "직접 적은 수입·지출과 거래 입금, 매장·판매의 매출과 비용이 돈 메뉴로 모입니다. 월말에 통장을 다시 계산하지 않아도 됩니다.",
+    items: ["돈 기록 — 금액·구분·항목·메모를 한 줄로 적으면 바로 기록, 빠른 입력에서 “점심 12,000원”처럼 적어도 됨", "이달 손익 — 홈과 돈 메뉴에서 이번 달 수입·지출·남는 돈과 최근 12개월 흐름", "모이는 기록 — 거래 입금, 마이스토어·마이셀러에서 보낸 기록이 들어오고 항목별·출처별로 나눠 봄", "CSV 내보내기 — 세무사에게 보낼 자료를 엑셀로 열 수 있는 형식으로"] },
   { id: "people", name: "사람", head: "연락처를 가져오고, 사람마다 초대 링크로 부릅니다",
     lead: "구글·휴대폰에 있는 연락처를 한 번에 옮기고, 함께 일할 사람에게는 초대 링크를 보냅니다. 보이는 범위는 화면에서 숨기지 않고 서버가 애초에 보내지 않는 방식으로 지킵니다.",
     items: ["연락처 가져오기 — 구글 연락처(CSV), 아이폰·안드로이드(vCard), 네이버·아웃룩·엑셀(CSV), 붙여넣기. 같은 이메일·휴대폰은 하나로 합침", "사람 초대 — 사람마다 다른 링크를 카카오톡·문자·메일로 보내고, 받은 사람이 아이디를 만들면 승인 없이 지정한 프로젝트에 바로 참여", "보낸 초대 — 열어 봤는지, 참여했는지 보이고 취소하거나 기한을 다시 열 수 있음", "팀 초대 코드 — 여러 사람에게 같은 주소를 보내고 관리자가 승인하는 방식도 그대로", "역할 5가지 — 관리자, 직원, 현장 근무자, 시설 담당, 협력사", "현장 근무자 — 오늘 청소·시설 신고·오늘 발송만 보이고 예약자 이름·연락처·금액은 전송되지 않음", "협력사 — 참여 프로젝트와 맡은 업무만 보이고 예산·매출·연락처는 전송되지 않음", "퇴사·계약 종료 — 비활성화하면 즉시 로그아웃, 만든 AI 토큰도 함께 회수"] },
@@ -1141,7 +1476,7 @@ const FEATS = [
     items: ["진행 상황 공유 — 프로젝트 진행률과 업무 목록을 읽기 전용 링크로 보여 주고, 몇 번 열어 봤는지 확인. 예산·메모·의견은 나가지 않음", "상대가 누른 결과는 내 ‘오늘 결정할 것’과 활동 기록에 바로 남음", "링크는 30일(견적은 정한 기간) 동안 유효하고, 새 링크를 만들면 이전 링크는 닫힘", "링크 페이지에는 고객 연락처, 내부 메모, 다른 업무 정보가 나가지 않음", "수정 요청이 오면 고친 뒤 같은 링크로 다시 승인받을 수 있음"] },
   { id: "notify", name: "알림·연결", head: "알아야 할 일은 먼저 알려 주고, 고객에게는 바로 보냅니다",
     lead: "확인하러 들어가지 않아도 됩니다. 내가 움직여야 할 일이 생기면 알림함에 쌓이고, 견적서와 청구서는 만든 자리에서 고객 휴대폰으로 보냅니다.",
-    items: ["알림함 — 견적 승인·수정 요청, 납품 확인, 업무 배정, 검수 요청, 참여 요청이 사람마다 쌓임", "때 맞춘 알림 — 업무 마감 전날, 입금 기한·견적 유효기간 전날, 세금 일정 3일 전과 당일", "아침 요약 — 오늘 마감·지연·챙길 것을 하루 한 번. 없는 날은 보내지 않음", "알림 설정 — 받을 종류, 방해 금지 시간, 아침 요약 시각을 사람마다", "문자·알림톡 — 링크를 만든 창에서 바로 발송. 내 솔라피 계정을 연결해 쓰고 요금은 솔라피에 직접", "자동 안내 — 입금 기한 전·지남, 견적 회신 요청, 예약 전날 안내. 낮 시간에만 보내고 직전에 상태를 다시 확인", "빠른 입력·찾기 — 한 줄로 업무·지출·연락처를 넣고 이름으로 화면을 찾음 (Ctrl+K, 휴대폰은 ＋)", "홈 화면에 추가 — 휴대폰에서 앱처럼 열림. 앱을 닫아도 오는 푸시 알림은 준비 중"] },
+    items: ["알림함 — 견적 승인·수정 요청, 납품 확인, 업무 배정, 검수 요청, 참여 요청이 사람마다 쌓임", "때 맞춘 알림 — 업무 마감 전날, 입금 기한·견적 유효기간 전날, 세금 일정 3일 전과 당일", "아침 요약 — 오늘 마감·지연·챙길 것을 하루 한 번. 없는 날은 보내지 않음", "알림 설정 — 받을 종류, 방해 금지 시간, 아침 요약 시각을 사람마다", "문자·알림톡 — 링크를 만든 창에서 바로 발송. 내 솔라피 계정을 연결해 쓰고 요금은 솔라피에 직접", "자동 안내 — 입금 기한 전·지남, 견적 회신 요청, 예약 전날 안내. 낮 시간에만 보내고 직전에 상태를 다시 확인", "빠른 입력·찾기 — 한 줄로 업무·지출·연락처를 넣고 이름으로 화면을 찾음 (Ctrl+K, 휴대폰은 ＋)", `휴대폰 푸시 — ${PRIVACY_NEXT.from}부터 기기마다 켬. 휴대폰은 홈 화면에 추가하면 앱처럼 열림`] },
   { id: "ai", name: "AI 접속", head: "클로드가 내 데이터로 답하고, 변경은 제안으로 올립니다",
     lead: "개인 토큰으로 클로드를 커넥터(MCP)로 연결하면 “오늘 뭐 해야 해?”, “외주 미수금 얼마야?”에 내 워크스페이스 데이터로 답합니다.",
     items: ["읽기 토큰 — 묻고 정리하는 용도 (베이직 1개)", "쓰기 토큰 — 업무 추가·상태 변경·메모·연락처·외주 안건을 ‘제안’으로 올림 (프로)", "제안 → 승인 — 홈에서 승인해야 반영, 자동 반영은 고른 종류만", "AI가 만든 업무·연락처에는 AI 표시", "토큰은 만든 사람의 권한 범위 안에서만 읽고, 시간당 60회·하루 1,500회까지"] },
@@ -1150,7 +1485,7 @@ const FEATS = [
     items: ["전체 백업·복원 — 백업 파일 하나로 내려받고 다른 기기에서 복원", "비밀번호·AI 토큰은 복원할 수 없는 해시(PBKDF2)로만 저장", "비밀번호 10회 연속 오류 시 10분 잠금, 30일 미사용 로그인 자동 종료", "모든 통신은 HTTPS, 데이터는 Cloudflare 클라우드에 보관", "이용자 데이터를 AI 학습에 쓰지 않음"] },
 ];
 page({
-  file: "features.html", active: "features", lastmod: "2026-11-28",
+  file: "features.html", active: "features",
   title: "기본 기능 — 1인 사업자·소규모 팀 업무관리 | 마이웍스",
   og: { title: "매일 여는 다섯 메뉴", kicker: "마이웍스 기본 기능", sub: "오늘 결정할 것 · 일 · 거래 · 돈 · 사람" },
   desc: "마이웍스 기본 기능 소개. 오늘 결정할 것, 프로젝트·업무보드, 견적·납품·청구, 재무, 구성원·연락처, 확인 링크, AI 접속까지 1인 사업자와 소규모 팀이 매일 쓰는 업무관리 기능입니다.",
@@ -1172,6 +1507,7 @@ ${FEATS.map((f, i) => `
       <p class="kicker">${f.name}</p>
       <h2>${f.head}</h2>
       <p class="lead">${f.lead}</p>
+      ${f.id === "people" || f.id === "link" || f.id === "work" ? `<a class="text-link" href="/collaboration${f.id === "work" ? "#review" : f.id === "link" ? "#links" : "#roles"}">함께 일하는 방식 자세히 →</a>` : ""}
     </div>
     <ul class="checks">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
   </div>
@@ -1186,7 +1522,7 @@ ${FEATS.map((f, i) => `
         <tr><td>일 맡기기</td><td data-label="엑셀·카톡·메모장">단톡방에 지시하고 “다 했어요?”를 다시 묻는다</td><td data-label="마이웍스">담당자가 검수를 요청하면 홈에 올라오고, 승인하거나 보완을 요청한다</td></tr>
         <tr><td>근무자와 공유</td><td data-label="엑셀·카톡·메모장">예약 목록을 통째로 보낸다. 연락처와 금액도 함께 간다</td><td data-label="마이웍스">근무자 기기에는 오늘 할 일만 간다. 예약자 정보와 금액은 전송되지 않는다</td></tr>
         <tr><td>미수금 확인</td><td data-label="엑셀·카톡·메모장">월말에 통장과 청구 메일을 맞춰 본다</td><td data-label="마이웍스">입금 기한이 지난 청구서가 홈에 올라온다</td></tr>
-        <tr><td>월 손익</td><td data-label="엑셀·카톡·메모장">시트를 여러 개 열어 다시 더한다</td><td data-label="마이웍스">매장·외주·판매 매출과 비용이 재무로 모인다</td></tr>
+        <tr><td>월 손익</td><td data-label="엑셀·카톡·메모장">시트를 여러 개 열어 다시 더한다</td><td data-label="마이웍스">매장·외주·판매 매출과 비용이 돈 메뉴로 모인다</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1212,7 +1548,7 @@ ${relatedPosts("features", "업무관리에 관한 글", 6)}
 // ---------- 자주 묻는 질문 ----------
 const FAQ_ALL = FAQ.flatMap(([, items]) => items);
 page({
-  file: "faq.html", active: "faq", lastmod: "2026-11-28",
+  file: "faq.html", active: "faq",
   title: "자주 묻는 질문 — 마이웍스 요금·가입·데이터·AI 연결",
   desc: "마이웍스 자주 묻는 질문. 어떤 서비스인지, 무료로 쓸 수 있는지, 가입과 초대, 요금과 환불, 데이터 저장과 보안, 클로드 AI 연결까지 한곳에 모았습니다.",
   og: { title: "궁금한 점을 모았습니다", kicker: "마이웍스 자주 묻는 질문" },
@@ -1538,12 +1874,15 @@ const LLMS_HEAD = `# 마이웍스 (MyWorks)
 ${HOME_FACTS.map(([k, v]) => `- ${k}: ${stripTags(v)}`).join("\n")}
 - 만든 곳 정보: ${BIZ.name}, 대표 ${BIZ.ceo}, 사업자등록번호 ${BIZ.no}, ${BIZ.addr}, ${BIZ.email}
 - 고객·거래처는 가입 없이 확인 링크로 견적 승인·납품 확인·청구 확인을 합니다.
+- 직원·외주 파트너(협력사)·현장 근무자는 역할을 정해 초대하고, 역할마다 서버가 보내는 데이터가 다릅니다. 협력사 기기로는 예산·매출·연락처가, 현장 근무자 기기로는 예약자 이름·연락처·금액이 전송되지 않습니다.
+- 채팅방·@멘션·슬랙 연동은 없습니다. 프로젝트·매장마다 의견을 남기면 함께하는 사람에게 알림이 갑니다.
 - 이용자 데이터는 AI 학습에 쓰지 않으며, 관리자는 전체 백업 파일을 언제든 내려받을 수 있습니다.
 - AI 접속: 클로드 같은 AI를 MCP(${SITE}/mcp)로 연결하면 내 데이터로 답하고, 바꾸는 일은 제안으로 올라와 사람이 승인합니다.
 - 세금·노무 숫자는 참고용이며 신고·대리·법률 판단은 하지 않습니다.`;
 const LLMS_LINKS = `## 서비스
 
 ${pageMd("/features", "기본 기능", "오늘 결정할 것, 프로젝트·업무보드, 견적·납품·청구, 돈, 사람, 확인 링크, 알림, 문자·알림톡, 빠른 입력, AI 접속")}
+${pageMd("/collaboration", "함께 일하기", COLLAB.a)}
 ${SVC.map((s) => pageMd("/" + s.id, s.name + (s.status === "soon" ? " (2027년 1분기 예정)" : ""), svcNote(s))).join("\n")}
 
 ## 안내
@@ -1569,6 +1908,7 @@ ${pageMd("/rss.xml", "RSS")}
 `;
 fs.writeFileSync(path.join(OUT, "llms.txt"), LLMS_HEAD + "\n\n" + LLMS_LINKS);
 const FULL = [LLMS_HEAD, `## 기본 기능\n\n${FEATS.map((f) => `### ${f.name}\n\n${f.head}. ${f.lead}\n\n${f.items.map((x) => "- " + stripTags(x)).join("\n")}`).join("\n\n")}`,
+  `## 함께 일하기\n\n주소: ${SITE}/collaboration\n\n${COLLAB.a}\n\n### 역할별로 보이는 범위\n\n${ROLE_TABLE.map(([r, w, h, x, n]) => `- **${r}** (${w}) — 들어오는 법: ${h}. 보는 것·하는 일: ${x}. 보내지 않는 것: ${n}`).join("\n")}\n\n### 견적에서 입금까지\n\n${COLLAB.flow.map(([w, t, d], i) => `${i + 1}. ${t} (${ACTOR[w]}) — ${d}`).join("\n")}\n\n### 확인 링크\n\n${LINK_TABLE.map(([l, w, a, f]) => `- **${l}** — 받는 사람: ${w}, 할 수 있는 것: ${a}, 만드는 곳: ${f}`).join("\n")}\n\n### 맡겨도 되는 이유\n\n${COLLAB.trust.map(([t, d]) => `- **${t}**: ${d}`).join("\n")}`,
   `## 확장판\n\n${SVC.map((s) => `### ${s.name} — ${s.one}\n\n주소: ${SITE}/${s.id}\n대상: ${s.who}\n상태: ${s.status === "soon" ? s.next : s.now}\n\n${svcNote(s)}\n\n${s.features.map(([t, d]) => `- **${t}**: ${d}`).join("\n")}${(SVC_FAQ[s.id] || []).length ? "\n\n자주 묻는 질문\n\n" + SVC_FAQ[s.id].map(([q, a]) => `- **${q}** ${a}`).join("\n") : ""}`).join("\n\n")}`,
   `## 가격\n\n${PRICE_FAQ.map(([q, a]) => `- **${q}** ${a}`).join("\n")}`,
   `## 자주 묻는 질문\n\n${FAQ.map(([g, items]) => `### ${g}\n\n${items.map(([q, a]) => `- **${q}** ${a}`).join("\n")}`).join("\n\n")}`,
@@ -1827,8 +2167,102 @@ button.pill{cursor:pointer;font-family:inherit}
 .gloss .term:target{background:var(--point-soft);border-radius:10px;padding:16px 12px}
 .gloss dt{font-weight:700;font-size:17px;margin-bottom:4px}.gloss .aka{font-weight:500;color:var(--muted);font-size:14px;margin-left:4px}
 .gloss dd{margin:0}.gloss dd p{margin:0;color:var(--ink-2);line-height:1.75}.gloss .see{margin-top:4px;display:flex;flex-wrap:wrap;gap:0 18px;font-size:14px}.gloss .see a{color:var(--point);font-weight:600;display:inline-flex;align-items:center;min-height:36px}
-@media (max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts div:last-child:nth-child(3n+1){grid-column:1/-1}
+@media (max-width:900px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:last-child:nth-child(3n+1){grid-column:auto}.facts div:last-child:nth-child(2n+1){grid-column:1/-1}}
 @media (max-width:600px){.facts{grid-template-columns:minmax(0,1fr)}.sum{padding:14px 16px}}
+
+/* 함께 일하기 */
+.pain-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.pain{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 18px;display:grid;gap:10px;align-content:start}
+.pain>b{font-size:17px}
+.pain .was,.pain .now{border-radius:10px;padding:12px 14px}
+.pain .was{background:var(--surface-2)}.pain .now{background:var(--point-soft)}
+.pain span{display:block;font-size:12.5px;font-weight:700;margin-bottom:3px;color:var(--muted)}.pain .now span{color:var(--point)}
+.pain p{margin:0;font-size:15px;line-height:1.65;color:var(--ink-2)}
+.flow-key{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.flow-key span,.flow .actor{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;line-height:1.6;white-space:nowrap}
+.flow-key span::before,.flow .actor::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.a-me>.actor,.flow-key .a-me{color:var(--point);background:var(--point-soft)}
+.a-client>.actor,.flow-key .a-client{color:#2B4FD6;background:#EEF2FD}
+.a-partner>.actor,.flow-key .a-partner{color:#1F7A5A;background:#E8F4EE}
+.a-both>.actor{color:var(--ink-2);background:var(--surface-2)}
+.flow{list-style:none;counter-reset:f;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.flow li{counter-increment:f;position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 14px 16px;display:flex;flex-direction:column;gap:6px}
+.flow li::before{content:counter(f);position:absolute;top:14px;right:14px;font-size:12px;font-weight:700;color:var(--muted)}
+.flow li:not(:nth-child(3n))::after{content:"";position:absolute;top:28px;right:-12px;width:12px;height:2px;background:var(--line)}
+.flow b{font-size:16px;line-height:1.4;margin-top:4px}.flow p{margin:0;font-size:14px;line-height:1.6;color:var(--ink-2)}
+.flow .actor{align-self:flex-start}
+.flow-note{margin:14px 0 0}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;max-width:900px;margin:36px auto 0}
+.phones figure{margin:0}
+.phone-shot{width:100%;border-radius:22px;box-shadow:0 18px 40px rgba(28,27,25,.12)}
+.phones figcaption{margin-top:12px;font-size:14px;color:var(--muted);line-height:1.55}
+.phones figcaption b{display:block;color:var(--ink);font-size:15px;margin:4px 0 2px}
+.who-tag{display:inline-block;font-size:12px;font-weight:700;color:var(--point);background:var(--point-soft);border-radius:999px;padding:1px 9px}
+.two-phones{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:0}
+.phone-frame{max-width:340px;justify-self:center;width:100%}
+.board-frame{margin-top:40px}
+.links-more{margin-top:28px;align-items:start}.links-more h3{margin-top:0}
+.role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:26px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 14px}
+.role-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:10px}.role-h b{font-size:17px}.role-h span{font-size:13px;color:var(--muted)}
+.role dl{margin:0;display:grid;gap:8px}
+.role dt{font-size:12.5px;font-weight:700;color:var(--muted)}.role dd{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.role .no dt{color:var(--point)}
+.role-more{margin-top:44px}
+.role-more h3{margin-top:0}
+.tabs{margin-top:26px}
+.tab-list{display:flex;gap:8px;flex-wrap:wrap}
+.tab{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;font-size:15px;background:var(--surface);color:var(--ink-2)}
+.tab:hover{border-color:var(--point);color:var(--point)}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tab-panel{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;margin-top:14px}
+.tabs.js .tab-panel:not(.on){display:none}
+.tp-text h3{margin-top:0;font-size:20px}.tp-text p{font-size:16px;color:var(--ink-2)}
+.tp-side>b{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+.tp-side>b+ul,.tp-side>b+ol{margin-bottom:16px}
+.with{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.with li{position:relative;padding-left:16px;font-size:15px}.with li::before{content:"";position:absolute;left:0;top:10px;width:7px;height:7px;border-radius:50%;background:var(--point)}
+.line{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 0;font-size:14px}
+.line li{display:inline-flex;align-items:center;color:var(--ink-2)}.line li:not(:last-child)::after{content:"→";margin:0 8px;color:var(--muted)}
+.ai-box{display:grid;gap:12px}
+.ai-box>div{border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;background:var(--surface)}
+.ai-box>div.no{background:var(--paper)}
+.ai-box b{display:block;margin-bottom:6px}.ai-box ul{margin:0;padding-left:20px}.ai-box li{margin:4px 0;color:var(--ink-2);font-size:15px}
+.trust-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.trust-grid>div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px;border-top:3px solid var(--point)}
+.trust-grid b{display:block;font-size:16px;margin-bottom:6px}.trust-grid p{margin:0;font-size:14.5px;color:var(--ink-2)}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:24px}
+.ways>div{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.ways>div>b{font-size:18px;display:block}.ways .checks{margin-top:12px}
+.two-col-list{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.cmp td.me{background:var(--point-soft);font-weight:600;color:var(--ink)}
+.cmp th:last-child{color:var(--point)}
+.lead.answer{max-width:70ch}
+@media (max-width:1100px){
+  .role-grid,.trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr))}.flow li::after{display:none}
+  .pain-grid{grid-template-columns:1fr}
+  .tab-panel{grid-template-columns:1fr;gap:18px;padding:20px}
+  .ways,.two-col-list{grid-template-columns:1fr}
+  .phones{gap:16px}
+  .role-more{margin-top:32px}
+}
+@media (max-width:600px){
+  .flow{grid-template-columns:1fr;gap:10px}
+  .flow li::after{display:none}
+  .role-grid,.trust-grid{grid-template-columns:1fr}
+  .phones{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:72%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding:4px 2px 12px;margin-top:28px;-webkit-overflow-scrolling:touch}
+  .phones figure{scroll-snap-align:start}
+  .two-phones{grid-auto-columns:78%}
+  .tab-list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin:0 calc(var(--gutter) * -1);padding-left:var(--gutter);padding-right:var(--gutter);scrollbar-width:none}
+  .tab-list::-webkit-scrollbar{display:none}
+  .tab{flex:none}
+  .tab-panel{padding:18px 16px}
+  .pain{padding:18px 16px}
+}
 
 /* ── 태블릿 가로·작은 노트북 (≤1100) ── */
 @media (max-width:1100px){
@@ -1930,6 +2364,18 @@ fs.writeFileSync(path.join(OUT, "site", "site.js"), `
   window.addEventListener("resize",function(){ if(window.innerWidth>900) setMenu(false); });
   // 가이드 목차: 좁은 화면에서는 접어 둔다
   if(window.matchMedia && window.matchMedia("(max-width:900px)").matches){ document.querySelectorAll("details.guide-toc").forEach(function(d){ d.removeAttribute("open"); d.querySelectorAll("a").forEach(function(a){ a.addEventListener("click",function(){ d.removeAttribute("open"); }); }); }); }
+})();
+// 첫 화면: 하는 일 탭 — 스크립트가 없으면 모든 칸이 펼쳐진 채로 보인다
+(function(){
+  [].slice.call(document.querySelectorAll("[data-tabs]")).forEach(function(box){
+    var tabs=[].slice.call(box.querySelectorAll("[role=tab]")); if(!tabs.length) return;
+    box.classList.add("js");
+    function pick(t,focus){ tabs.forEach(function(x){ var on=x===t; x.classList.toggle("on",on); x.setAttribute("aria-selected",on?"true":"false"); x.setAttribute("tabindex",on?"0":"-1"); var p=document.getElementById(x.getAttribute("aria-controls")); if(p) p.classList.toggle("on",on); }); if(focus) t.focus(); }
+    tabs.forEach(function(t,i){
+      t.addEventListener("click",function(){ pick(t); });
+      t.addEventListener("keydown",function(e){ var n=e.key==="ArrowRight"?i+1:e.key==="ArrowLeft"?i-1:e.key==="Home"?0:e.key==="End"?tabs.length-1:null; if(n===null) return; e.preventDefault(); pick(tabs[(n+tabs.length)%tabs.length],true); });
+    });
+  });
 })();
 // 블로그: 주제별로 보기
 (function(){

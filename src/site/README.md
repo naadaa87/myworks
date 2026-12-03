@@ -19,8 +19,12 @@ node src/site/gen.js . README.md
 | 확장판 페이지의 자주 묻는 질문 | `content.js`의 `SVC_FAQ` |
 | 용어 사전(/glossary) | `content.js`의 `GLOSSARY` |
 | 첫 화면 ‘마이웍스 한눈에’(llms.txt 맨 위에도 들어감) | `content.js`의 `HOME_FACTS` |
+| 함께 일하기 — 첫 화면의 ‘일은 사람 사이에서 멈춥니다’·견적에서 입금까지·역할 카드·하는 일 탭·맡겨도 되는 이유·첫날 세 가지, `/collaboration`의 첫 문장 | `content.js`의 `COLLAB` |
+| `/collaboration`의 역할 표·확인 링크 표·협업툴 비교 표 | `gen.js`의 `ROLE_TABLE`, `LINK_TABLE`, `CMP` |
 
-화면 캡처는 저장소의 `site/img/`에 넣고 `gen.js`에서 파일 이름으로 참조한다.
+화면 캡처는 저장소의 `site/img/`에 넣고 `gen.js`에서 파일 이름으로 참조한다. 첫 화면과 `/collaboration`의 화면(`today-*`, `invite`, `review-request`, `link-approve`, `share-progress`, `board`, `inbox`)은 예시 데이터(가상의 ‘하루 스튜디오’)로 로컬 시험 서버에서 찍은 것이다. 앱 화면이 바뀌면 같은 장면으로 다시 찍는다.
+
+함께 일하기 문구는 앱에 있는 기능만 쓴다. 지금 없는 것: 채팅방, @멘션, 슬랙·웹훅 연동, 파일 첨부(납품물은 링크로 붙인다).
 
 ## 블로그 글 쓰는 규칙
 
