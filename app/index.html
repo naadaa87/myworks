@@ -263,6 +263,13 @@ details.schema pre{margin-top:10px}
 .m-box h2{font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px;margin-bottom:18px}
 .m-box label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:13px 0 5px}
 .m-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.sf-label-help{position:relative;display:flex;align-items:center;gap:6px;margin:13px 0 5px}
+.m-box .sf-label-help label{margin:0}
+.sf-help summary{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;color:var(--sub);font-size:12px;font-weight:700;line-height:1;list-style:none;cursor:pointer}
+.sf-help summary::-webkit-details-marker{display:none}
+.sf-help summary:hover,.sf-help[open] summary{border-color:var(--accent);color:var(--accent-deep)}
+.sf-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sf-help p{position:absolute;z-index:2;top:calc(100% + 4px);right:0;width:min(230px,60vw);padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 4px 14px #0002;color:var(--ink);font-size:12px;line-height:1.5}
 .m-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .m-foot .left{margin-right:auto}
 .mem-check{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
@@ -326,13 +333,14 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .fin-add input,.fin-add select{padding:8px 10px;font-size:13px}
 .mon-nav{display:flex;align-items:center;gap:10px;margin-left:auto}
 .mon-nav button{border:1px solid var(--line);background:var(--card);border-radius:8px;width:26px;height:26px;font-size:12px;cursor:pointer}
+.mon-nav button[data-act="pl-today"]{width:auto;flex:none;white-space:nowrap}
 .mon-nav b{font-family:var(--mono);font-size:13.5px}
 .bar6{display:flex;align-items:flex-end;gap:10px;height:86px;margin-top:14px;padding-top:8px}
 .bar6 .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
 .bar6 .b i{width:100%;max-width:44px;background:var(--accent);border-radius:5px 5px 0 0;min-height:3px;opacity:.9}
 .bar6 .b.cur i{background:var(--accent-deep)}
 .bar6 .b span{font-size:10.5px;color:var(--faint);font-family:var(--mono);white-space:nowrap}
-.pl-tabs{display:flex;gap:6px;margin-bottom:14px}
+.pl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .pl-tabs .fchip{font-size:13px}
 .pl-item{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line-soft);font-size:14px}
 .pl-item:last-of-type{border-bottom:0}
@@ -1981,7 +1989,7 @@ const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=p=>p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const todayStr=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function fmtD(s){if(!s)return"";const p=s.split("-");if(p.length<3)return esc(s);const y=new Date().getFullYear();return(String(y)===p[0]?"":p[0]+". ")+Number(p[1])+". "+Number(p[2])+".";}
 function dday(s){if(!s)return null;const t=new Date(todayStr()),d=new Date(s);return Math.round((d-t)/86400000);}
 function nowHM(){const d=new Date();return String(d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
@@ -2222,7 +2230,18 @@ function storeById(id){return DB.stores.find(s=>s.id===id)||null;}
 function storeTasks(sid){return DB.tasks.filter(t=>t.storeId===sid);}
 function storeOpenCnt(sid){return DB.tasks.filter(t=>t.storeId===sid&&t.status!=="완료").length;}
 function lastCheckDate(s){return(s.checks&&s.checks.length)?s.checks[0].date:"";}
-function checkOver(s){if(s.status!=="운영중")return 0;const cyc=Number(s.checkCycleDays||7);const last=lastCheckDate(s);if(!last)return cyc;const d=-dday(last);return d>cyc?d-cyc:0;}
+function checkOver(s){
+  if(s.status!=="운영중")return 0;
+  let start=lastCheckDate(s);
+  if(!start){
+    const registeredAt=new Date(s.createdAt||"");
+    if(!Number.isFinite(registeredAt.getTime()))return 0;
+    start=cleanDate(s.createdAt)||todayStr(registeredAt);
+  }
+  const cycle=Number(s.checkCycleDays)||7;
+  const elapsed=-dday(start);
+  return elapsed>cycle?elapsed-cycle:0;
+}
 const canFinance=()=>ME&&(ME.role==="admin"||ME.role==="staff");
 function finOf(scope){return DB.finance.filter(f=>scope.projectId?f.projectId===scope.projectId:f.storeId===scope.storeId);}
 function finSum(list){let inc=0,exp=0;list.forEach(f=>{if(f.kind==="수입")inc+=f.amount;else exp+=f.amount;});return{inc,exp,net:inc-exp};}
@@ -3182,6 +3201,7 @@ function vExt(){
 }
 
 /* ═══════════ 매장 목록 ═══════════ */
+const storeSearchKey=store=>norm(store.name+(store.region||"")+(store.brand||"")+(store.address||""));
 function vStores(){
   let list=visibleStores();
   const regions=["전체",...new Set(DB.stores.map(x=>x.region||"미지정"))];
@@ -3189,7 +3209,7 @@ function vStores(){
   if(F.stStatus!=="전체")list=list.filter(x=>x.status===F.stStatus);
   if(F.stBrand!=="전체")list=list.filter(x=>(x.brand||"기타")===F.stBrand);
   if(F.stRegion!=="전체")list=list.filter(x=>(x.region||"미지정")===F.stRegion);
-  if(F.stQ){const q=norm(F.stQ);list=list.filter(x=>norm(x.name+(x.region||"")+(x.brand||"")+(x.address||"")).includes(q));}
+  if(F.stQ){const q=norm(F.stQ);list=list.filter(x=>storeSearchKey(x).includes(q));}
   list.sort((a,b)=>checkOver(b)-checkOver(a)||(a.region||"").localeCompare(b.region||"")||a.name.localeCompare(b.name));
   const all=visibleStores();
   const runN=all.filter(x=>x.status==="운영중").length,prepN=all.filter(x=>x.status==="오픈준비").length,chk=all.filter(x=>checkOver(x)>0).length;
@@ -4002,6 +4022,7 @@ function finCSV(){
 function storeFormModal(st){
   const isNew=!st;
   st=st||{name:"",brand:DB.brands[0],region:"",address:"",status:"운영중",managerId:ME.id,memberIds:[],openDate:"",checkCycleDays:7,links:[],notes:""};
+  const target=Number(st.monthlyTarget);
   openModal(`
   <h2><span class="bars"></span>${isNew?"새 매장 등록":"매장 정보 수정"}</h2>
   <label>매장 이름</label><input id="sf-name" value="${esc(st.name)}" maxlength="60" placeholder="예: 홍대점">
@@ -4011,14 +4032,40 @@ function storeFormModal(st){
     <div><label>상태</label><select id="sf-status">${stOpts(STORE_ST,st.status)}</select></div>
     <div><label>담당</label><select id="sf-manager">${assigneeOpts(st.managerId)}</select></div>
     <div><label>오픈일</label><input id="sf-open" type="date" value="${esc(st.openDate||"")}"></div>
-    <div><label>점검 주기(일)</label><input id="sf-cycle" type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}"></div>
-    ${canFinance()?`<div><label>월 목표 매출(원)</label><input id="sf-target" type="number" min="0" step="10000" value="${Number(st.monthlyTarget)||""}" placeholder="선택"></div>`:""}
+    <div>
+      <div class="sf-label-help">
+        <label for="sf-cycle">점검 주기(일)</label>
+        <details class="sf-help"><summary aria-label="점검 주기 도움말">?</summary>
+          <p>첫 점검 전에는 매장 등록일부터, 이후에는 마지막 점검 완료일부터 계산합니다. 7을 입력하면 7일마다 점검합니다.</p>
+        </details>
+      </div>
+      <input id="sf-cycle" type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}">
+    </div>
+    ${canFinance()?`<div><label for="sf-target">월 목표 매출(원)</label><input id="sf-target" type="text" inputmode="numeric" value="${target&&Number.isFinite(target)?sfTargetText(target):""}" placeholder="선택"></div>`:""}
   </div>
   <label>주소</label><input id="sf-addr" value="${esc(st.address||"")}" maxlength="80" placeholder="선택 입력">
   <label>배정 인원 <span style="font-weight:500;color:var(--faint);font-size:12px">— 협력사는 배정된 매장만 봅니다</span></label>
   <div class="mem-check">${DB.members.filter(m=>m.active&&m.id!==ME.id).map(m=>`<label class="${(st.memberIds||[]).includes(m.id)?"on":""}"><input type="checkbox" value="${m.id}" ${(st.memberIds||[]).includes(m.id)?"checked":""}>${esc(m.name)} · ${ROLES[m.role]}</label>`).join("")||`<span style="font-size:13px;color:var(--faint)">구성원 메뉴에서 먼저 아이디를 발급하세요.</span>`}</div>
   <label>링크 (제목 | 주소, 한 줄에 하나)</label><textarea id="sf-links" style="min-height:52px" placeholder="예약 페이지 | https://...">${esc((st.links||[]).map(l=>(l.title?l.title+" | ":"")+l.url).join("\n"))}</textarea>
   <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-act="sf-save" data-id="${isNew?"":st.id}">${isNew?"등록하기":"저장"}</button></div>`);
+  $("#sf-target")?.addEventListener("input",sfFormatTargetInput);
+}
+function sfTargetText(value){
+  return String(value).replace(/,/g,"").replace(/^-?\d+/,whole=>whole.replace(/\B(?=(?:\d{3})+(?!\d))/g,","));
+}
+function sfFormatTargetInput(event){
+  if(event.isComposing)return;
+  const input=event.currentTarget;
+  const formatted=sfTargetText(input.value);
+  if(formatted===input.value)return;
+  const before=input.value.slice(0,input.selectionStart).replace(/,/g,"").length;
+  let caret=0;
+  for(let count=0;caret<formatted.length&&count<before;caret++){
+    if(formatted[caret]!==",")count++;
+  }
+  if(event.inputType==="deleteContentForward"&&formatted[caret]===",")caret++;
+  input.value=formatted;
+  input.setSelectionRange(caret,caret);
 }
 function sfSave(id){
   const name=$("#sf-name").value.trim();
@@ -4028,10 +4075,30 @@ function sfSave(id){
   let brand=$("#sf-brand").value;if(brand==="__new")brand=DB.brands[0]||"기타";
   const memberIds=$$("#m-box .mem-check input:checked").map(c=>c.value);
   const links=$("#sf-links").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("|");return i>-1?{title:x.slice(0,i).trim(),url:x.slice(i+1).trim()}:{title:"",url:x};}).filter(l=>l.url);
-  const vals={name,brand,region,status:$("#sf-status").value,managerId:$("#sf-manager").value,memberIds,openDate:$("#sf-open").value,checkCycleDays:Math.min(90,Math.max(1,Number($("#sf-cycle").value)||7)),address:$("#sf-addr").value.trim(),links,updatedAt:new Date().toISOString()};if(canFinance()&&$("#sf-target"))vals.monthlyTarget=Math.max(0,Number($("#sf-target").value)||0);
+  const vals={name,brand,region,status:$("#sf-status").value,managerId:$("#sf-manager").value,memberIds,openDate:$("#sf-open").value,checkCycleDays:Math.min(90,Math.max(1,Number($("#sf-cycle").value)||7)),address:$("#sf-addr").value.trim(),links,updatedAt:new Date().toISOString()};
+  const target=$("#sf-target");
+  if(canFinance()&&target){
+    const raw=target.value.replace(/,/g,"").trim();
+    const amount=Number(raw);
+    if(raw&&(!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)||!Number.isFinite(amount))){
+      target.focus();
+      return toast("월 목표 매출을 숫자로 입력하세요.");
+    }
+    vals.monthlyTarget=Math.max(0,amount);
+  }
   if(id){const st=storeById(id);if(!st)return;Object.assign(st,vals);logAct(`매장 "${name}" 정보를 수정했습니다.`);}
-  else{const st={id:uid("s"),...vals,checks:[],notes:"",createdAt:new Date().toISOString(),source:"직접"};DB.stores.push(st);logAct(`매장 "${name}"을(를) 등록했습니다.`);saveDB();closeModal();go("#/store/"+st.id);return;}
-  saveDB();closeModal();route();
+  else{
+    const st={id:uid("s"),...vals,checks:[],notes:"",createdAt:new Date().toISOString(),source:"직접"};
+    DB.stores.push(st);
+    logAct(`매장 "${name}"을(를) 등록했습니다.`);
+    if(F.stStatus!==st.status)F.stStatus="전체";
+    if(F.stBrand!==(st.brand||"기타"))F.stBrand="전체";
+    if(F.stRegion!==(st.region||"미지정"))F.stRegion="전체";
+    if(!storeSearchKey(st).includes(norm(F.stQ)))F.stQ="";
+  }
+  saveDB();closeModal();
+  if(!id&&location.hash!=="#/stores")go("#/stores");
+  else route();
 }
 function memberFormModal(m){
   const isNew=!m;
