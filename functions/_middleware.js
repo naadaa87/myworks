@@ -2883,7 +2883,10 @@ const AIFN = {
     for (const r of rs) {
       const v = pick(me, r, vis); if (!v || v.deleted) continue; const d = parse(v.data); if (!d) continue;
       const last = d.checks && d.checks[0] ? d.checks[0].date : "";
-      const over = d.status === "운영중" && last ? Math.max(0, Math.round((Date.parse(today) - Date.parse(last)) / 864e5) - (Number(d.checkCycleDays) || 7)) : 0;
+      const start = last || (Number.isFinite(Date.parse(d.createdAt)) ? kstDateOf(d.createdAt) : "");
+      const elapsed = Math.round((Date.parse(today) - Date.parse(start)) / 864e5);
+      const cycle = Number(d.checkCycleDays) || 7;
+      const over = d.status === "운영중" && elapsed > cycle ? elapsed - cycle : 0;
       out.push({ id: d.id, name: d.name, brand: d.brand || "", region: d.region || "", status: d.status, manager: nmOf(N.M, d.managerId), openTasks: C.get(d.id) || 0, lastCheck: last, checkOverdueDays: over, monthlyTarget: v.data.includes('"monthlyTarget"') ? d.monthlyTarget : undefined });
     }
     return { count: out.length, stores: out.slice(0, 200) };
