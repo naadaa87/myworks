@@ -375,7 +375,7 @@ const PUBLIC = {
   async status(db) {
     const r = await db.prepare("SELECT (SELECT v FROM mw_meta WHERE k='owner') AS o, (SELECT v FROM mw_meta WHERE k='platform') AS plat").first();
     const pl = platformOf(r && r.plat);
-    return json({ ok: true, v: 2, initialized: !!(r && r.o), signup: pl.signup, contact: pl.contact });
+    return json({ ok: true, v: 2, initialized: !!(r && r.o), signup: pl.signup, contact: pl.contact, ...(isStaging(db.env) ? { staging: true } : {}) });
   },
 
   // 플랫폼 최초 설정 — 운영자 계정 + 운영자 워크스페이스
@@ -518,8 +518,62 @@ const PUBLIC = {
   }
 };
 
+/* ───────── 개인 화면 설정 ───────── */
+const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin"];
+const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
+const UI_PREF_LIST_MAX = 64;
+const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
+function uiPrefsEnabled(me, env) {
+  const workspaces = String(env.MW_LAYOUT_WORKSPACES || "").split(",").map(id => id.trim());
+  return (me.role === "admin" || me.role === "staff") && workspaces.includes(me.ws);
+}
+function uiPrefsNormalize(raw, forStore) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
+  const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
+  const hidden = list(p.hidden);
+  return forStore ? { order: list(p.order), hidden } : { hidden };
+}
+
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  async "ui/prefs"(db, me, b, req, url, env) {
+    const write = req.method === "POST";
+    if (!write && req.method !== "GET") {
+      const response = fail("method-not-allowed", 405);
+      response.headers.set("allow", "GET, POST");
+      return response;
+    }
+    const storeId = write ? b.storeId : (url.searchParams.get("storeId") ?? undefined);
+    const forStore = storeId !== undefined;
+    const defaults = uiPrefsNormalize(null, forStore);
+    if (!uiPrefsEnabled(me, env)) {
+      return write ? fail("feature-disabled", 403) : json({ ok: true, enabled: false, prefs: defaults });
+    }
+    if (write && url.searchParams.has("storeId")) return fail("bad-request");
+    if (forStore && (typeof storeId !== "string" || !storeId || storeId.length > 120)) return fail("bad-request");
+    if (forStore) {
+      const store = await db.prepare("SELECT data FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0").bind(me.ws, storeId).first();
+      if (!store || !rawOk(store.data)) return fail("not-found", 404);
+    }
+    const key = uiPrefsPrefix(me.id) + (forStore ? "store:" + JSON.stringify(storeId) : "nav");
+    if (!write) {
+      const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
+      return json({ ok: true, enabled: true, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
+    }
+    if (b.reset === true) {
+      if (b.prefs !== undefined) return fail("bad-request");
+      await db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).run();
+      return json({ ok: true, enabled: true, prefs: defaults });
+    }
+    const p = b.prefs;
+    const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
+    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
+    const prefs = uiPrefsNormalize(p, forStore);
+    await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
+    return json({ ok: true, enabled: true, prefs });
+  },
+
   async state(db, me) {
     const start = Date.now();
     const all = (await db.prepare("SELECT kind,id,data,own,pid,sid FROM ent WHERE ws=?1 AND deleted=0").bind(me.ws).all()).results || [];
@@ -733,6 +787,7 @@ const PRIVATE = {
       db.prepare("UPDATE api_tokens SET revoked=1, hash=hash||'~'||?3 WHERE ws=?1 AND member_id=?2 AND revoked=0").bind(me.ws, id, rand(4)),
       ...NT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1 AND member_id=?2`).bind(me.ws, id)),   // 알림함·푸시 기기·예약 알림
       db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, "nt:" + id),
+      db.prepare("DELETE FROM ws_set WHERE ws=?1 AND instr(k,?2)=1").bind(me.ws, uiPrefsPrefix(id)),
       ...upserts(db, me.ws, [{ kind: "member", id, deleted: 1 }], ts())
     ]);
     return json({ ok: true });
@@ -5423,6 +5478,7 @@ async function pushSend(db, sub, n) {   // 한 기기로 보내기 → HTTP 상�
 /* jobs: [{w, m, n}] — 받는 사람마다 보낼 내용. 푸시가 열려 있고, 기기를 등록했고, 그 종류를 끄지 않았고, 방해 금지 시간이 아닐 때만 보냅니다 */
 async function pushMany(db, jobs, force) {
   if (!jobs.length) return { sent: 0, failed: 0, devices: 0 };
+  if (isStaging(db.env)) return { sent: 0, failed: 0, devices: 0, closed: true };
   const plat = await db.prepare("SELECT v FROM mw_meta WHERE k='platform'").first();
   if (!platformOf(plat && plat.v).feat.push) return { sent: 0, failed: 0, devices: 0, closed: true };
   const pairs = [...new Map(jobs.map(j => [j.w + "|" + j.m, { w: j.w, m: j.m }])).values()];
@@ -5490,7 +5546,7 @@ Object.assign(PRIVATE, {
       db.prepare("SELECT id,type,title,body,url,at,read_at FROM nt_item WHERE ws=?1 AND member_id=?2 ORDER BY at DESC, id DESC LIMIT 80").bind(me.ws, me.id),
       db.prepare("SELECT (SELECT v FROM ws_set WHERE ws=?1 AND k=?3) AS pref, (SELECT v FROM mw_meta WHERE k='platform') AS plat, (SELECT COUNT(*) FROM nt_sub WHERE ws=?1 AND member_id=?2) AS subs, (SELECT COUNT(*) FROM nt_item WHERE ws=?1 AND member_id=?2 AND read_at IS NULL) AS unread").bind(me.ws, me.id, "nt:" + me.id)
     ]);
-    const x = ((b && b.results) || [])[0] || {}, open = platformOf(x.plat).feat.push;
+    const x = ((b && b.results) || [])[0] || {}, open = !isStaging(db.env) && platformOf(x.plat).feat.push;
     return json({ ok: true, items: (a && a.results) || [], unread: Number(x.unread) || 0, prefs: ntPrefs(parse(x.pref)), push: { open, key: open ? (await vapid(db)).pub : "", devices: Number(x.subs) || 0 } });
   },
   async "nt/read"(db, me, b) {
@@ -7484,24 +7540,68 @@ MSG_AUTO_HOOKS.push(edMsgAuto);
 
 /* ───────── 진입점 ───────── */
 const CANON_HOST = "myworks.ai.kr", MOVE_HOSTS = new Set(["myworkspro.pages.dev", "www.myworks.ai.kr"]);
+const STAGING_HOST = "staging.myworks.ai.kr";
+const STAGING_PAGES_HOST = "myworks-staging.pages.dev";
+const STAGING_LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const STAGING_EXTERNAL_ROUTES = new Set([
+  "tick", "nt/sub", "nt/test",
+  "msg/connect", "msg/refresh", "msg/send",
+  "sp/sync", "sp/legacy",
+  "tx/bizcheck", "tx/feed",
+  "mk/conn/save", "mk/conn/test", "mk/sync", "mk/kwtool", "mk/trend"
+]);
+const isStaging = env => env?.MW_ENV === "staging";
+
+async function stagingGate(host, env) {
+  if (host === STAGING_PAGES_HOST || host.endsWith("." + STAGING_PAGES_HOST)) return fail("staging-alias-disabled", 404);
+  if (!isStaging(env)) return host === STAGING_HOST ? fail("staging-environment-required", 503) : null;
+  if (host !== STAGING_HOST && !STAGING_LOCAL_HOSTS.has(host)) return fail("staging-host-mismatch", 503);
+  try {
+    // Verify the separately provisioned database before running migrations or accepting any writes.
+    const row = await env.DB.prepare("SELECT environment FROM mw_staging_environment WHERE id = 1").first();
+    if (row?.environment === "staging") return null;
+  } catch (e) {}
+  return fail("staging-database-not-verified", 503);
+}
+
+function stagingResponse(res) {
+  const headers = new Headers(res.headers);
+  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export async function onRequest(context) {
   const pend = [];   // 응답 뒤에 마저 할 일(푸시 보내기 등). Cloudflare에서는 waitUntil에 맡기고, 없는 곳(로컬 시험)에서는 끝날 때까지 기다립니다
   const res = await route(context, p => { p = Promise.resolve(p).catch(() => {}); if (typeof context.waitUntil === "function") context.waitUntil(p); else pend.push(p); });
   if (pend.length) await Promise.allSettled(pend);
-  return res;
+  return isStaging(context.env) || new URL(context.request.url).hostname === STAGING_HOST ? stagingResponse(res) : res;
 }
 async function route(context, wait) {
-  const { request, env, next } = context;
+  const { request, next } = context;
   const url = new URL(request.url);
+  const stageBlock = await stagingGate(url.hostname, context.env);
+  if (stageBlock) return stageBlock;
+  const staging = isStaging(context.env);
+  const env = staging ? {
+    DB: context.env.DB,
+    MW_ENV: "staging",
+    MW_LAYOUT_WORKSPACES: context.env.MW_LAYOUT_WORKSPACES,
+    MW_ADMIN_KEY: context.env.MW_STAGING_ADMIN_KEY
+  } : context.env;
   const isMcp = url.pathname === "/mcp" || url.pathname === "/mcp/";
   // 주소 통일 — 예전 주소와 www는 myworks.ai.kr로 옮깁니다. 서버(API)와 AI 접속(MCP)은 예전 주소로도 그대로 받습니다.
   if (MOVE_HOSTS.has(url.hostname) && !url.pathname.startsWith("/api/") && !isMcp && (request.method === "GET" || request.method === "HEAD"))
     return new Response(null, { status: 301, headers: { location: "https://" + CANON_HOST + url.pathname + url.search, "cache-control": "max-age=86400" } });
   if (!url.pathname.startsWith("/api/") && !isMcp) return next();
   if (!env.DB) return fail("db-not-bound", 503, { hint: "Pages 설정 → Bindings에서 D1 데이터베이스를 변수 이름 DB로 연결하세요." });
+  const path = url.pathname.slice(5).replace(/\/+$/, "");
+  if (staging && (isMcp || path.startsWith("ai/") || (path.startsWith("tx/ht/") && path !== "tx/ht/state") || STAGING_EXTERNAL_ROUTES.has(path)))
+    return fail("staging-integration-disabled", 403);
   const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
-  const path = url.pathname.slice(5).replace(/\/+$/, "");
   let body = {};
   if (request.method === "POST") { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
   try {
@@ -7534,7 +7634,7 @@ async function route(context, wait) {
     const me = await auth(db, request);
     if (!me) return fail("unauthorized", 401);
     if (me.err) return fail(me.err, 403);
-    if (path === "sync" || path === "state") maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
+    if (!staging && (path === "sync" || path === "state")) maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
     if (path.startsWith("admin/")) {   // 총괄관리 — 운영팀만, 보안 키가 설정돼 있으면 이 로그인에서 한 번 확인한 뒤에만
       if (!me.op) return fail("forbidden", 403);
       if (adminKey(env) && !me.admOk && path !== "admin/gate" && path !== "admin/unlock") return fail("need-key", 403);

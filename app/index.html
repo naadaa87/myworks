@@ -272,6 +272,31 @@ details.schema pre{margin-top:10px}
 .sf-help p{position:absolute;z-index:2;top:calc(100% + 4px);right:0;width:min(230px,60vw);padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 4px 14px #0002;color:var(--ink);font-size:12px;line-height:1.5}
 .m-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .m-foot .left{margin-right:auto}
+.store-detail-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.store-detail-tools .back{margin-bottom:0}
+.store-detail-tools .btn{white-space:nowrap}
+.layout-help{font-size:13px;color:var(--sub);margin:-6px 0 12px}
+.layout-items{padding:0;margin:0;list-style:none}
+.layout-items li{display:flex;align-items:center;gap:8px;min-height:50px;padding:5px 0;border-bottom:1px solid var(--line-soft)}
+.layout-items li.layout-drop{border-bottom-color:var(--accent);background:var(--accent-soft)}
+.m-box .layout-toggle{display:flex;align-items:center;gap:8px;flex:1;margin:0;color:var(--ink);cursor:pointer}
+.layout-toggle input{flex:none;width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.layout-drag{cursor:grab;color:var(--faint);padding:8px 3px}
+.layout-move{display:flex;gap:4px}
+.layout-move .btn{min-width:34px;min-height:34px;padding:4px}
+.layout-foot{flex-wrap:wrap}
+.layout-status{font-size:13px;color:var(--sub);margin-top:8px}
+.set-menu{padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.set-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.set-menu-head h3{font-size:14px}
+.set-menu-help{font-size:12.5px;color:var(--sub);margin:3px 0 8px}
+.set-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.m-box .set-menu-grid label{min-height:36px}
+.set-menu-status:not(:empty){font-size:12.5px;color:var(--sub);margin-top:6px}
+.settings-foot{position:sticky;bottom:-24px;z-index:1;margin:18px -26px -24px;padding:10px 26px 15px;border-top:1px solid var(--line-soft);background:var(--card)}
+.stage-label{display:inline-block;border-radius:6px;background:var(--accent-soft);color:var(--accent-deep);font-size:12px;font-weight:700;padding:3px 8px}
+#stage-app{margin-bottom:12px}
+#stage-unavailable{margin:32px auto;padding:20px;width:min(500px,calc(100% - 32px))}
 .mem-check{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
 .mem-check label{display:inline-flex;align-items:center;gap:6px;margin:0;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--sub);cursor:pointer;background:var(--card)}
 .mem-check label.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
@@ -1974,6 +1999,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
         <button class="btn btn-sm btn-ghost" data-g="logout">나가기</button>
       </div>
     </div>
+    <p class="stage-label hidden" id="stage-app">테스트 환경 · 테스트 데이터만 사용하세요</p>
     <div id="ann-bar" class="hidden" aria-live="polite"></div>
     <div id="view"></div>
   </main>
@@ -2040,7 +2066,7 @@ function monShift(k,d){const y=Number(k.slice(0,4)),m=Number(k.slice(5))-1+d;con
 let DB=null,ME=null;
 function loadDB(){try{const r=localStorage.getItem(KEY);DB=r?JSON.parse(r):null;}catch(e){DB=null;}if(DB){if(!Array.isArray(DB.stores))DB.stores=[];if(!Array.isArray(DB.finance))DB.finance=[];if(!Array.isArray(DB.routines))DB.routines=[];if(!Array.isArray(DB.templates))DB.templates=[defaultTemplate()];if(!Array.isArray(DB.plans))DB.plans=[];if(!Array.isArray(DB.contacts))DB.contacts=[];if(!Array.isArray(DB.proposals))DB.proposals=[];if(!DB.finCats)DB.finCats={expense:DEFAULT_EXP.slice(),income:DEFAULT_INC.slice()};}}
 /* ═══════════ 클라우드 동기화 ═══════════ */
-let MODE="local",TOKEN="",CLOUD_INIT=false,SNAP={},PENDING={},SYNC_AT="0",pushTimer=null,pollTimer=null,syncBusy=false,OFFLINE=false,needRender=false,refreshing=false;
+let MODE="local",TOKEN="",CLOUD_INIT=false,STAGING=false,SNAP={},PENDING={},SYNC_AT="0",pushTimer=null,pollTimer=null,syncBusy=false,OFFLINE=false,needRender=false,refreshing=false;
 let CLOUD={owner:false,op:"",perms:[],ws:null,badges:{},tier:null},ADMIN=null,ADMIN_AT=0,REQS=null,REQS_AT=0,TOKENS=null,WSSET=null;
 const TKEY="mw_token_v1",CKEY="mw_cloud_cache_v1",CMETA="mw_cloud_meta_v1",CPEND="mw_cloud_pending_v1";
 const ID_RE=/^[a-z0-9][a-z0-9._-]{3,19}$/;
@@ -2061,9 +2087,10 @@ const PLAN_LIMIT_MSG={brands:n=>`${isBeta()?"지금은":"베이직은"} 브랜�
 const planLimitMsg=d=>{const f=PLAN_LIMIT_MSG[d&&d.what];return f?f(d.limit):"현재 등급에서는 할 수 없는 작업입니다.";};
 async function api(path,body){
   if(typeof fetch!=="function")throw new Error("no-fetch");
-  const r=await fetch("/api/"+path,{method:body?"POST":"GET",headers:Object.assign({"content-type":"application/json"},TOKEN?{authorization:"Bearer "+TOKEN}:{}),body:body?JSON.stringify(body):undefined});
+  const token=TOKEN;
+  const r=await fetch("/api/"+path,{method:body?"POST":"GET",headers:Object.assign({"content-type":"application/json"},token?{authorization:"Bearer "+token}:{}),body:body?JSON.stringify(body):undefined});
   let j={};try{j=await r.json();}catch(e){}
-  if(MODE==="cloud"&&TOKEN&&ME&&(r.status===401||(r.status===403&&j.error==="suspended"))){cloudSignOut(r.status===401?"expired":"suspended");throw Object.assign(new Error("unauthorized"),{code:"unauthorized"});}
+  if(MODE==="cloud"&&token&&token===TOKEN&&ME&&(r.status===401||(r.status===403&&j.error==="suspended"))){cloudSignOut(r.status===401?"expired":"suspended");throw Object.assign(new Error("unauthorized"),{code:"unauthorized"});}
   if(!r.ok)throw Object.assign(new Error(j.error||("HTTP "+r.status)),{code:j.error,status:r.status,data:j});
   return j;
 }
@@ -2155,7 +2182,12 @@ async function pollSync(force){
 }
 function startPoll(){stopPoll();pollTimer=setInterval(()=>pollSync(false),15000);document.addEventListener("visibilitychange",onVis);}
 function stopPoll(){clearInterval(pollTimer);document.removeEventListener("visibilitychange",onVis);}
-function onVis(){if(document.visibilityState==="visible")pollSync(true);}
+function onVis(){
+  if(document.visibilityState!=="visible")return;
+  pollSync(true);
+  LAYOUT.refreshMenu();
+  LAYOUT.refreshStore(LAYOUT.currentStore());
+}
 function syncUI(){const el=$("#sync-dot");if(!el)return;el.className="sync-dot "+(MODE!=="cloud"?"off":OFFLINE?"warn":"on");el.title=MODE!=="cloud"?"로컬 모드 — 이 브라우저에만 저장":OFFLINE?"오프라인 — 연결되면 자동 반영":"클라우드 연결됨";}
 function hydrate(st){
   DB=newDB(st.workspace||"마이웍스");
@@ -2206,6 +2238,7 @@ async function cloudRefresh(){
     applyState(st);
     if(!ME)return cloudSignOut("expired");
     sideUser();renderNav();route();syncUI();
+    LAYOUT.refreshMenu();
   }catch(e){}
   finally{refreshing=false;}
 }
@@ -2213,6 +2246,7 @@ function cloudSignOut(reason){
   stopPoll();clearTimeout(pushTimer);TOKEN="";ME=null;PENDING={};
   [TKEY,CKEY,CMETA,CPEND].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
   CLOUD={owner:false,op:"",perms:[],ws:null,badges:{},tier:null};ADMIN=null;REQS=null;ADMIN_AT=0;REQS_AT=0;TOKENS=null;SPACE.reset();OUTS.reset();COMM.reset();TX.reset();MP.reset();MK.reset();CR.reset();ED.reset();ADM.reset();PPL.reset();NT.reset();MSG.reset();
+  LAYOUT.clear();
   if($("#modal-root").classList.contains("show"))closeModal();
   location.hash="";showGate("login");
   if(reason==="expired")toast("로그인이 만료되었습니다. 다시 로그인하세요.");
@@ -2463,6 +2497,261 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
+const STORE_SECTIONS=[
+  ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
+  ["checks","정기 점검"],
+  ["finance","매출·비용",canFinance],
+  ["tasks","매장 업무"],
+  ["notes","메모"],
+  ["comments","의견"]
+];
+const LAYOUT=(()=>{
+  let allowed=false,menu={hidden:[]},lastStore="";
+  const stores=new Map(),loading=new Map();
+  const eligible=()=>MODE==="cloud"&&!!ME&&canFinance();
+  const enabled=()=>eligible()&&allowed;
+  const currentStore=()=>/^#\/store\/(.+)$/.exec(location.hash)?.[1]||"";
+  const record=store=>stores.get(store)||{order:[],hidden:[]};
+  const storeItems=()=>STORE_SECTIONS.filter(([, ,show])=>!show||show());
+  function ordered(prefs){
+    const list=storeItems(),order=prefs.order||[];
+    return order.map(key=>list.find(([id])=>id===key)).filter(Boolean)
+      .concat(list.filter(([id])=>!order.includes(id)));
+  }
+  function clear(){
+    allowed=false;menu={hidden:[]};lastStore="";
+    stores.clear();loading.clear();
+  }
+  function load(store){
+    if(loading.has(store))return loading.get(store);
+    const token=TOKEN,member=ME?.id;
+    const req=api("ui/prefs"+(store?"?"+new URLSearchParams({storeId:store}):"")).then(res=>{
+      if(loading.get(store)!==req||TOKEN!==token||ME?.id!==member||!eligible()||!res.ok)return false;
+      if(store){
+        if(!enabled()||!res.enabled)return false;
+        const changed=JSON.stringify(record(store))!==JSON.stringify(res.prefs);
+        stores.set(store,res.prefs);
+        return changed;
+      }
+      const changed=allowed!==res.enabled||JSON.stringify(menu)!==JSON.stringify(res.prefs);
+      allowed=res.enabled;menu=res.prefs;
+      if(!allowed){stores.clear();lastStore="";}
+      return changed;
+    }).catch(()=>false).finally(()=>{if(loading.get(store)===req)loading.delete(store);});
+    loading.set(store,req);
+    return req;
+  }
+  function applyStore(store){
+    const view=$("#view"),tools=view.querySelector(".store-detail-tools");
+    if(!store||tools?.dataset.sid!==store)return;
+    const customizing=enabled(),prefs=customizing?record(store):{order:[],hidden:[]};
+    tools.querySelector("[data-act='layout-store']").classList.toggle("hidden",!customizing);
+    const cards=new Map(Array.from(view.children).filter(el=>el.dataset.storeSection).map(el=>[el.dataset.storeSection,el]));
+    const focus=document.activeElement;
+    let previous=tools.nextElementSibling;
+    for(const [key] of ordered(prefs)){
+      const card=cards.get(key);
+      if(!card)continue;
+      card.classList.toggle("hidden",prefs.hidden.includes(key));
+      if(previous.nextElementSibling!==card)previous.after(card);
+      previous=card;
+    }
+    if(focus!==document.activeElement&&view.contains(focus)&&!focus.closest(".hidden"))focus.focus({preventScroll:true});
+    const operations=cards.get("operations");
+    if(operations&&!operations.classList.contains("hidden")&&!operations.hasChildNodes())SPACE.fillStore(store);
+  }
+  async function refreshMenu(){
+    if(!eligible())return;
+    if(await load("")){
+      renderNav();
+      const slot=$("#set-menu-slot");
+      if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
+      const store=currentStore();
+      applyStore(store);
+      visit(store);
+    }
+  }
+  async function refreshStore(store){
+    if(!enabled()||!store||!storeById(store))return;
+    if(await load(store)&&currentStore()===store)applyStore(store);
+  }
+  function visit(store){
+    if(!enabled()||lastStore===store)return;
+    lastStore=store;
+    refreshStore(store);
+  }
+  function renderSections(sections){
+    return storeItems().map(([key])=>sections[key]).join("");
+  }
+  function menuSettings(){
+    if(!enabled())return "";
+    return `<section class="set-menu" id="set-menu" aria-labelledby="set-menu-title">
+      <div class="set-menu-head"><h3 id="set-menu-title">메뉴 표시 설정</h3><button class="btn btn-sm btn-ghost" data-act="set-menu-reset">메뉴 기본값 복원</button></div>
+      <p class="set-menu-help">체크한 메뉴가 내 사이드바와 모바일 메뉴에 표시됩니다.</p>
+      <div class="set-menu-grid">${navList().map(([id,label])=>`<label class="layout-toggle"><input type="checkbox" data-menu-item="${id}" ${menu.hidden.includes(id)?"":"checked"}>${esc(label)}</label>`).join("")}</div>
+      <div class="set-menu-status" role="status"></div>
+    </section>`;
+  }
+  function resetMenu(section){
+    section.dataset.reset="true";
+    section.querySelectorAll("[data-menu-item]").forEach(input=>input.checked=true);
+    section.querySelector(".set-menu-status").textContent="저장하면 기본 메뉴로 돌아갑니다.";
+  }
+  function menuChange(section){
+    if(!section)return null;
+    const reset=section.dataset.reset==="true";
+    const changed=Array.from(section.querySelectorAll("[data-menu-item]"))
+      .filter(input=>reset||input.checked!==input.defaultChecked);
+    if(!reset&&!changed.length)return null;
+    const hidden=new Set(reset?[]:menu.hidden);
+    for(const input of changed){
+      if(input.checked)hidden.delete(input.dataset.menuItem);
+      else hidden.add(input.dataset.menuItem);
+    }
+    return reset&&!hidden.size?{reset:true}:{prefs:{hidden:[...hidden]}};
+  }
+  async function saveMenu(change){
+    const token=TOKEN;
+    const res=await api("ui/prefs",change);
+    if(TOKEN!==token||!res.enabled)throw new Error("menu-unavailable");
+    loading.delete("");
+    menu=res.prefs;
+    renderNav();
+  }
+  async function edit(store,opener){
+    const existing=storeById(store);
+    if(!enabled()||!existing||!canSeeStore(existing))return;
+    const locationAtOpen=location.hash,token=TOKEN,box=$("#m-box");
+    const waitFor=loading.get(store)||(!stores.has(store)?load(store):null);
+    if(waitFor)await waitFor;
+    const targetStore=storeById(store);
+    if(!enabled()||TOKEN!==token||location.hash!==locationAtOpen||!targetStore||!canSeeStore(targetStore))return;
+    if(!stores.has(store)){toast("매장 화면 설정을 불러오지 못했습니다. 잠시 후 다시 시도하세요.");return;}
+    let prefs=record(store),reset=false,saving=false,dragged=null;
+    openModal(`<section class="layout-editor" role="dialog" aria-modal="true" aria-labelledby="layout-title">
+      <h2 id="layout-title" tabindex="-1"><span class="bars"></span>매장 화면 설정</h2>
+      <p class="layout-help">${esc(targetStore.name)}에서 볼 카드를 고르고, 드래그하거나 화살표로 순서를 바꿀 수 있습니다.</p>
+      <ul class="layout-items" aria-label="매장 카드"></ul>
+      <div class="layout-status" role="status"></div>
+      <div class="m-foot layout-foot">
+        <button class="btn btn-ghost left" data-layout-reset>기본값 복원</button>
+        <button class="btn btn-ghost" data-layout-cancel>취소</button>
+        <button class="btn btn-pri" data-layout-save>저장</button>
+      </div></section>`);
+    const editor=box.querySelector(".layout-editor"),list=editor.querySelector(".layout-items"),status=editor.querySelector(".layout-status");
+    function draw(){
+      const rows=ordered(prefs);
+      list.innerHTML=rows.map(([id,label],i)=>`<li data-layout-item="${id}">
+        <span class="layout-drag" draggable="true" data-layout-drag aria-hidden="true">⠿</span>
+        <label class="layout-toggle"><input type="checkbox" ${prefs.hidden.includes(id)?"":"checked"}>${esc(label)}</label>
+        <div class="layout-move">
+          <button class="btn btn-sm" data-layout-move="-1" aria-label="${esc(label)} 위로 이동" ${i===0?"disabled":""}>↑</button>
+          <button class="btn btn-sm" data-layout-move="1" aria-label="${esc(label)} 아래로 이동" ${i===rows.length-1?"disabled":""}>↓</button>
+        </div>
+      </li>`).join("");
+    }
+    function move(from,to,dir){
+      const rows=ordered(prefs),order=rows.map(([id])=>id),label=rows[from][1];
+      order.splice(to,0,order.splice(from,1)[0]);
+      const previous=prefs.order||[],visible=new Set(order);
+      const all=previous.concat(STORE_SECTIONS.map(([id])=>id).filter(id=>!previous.includes(id)));
+      prefs={...prefs,order:all.map(id=>visible.has(id)?order.shift():id)};
+      reset=false;draw();
+      if(dir){
+        const item=list.children[to],button=item.querySelector(`[data-layout-move="${dir}"]:not(:disabled)`);
+        (button||item.querySelector("input")).focus();
+      }
+      status.textContent=`${label}, ${to+1}번째 위치`;
+    }
+    function restoreFocus(){
+      (opener.isConnected?opener:$("#view [data-act='layout-store']"))?.focus();
+    }
+    draw();$("#layout-title").focus();
+    editor.addEventListener("change",e=>{
+      const row=e.target.closest("[data-layout-item]");
+      if(!row||e.target.type!=="checkbox")return;
+      const id=row.dataset.layoutItem;
+      const hidden=prefs.hidden.filter(key=>key!==id);
+      if(!e.target.checked)hidden.push(id);
+      prefs={...prefs,hidden};reset=false;
+    });
+    editor.addEventListener("click",async e=>{
+      const button=e.target.closest("button");
+      if(!button||saving)return;
+      if(button.hasAttribute("data-layout-cancel")){closeModal();restoreFocus();return;}
+      if(button.hasAttribute("data-layout-reset")){
+        prefs={hidden:[]};reset=true;draw();
+        status.textContent="기본값을 선택했습니다. 저장하면 적용됩니다.";return;
+      }
+      if(button.dataset.layoutMove){
+        const row=button.closest("[data-layout-item]");
+        const from=Array.from(list.children).indexOf(row),dir=Number(button.dataset.layoutMove),to=from+dir;
+        if(to>=0&&to<list.children.length)move(from,to,dir);
+        return;
+      }
+      if(!button.hasAttribute("data-layout-save"))return;
+      const edited={order:prefs.order||[],hidden:prefs.hidden};
+      saving=true;button.disabled=true;list.inert=true;
+      try{
+        const res=await api("ui/prefs",{storeId:store,...(reset?{reset:true}:{prefs:edited})});
+        if(TOKEN!==token||!res.enabled)return;
+        loading.delete(store);
+        stores.set(store,res.prefs);
+        const stillOpen=editor.isConnected;
+        if(stillOpen)closeModal();
+        if(currentStore()===store)applyStore(store);
+        if(stillOpen)restoreFocus();
+        toast("화면 설정을 저장했습니다.");
+      }catch(e){
+        status.textContent="설정을 저장하지 못했습니다. 잠시 후 다시 시도하세요.";
+      }finally{
+        saving=false;button.disabled=false;list.inert=false;
+      }
+    });
+    editor.addEventListener("keydown",e=>{
+      if(e.key==="Escape"){
+        if(!saving){closeModal();restoreFocus();}
+        e.preventDefault();
+      }
+      if(e.key!=="Tab")return;
+      const controls=Array.from(editor.querySelectorAll("input,button:not(:disabled)"))
+        .filter(control=>!control.closest("[inert]"));
+      const target=e.shiftKey?controls.at(-1):controls[0];
+      const boundary=e.shiftKey?controls[0]:controls.at(-1);
+      if(target&&(e.target===boundary||e.target.id==="layout-title"&&e.shiftKey)){
+        e.preventDefault();target.focus();
+      }
+    });
+    list.addEventListener("dragstart",e=>{
+      if(!e.target.closest("[data-layout-drag]")||saving){e.preventDefault();return;}
+      dragged=e.target.closest("[data-layout-item]");
+      e.dataTransfer.setData("text/plain",dragged.dataset.layoutItem);
+      e.dataTransfer.effectAllowed="move";
+    });
+    list.addEventListener("dragover",e=>{
+      const row=e.target.closest("[data-layout-item]");
+      if(!dragged||!row||dragged===row)return;
+      e.preventDefault();
+      list.querySelector(".layout-drop")?.classList.remove("layout-drop");
+      row.classList.add("layout-drop");
+    });
+    function endDrag(){
+      list.querySelector(".layout-drop")?.classList.remove("layout-drop");
+      dragged=null;
+    }
+    list.addEventListener("drop",e=>{
+      const row=e.target.closest("[data-layout-item]");
+      if(!dragged||!row||dragged===row)return;
+      e.preventDefault();
+      const rows=Array.from(list.children),from=rows.indexOf(dragged),to=rows.indexOf(row);
+      endDrag();move(from,to);
+    });
+    list.addEventListener("dragend",endDrag);
+  }
+  return {enabled,clear,refreshMenu,refreshStore,currentStore,visit,applyStore,renderSections,
+    menuSettings,resetMenu,menuChange,saveMenu,edit,
+    visibleNav:()=>navList().filter(([id])=>!enabled()||!menu.hidden.includes(id))};
+})();
 function enterApp(){
   showGate("app");
   runRoutines();
@@ -2472,6 +2761,7 @@ function enterApp(){
   NT.init();
   if(!location.hash||location.hash==="#")location.hash="#/"+(isField()?navList()[0][0]:"dashboard");
   route();
+  LAYOUT.refreshMenu();
 }
 function setNav(name){$$("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===name));{const mb=$("#tb-more");if(mb)mb.classList.toggle("on",!$("#tabbar [data-nav].on"));}const tb=$("#tabbar"),t=tb&&tb.querySelector("button.on");if(t&&tb.scrollWidth>tb.clientWidth+2){const l=t.offsetLeft,r=l+t.offsetWidth;if(l<tb.scrollLeft)tb.scrollLeft=Math.max(0,l-8);else if(r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=r-tb.clientWidth+8;}}
 function navList(){
@@ -2503,12 +2793,15 @@ function navList(){
 }
 function navBadge(key){if(MODE!=="cloud")return 0;if(key==="admin")return(CLOUD.badges.pendingWs||0)+(CLOUD.badges.fbNew||0);if(key==="members"&&isAdmin())return CLOUD.badges.joinReq||0;return 0;}
 function renderNav(){
-  const L=navList();
+  const L=LAYOUT.visibleNav();
   $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico">${n[2]}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico">${n[2]}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
-  if(L.length<=5)$("#tabbar").innerHTML=L.map(tb).join("");
+  if(L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
+  else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡</span>전체</button>`;
   else{   // 메뉴가 많으면 자주 쓰는 넷만 두고 나머지는 ‘전체’에 모읍니다
-    const pick=k=>L.find(n=>n[0]===k),main=[pick("dashboard"),pick("board"),pick("money")||pick("outsourcing")||pick("projects")].filter(Boolean),rest=L.filter(n=>!main.includes(n)),dot=rest.some(n=>navBadge(n[0]));
+    const pick=k=>L.find(n=>n[0]===k),main=[pick("dashboard"),pick("board"),pick("money")||pick("outsourcing")||pick("projects")].filter(Boolean);
+    if(LAYOUT.enabled())main.push(...L.filter(n=>!main.includes(n)).slice(0,3-main.length));
+    const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
     $("#tabbar").innerHTML=main.slice(0,2).map(tb).join("")+`<button data-g="cmd" class="tb-plus" aria-label="빠른 입력과 찾기"><span class="n-ico">＋</span>입력</button>`+main.slice(2).map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;
   }
   const pg=location.hash.replace(/^#\/?/,"").split("/")[0];
@@ -2517,7 +2810,7 @@ function renderNav(){
 }
 function go(h){location.hash=h;}
 function menuSheet(){   // 휴대폰 ‘전체’ — 모든 메뉴를 한 장에
-  const L=navList(),cur=(location.hash.replace(/^#\/?/,"").split("/")[0])||"dashboard";
+  const L=LAYOUT.visibleNav(),cur=(location.hash.replace(/^#\/?/,"").split("/")[0])||"dashboard";
   openModal(`<h2><span class="bars"></span>전체 메뉴</h2>
   <div class="menu-grid">${L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico">${n[2]}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>
   <div class="menu-foot">${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`);
@@ -2527,6 +2820,7 @@ function route(){
   const h=location.hash.replace(/^#\/?/,"");
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
+  if(page!=="store")LAYOUT.visit("");
   if(page==="link"){linkPage(arg);return;}
   if(page==="invite"){PPL.invitePage(arg);return;}
   if(isField()&&!MOD_ROUTES.includes(page)){location.hash="#/"+navList()[0][0];return;}
@@ -2588,7 +2882,7 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
-  if(page==="store"&&arg){const st=storeById(arg);if(st&&canSeeStore(st)){setNav("stores");v.innerHTML=vStoreDetail(st);if(modOn("space"))SPACE.fillStore(st.id);return;}location.hash="#/stores";return;}
+  if(page==="store"&&arg){const st=storeById(arg);if(st&&canSeeStore(st)){setNav("stores");v.innerHTML=vStoreDetail(st);LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);return;}location.hash="#/stores";return;}
   const VIEWS={dashboard:vDashboard,plan:vPlan,projects:vProjects,stores:vStores,board:vBoard,members:vMembers,data:vData,admin:vAdmin,money:vMoney,ext:vExt};
   let pg=Object.prototype.hasOwnProperty.call(VIEWS,page)?page:"dashboard";
   if(pg==="admin"&&!(MODE==="cloud"&&CLOUD.op))pg="dashboard";
@@ -3244,8 +3538,9 @@ function vStoreDetail(st){
   const cmts=DB.comments.filter(c=>c.storeId===st.id);
   const editable=canEditStore(st),workable=canWorkStore(st);
   const ov=checkOver(st),lc=lastCheckDate(st);
-  return `
-  <button class="back" data-act="back-stores">← 매장 목록</button>
+  const back='<button class="back" data-act="back-stores">← 매장 목록</button>';
+  const header=`
+  <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 화면 설정</button></div>
   <div class="card">
     <div class="pd-head">
       <div style="min-width:0">
@@ -3265,9 +3560,10 @@ function vStoreDetail(st){
         ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${st.id}">삭제</button>`:""}
       </div>
     </div>
-  </div>
-  ${modOn("space")&&canFinance()?`<div id="sp-store-slot" data-sid="${esc(st.id)}"></div>`:""}
-  <div class="card">
+  </div>`;
+  const sections={
+    operations:`<div id="sp-store-slot" data-store-section="operations" data-sid="${esc(st.id)}"></div>`,
+    checks:`<div class="card" data-store-section="checks">
     <h2><span class="bars"></span>정기 점검 ${st.status==="운영중"?(ov?`<span class="cnt" style="color:var(--late)">주기 +${ov}일 지남</span>`:`<span class="cnt">주기 ${Number(st.checkCycleDays||7)}일</span>`):""}</h2>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <span style="font-size:13.5px;color:var(--sub)">마지막 점검 <b class="mono" style="color:var(--ink)">${lc?fmtD(lc):"기록 없음"}</b></span>
@@ -3275,10 +3571,10 @@ function vStoreDetail(st){
       ${workable?`<button class="btn btn-pri btn-sm" data-act="check-done" data-id="${st.id}" style="margin-left:auto">오늘 점검 완료</button>`:""}
     </div>
     ${(st.checks||[]).length?`<div style="margin-top:12px;display:flex;gap:7px;flex-wrap:wrap">${st.checks.slice(0,6).map(c=>`<span class="tag">${fmtD(c.date)} · ${esc(memberName(c.byId))}</span>`).join("")}</div>`:""}
-  </div>
-  ${canFinance()?(()=>{const mk=F.stMonth;const list=DB.finance.filter(f=>f.storeId===st.id&&monKey(f.date)===mk).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const tgt=Number(st.monthlyTarget)||0;const rate=tgt?Math.round(fs.inc/tgt*100):0;
+  </div>`,
+    finance:canFinance()?(()=>{const mk=F.stMonth;const list=DB.finance.filter(f=>f.storeId===st.id&&monKey(f.date)===mk).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const tgt=Number(st.monthlyTarget)||0;const rate=tgt?Math.round(fs.inc/tgt*100):0;
   const bars=[];for(let i=5;i>=0;i--){const k=monShift(mk,-i);const v=storeMonth(st.id,k).inc;bars.push({k,v});}const mx=Math.max(1,...bars.map(b=>b.v));return`
-  <div class="card">
+  <div class="card" data-store-section="finance">
     <h2><span class="bars"></span>매출·비용
       <span class="mon-nav"><button data-act="st-mon" data-d="-1">◀</button><b>${monLabel(mk)}</b><button data-act="st-mon" data-d="1" ${mk>=monKey()?"disabled":""}>▶</button></span>
     </h2>
@@ -3293,8 +3589,8 @@ function vStoreDetail(st){
     ${finRows(list,true)}
     ${finAddForm(`data-sid="${st.id}"`)}
     <div style="font-size:12px;color:var(--faint);margin-top:10px">월별 매출·지출을 기록하면 6개월 추이가 함께 표시됩니다. 금액은 관리자·직원에게만 보입니다.</div>
-  </div>`;})():""}
-  <div class="card">
+  </div>`;})():"",
+    tasks:`<div class="card" data-store-section="tasks">
     <h2><span class="bars"></span>매장 업무 <span class="cnt">${ts.filter(t=>t.status!=="완료").length}건 진행</span>${workable&&ME.role!=="partner"?`<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-sm btn-ghost" data-act="open-tpl" data-sid="${st.id}">템플릿</button><button class="btn btn-sm btn-ghost" data-act="open-routine" data-sid="${st.id}">반복 업무</button></span>`:""}</h2>
     ${ts.length?ts.map(t=>{const mine=canTouchTask(t,null);return`
       <div class="task-row">
@@ -3310,18 +3606,20 @@ function vStoreDetail(st){
       <input id="sta-due" type="date">
       <button class="btn btn-pri ta-btn" data-act="st-task-add" data-id="${st.id}">추가</button>
     </div>`:""}
-  </div>
-  <div class="card">
+  </div>`,
+    notes:`<div class="card" data-store-section="notes">
     <h2>메모</h2>
     ${editable?`<textarea id="st-notes" placeholder="비밀번호 위치, 관리 포인트, 임대 조건 메모 등 이 매장에 대해 남겨 둘 것">${esc(st.notes||"")}</textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" data-act="save-store-notes" data-id="${st.id}">메모 저장</button></div>`
     :`<div class="notes-view">${esc(st.notes||"메모가 없습니다.")}</div>`}
-  </div>
-  <div class="card">
+  </div>`,
+    comments:`<div class="card" data-store-section="comments">
     <h2>의견 <span class="cnt">${cmts.length}</span></h2>
     ${cmts.map(c=>`<div class="cmt">${av(memberName(c.memberId))}<div style="min-width:0"><div class="c-h"><b>${esc(memberName(c.memberId))}</b>${esc(c.ts)}</div><div class="c-b">${esc(c.text)}</div></div></div>`).join("")||`<div class="empty">현장 특이사항, 고객 문의 등을 남겨 보세요.</div>`}
     <div class="cmt-add"><input id="scmt-in" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="scmt-add" data-id="${st.id}"><button class="btn" data-act="scmt-add" data-id="${st.id}">등록</button></div>
-  </div>`;
+  </div>`
+  };
+  return header+LAYOUT.renderSections(sections);
 }
 
 /* ═══════════ 업무보드 ═══════════ */
@@ -4392,6 +4690,7 @@ async function linkAct(action){
 function settingsModal(){
   openModal(`
   <h2><span class="bars"></span>설정</h2>
+  <div id="set-menu-slot">${LAYOUT.menuSettings()}</div>
   ${isAdmin()?`<label>워크스페이스 이름</label><input id="set-ws" value="${esc(DB.meta.workspace)}" maxlength="30">
   <label>브랜드·회사 목록 (한 줄에 하나)</label><textarea id="set-brands" style="min-height:110px">${esc(DB.brands.join("\n"))}</textarea>
   <div class="m-grid2">
@@ -4406,13 +4705,31 @@ function settingsModal(){
   </div>
   ${MODE==="cloud"?`<div class="set-help"><span>알림 — 푸시, 받을 종류, 방해 금지 시간, 아침 요약</span><button class="btn btn-sm" data-nt="set">알림 설정</button></div>${isAdmin()&&DB.meta.start&&DB.meta.start.hide?`<div class="set-help"><span>처음 화면의 시작 안내를 접어 두었습니다</span><button class="btn btn-sm" data-start="again">다시 보기</button></div>`:""}<div class="set-help"><span>쓰다가 막히거나 오류가 보이면</span><button class="btn btn-sm" data-fb="open">운영자에게 문의</button></div>`:""}
   ${isAdmin()?`<div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line-soft)"><label style="color:var(--late);margin-top:0">초기화</label><div style="font-size:12.5px;color:var(--faint);margin-bottom:8px">${MODE==="cloud"?"프로젝트·매장·업무·재무·플랜 기록과 마이스토어의 예약·점검·마감 기록을 모두 지웁니다. 구성원 계정, 운영 시간, 공통 체크리스트는 남습니다. 반드시 백업 후 진행하세요.":"모든 데이터를 지우고 처음 상태로 되돌립니다. 반드시 백업 후 진행하세요."}</div><button class="btn btn-sm btn-danger" data-act="set-reset">${MODE==="cloud"?"업무 데이터 초기화":"전체 초기화"}</button></div>`:""}
-  <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-act="set-save">저장</button></div>`);
+  <div class="m-foot settings-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-act="set-save">저장</button></div>`);
+  if(!LAYOUT.enabled())LAYOUT.refreshMenu();
 }
-function setSave(){
+async function setSave(button){
   const pw0=$("#set-pw0").value,pw1=$("#set-pw1").value;
+  const minPw=MODE==="cloud"?6:4;
+  if((pw0||pw1)&&pw1.length<minPw)return toast(`새 비밀번호는 ${minPw}자 이상으로 입력하세요.`);
+  const menuSection=$("#set-menu"),menuChange=LAYOUT.menuChange(menuSection);
+  if(menuChange){
+    const status=menuSection.querySelector(".set-menu-status");
+    button.disabled=true;menuSection.inert=true;status.textContent="";
+    try{
+      await LAYOUT.saveMenu(menuChange);
+    }catch(e){
+      if(button.isConnected){
+        status.textContent="메뉴 설정을 저장하지 못했습니다. 잠시 후 다시 시도하세요.";
+        status.scrollIntoView({block:"nearest"});
+      }
+      return;
+    }finally{
+      button.disabled=false;menuSection.inert=false;
+    }
+    if(!button.isConnected||!ME)return;
+  }
   if(pw0||pw1){
-    const minPw=MODE==="cloud"?6:4;
-    if(pw1.length<minPw)return toast(`새 비밀번호는 ${minPw}자 이상으로 입력하세요.`);
     if(MODE==="cloud"){
       api("password",{old:pw0,pw:pw1}).then(()=>{toast("비밀번호를 바꿨습니다. 다른 기기에서는 다시 로그인해야 합니다.");NT.resync();})
       .catch(e=>{if(e.code!=="unauthorized")toast(e.code==="bad-password"?"현재 비밀번호가 맞지 않습니다.":"비밀번호를 바꾸지 못했습니다. 잠시 후 다시 시도하세요.");});
@@ -4421,6 +4738,7 @@ function setSave(){
       ME.pwHash=hashPw(pw1);
     }
   }
+  const previousMeta=JSON.stringify(metaObj());
   if(isAdmin()){
     DB.meta.workspace=$("#set-ws").value.trim()||DB.meta.workspace;
     const brands=$("#set-brands").value.split("\n").map(s=>s.trim()).filter(Boolean);
@@ -4431,7 +4749,11 @@ function setSave(){
     if(inc.length)DB.finCats.income=[...new Set(inc)];
     $("#side-ws").textContent=DB.meta.workspace;
   }
-  saveDB();closeModal();route();toast("설정을 저장했습니다.");
+  const menuOnly=menuChange&&!pw0&&!pw1&&previousMeta===JSON.stringify(metaObj());
+  if(!menuOnly)saveDB();
+  closeModal();
+  if(!menuOnly)route();
+  toast("설정을 저장했습니다.");
 }
 
 /* ═══════════ 마이스토어 — 공간 운영 (예약 → 청소 배정 → 체크리스트 → 확인 → 손익) ═══════════
@@ -15134,7 +15456,7 @@ const S={items:null,unread:0,prefs:P0(),push:{open:false,key:"",devices:0},at:0,
 const ok=()=>MODE==="cloud"&&!!ME&&!!TOKEN;
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const standalone=()=>{try{return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;}catch(e){return false;}};
-const swOk=()=>"serviceWorker" in navigator&&/^\/app/.test(location.pathname)&&(location.protocol==="https:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+const swOk=()=>!STAGING&&"serviceWorker" in navigator&&/^\/app/.test(location.pathname)&&(location.protocol==="https:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 const pushOk=()=>swOk()&&"PushManager" in window&&"Notification" in window;
 const perm=()=>{try{return"Notification" in window?Notification.permission:"unsupported";}catch(e){return"unsupported";}};
 const b64u=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
@@ -15349,6 +15671,7 @@ document.addEventListener("click",e=>{
   if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;
   switch(act){
+    case"layout-store":LAYOUT.edit(id,b);break;
     case"new-project":projectFormModal(null);break;
     case"edit-project":{const p=projectById(id);if(p&&canEditProject(p))projectFormModal(p);break;}
     case"del-project":{const p=projectById(id);if(!p||!canEditProject(p))break;if(!confirm(`"${p.name}" 프로젝트와 소속 업무를 모두 삭제할까요?`))break;DB.projects=DB.projects.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.projectId!==id);DB.comments=DB.comments.filter(c=>c.projectId!==id);logAct(`프로젝트 "${p.name}"을(를) 삭제했습니다.`);saveDB();go("#/projects");break;}
@@ -15476,12 +15799,17 @@ document.addEventListener("click",e=>{
     case"lk-approve":case"lk-change":linkAct(act==="lk-approve"?"approve":"change");break;
     case"pf-save":pfSave(id);break;
     case"mf-save":mfSave(id);break;
-    case"set-save":setSave();break;
+    case"set-menu-reset":LAYOUT.resetMenu(b.closest("#set-menu"));break;
+    case"set-save":setSave(b);break;
     case"set-reset":if(isAdmin()&&confirm(MODE==="cloud"?"업무 데이터를 모두 지울까요? 구성원 계정은 유지됩니다.":"정말 모든 데이터를 지울까요?")&&confirm("백업은 해 두셨나요? 이 작업은 되돌릴 수 없습니다.")){if(MODE==="cloud"){closeModal();api("wipe",{}).then(async()=>{await cloudEnter();toast("업무 데이터를 초기화했습니다.");}).catch(e=>{if(e.code!=="unauthorized")toast("초기화하지 못했습니다.");});}else{localStorage.removeItem(KEY);localStorage.removeItem(SKEY);location.reload();}}break;
   }
 });
 function fallbackCopy(done){const ta=document.createElement("textarea");ta.value=CLAUDE_PROMPT;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done();}catch(e){toast("복사에 실패했습니다. 프롬프트를 직접 선택해 복사하세요.");}ta.remove();}
 document.addEventListener("change",e=>{
+  if(e.target.matches("[data-menu-item]")){
+    e.target.closest("#set-menu").querySelector(".set-menu-status").textContent="";
+    return;
+  }
   if(e.target.id==="rt-type"){$("#rt-when-wrap").innerHTML=rtWhenOpts(e.target.value);}
   if(e.target.id==="mf-role"){const x=$("#mf-sp");if(x)x.classList.toggle("hidden",e.target.value==="partner");}
   if(e.target.classList&&e.target.classList.contains("mod-ck")&&e.target.dataset.act==="mod-toggle"){toggleModule(e.target);return;}
@@ -15548,12 +15876,25 @@ $("#su-go").addEventListener("click",doSetup);
 $("#li-go").addEventListener("click",doLogin);
 $("#sg-go").addEventListener("click",doSignup);
 (async function boot(){
+  const stageHost=location.hostname==="staging.myworks.ai.kr";
   try{
     if(typeof fetch!=="function")throw new Error("no-fetch");
     const st=await Promise.race([api("status"),new Promise((_,rj)=>setTimeout(()=>rj(new Error("timeout")),3000))]);
     if(!st||st.ok!==true)throw new Error("not-myworks-server");
+    STAGING=st.staging===true;
+    if(stageHost&&!STAGING)throw new Error("not-staging");
     MODE="cloud";CLOUD_INIT=!!st.initialized;SG_POL={signup:st.signup||"approve",contact:st.contact||""};
-  }catch(e){MODE="local";}
+  }catch(e){
+    if(stageHost){
+      document.body.insertAdjacentHTML("beforeend",'<p id="stage-unavailable" class="card" role="alert">테스트 서버에 연결할 수 없습니다. 페이지를 새로고침해 주세요.</p>');
+      return;
+    }
+    MODE="local";
+  }
+  if(STAGING){
+    $("#stage-app").classList.remove("hidden");
+    $$(".gate-logo").forEach(el=>el.insertAdjacentHTML("beforeend",'<span class="stage-label">테스트 환경</span>'));
+  }
   applyGateText();
   const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);
   if(lm)return linkPage(lm[1]);   // 확인 링크는 로그인 없이 바로 엽니다
