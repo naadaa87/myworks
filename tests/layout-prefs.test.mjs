@@ -16,6 +16,10 @@ const PW = "local-layout-test-only";
 const STORE_A = "s_layout_a";
 const STORE_B = "s_layout_b";
 const STORE_C = "s_layout_c";
+const STORE_PAGE_FIXTURES = [
+  { id: STORE_A, name: "배치 A 지점", customer: "A 가상 예약자", supply: "A 원두", task: "A 지점 업무 보존", slot: "day", quantity: 2 },
+  { id: STORE_B, name: "배치 B 지점", customer: "B 가상 예약자", supply: "B 종이컵", task: "B 지점 별도 업무", slot: "night", quantity: 8 },
+];
 const browserTest = process.argv.includes("--browser");
 const servePreview = process.argv.includes("--serve");
 const DB = makeD1();
@@ -43,6 +47,7 @@ async function expect(path, body, token, status = 200) {
 const readPrefs = (token, storeId, status) => expect(`ui/prefs${storeId ? `?storeId=${encodeURIComponent(storeId)}` : ""}`, null, token, status);
 const savePrefs = (token, prefs, storeId, status) => expect("ui/prefs", storeId ? { prefs, storeId } : { prefs }, token, status);
 const resetPrefs = (token, storeId) => expect("ui/prefs", storeId ? { reset: true, storeId } : { reset: true }, token);
+const readStorePage = (token, storeId, page, status) => expect(`sp/store-page?${new URLSearchParams({ storeId, page })}`, null, token, status);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
@@ -56,12 +61,20 @@ async function seed() {
     actors[role] = (await expect("login", { loginId, pw: PW })).token;
   }
   const now = new Date().toISOString();
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   await expect("push", { ops: [
     { kind: "store", id: STORE_A, data: { id: STORE_A, name: "배치 A 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.partner], status: "운영중", monthlyTarget: 1000000, checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "A 지점 메모" } },
     { kind: "store", id: STORE_B, data: { id: STORE_B, name: "배치 B 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [], status: "운영중", checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "B 지점 메모" } },
     { kind: "store", id: STORE_C, data: { id: STORE_C, name: "배치 C 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "준비중", checkCycleDays: 14, createdAt: now, updatedAt: now, checks: [], notes: "C 지점 메모" } },
-    { kind: "task", id: "t_layout_a", data: { id: "t_layout_a", storeId: STORE_A, title: "A 지점 업무 보존", status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
+    { kind: "task", id: "t_layout_a", data: { id: "t_layout_a", storeId: STORE_A, title: STORE_PAGE_FIXTURES[0].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
+    { kind: "task", id: "t_layout_b", data: { id: "t_layout_b", storeId: STORE_B, title: STORE_PAGE_FIXTURES[1].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
   ] }, owner.token);
+  for (const store of STORE_PAGE_FIXTURES) {
+    await expect("sp/prof", { sid: store.id, on: 1, type: "space" }, owner.token);
+    await expect("sp/res/save", { branch_id: store.id, res_date: today, slot: store.slot, status: "확정", customer: store.customer }, owner.token);
+    await expect("sp/sup/save", { branch_id: store.id, name: store.supply, qty: store.quantity, min_qty: 5, unit: "개" }, owner.token);
+  }
+  await expect("sp/sup/save", { name: "공통 보충품", qty: 12, min_qty: 5, unit: "개" }, owner.token);
   await expect("admin/settings", { op: "save", settings: { signup: "open" } }, owner.token);
   await expect("signup", { mode: "new", workspace: "별도 워크스페이스", name: "별도 관리자", loginId: "layout-outside", pw: PW, contact: "outside@example.invalid", agree: true });
   actors.outside = (await expect("login", { loginId: "layout-outside", pw: PW })).token;
@@ -77,6 +90,7 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.equal((await readPrefs(admin)).enabled, false);
   assert.deepEqual((await readPrefs(admin, STORE_A)).prefs, storeDefaults);
   await savePrefs(admin, { hidden: ["projects"] }, undefined, 403);
+  await readStorePage(admin, STORE_A, "reservations", 403);
 
   env.MW_LAYOUT_WORKSPACES = workspace;
   assert.equal((await readPrefs(admin)).enabled, true);
@@ -87,6 +101,23 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
     await savePrefs(token, { hidden: ["projects"] }, undefined, 403);
     await savePrefs(token, { hidden: ["tasks"] }, STORE_A, 403);
   }
+  for (const [index, store] of STORE_PAGE_FIXTURES.entries()) {
+    const token = index === 0 ? admin : staff;
+    const { reservations, booking } = await readStorePage(token, store.id, "reservations");
+    const { items } = await readStorePage(token, store.id, "inventory");
+    assert.deepEqual(reservations.map(({ branch_id, customer }) => [branch_id, customer]), [[store.id, store.customer]]);
+    assert.deepEqual(booking, { enabled: true, kind: "space" });
+    assert.deepEqual(items.map(({ branch_id, name, qty }) => [branch_id, name, qty]), [[store.id, store.supply, store.quantity]]);
+  }
+  const inactiveStore = await readStorePage(admin, STORE_C, "reservations");
+  assert.deepEqual(inactiveStore.booking, { enabled: false, kind: "" });
+  assert.deepEqual(inactiveStore.reservations, []);
+  await readStorePage(undefined, STORE_A, "reservations", 401);
+  await readStorePage(worker, STORE_A, "reservations", 403);
+  await readStorePage(facility, STORE_A, "inventory", 403);
+  await readStorePage(partner, STORE_A, "inventory", 403);
+  await readStorePage(admin, STORE_A, "unknown", 400);
+  await readStorePage(admin, "s_missing", "reservations", 404);
 
   await savePrefs(admin, { hidden: ["projects", "projects", "unknown-nav"] });
   assert.deepEqual((await readPrefs(admin)).prefs.hidden, ["projects"]);
@@ -111,6 +142,8 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.equal((await readPrefs(outside)).enabled, true);
   await readPrefs(outside, STORE_A, 404);
   await savePrefs(outside, firstLayout, STORE_A, 404);
+  await expect("ws/modules", { modules: ["space"] }, outside);
+  await readStorePage(outside, STORE_A, "reservations", 404);
   env.MW_LAYOUT_WORKSPACES = workspace;
 
   await resetPrefs(admin, STORE_A);
@@ -126,6 +159,7 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.equal(state.entities.store.find(store => store.id === STORE_A).notes, "A 지점 메모");
   assert.equal(state.entities.task.find(task => task.id === "t_layout_a").storeId, STORE_A);
   console.log("배치 API 검증 통과: 기능 게이트, 역할과 워크스페이스, 개인·지점 격리, 초기화, 기존 기록 보존");
+  console.log("매장 페이지 API 검증 통과: 지점별 예약과 재고, 공통 재고 제외, 역할과 워크스페이스 권한");
 }
 
 async function openServer() {
@@ -254,6 +288,10 @@ async function checkBrowser({ actors }) {
     const menuChoice = (page, key) => menuSettings(page).locator(`input[type="checkbox"][data-menu-item="${key}"]`);
     const saveSettings = page => page.locator("#m-box [data-act='set-save']");
     const cancelSettings = page => page.locator("#m-box .m-foot [data-g='modal-close']");
+    const storeTab = (page, tab) => page.locator(`#view [data-store-page="${tab}"]`);
+    const shortcut = (page, store, tab) => page.locator(`#view [data-store-id="${store.id}"] [data-store-shortcut="${tab}"]`);
+    const storeRecord = (page, text) => page.locator("#view").getByText(text, { exact: true });
+    const atStorePage = (page, store, tab) => page.waitForURL(url => url.hash.split("?")[0] === `#/store/${store.id}${tab === "overview" ? "" : `/${tab}`}`);
     async function saveLayout(page) {
       await editor(page).locator("[data-layout-save]").click();
       await editor(page).waitFor({ state: "hidden" });
@@ -315,6 +353,17 @@ async function checkBrowser({ actors }) {
     const savedStoreLayout = (await readPrefs(actors.admin, STORE_A)).prefs;
     assert.deepEqual(savedStoreLayout.hidden, ["checks"]);
 
+    const [storeA, storeB] = STORE_PAGE_FIXTURES;
+    await storeTab(admin, "work").click();
+    await atStorePage(admin, storeA, "work");
+    await admin.locator("#view").getByRole("heading", { name: /정기 점검/ }).waitFor();
+    await storeRecord(admin, storeA.task).waitFor();
+    assert.equal(await storeRecord(admin, storeB.task).count(), 0);
+    await storeTab(admin, "overview").click();
+    await atStorePage(admin, storeA, "overview");
+    await section(admin, "checks").waitFor({ state: "hidden" });
+    assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, savedStoreLayout);
+
     await admin.goto(`${base}/app/#/store/${STORE_B}`);
     await admin.getByRole("heading", { name: "배치 B 지점", exact: true }).waitFor();
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
@@ -364,14 +413,76 @@ async function checkBrowser({ actors }) {
     await section(mobile, "checks").waitFor();
     assert.deepEqual(await sectionOrder(mobile), defaultOrder);
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    const worker = await login("worker", `/store/${STORE_A}`, true);
+
+    for (const [tab, ownRecord, otherRecord] of [
+      ["reservations", storeA.customer, storeB.customer],
+      ["work", storeA.task, storeB.task],
+      ["inventory", storeA.supply, storeB.supply],
+    ]) {
+      await admin.locator("#sidebar [data-nav='stores']").click();
+      await shortcut(admin, storeA, tab).click();
+      await atStorePage(admin, storeA, tab);
+      await storeRecord(admin, ownRecord).waitFor();
+      assert.equal(await storeRecord(admin, otherRecord).count(), 0);
+    }
+    await storeTab(admin, "reservations").click();
+    await storeRecord(admin, storeA.customer).waitFor();
+    const bookingDialog = admin.locator("#m-box");
+    await admin.locator("[data-store-reservation]").filter({ hasText: storeA.customer }).click();
+    await bookingDialog.getByText(storeA.customer, { exact: true }).waitFor();
+    await bookingDialog.getByRole("button", { name: "닫기", exact: true }).click();
+    await admin.locator("[data-store-res-add]").click();
+    const bookingStore = bookingDialog.locator("#ra-b");
+    await bookingStore.waitFor();
+    assert.equal(await bookingStore.inputValue(), storeA.id);
+    assert.deepEqual(await bookingStore.locator("option").evaluateAll(options => options.map(option => option.value)), [storeA.id]);
+    await bookingDialog.getByRole("button", { name: "취소", exact: true }).click();
+    await admin.locator("#view [data-act='switch-store-page']").selectOption(storeB.id);
+    await atStorePage(admin, storeB, "reservations");
+    await storeRecord(admin, storeB.customer).waitFor();
+    assert.equal(await storeRecord(admin, storeA.customer).count(), 0);
+    await admin.reload();
+    await storeRecord(admin, storeB.customer).waitFor();
+    await admin.goto(`${base}/app/#/store/${storeB.id}/unknown-tab`);
+    await atStorePage(admin, storeB, "overview");
+    await admin.getByRole("heading", { name: storeB.name, exact: true }).waitFor();
+    await admin.goto(`${base}/app/#/store/s_missing/inventory`);
+    await admin.waitForURL(url => url.hash === "#/stores");
+    await admin.getByRole("heading", { name: storeA.name, exact: true }).click();
+    await atStorePage(admin, storeA, "overview");
+    await storeTab(admin, "overview").waitFor();
+
+    await mobile.goto(`${base}/app/#/stores`);
+    await shortcut(mobile, storeB, "inventory").tap();
+    await atStorePage(mobile, storeB, "inventory");
+    await storeRecord(mobile, storeB.supply).waitFor();
+    assert.equal(await storeRecord(mobile, storeA.supply).count(), 0);
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await mobile.locator("#store-page-data #su-add").tap();
+    const supplyDialog = mobile.locator("#m-box");
+    const supplyStore = supplyDialog.getByRole("combobox", { name: "지점" });
+    await supplyStore.waitFor();
+    assert.equal(await supplyStore.inputValue(), storeB.id);
+    assert.deepEqual(await supplyStore.locator("option").evaluateAll(options => options.map(option => option.value)), [storeB.id]);
+    await supplyDialog.getByRole("button", { name: "취소", exact: true }).tap();
+    await storeTab(mobile, "work").tap();
+    await atStorePage(mobile, storeB, "work");
+    await storeRecord(mobile, storeB.task).waitFor();
+    await mobile.goBack();
+    await atStorePage(mobile, storeB, "inventory");
+    await storeRecord(mobile, storeB.supply).waitFor();
+
+    const worker = await login("worker", `/store/${STORE_A}/reservations`, true);
     await worker.waitForFunction(() => location.hash.startsWith("#/space"));
     assert.equal(await worker.locator("[data-act='layout-store']").count(), 0);
+    assert.equal(await storeTab(worker, "reservations").count(), 0);
+    assert.equal(await storeRecord(worker, storeA.customer).count(), 0);
     await worker.locator("#topbar [data-g='settings']").tap();
     await saveSettings(worker).waitFor();
     assert.equal(await menuSettings(worker).count(), 0);
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
+    console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
   } finally {
     await browser.close();
     if (server) await new Promise(resolve => server.close(resolve));

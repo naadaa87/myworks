@@ -1351,6 +1351,46 @@ function spChecks(c) {
 const setCols = (o, from) => Object.keys(o).map((k, i) => `${k}=?${i + from}`).join(",");
 
 const SPACE = {
+  /* 매장 상세의 지점별 예약·소모품 목록 */
+  async "store-page"(db, me, b, req, url, env) {
+    if (req.method !== "GET") {
+      const response = fail("method-not-allowed", 405);
+      response.headers.set("allow", "GET");
+      return response;
+    }
+    if (!uiPrefsEnabled(me, env)) return fail("feature-disabled", 403);
+
+    const storeId = url.searchParams.get("storeId"), page = url.searchParams.get("page");
+    if (!storeId || storeId.length > 120 || (page !== "reservations" && page !== "inventory")) return fail("bad-request");
+    if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
+
+    if (page === "inventory") {
+      const result = await db.prepare("SELECT id, branch_id, name, unit, qty, min_qty, vendor, memo, sort, updated_at, updated_name FROM sp_sup WHERE ws=?1 AND branch_id=?2 ORDER BY sort, name, id").bind(me.ws, storeId).all();
+      return json({ ok: true, v: me.spv, items: result.results || [] });
+    }
+
+    let from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (from === null && to === null) {
+      const today = kstToday();
+      from = addDaysS(today, -7);
+      to = addDaysS(today, 27);
+    }
+    const timestamp = date => {
+      if (!dOk(date)) return NaN;
+      const ms = Date.parse(date + "T00:00:00Z");
+      return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms : NaN;
+    };
+    const span = timestamp(to) - timestamp(from);
+    if (!Number.isFinite(span) || span < 0 || span > 400 * 864e5) return fail("bad-date");
+    const [result, profile] = await db.batch([
+      db.prepare("SELECT id, branch_id, res_date, slot, resno, customer, phone, amount, status, issue, memo, start_t, end_t, source, channel, staff, service FROM sp_res WHERE ws=?1 AND branch_id=?2 AND res_date>=?3 AND res_date<=?4 ORDER BY res_date, start_t, id").bind(me.ws, storeId, from, to),
+      db.prepare("SELECT d FROM sp_prof WHERE ws=?1 AND sid=?2").bind(me.ws, storeId)
+    ]);
+    const settings = parse(profile.results?.[0]?.d) || {};
+    const booking = { enabled: !!settings.on, kind: SP_TYPES.includes(settings.type) ? settings.type : "" };
+    return json({ ok: true, v: me.spv, reservations: result.results || [], booking });
+  },
+
   /* 화면에 필요한 스페이스 데이터 한 번에 — 기간(from~to) 기준 */
   async data(db, me, b, req, url, env) {
     const today = kstToday();
