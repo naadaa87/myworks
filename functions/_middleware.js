@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "20";
+const SCHEMA = "21";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (v !== SCHEMA) {
+  if (v !== SCHEMA && v !== "20") {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -215,6 +215,13 @@ async function ensure(db) {
       await db.prepare(SP_STOCK_FEFO_TRIGGER).run();
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
+  }
+  if (v !== SCHEMA) {
+    try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
+    await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
+    await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -269,7 +276,7 @@ async function migrateLegacy(db) {
 /* ───────── 인증 ───────── */
 async function auth(db, req) {
   const t = bearer(req); if (!t) return null;
-  const r = await db.prepare("SELECT s.ws, s.member_id, s.seen, s.adm_ok, s.adm_fail, a.login_id, a.status AS ast, a.role, a.is_owner, a.op_role, a.name, w.status AS wst, w.name AS wname, w.invite, w.sp_ver, w.plan, w.modules, w.limits, w.plan_until FROM sess s JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id JOIN workspaces w ON w.id=s.ws WHERE s.token=?1").bind(t).first();
+  const r = await db.prepare("SELECT s.ws, s.member_id, s.seen, s.adm_ok, s.adm_fail, a.login_id, a.status AS ast, a.role, a.is_owner, a.op_role, a.name, a.chat_identity, w.status AS wst, w.name AS wname, w.invite, w.sp_ver, w.plan, w.modules, w.limits, w.plan_until FROM sess s JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id JOIN workspaces w ON w.id=s.ws WHERE s.token=?1").bind(t).first();
   if (!r) return null;
   const now = Date.now();
   if (now - Number(r.seen) > SESSION_MS) { await db.prepare("DELETE FROM sess WHERE token=?1").bind(t).run(); return null; }
@@ -277,7 +284,7 @@ async function auth(db, req) {
   if (r.wst === "suspended") return { err: "suspended" };
   if (r.wst !== "active") return null;
   if (now - Number(r.seen) > TOUCH_MS) await db.prepare("UPDATE sess SET seen=?1 WHERE token=?2").bind(now, t).run();
-  return meFrom(r, { token: t });
+  return meFrom(r, { token: t, chatIdentity: r.chat_identity });
 }
 function meFrom(r, extra) {
   const tier = tierOf(r);
@@ -529,7 +536,7 @@ const PUBLIC = {
 };
 
 /* ───────── 개인 화면 설정 ───────── */
-const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin"];
+const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat"];
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
@@ -546,8 +553,205 @@ function uiPrefsNormalize(raw, forStore) {
   return forStore ? { order: list(p.order), hidden } : { hidden };
 }
 
+/* ───────── 워크스페이스 채팅 ───────── */
+// Account identity survives a renamed account or a restored public member ID. Private
+// conversations stay outside the workspace export so admins cannot export other rooms.
+const WORKSPACE_CHAT_TABLES = ["wc_message", "wc_member", "wc_room"];
+const WORKSPACE_CHAT_IDENTITY_TRIGGER = `CREATE TRIGGER IF NOT EXISTS account_chat_identity AFTER INSERT ON accounts
+  WHEN NEW.chat_identity IS NULL BEGIN
+    UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE login_id=NEW.login_id;
+  END`;
+const WORKSPACE_CHAT_DDL = [
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_chat_identity ON accounts(ws,chat_identity)",
+  "CREATE TABLE IF NOT EXISTS wc_room(ws TEXT NOT NULL,id TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('direct','group')),name TEXT NOT NULL,creator_key TEXT NOT NULL,created_at TEXT NOT NULL,first_key TEXT,second_key TEXT,request_id TEXT,request_spec TEXT,PRIMARY KEY(ws,id),UNIQUE(ws,first_key,second_key),UNIQUE(ws,creator_key,request_id))",
+  "CREATE TABLE IF NOT EXISTS wc_member(ws TEXT NOT NULL,room_id TEXT NOT NULL,account_key TEXT NOT NULL,joined_name TEXT NOT NULL,visible_after INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(ws,room_id,account_key))",
+  "CREATE INDEX IF NOT EXISTS idx_wc_member_rooms ON wc_member(ws,account_key,room_id)",
+  "CREATE TABLE IF NOT EXISTS wc_message(ws TEXT NOT NULL,room_id TEXT NOT NULL,id TEXT NOT NULL,sequence INTEGER NOT NULL,body TEXT NOT NULL,author_key TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,room_id,sequence),UNIQUE(ws,room_id,id),UNIQUE(ws,author_key,request_id))"
+];
+const WORKSPACE_CHAT_ROLES = ["admin", "staff", "worker"];
+const WORKSPACE_CHAT_PAGE_SIZE = 40;
+const workspaceChatEnabled = (me, env) => isStaging(env) && layoutPilotEnabled(me, env) && WORKSPACE_CHAT_ROLES.includes(me.role);
+const chatActive = alias => `${alias}.status='active' AND ${alias}.role IN ('admin','staff','worker')`;
+const chatPerson = row => ({ id: row.member_id, name: row.name || "구성원", role: row.role });
+const chatRoomArgs = me => [me.ws, me.chatIdentity];
+const chatSelectedIds = ids => Array.isArray(ids) && ids.length >= 1 && ids.length <= 100 && ids.every(spStoreRecordId) ? [...new Set(ids)].sort() : null;
+
+function workspaceChatGate(req, method, me, env, discover = false) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  if (workspaceChatEnabled(me, env)) return null;
+  if (discover) return json({ ok: true, enabled: false, rooms: [] });
+  return fail(WORKSPACE_CHAT_ROLES.includes(me.role) ? "feature-disabled" : "forbidden", 403);
+}
+
+const CHAT_SELF = `FROM wc_member self JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key
+  WHERE self.ws=?1 AND self.account_key=?2 AND self.room_id=?3 AND ${chatActive("viewer")}`;
+const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
+  CASE WHEN r.kind='direct' THEN COALESCE(NULLIF(peer.name,''), peer_member.joined_name, '구성원') ELSE r.name END AS room_name,
+  (SELECT count(*) FROM wc_member m JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
+    WHERE m.ws=r.ws AND m.room_id=r.id AND ${chatActive("p")}) AS member_count,
+  msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
+  msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id
+  FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
+  JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
+  LEFT JOIN accounts owner ON owner.ws=r.ws AND owner.chat_identity=r.creator_key AND ${chatActive("owner")}
+  LEFT JOIN wc_member peer_member ON peer_member.ws=r.ws AND peer_member.room_id=r.id
+    AND peer_member.account_key=CASE WHEN r.first_key=?2 THEN r.second_key ELSE r.first_key END
+  LEFT JOIN accounts peer ON peer.ws=peer_member.ws AND peer.chat_identity=peer_member.account_key
+  LEFT JOIN wc_message msg ON msg.ws=r.ws AND msg.room_id=r.id AND msg.sequence=(SELECT max(sequence) FROM wc_message
+    WHERE ws=r.ws AND room_id=r.id AND sequence>self.visible_after)
+  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
+  WHERE self.ws=?1 AND self.account_key=?2`;
+const CHAT_MEMBER_LIST = `SELECT p.member_id,p.name,p.role FROM wc_member m
+  JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
+  WHERE m.ws=?1 AND m.room_id=?3 AND ${chatActive("p")} AND EXISTS(SELECT 1 ${CHAT_SELF})
+  ORDER BY p.name COLLATE NOCASE,p.member_id`;
+const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-(SELECT self.visible_after ${CHAT_SELF}) AS visible_sequence,
+  author.member_id AS author_id FROM wc_message msg
+  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}`;
+
+function chatMessage(row, me) {
+  return { id: row.id, sequence: row.visible_sequence, text: row.body, authorId: row.author_id || "", authorName: row.author_name,
+    createdAt: row.created_at, mine: row.author_key === me.chatIdentity };
+}
+function chatRoom(row, me) {
+  const lastMessage = row.last_id ? chatMessage({ id: row.last_id, visible_sequence: row.last_sequence, body: row.last_body,
+    author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at }, me) : null;
+  return { id: row.id, kind: row.kind, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
+    createdAt: row.created_at, lastMessage, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
+}
+
+async function workspaceChatRooms(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env, true); if (denied) return denied;
+  const { results } = await db.prepare(CHAT_ROOM_SELECT + " ORDER BY COALESCE(msg.created_at,r.created_at) DESC,r.id DESC").bind(...chatRoomArgs(me)).all();
+  return json({ ok: true, enabled: true, rooms: results.map(row => chatRoom(row, me)) });
+}
+async function workspaceChatPeople(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
+  const { results } = await db.prepare(`SELECT a.member_id,a.name,a.role FROM accounts a
+    WHERE a.ws=?1 AND a.chat_identity<>?2 AND ${chatActive("a")} ORDER BY a.name COLLATE NOCASE,a.member_id`).bind(...chatRoomArgs(me)).all();
+  return json({ ok: true, people: results.map(chatPerson) });
+}
+
+async function chatTargetKeys(db, me, memberIds) {
+  const { results } = await db.prepare(`SELECT a.chat_identity FROM accounts a
+    WHERE a.ws=?1 AND a.chat_identity<>?2 AND ${chatActive("a")} AND a.member_id IN (SELECT value FROM json_each(?3))`)
+    .bind(...chatRoomArgs(me), JSON.stringify(memberIds)).all();
+  return results.length === memberIds.length ? results.map(row => row.chat_identity) : null;
+}
+// The identity selection is rechecked in the transaction in case a selected account is disabled during creation or invitation.
+const chatAccountsStillActive = (keys, count) => `(SELECT count(*) FROM accounts a WHERE a.ws=?1 AND ${chatActive("a")}
+  AND a.chat_identity IN (SELECT value FROM json_each(${keys})))=${count}`;
+
+async function workspaceChatCreate(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const direct = b.kind === "direct", group = b.kind === "group";
+  const name = group && typeof b.name === "string" ? b.name.trim() : "";
+  if (!direct && !group || direct && !spStoreRecordId(b.memberId) || group && (!name || name.length > 80 || !spStoreRecordId(b.requestId))) return fail("bad-request");
+  const ids = direct ? [b.memberId] : chatSelectedIds(b.memberIds);
+  if (!ids) return fail("bad-member");
+  const requestSpec = group ? JSON.stringify([name, ids]) : null;
+  const groupRoom = () => db.prepare(CHAT_ROOM_SELECT + " AND r.creator_key=?2 AND r.request_id=?3").bind(...chatRoomArgs(me), b.requestId).first();
+  const result = row => row.request_spec === requestSpec ? json({ ok: true, room: chatRoom(row, me) }) : fail("request-conflict", 409);
+  if (group) {
+    const existing = await groupRoom();
+    if (existing) return result(existing);
+  }
+  const selected = await chatTargetKeys(db, me, ids);
+  if (!selected) return fail("bad-member");
+  const keys = [me.chatIdentity, ...selected].sort();
+  const [first, second] = direct ? keys : [null, null];
+  const roomId = crypto.randomUUID();
+  const keyList = JSON.stringify(keys);
+  await db.batch([
+    db.prepare(`INSERT INTO wc_room(ws,id,kind,name,creator_key,created_at,first_key,second_key,request_id,request_spec)
+      SELECT ?1,?3,?4,?5,?2,?6,?7,?8,?9,?10 WHERE ${chatAccountsStillActive("?11", "?12")}
+      ON CONFLICT DO NOTHING`).bind(...chatRoomArgs(me), roomId, b.kind, name, iso(), first, second, group ? b.requestId : null, requestSpec, keyList, keys.length),
+    db.prepare(`INSERT INTO wc_member(ws,room_id,account_key,joined_name)
+      SELECT a.ws,?2,a.chat_identity,COALESCE(NULLIF(a.name,''),'구성원') FROM accounts a
+      WHERE a.ws=?1 AND a.chat_identity IN (SELECT value FROM json_each(?3))
+        AND EXISTS(SELECT 1 FROM wc_room WHERE ws=?1 AND id=?2)`).bind(me.ws, roomId, keyList)
+  ]);
+  const room = group ? await groupRoom() : await db.prepare(CHAT_ROOM_SELECT + " AND r.first_key=?3 AND r.second_key=?4")
+    .bind(...chatRoomArgs(me), first, second).first();
+  return room ? result(room) : fail("bad-member");
+}
+
+async function workspaceChatMessages(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
+  const roomId = url.searchParams.get("roomId"), before = url.searchParams.get("before");
+  if (!spStoreRecordId(roomId) || before !== null && !spStoreRecordId(before)) return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId];
+  const cursor = `SELECT sequence FROM wc_message WHERE ws=?1 AND room_id=?3 AND id=?4
+    AND sequence>(SELECT self.visible_after ${CHAT_SELF})`;
+  const queries = [db.prepare(CHAT_ROOM_SELECT + " AND r.id=?3").bind(...args), db.prepare(CHAT_MEMBER_LIST).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.sequence>(SELECT self.visible_after ${CHAT_SELF})
+      AND (?4 IS NULL OR msg.sequence<(${cursor})) ORDER BY msg.sequence DESC LIMIT ${WORKSPACE_CHAT_PAGE_SIZE + 1}`)
+      .bind(...args, before)];
+  if (before !== null) queries.push(db.prepare(cursor).bind(...args, before));
+  const [room, members, page, anchor] = await db.batch(queries);
+  if (!spFirst(room) || anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const messages = page.results.slice(0, WORKSPACE_CHAT_PAGE_SIZE).reverse().map(row => chatMessage(row, me));
+  return json({ ok: true, room: chatRoom(spFirst(room), me), members: members.results.map(chatPerson), messages,
+    nextCursor: page.results.length > WORKSPACE_CHAT_PAGE_SIZE ? messages[0].id : null });
+}
+
+async function workspaceChatPost(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const { roomId, requestId } = b, text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(requestId) || !text || text.length > 2000) return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId];
+  const [, membership, repeated] = await db.batch([
+    db.prepare(`INSERT INTO wc_message(ws,room_id,id,sequence,body,author_key,author_name,created_at,request_id)
+      SELECT ?1,?3,?4,COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)+1,
+        ?5,?2,COALESCE(NULLIF(viewer.name,''),'구성원'),?6,?7 ${CHAT_SELF}
+      ON CONFLICT(ws,author_key,request_id) DO NOTHING`).bind(...args, crypto.randomUUID(), text, iso(), requestId),
+    db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.author_key=?2 AND msg.request_id=?4 AND EXISTS(SELECT 1 ${CHAT_SELF})`)
+      .bind(...args, requestId)
+  ]);
+  const message = spFirst(repeated);
+  if (!spFirst(membership) || !message) return fail("not-found", 404);
+  if (message.room_id !== roomId || message.body !== text) return fail("request-conflict", 409);
+  return json({ ok: true, message: chatMessage(message, me) });
+}
+
+async function workspaceChatInvite(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  if (!spStoreRecordId(b.roomId)) return fail("bad-request");
+  const args = [...chatRoomArgs(me), b.roomId];
+  const room = await db.prepare(CHAT_ROOM_SELECT + " AND r.id=?3").bind(...args).first();
+  if (!room) return fail("not-found", 404);
+  if (room.kind !== "group" || room.creator_key !== me.chatIdentity) return fail("forbidden", 403);
+  const ids = chatSelectedIds(b.memberIds), selected = ids && await chatTargetKeys(db, me, ids);
+  if (!selected) return fail("bad-member");
+  const jsonKeys = JSON.stringify(selected), active = chatAccountsStillActive("?4", "?5");
+  const [, stillActive, membership, members] = await db.batch([
+    db.prepare(`INSERT INTO wc_member(ws,room_id,account_key,joined_name,visible_after)
+      SELECT ?1,?3,a.chat_identity,COALESCE(NULLIF(a.name,''),'구성원'),
+        COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)
+      FROM accounts a WHERE a.ws=?1 AND a.chat_identity IN (SELECT value FROM json_each(?4)) AND ${active}
+        AND EXISTS(SELECT 1 ${CHAT_SELF}) AND EXISTS(SELECT 1 FROM wc_room WHERE ws=?1 AND id=?3 AND creator_key=?2 AND kind='group')
+      ON CONFLICT(ws,room_id,account_key) DO NOTHING`).bind(...args, jsonKeys, selected.length),
+    db.prepare(`SELECT ${active} AS eligible WHERE EXISTS(SELECT 1 ${CHAT_SELF})`).bind(...args, jsonKeys, selected.length),
+    db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args), db.prepare(CHAT_MEMBER_LIST).bind(...args)
+  ]);
+  if (!spFirst(membership)) return fail("not-found", 404);
+  if (!spFirst(stillActive)?.eligible) return fail("bad-member");
+  return json({ ok: true, members: members.results.map(chatPerson) });
+}
+
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "chat/rooms": workspaceChatRooms,
+  "chat/people": workspaceChatPeople,
+  "chat/create": workspaceChatCreate,
+  "chat/messages": workspaceChatMessages,
+  "chat/post": workspaceChatPost,
+  "chat/invite": workspaceChatInvite,
   "store-chat/stores": spChatStores,
   "store-chat/overview": spChatOverview,
   "store-chat/list": spChatList,
@@ -615,7 +819,7 @@ const PRIVATE = {
     }
     const name = meta.workspace || me.wname;
     const entities = Object.entries(parts).map(([k, list]) => JSON.stringify(k) + ":[" + list.join(",") + "]").join(",");
-    return rawJson({ ok: true, me: me.id, role: me.role, owner: me.owner, op: me.op || "", perms: me.op ? OP_ROLES[me.op].perms : [], ws: { id: me.ws, name, invite: me.role === "admin" ? me.invite : undefined }, workspace: name, meta, badges: await badgesFor(db, me), spv: me.spv, tier: tierInfo(me), now: ts(start - MARGIN) }, ',"entities":{' + entities + "}");
+    return rawJson({ ok: true, me: me.id, role: me.role, owner: me.owner, op: me.op || "", perms: me.op ? OP_ROLES[me.op].perms : [], ws: { id: me.ws, name, invite: me.role === "admin" ? me.invite : undefined }, workspace: name, meta, badges: await badgesFor(db, me), spv: me.spv, tier: tierInfo(me), chatEnabled: workspaceChatEnabled(me, db.env), now: ts(start - MARGIN) }, ',"entities":{' + entities + "}");
   },
 
   async sync(db, me, b, req, url) {
@@ -635,7 +839,7 @@ const PRIVATE = {
       if (!v) continue;
       out.push('{"kind":' + JSON.stringify(v.kind) + ',"id":' + JSON.stringify(v.id) + (v.deleted ? ',"deleted":1,"data":null}' : ',"deleted":0,"data":' + v.data + "}"));
     }
-    return rawJson({ ok: true, badges: await badgesFor(db, me), inv: me.role === "admin" ? me.invite : undefined, spv: me.spv, tier: tierInfo(me), now: ts(start - MARGIN) }, ',"rows":[' + out.join(",") + "]");
+    return rawJson({ ok: true, badges: await badgesFor(db, me), inv: me.role === "admin" ? me.invite : undefined, spv: me.spv, tier: tierInfo(me), chatEnabled: workspaceChatEnabled(me, db.env), now: ts(start - MARGIN) }, ',"rows":[' + out.join(",") + "]");
   },
 
   async push(db, me, b) {
@@ -1071,6 +1275,7 @@ const PRIVATE = {
       await htForget(db, w.id);   // 수집 서비스에 등록해 둔 홈택스 조회 아이디부터 지웁니다
       await db.batch(SP_TABLES.concat(OS_TABLES, CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES, NT_TABLES, MSG_TABLES, HT_TABLES, ["ws_set", "api_tokens", "links", "mod_set", "invites"]).map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)));   // 한 묶음으로 — 중간에 끊겨 반만 지워지는 일이 없습니다
       await db.batch([
+        ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
         db.prepare("DELETE FROM ent WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM sess WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM accounts WHERE ws=?1").bind(w.id),

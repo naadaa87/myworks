@@ -1517,12 +1517,12 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   await overviewFilter(admin, "open").check();
   const openOrders = `${overview}?channel=orders&status=open`;
   await admin.waitForURL(url => url.hash === openOrders);
+  await overviewList(admin).getByText(text, { exact: true }).waitFor({ state: "hidden" });
   const orderHash = threadHash(STORE_A, "orders", chat.root);
   const orderLink = messageLink(admin, orderHash);
   await orderLink.waitFor();
   assert.match(await orderLink.innerText(), /배치 A 지점.*발주/s);
   assert.match(await orderLink.innerText(), /댓글 1개/);
-  assert.equal(await overviewList(admin).getByText(text, { exact: true }).count(), 0);
   assert.equal(await overviewList(admin).getByText(chat.cRoot.text, { exact: true }).count(), 0);
   await orderLink.click();
   await showThread(admin, orderHash, chat.root, chat.reply);

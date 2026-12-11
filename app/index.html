@@ -382,6 +382,35 @@ details.schema pre{margin-top:10px}
 .store-chat-overview-status:not(:empty){margin-top:10px}
 .store-chat-overview-more:not([hidden]){margin-top:10px}
 .store-chat-overview-more[hidden]{display:none}
+.workspace-chat{display:grid;grid-template-columns:minmax(195px,260px) minmax(0,1fr);align-items:start;gap:12px}
+.workspace-chat .card{min-width:0;margin:0}
+.workspace-chat-list,.workspace-chat-people{list-style:none;margin:0;padding:0}
+.workspace-chat-list{max-height:540px;overflow:auto}
+.workspace-chat-list li+li,.workspace-chat-people li+li{border-top:1px solid var(--line-soft)}
+.workspace-chat-room-link{display:block;padding:10px 8px;text-decoration:none;color:var(--ink);border-radius:7px}
+.workspace-chat-room-link:hover,.workspace-chat-room-link[aria-current=page]{background:var(--paper);text-decoration:none}
+.workspace-chat-room-link[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
+.workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
+.workspace-chat-room-preview{display:block;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.workspace-chat-kind{font-size:11px;color:var(--sub);font-weight:500}
+.workspace-chat-log{min-height:200px;max-height:min(54vh,560px)}
+.workspace-chat-message{text-align:start;padding:9px 0}
+.workspace-chat-message[data-mine] .store-chat-meta{justify-content:flex-end}
+.workspace-chat-message .store-chat-body{width:fit-content;max-width:86%;background:var(--paper);padding:7px 10px;border-radius:9px;margin:4px 0 0}
+.workspace-chat-message[data-mine] .store-chat-body{margin-left:auto;background:var(--accent-soft)}
+.workspace-chat-back{display:none}
+.workspace-chat-people{max-height:260px;overflow:auto}
+.workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
+.workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
+.m-box .workspace-chat-person{display:flex;align-items:center;gap:8px;flex:1;margin:0;color:var(--ink);cursor:pointer}
+.workspace-chat-person input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--accent)}
+.workspace-chat-picker input[type=search]{margin-bottom:6px}
+@media (max-width:720px){
+  .workspace-chat{grid-template-columns:minmax(0,1fr)}
+  .workspace-chat.has-room .workspace-chat-inbox,.workspace-chat:not(.has-room) .workspace-chat-conversation{display:none}
+  .workspace-chat-back{display:inline-flex}
+  .workspace-chat-list{max-height:none}
+}
 @media (max-width:720px){.store-chat.thread-open{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
@@ -2230,7 +2259,7 @@ function queuePush(){
   clearTimeout(pushTimer);pushTimer=setTimeout(flushPush,700);
 }
 function persistPending(){try{if(Object.keys(PENDING).length)localStorage.setItem(CPEND,JSON.stringify(PENDING));else localStorage.removeItem(CPEND);}catch(e){}}
-function persistMeta(){if(!ME)return;try{localStorage.setItem(CMETA,JSON.stringify({me:ME.id,owner:CLOUD.owner,op:CLOUD.op,perms:CLOUD.perms,ws:CLOUD.ws,badges:CLOUD.badges,tier:CLOUD.tier,syncAt:SYNC_AT,at:Date.now()}));}catch(e){}}
+function persistMeta(){if(!ME)return;try{localStorage.setItem(CMETA,JSON.stringify({me:ME.id,owner:CLOUD.owner,op:CLOUD.op,perms:CLOUD.perms,ws:CLOUD.ws,badges:CLOUD.badges,tier:CLOUD.tier,chatEnabled:!!CLOUD.chatEnabled,syncAt:SYNC_AT,at:Date.now()}));}catch(e){}}
 function setTier(t){
   const next=t&&typeof t==="object"?{plan:t.plan==="pro"?"pro":"basic",modules:Array.isArray(t.modules)?t.modules.slice():[],limits:Object.assign({brands:2,members:2,tokens:1},t.limits||{}),planUntil:t.planUntil||"",beta:!!t.beta}:TIER0();
   const changed=JSON.stringify(next)!==JSON.stringify(CLOUD.tier);
@@ -2291,6 +2320,7 @@ async function pollSync(force){
     let n=a.changed;
     if(res.badges){const strip=o=>{const x=Object.assign({},o);delete x.nt;return JSON.stringify(x);},same=strip(res.badges)===strip(CLOUD.badges);CLOUD.badges=res.badges;if(!same){renderNav();ADM.onBadges();n++;}NT.onBadges(res.badges.nt||0);}
     if(res.tier&&setTier(res.tier)){renderNav();n++;}
+    if(!!res.chatEnabled!==CLOUD.chatEnabled){CLOUD.chatEnabled=!!res.chatEnabled;renderNav();n++;}
     if(res.inv&&CLOUD.ws&&CLOUD.ws.invite!==res.inv){CLOUD.ws.invite=res.inv;n++;}
     const me2=memberById(ME.id);
     if(me2&&me2!==ME){ME=me2;sideUser();}
@@ -2320,6 +2350,7 @@ function hydrate(st){
 function applyState(st){
   hydrate(st);
   CLOUD.owner=!!st.owner;CLOUD.op=st.op||(st.owner?"owner":"");CLOUD.perms=Array.isArray(st.perms)?st.perms:[];CLOUD.ws=st.ws||null;CLOUD.badges=st.badges||{};
+  CLOUD.chatEnabled=!!st.chatEnabled;
   setTier(st.tier);
   if(st.spv!=null){SPACE.onVersion(st.spv);OUTS.onVersion(st.spv);COMM.onVersion(st.spv);TX.onVersion(st.spv);MP.onVersion(st.spv);MK.onVersion(st.spv);CR.onVersion(st.spv);ED.onVersion(st.spv);}
   ME=DB.members.find(x=>x.id===st.me)||null;
@@ -2335,7 +2366,7 @@ function cloudResume(){
   KINDS.forEach(([k,arr])=>{if(!Array.isArray(DB[arr]))DB[arr]=[];});
   if(!DB.finCats)DB.finCats={expense:DEFAULT_EXP.slice(),income:DEFAULT_INC.slice()};
   ME=memberById(meta.me);if(!ME)return false;
-  CLOUD={owner:!!meta.owner,op:meta.op||(meta.owner?"owner":""),perms:Array.isArray(meta.perms)?meta.perms:[],ws:meta.ws||null,badges:meta.badges||{},tier:null};
+  CLOUD={owner:!!meta.owner,op:meta.op||(meta.owner?"owner":""),perms:Array.isArray(meta.perms)?meta.perms:[],ws:meta.ws||null,badges:meta.badges||{},tier:null,chatEnabled:meta.chatEnabled};
   setTier(meta.tier);
   buildSnap();PENDING=(pend&&typeof pend==="object")?pend:{};SYNC_AT=meta.syncAt;
   enterApp();startPoll();syncUI();
@@ -2370,6 +2401,7 @@ function cloudSignOut(reason){
   CLOUD={owner:false,op:"",perms:[],ws:null,badges:{},tier:null};ADMIN=null;REQS=null;ADMIN_AT=0;REQS_AT=0;TOKENS=null;SPACE.reset();OUTS.reset();COMM.reset();TX.reset();MP.reset();MK.reset();CR.reset();ED.reset();ADM.reset();PPL.reset();NT.reset();MSG.reset();
   LAYOUT.clear();
   STORE_CHAT.reset();
+  WORKSPACE_CHAT.reset();
   if($("#modal-root").classList.contains("show"))closeModal();
   location.hash="";showGate("login");
   if(reason==="expired")toast("로그인이 만료되었습니다. 다시 로그인하세요.");
@@ -2943,7 +2975,8 @@ function navList(){
     if(modOn("commerce"))L.push(["commerce","오늘 발송","▧","발송"]);
     if(modOn("edu"))L.push(["edu","내 수업","✎","수업"]);
     if(modOn("people"))L.push(["people/me","내 근무","◷","근무"]);
-    if(STORE_CHAT.workerHasStores())L.push(["store-chat","매장 채팅","◎","채팅"]);
+    if(WORKSPACE_CHAT.enabled())L.push(["chat","채팅","◌"]);
+    if(STORE_CHAT.workerHasStores())L.push(["store-chat","매장 채팅","◎"]);
     return L.length?L:[["space","오늘 할 일","▦","오늘"],["space/fac","시설·소모품","⚒","시설"]];
   }
   if(ME&&ME.role==="facility")return[["space","현황","▦"],["space/fac","시설 관리","⚒","시설"],["space/clean","점검·청소 현황","▤","청소"]].concat(modOn("people")?[["people/me","내 근무","◷","근무"]]:[]);
@@ -2960,6 +2993,7 @@ function navList(){
     if(modOn("commerce"))ins.push(["commerce","마이셀러","▧","셀러"]);
   }
   L.splice(5,0,...ins);
+  if(WORKSPACE_CHAT.enabled())L.splice(4,0,["chat","채팅","◌"]);
   if(MODE==="cloud"&&mgr)L.push(["ext","확장판","⊕"]);
   if(MODE==="cloud"&&CLOUD.op)L.push(["admin","총괄관리","⚙","관리"]);
   return L;
@@ -2973,6 +3007,8 @@ function renderNav(){
   else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡</span>전체</button>`;
   else{   // 메뉴가 많으면 자주 쓰는 넷만 두고 나머지는 ‘전체’에 모읍니다
     const pick=k=>L.find(n=>n[0]===k),main=[pick("dashboard"),pick("board"),pick("money")||pick("outsourcing")||pick("projects")].filter(Boolean);
+    const workerChat=ME?.role==="worker"?pick("chat"):null;
+    if(workerChat)main.push(workerChat,...L.filter(n=>n!==workerChat).slice(0,1));
     if(LAYOUT.enabled())main.push(...L.filter(n=>!main.includes(n)).slice(0,3-main.length));
     const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
     $("#tabbar").innerHTML=main.slice(0,2).map(tb).join("")+`<button data-g="cmd" class="tb-plus" aria-label="빠른 입력과 찾기"><span class="n-ico">＋</span>입력</button>`+main.slice(2).map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;
@@ -2996,6 +3032,10 @@ function route(){
   if(page!=="store")LAYOUT.visit("");
   if(page==="link"){linkPage(arg);return;}
   if(page==="invite"){PPL.invitePage(arg);return;}
+  if(page==="chat"&&MODE==="cloud"){
+    if(WORKSPACE_CHAT.enabled()){setNav("chat");WORKSPACE_CHAT.view(v,arg);return;}
+    if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="card" role="status">채팅을 불러오는 중입니다.</div>';return;}
+  }
   if(ME.role==="worker"&&page==="store-chat"){
     setNav("store-chat");
     STORE_CHAT.workerView(v,arg);
@@ -4534,6 +4574,238 @@ const STORE_CHAT=(()=>{
     setTimeout(poll,5000);
   }
   return {container,mount,overview,workerView,workerHasStores,discoverWorker,reset};
+})();
+
+/* ═══════════ 개인·단체 채팅 ═══════════ */
+const WORKSPACE_CHAT=(()=>{
+  const drafts=new Map(),pendingPosts=new Map();
+  const enabled=()=>MODE==="cloud"&&!!ME&&!!CLOUD.chatEnabled;
+  const reset=()=>{drafts.clear();pendingPosts.clear();};
+  const url=(id="")=>"#/chat"+(id?"/"+encodeURIComponent(id):"");
+  const read=(path,params)=>api("chat/"+path+(params?"?"+new URLSearchParams(params):""));
+  const requestKey=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("chat");
+  const roles={admin:"관리자",staff:"직원",worker:"알바·현장 근무자"};
+  const typeLabel=room=>room.kind==="group"?"단체":"1:1";
+  const clock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const time=value=>Number.isFinite(Date.parse(value))?clock.format(new Date(value)):"";
+  const errorText=error=>({
+    forbidden:"이 작업을 할 수 있는 권한이 없습니다.",
+    "feature-disabled":"이 워크스페이스에서는 채팅을 사용할 수 없습니다.",
+    "not-found":"대화방 또는 참여할 수 있는 구성원을 찾을 수 없습니다.",
+    "bad-member":"참여할 수 없는 구성원이 있습니다. 다시 선택해 주세요.",
+    "request-conflict":"이전 요청과 내용이 달라졌습니다. 입력 내용을 확인해 주세요.",
+    "bad-request":"입력 내용을 확인해 주세요."
+  }[error.code]||"연결 상태를 확인한 뒤 다시 시도해 주세요.");
+
+  async function choosePeople(kind,live,{room=null,members=[],done}){
+    const invite=kind==="invite",group=kind==="group",direct=kind==="direct";
+    const title=invite?"구성원 초대":group?"단체방 만들기":"1:1 채팅 시작";
+    openModal(`<h2><span class="bars"></span>${title}</h2>
+      <form class="workspace-chat-picker" data-chat-picker>
+        ${group?'<label for="workspace-chat-name">방 이름</label><input id="workspace-chat-name" name="roomName" maxlength="80" required placeholder="예: 건대 운영팀">':""}
+        ${invite?'<p class="hint">새 구성원은 초대 이후 메시지부터 볼 수 있어요.</p>':""}
+        <label for="workspace-chat-search">${invite?"초대할 구성원":"대화할 구성원"}</label>
+        <input id="workspace-chat-search" type="search" placeholder="이름으로 검색" disabled>
+        <ul class="workspace-chat-people" data-chat-choices></ul>
+        <p class="hint" role="status" data-chat-picker-note>구성원을 불러오는 중입니다.</p>
+        <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit" disabled>${invite?"초대하기":group?"만들기":"대화 열기"}</button></div>
+      </form>`);
+    const form=$("#m-box [data-chat-picker]"),search=form.querySelector("input[type=search]"),list=form.querySelector("[data-chat-choices]");
+    const note=form.querySelector("[data-chat-picker-note]"),submit=form.querySelector("[type=submit]");
+    const open=()=>live()&&form.isConnected;
+    let people;
+    try{
+      const selected=new Set(members.map(member=>member.id));
+      people=(await read("people")).people.filter(person=>!selected.has(person.id));
+    }catch(error){if(open())note.textContent=errorText(error);return;}
+    if(!open())return;
+    list.innerHTML=people.map(person=>`<li data-chat-person="${esc(person.name.toLocaleLowerCase("ko-KR"))}"><label class="workspace-chat-person"><input name="person" type="${direct?"radio":"checkbox"}" value="${esc(person.id)}"><span>${esc(person.name)}</span></label><span class="tag">${esc(roles[person.role]||"구성원")}</span></li>`).join("");
+    search.disabled=!people.length;submit.disabled=!people.length;
+    note.textContent=people.length?"":invite?"초대할 수 있는 구성원이 더 없습니다.":"대화할 수 있는 구성원이 없습니다.";
+    (group?form.elements.roomName:search).focus();
+    search.oninput=()=>{
+      const query=search.value.trim().toLocaleLowerCase("ko-KR");
+      let matches=0;
+      for(const item of list.children){item.hidden=!item.dataset.chatPerson.includes(query);if(!item.hidden)matches++;}
+      note.textContent=matches?"":"검색 결과가 없습니다.";
+    };
+    let submission=null;
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      const memberIds=new FormData(form).getAll("person").sort();
+      const name=group?form.elements.roomName.value.trim():"";
+      if(group&&!name){note.textContent="방 이름을 입력해 주세요.";return;}
+      if(!memberIds.length){note.textContent="구성원을 선택해 주세요.";return;}
+      if(memberIds.length>100){note.textContent="한 번에 최대 100명을 선택할 수 있습니다.";return;}
+      const signature=JSON.stringify([name,memberIds]);
+      if(submission?.signature!==signature)submission={signature,requestId:requestKey()};
+      const body=invite?{roomId:room.id,memberIds}:direct?{kind,memberId:memberIds[0]}:{kind,name,memberIds,requestId:submission.requestId};
+      submit.disabled=true;note.textContent=invite?"초대하는 중입니다.":"대화를 여는 중입니다.";
+      try{
+        const result=await api("chat/"+(invite?"invite":"create"),body);
+        if(!open())return;
+        closeModal();
+        done(result);
+      }catch(error){if(open())note.textContent=errorText(error);}
+      finally{if(open())submit.disabled=false;}
+    };
+  }
+
+  function view(viewEl,arg){
+    let id="";
+    try{id=decodeURIComponent(arg||"");}catch(error){}
+    if(viewEl.querySelector("[data-workspace-chat]")?.dataset.workspaceChat===id)return;
+    const token=TOKEN;
+    viewEl.innerHTML=`<div data-workspace-chat="${esc(id)}">
+      <div class="page-head"><h1><span class="bars"></span>채팅</h1>
+        <div class="store-page-controls"><button class="btn" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>
+      </div>
+      <div class="workspace-chat ${id?"has-room":""}">
+        <section class="card workspace-chat-inbox" aria-label="내 대화">
+          <div class="store-page-head"><h2>내 대화</h2></div>
+          <p class="hint" role="status" data-chat-room-list-note>대화 목록을 불러오는 중입니다.</p>
+          <ul class="workspace-chat-list" data-chat-room-list></ul>
+        </section>
+        <section class="card workspace-chat-conversation" aria-label="${id?"대화방":"대화 선택"}">
+          ${id?`<a class="back workspace-chat-back" href="${url()}">← 내 대화</a>
+          <div class="store-page-head"><h2 class="workspace-chat-room-name" data-chat-room-name>대화방</h2>
+            <div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-members hidden>구성원</button><button class="btn btn-sm" type="button" data-chat-invite hidden>초대</button></div>
+          </div>
+          <p class="hint" role="status" data-chat-history-note>메시지를 불러오는 중입니다.</p>
+          <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
+          <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
+          <form class="store-chat-composer" data-chat-send hidden>
+            <label for="workspace-chat-message">메시지</label><textarea id="workspace-chat-message" maxlength="2000" required placeholder="메시지를 입력하세요"></textarea>
+            <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">보내기</button></div>
+          </form>`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
+        </section>
+      </div></div>`;
+    const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
+    const list=el.querySelector("[data-chat-room-list]"),listNote=el.querySelector("[data-chat-room-list-note]");
+    let roomListKey=null,loadingRooms=false;
+    async function loadRooms(quiet=false){
+      if(loadingRooms)return;
+      loadingRooms=true;
+      try{
+        const result=await read("rooms");
+        if(!live())return;
+        const rooms=result.rooms||[],key=JSON.stringify(rooms);
+        if(roomListKey!==key){
+          const focus=list.contains(document.activeElement)?document.activeElement.dataset.chatRoom:undefined;
+          roomListKey=key;
+          list.innerHTML=rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
+            <div class="store-chat-meta"><strong>${esc(room.name)}</strong><span class="workspace-chat-kind">${typeLabel(room)}</span></div>
+            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(room.lastMessage.text)}</span>`:""}
+          </a></li>`).join("");
+          if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+        }
+        listNote.textContent=rooms.length?"":"아직 참여한 대화가 없습니다.";
+      }catch(error){if(live()&&(!quiet||roomListKey===null))listNote.textContent=errorText(error);}
+      finally{loadingRooms=false;}
+    }
+    const openCreated=result=>{if(result.room.id===id)loadRooms();else go(url(result.room.id));};
+    el.querySelector("[data-chat-new-direct]").onclick=()=>choosePeople("direct",live,{done:openCreated});
+    el.querySelector("[data-chat-new-group]").onclick=()=>choosePeople("group",live,{done:openCreated});
+    const history=id?mountRoom(el,id,live,loadRooms):null;
+    loadRooms();
+    history?.();
+    async function poll(){
+      if(!live())return;
+      if(!document.hidden)await Promise.all([loadRooms(true),history?.(true)]);
+      if(live())setTimeout(poll,5000);
+    }
+    setTimeout(poll,5000);
+  }
+
+  function mountRoom(el,id,live,loadRooms){
+    const title=el.querySelector("[data-chat-room-name]"),membersBtn=el.querySelector("[data-chat-members]"),inviteBtn=el.querySelector("[data-chat-invite]");
+    const messages=el.querySelector("[data-chat-history]"),log=messages.parentElement,note=el.querySelector("[data-chat-history-note]");
+    const olderBtn=el.querySelector("[data-chat-history-older]"),form=el.querySelector("[data-chat-send]");
+    const input=form.querySelector("textarea"),send=form.querySelector("button"),feedback=form.querySelector("[role=status]");
+    const entries=new Map();
+    let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,reading=false;
+    input.value=drafts.get(id)||"";
+    input.oninput=()=>{if(input.value)drafts.set(id,input.value);else drafts.delete(id);};
+    function showRoom(){
+      title.textContent=room.name;
+      membersBtn.textContent=`구성원 ${members.length}명`;membersBtn.hidden=false;
+      inviteBtn.hidden=!room.canInvite;
+    }
+    function showMessages(pin){
+      const top=log.scrollTop,height=log.scrollHeight,atEnd=height-top-log.clientHeight<40;
+      messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" ${message.mine?"data-mine":""}>
+        <div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
+        <p class="store-chat-body">${esc(message.text)}</p></li>`).join("");
+      if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
+      else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
+    }
+    function merge(items){
+      let changed=false;
+      for(const message of items){
+        if(entries.has(message.id))continue;
+        entries.set(message.id,message);changed=true;
+      }
+      return changed;
+    }
+    async function refresh(quiet=false,before=""){
+      if(reading)return;
+      reading=true;olderBtn.disabled=true;
+      const version=invitationVersion;
+      try{
+        const result=await read("messages",before?{roomId:id,before}:{roomId:id});
+        if(!live())return;
+        const initial=!room;
+        room=result.room;
+        if(version===invitationVersion)members=result.members;
+        showRoom();
+        const newPage=result.messages;
+        // If more than one page arrived while the tab slept, restart at the newest continuous page.
+        const gap=!before&&lastReadSequence&&newPage[0]?.sequence>lastReadSequence+1;
+        if(gap)entries.clear();
+        if(initial||before||gap||!lastReadSequence)cursor=result.nextCursor;
+        if(!before)lastReadSequence=newPage.at(-1)?.sequence||0;
+        const changed=merge(newPage);
+        log.hidden=false;form.hidden=false;olderBtn.hidden=!cursor;
+        if(changed||initial)showMessages(before?"older":(initial||gap)?"end":"");
+        note.textContent=entries.size?"":"아직 메시지가 없습니다.";
+      }catch(error){
+        if(!live())return;
+        if(!before&&(error.status===403||error.status===404)){
+          room=null;members=[];cursor=null;lastReadSequence=0;entries.clear();messages.replaceChildren();
+          title.textContent="대화방";olderBtn.hidden=log.hidden=form.hidden=membersBtn.hidden=inviteBtn.hidden=true;
+        }
+        if(!quiet||!room)note.textContent=errorText(error);
+      }finally{reading=false;olderBtn.disabled=false;}
+    }
+    olderBtn.onclick=()=>{if(cursor)refresh(false,cursor);};
+    membersBtn.onclick=()=>openModal(`<h2><span class="bars"></span>대화방 구성원</h2><ul class="workspace-chat-people">${members.map(member=>`<li><strong>${esc(member.name)}</strong><span class="tag">${esc(roles[member.role]||"구성원")}</span></li>`).join("")}</ul><div class="m-foot"><button class="btn" type="button" data-g="modal-close">닫기</button></div>`);
+    inviteBtn.onclick=()=>choosePeople("invite",live,{room,members,done:result=>{
+      invitationVersion++;members=result.members;showRoom();loadRooms();toast("구성원을 초대했습니다.");
+    }});
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const text=input.value.trim();
+      if(!text||send.disabled||!room)return;
+      let pending=pendingPosts.get(id);
+      if(pending?.text!==text){pending={text,requestId:requestKey()};pendingPosts.set(id,pending);}
+      send.disabled=true;input.readOnly=true;feedback.textContent="";
+      try{
+        const {message}=await api("chat/post",{roomId:id,...pending});
+        if(pendingPosts.get(id)===pending){pendingPosts.delete(id);if(drafts.get(id)?.trim()===text)drafts.delete(id);}
+        if(!live())return;
+        input.value="";
+        if(merge([message]))showMessages("end");
+        note.textContent="";loadRooms();
+        input.focus({preventScroll:true});
+      }catch(error){
+        if(error.status>=400&&error.status<500&&pendingPosts.get(id)===pending)pendingPosts.delete(id);
+        if(live()){feedback.textContent=errorText(error);if(error.status===403||error.status===404)refresh();}
+      }finally{send.disabled=false;input.readOnly=false;}
+    };
+    return refresh;
+  }
+  return {enabled,reset,view};
 })();
 
 /* ═══════════ 전체 매장 예약·수납 ═══════════ */
