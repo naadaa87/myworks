@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "18";
+const SCHEMA = "19";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -207,9 +207,11 @@ async function ensure(db) {
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
   if (v !== SCHEMA) {
-    if (v !== "16" && v !== "17") await db.exec(SP_ORDER_DDL.join("\n"));
-    if (v !== "17") await db.prepare(SP_RES_PAYMENT_DDL).run();
-    await db.exec(OS_VENDOR_DDL.join("\n"));
+    if (!["16", "17", "18"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
+    if (!["17", "18"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
+    if (v !== "18") await db.exec(OS_VENDOR_DDL.join("\n"));
+    await db.exec(SP_STOCK_DDL.join("\n"));
+    await db.prepare(SP_STOCK_FEFO_TRIGGER).run();
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -1121,7 +1123,20 @@ const SP_ORDER_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_sp_purchase_receipt_order ON sp_purchase_receipt(ws,order_id,at)"
 ];
 const SP_ORDER_TABLES = ["sp_purchase_order", "sp_purchase_receipt"];
-const SP_ORDER_STOCK_TABLES = ["sp_sup", ...SP_ORDER_TABLES];
+const SP_STOCK_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_stock_lot(ws TEXT NOT NULL, id TEXT NOT NULL, store_id TEXT NOT NULL, supply_id TEXT NOT NULL, receipt_id TEXT, qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 1000000), remaining_qty INTEGER NOT NULL CHECK(remaining_qty BETWEEN 0 AND qty), expires_on TEXT NOT NULL, original_expires_on TEXT NOT NULL, received_at TEXT NOT NULL, member_id TEXT NOT NULL, request_id TEXT, PRIMARY KEY(ws,id), UNIQUE(ws,receipt_id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_stock_lot_active ON sp_stock_lot(ws,supply_id,expires_on,received_at,id) WHERE remaining_qty>0"
+];
+// All stock decreases use first-expiring lots first, including existing worker and absolute-adjustment flows.
+const SP_STOCK_FEFO_TRIGGER = `CREATE TRIGGER IF NOT EXISTS sp_sup_consume_lots
+  AFTER UPDATE OF qty ON sp_sup WHEN OLD.qty>NEW.qty BEGIN
+    UPDATE sp_stock_lot SET remaining_qty=balances.qty
+    FROM (SELECT id, MAX(0,remaining_qty-MAX(0,OLD.qty-NEW.qty-COALESCE(
+      SUM(remaining_qty) OVER (ORDER BY expires_on,received_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0))) AS qty
+      FROM sp_stock_lot WHERE ws=OLD.ws AND supply_id=OLD.id AND remaining_qty>0) balances
+    WHERE sp_stock_lot.ws=OLD.ws AND sp_stock_lot.id=balances.id AND sp_stock_lot.remaining_qty<>balances.qty;
+  END`;
+const SP_ORDER_STOCK_TABLES = ["sp_sup", ...SP_ORDER_TABLES, "sp_stock_lot"];
 const SP_RES_PAYMENT_DDL = `CREATE TABLE IF NOT EXISTS sp_res_payment(
   ws TEXT NOT NULL, reservation_id TEXT NOT NULL,
   deposit INTEGER CHECK(deposit BETWEEN 0 AND 1000000000), balance INTEGER CHECK(balance BETWEEN 0 AND 1000000000),
@@ -1129,7 +1144,7 @@ const SP_RES_PAYMENT_DDL = `CREATE TABLE IF NOT EXISTS sp_res_payment(
   PRIMARY KEY(ws,reservation_id)
 )`;
 const SP_RES_TABLES = ["sp_res", "sp_res_payment"];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev", ...SP_ORDER_TABLES];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
@@ -1148,6 +1163,7 @@ const SPC = {
   sp_sup: ["id", "branch_id", "name", "unit", "qty", "min_qty", "vendor", "memo", "sort", "updated_at", "updated_name"],
   sp_purchase_order: ["id", "branch_id", "supply_id", "item_name", "unit", "requested_qty", "received_qty", "status", "note", "requested_at", "requested_by", "requested_member_id", "ordered_at", "ordered_by", "completed_at", "request_id"],
   sp_purchase_receipt: ["id", "order_id", "qty", "at", "by_name", "member_id", "request_id"],
+  sp_stock_lot: ["id", "store_id", "supply_id", "receipt_id", "qty", "remaining_qty", "expires_on", "original_expires_on", "received_at", "member_id", "request_id"],
   sp_rev: ["id", "branch_id", "channel", "kind", "rating", "author", "body", "date", "status", "reply", "replied_at", "replied_name", "created_at"]
 };
 const SPJ = { sp_cln: { checks: "{}" }, sp_iss: { comments: "[]" }, sp_prof: { d: "{}" }, sp_set: { v: "null" }, sp_day: { sales: "{}" } };   // JSON으로 저장하는 칸
@@ -1389,6 +1405,9 @@ const SP_ORDER_SELECT = `SELECT o.*, w.sp_ver AS v, e.id AS live_store,
   LEFT JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id`;
 const SP_ORDER_PENDING_STOCK = "EXISTS (SELECT 1 FROM sp_purchase_order o WHERE o.ws=sp_sup.ws AND o.supply_id=sp_sup.id AND o.status IN ('requested','ordered','partial'))";
 const SP_ORDER_LIVE_STORE = "EXISTS (SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0)";
+const SP_TRACKED_STOCK = "EXISTS (SELECT 1 FROM sp_stock_lot l WHERE l.ws=sp_sup.ws AND l.supply_id=sp_sup.id AND l.remaining_qty>0)";
+const SP_STOCK_STORE_JOIN = "JOIN ent e ON e.ws=s.ws AND e.kind='store' AND e.id=s.branch_id AND e.deleted=0";
+const SP_STOCK_LOT_COLS = "ws,id,store_id,supply_id,receipt_id,qty,remaining_qty,expires_on,original_expires_on,received_at,member_id,request_id";
 const spFirst = result => result.results?.[0];
 const spOrderRead = (db, ws, storeId, id) => db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3").bind(ws, storeId, id);
 function spOrderView(row) {
@@ -1413,6 +1432,26 @@ function spBumpChanged(db, ws) {
   return db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 AND changes()>0").bind(ws);
 }
 const spVersion = (db, ws) => db.prepare("SELECT sp_ver AS v FROM workspaces WHERE id=?1").bind(ws);
+function spExpiryDate(value) {
+  if (typeof value !== "string" || !dOk(value)) return false;
+  const ms = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+function spStockSummary(where) {
+  return `SELECT s.id,s.branch_id,s.name,s.unit,s.qty,s.min_qty,s.vendor,s.memo,s.sort,s.updated_at,s.updated_name,
+    MAX(0,s.qty-COALESCE(SUM(CASE WHEN l.expires_on<?2 THEN l.remaining_qty END),0)) AS usable_qty,
+    MAX(0,s.qty-COALESCE(SUM(l.remaining_qty),0)) AS undated_qty, MIN(l.expires_on) AS expiry_on
+    FROM sp_sup s ${SP_STOCK_STORE_JOIN}
+    LEFT JOIN sp_stock_lot l ON l.ws=s.ws AND l.supply_id=s.id AND l.remaining_qty>0
+    WHERE ${where} GROUP BY s.ws,s.id`;
+}
+function spStockView(s) {
+  return { storeId: s.branch_id, supplyId: s.id, name: s.name, unit: s.unit || "", qty: s.qty, minQty: s.min_qty,
+    usableQty: s.usable_qty, undatedQty: s.undated_qty };
+}
+function spStockLotView(lot) {
+  return { id: lot.id, remainingQty: lot.remaining_qty, expiresOn: lot.expires_on, receivedAt: lot.received_at, receiptId: lot.receipt_id };
+}
 const SP_RES_OVERVIEW_COLUMNS = "r.id, r.branch_id, r.res_date, r.start_t, r.end_t, r.slot, r.customer, r.service, r.status, r.source, r.amount";
 const SP_RES_PAYMENT_COLUMNS = "p.deposit, p.balance, p.revision, p.updated_at, p.updated_by";
 const SP_RES_PAYMENT_JOIN = "LEFT JOIN sp_res_payment p ON p.ws=r.ws AND p.reservation_id=r.id";
@@ -1452,7 +1491,8 @@ const SPACE = {
     if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
     const [result, history] = await db.batch([
       spOrderRead(db, me.ws, storeId, id),
-      db.prepare("SELECT id, qty, at, by_name AS 'by' FROM sp_purchase_receipt WHERE ws=?1 AND order_id=?2 ORDER BY at, id").bind(me.ws, id)
+      db.prepare(`SELECT r.id,r.qty,r.at,r.by_name AS 'by',l.expires_on AS expiresOn FROM sp_purchase_receipt r
+        LEFT JOIN sp_stock_lot l ON l.ws=r.ws AND l.receipt_id=r.id WHERE r.ws=?1 AND r.order_id=?2 ORDER BY r.at,r.id`).bind(me.ws, id)
     ]);
     const order = spFirst(result);
     if (!order?.live_store) return fail("not-found", 404);
@@ -1502,11 +1542,13 @@ const SPACE = {
     const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
     const { storeId, id, qty, requestId } = b;
     if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
+    const expiresOn = b.expiresOn == null || b.expiresOn === "" ? null : b.expiresOn;
+    if (expiresOn !== null && !spExpiryDate(expiresOn)) return fail("bad-expiry");
     const receiptId = crypto.randomUUID(), now = iso(), actor = me.name || "";
     // A fresh receipt authorizes the two dependent writes within this transaction.
     // A retry with the same client key never acquires a fresh receipt ID.
     const freshReceipt = "EXISTS (SELECT 1 FROM sp_purchase_receipt WHERE ws=?1 AND id=?4)";
-    const [, , , , result, saved] = await db.batch([
+    const [, , , , , result, saved] = await db.batch([
       db.prepare(`INSERT INTO sp_purchase_receipt(ws,id,order_id,qty,at,by_name,member_id,request_id)
         SELECT o.ws,?4,o.id,?5,?6,?7,?8,?9 FROM sp_purchase_order o
         JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id
@@ -1516,18 +1558,22 @@ const SPACE = {
       db.prepare(`UPDATE sp_sup SET qty=qty+?5, updated_at=?6, updated_name=?7
         WHERE ws=?1 AND branch_id=?2 AND id=(SELECT supply_id FROM sp_purchase_order WHERE ws=?1 AND id=?3)
         AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now, actor),
+      db.prepare(`INSERT INTO sp_stock_lot(${SP_STOCK_LOT_COLS})
+        SELECT r.ws,r.id,o.branch_id,o.supply_id,r.id,r.qty,r.qty,?3,?3,r.at,r.member_id,NULL FROM sp_purchase_receipt r
+        JOIN sp_purchase_order o ON o.ws=r.ws AND o.id=r.order_id WHERE r.ws=?1 AND r.id=?2 AND ?3 IS NOT NULL`).bind(me.ws, receiptId, expiresOn),
       db.prepare(`UPDATE sp_purchase_order SET received_qty=received_qty+?5,
         status=CASE WHEN received_qty+?5=requested_qty THEN 'received' ELSE 'partial' END,
         completed_at=CASE WHEN received_qty+?5=requested_qty THEN ?6 END
         WHERE ws=?1 AND branch_id=?2 AND id=?3 AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now),
       spBumpChanged(db, me.ws),
       spOrderRead(db, me.ws, storeId, id),
-      db.prepare("SELECT order_id, qty, member_id FROM sp_purchase_receipt WHERE ws=?1 AND request_id=?2").bind(me.ws, requestId)
+      db.prepare(`SELECT r.order_id,r.qty,r.member_id,l.original_expires_on FROM sp_purchase_receipt r
+        LEFT JOIN sp_stock_lot l ON l.ws=r.ws AND l.receipt_id=r.id WHERE r.ws=?1 AND r.request_id=?2`).bind(me.ws, requestId)
     ]);
     const order = spFirst(result), receipt = spFirst(saved);
     if (!order?.live_store) return fail("not-found", 404);
     if (receipt) {
-      if (receipt.order_id !== id || receipt.qty !== qty || receipt.member_id !== me.id) return fail("request-conflict", 409);
+      if (receipt.order_id !== id || receipt.qty !== qty || receipt.member_id !== me.id || receipt.original_expires_on !== expiresOn) return fail("request-conflict", 409);
       return spOrderResult(order);
     }
     if (order.status === "requested") return fail("bad-state", 409);
@@ -1535,6 +1581,82 @@ const SPACE = {
     if (order.stock_qty === null) return fail("stock-unavailable", 409);
     if (order.stock_qty + qty > SP_STOCK_MAX) return fail("stock-limit", 409);
     return fail("bad-state", 409);
+  },
+
+  async "stock/alerts"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const range = url.searchParams.get("days");
+    if (range !== null && (!/^\d{1,2}$/.test(range) || Number(range) > 90)) return fail("bad-request");
+    const days = range === null ? 7 : Number(range), today = kstToday(), through = addDaysS(today, days);
+    const [version, stock, active] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(spStockSummary("s.ws=?1") + " HAVING (usable_qty<=s.min_qty OR expiry_on<=?3) ORDER BY s.branch_id,s.sort,s.name,s.id").bind(me.ws, today, through),
+      db.prepare(`SELECT l.id,l.supply_id,l.remaining_qty,l.expires_on,l.received_at,l.receipt_id FROM sp_stock_lot l
+        JOIN sp_sup s ON s.ws=l.ws AND s.id=l.supply_id ${SP_STOCK_STORE_JOIN}
+        WHERE l.ws=?1 AND l.remaining_qty>0 AND l.expires_on<=?2 ORDER BY l.expires_on,l.received_at,l.id`).bind(me.ws, through)
+    ]);
+    const lots = new Map();
+    for (const row of active.results || []) {
+      if (!lots.has(row.supply_id)) lots.set(row.supply_id, []);
+      lots.get(row.supply_id).push(spStockLotView(row));
+    }
+    const items = (stock.results || []).map(row => {
+      const { undatedQty, ...item } = spStockView(row);
+      return { ...item, low: row.usable_qty <= row.min_qty, lots: lots.get(row.id) || [] };
+    });
+    return json({ ok: true, v: Number(spFirst(version)?.v), today, days, items });
+  },
+
+  async "stock/lots"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), supplyId = url.searchParams.get("supplyId");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId)) return fail("bad-request");
+    const today = kstToday();
+    const [version, stock, active] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(spStockSummary("s.ws=?1 AND s.branch_id=?3 AND s.id=?4")).bind(me.ws, today, storeId, supplyId),
+      db.prepare(`SELECT id,remaining_qty,expires_on,received_at,receipt_id FROM sp_stock_lot
+        WHERE ws=?1 AND supply_id=?2 AND remaining_qty>0 ORDER BY expires_on,received_at,id`).bind(me.ws, supplyId)
+    ]);
+    const item = spFirst(stock);
+    if (!item) return fail("not-found", 404);
+    return json({ ok: true, v: Number(spFirst(version)?.v), today, item: spStockView(item), lots: (active.results || []).map(spStockLotView) });
+  },
+
+  async "stock/lot/save"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, storeId, supplyId, expiresOn, expectedExpiresOn, requestId, qty } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId) ||
+        (id == null ? !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0 || expectedExpiresOn !== undefined : !spStoreRecordId(id) || qty !== undefined)) return fail("bad-request");
+    if (!spExpiryDate(expiresOn) || (expectedExpiresOn !== undefined && !spExpiryDate(expectedExpiresOn))) return fail("bad-expiry");
+    const stockExists = `SELECT 1 FROM sp_sup s ${SP_STOCK_STORE_JOIN} WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3`;
+    if (id != null) {
+      const [, , version, found] = await db.batch([
+        db.prepare(`UPDATE sp_stock_lot SET expires_on=?5 WHERE ws=?1 AND supply_id=?3 AND id=?4 AND remaining_qty>0
+          AND expires_on<>?5 AND (?6 IS NULL OR expires_on=?6) AND EXISTS(${stockExists})`).bind(me.ws, storeId, supplyId, id, expiresOn, expectedExpiresOn ?? null),
+        spBumpChanged(db, me.ws), spVersion(db, me.ws),
+        db.prepare(`SELECT * FROM sp_stock_lot WHERE ws=?1 AND supply_id=?3 AND id=?4 AND remaining_qty>0 AND EXISTS(${stockExists})`).bind(me.ws, storeId, supplyId, id)
+      ]);
+      const lot = spFirst(found);
+      if (!lot) return fail("not-found", 404);
+      if (lot.expires_on !== expiresOn) return fail("stale-expiry", 409);
+      return json({ ok: true, v: Number(spFirst(version)?.v), lot: spStockLotView(lot) });
+    }
+    const [, , version, result, found] = await db.batch([
+      db.prepare(`INSERT INTO sp_stock_lot(${SP_STOCK_LOT_COLS})
+        SELECT s.ws,?4,s.branch_id,s.id,NULL,?5,?5,?6,?6,?7,?8,?9 FROM sp_sup s ${SP_STOCK_STORE_JOIN}
+        WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3 AND ?5<=s.qty-COALESCE((SELECT SUM(remaining_qty)
+          FROM sp_stock_lot WHERE ws=s.ws AND supply_id=s.id AND remaining_qty>0),0)
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, supplyId, crypto.randomUUID(), qty, expiresOn, iso(), me.id, requestId),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws),
+      db.prepare("SELECT * FROM sp_stock_lot WHERE ws=?1 AND request_id=?2").bind(me.ws, requestId),
+      db.prepare(stockExists).bind(me.ws, storeId, supplyId)
+    ]);
+    if (!spFirst(found)) return fail("not-found", 404);
+    const lot = spFirst(result);
+    if (!lot) return fail("untracked-stock", 409);
+    if (lot.store_id !== storeId || lot.supply_id !== supplyId || lot.qty !== qty || lot.original_expires_on !== expiresOn || lot.member_id !== me.id) return fail("request-conflict", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v), lot: spStockLotView(lot) });
   },
 
   /* 매장 상세의 지점별 예약·소모품 목록 */
@@ -1546,8 +1668,12 @@ const SPACE = {
     if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
 
     if (page === "inventory") {
-      const result = await db.prepare("SELECT id, branch_id, name, unit, qty, min_qty, vendor, memo, sort, updated_at, updated_name FROM sp_sup WHERE ws=?1 AND branch_id=?2 ORDER BY sort, name, id").bind(me.ws, storeId).all();
-      return json({ ok: true, v: me.spv, items: result.results || [] });
+      const today = kstToday();
+      const [version, result] = await db.batch([
+        spVersion(db, me.ws),
+        db.prepare(spStockSummary("s.ws=?1 AND s.branch_id=?3") + " ORDER BY s.sort,s.name,s.id").bind(me.ws, today, storeId)
+      ]);
+      return json({ ok: true, v: Number(spFirst(version)?.v), today, items: result.results || [] });
     }
 
     let from = url.searchParams.get("from"), to = url.searchParams.get("to");
@@ -1982,19 +2108,22 @@ const SPACE = {
       const sameOrderStock = [];
       if ("branch_id" in o) sameOrderStock.push(`branch_id IS ${param(o.branch_id)}`);
       if ("unit" in o) sameOrderStock.push(`COALESCE(unit,'')=${param(o.unit)}`);
-      if (sameOrderStock.length) guard.push(`((${sameOrderStock.join(" AND ")}) OR NOT ${SP_ORDER_PENDING_STOCK})`);
+      if (sameOrderStock.length) guard.push(`((${sameOrderStock.join(" AND ")}) OR (NOT ${SP_ORDER_PENDING_STOCK} AND NOT ${SP_TRACKED_STOCK}))`);
       const where = ["ws=?1", "id=?2", ...guard].join(" AND ");
-      const [write, , version, result] = await db.batch([
+      const [write, , version, result, flags] = await db.batch([
         db.prepare(`UPDATE sp_sup SET ${setCols(o, 3)}${adjust} WHERE ${where}`).bind(...args),
         spBumpChanged(db, me.ws),
         spVersion(db, me.ws),
-        db.prepare(spSel("sp_sup", "ws=?1 AND id=?2")).bind(me.ws, id)
+        db.prepare(spSel("sp_sup", "ws=?1 AND id=?2")).bind(me.ws, id),
+        ...(sameOrderStock.length ? [db.prepare(`SELECT ${SP_ORDER_PENDING_STOCK} AS pending,${SP_TRACKED_STOCK} AS tracked
+          FROM sp_sup WHERE ws=?1 AND id=?2`).bind(me.ws, id)] : [])
       ]);
       const supply = parse(spFirst(result)?.j);
       if (!supply) return fail("not-found", 404);
       if (!write.meta.changes) {
         if (!mgr && supply.branch_id !== ex.branch_id) return fail("forbidden", 403);
         if (expected !== undefined && expected !== supply.qty) return fail("stale-stock", 409);
+        if (flags && !spFirst(flags)?.pending && spFirst(flags)?.tracked) return fail("tracked-stock", 409);
         return fail("outstanding-orders", 409);
       }
       return json({ ok: true, v: Number(spFirst(version)?.v), supply });
@@ -2008,12 +2137,13 @@ const SPACE = {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     const [, , version, remaining] = await db.batch([
-      db.prepare(`DELETE FROM sp_sup WHERE ws=?1 AND id=?2 AND NOT ${SP_ORDER_PENDING_STOCK}`).bind(me.ws, id),
+      db.prepare(`DELETE FROM sp_sup WHERE ws=?1 AND id=?2 AND NOT ${SP_ORDER_PENDING_STOCK} AND NOT ${SP_TRACKED_STOCK}`).bind(me.ws, id),
       spBumpChanged(db, me.ws),
       spVersion(db, me.ws),
-      db.prepare("SELECT id FROM sp_sup WHERE ws=?1 AND id=?2").bind(me.ws, id)
+      db.prepare(`SELECT ${SP_ORDER_PENDING_STOCK} AS pending FROM sp_sup WHERE ws=?1 AND id=?2`).bind(me.ws, id)
     ]);
-    if (spFirst(remaining)) return fail("outstanding-orders", 409);
+    const row = spFirst(remaining);
+    if (row) return fail(row.pending ? "outstanding-orders" : "tracked-stock", 409);
     return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
 

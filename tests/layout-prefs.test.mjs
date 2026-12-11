@@ -58,6 +58,10 @@ const readLaborOverview = (token, month, status) => expect(`pp/store-overview?${
 const readVendorBills = (token, status) => expect("os/vendor/bills", null, token, status);
 const vendorQuery = (token, action, filter, status) => expect(`os/vendor/${action}?${new URLSearchParams(filter)}`, null, token, status);
 const vendorAction = (token, action, body, status) => expect(`os/vendor/${action}`, body, token, status);
+const readStockAlerts = (token, days, status) => expect(`sp/stock/alerts${days === undefined ? "" : `?${new URLSearchParams({ days })}`}`, null, token, status);
+const readStockLots = (token, storeId, supplyId, status) => expect(`sp/stock/lots?${new URLSearchParams({ storeId, supplyId })}`, null, token, status);
+const saveStockLot = (token, input, status) => expect("sp/stock/lot/save", input, token, status);
+const offsetDate = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
@@ -271,6 +275,115 @@ async function checkOrderApi({ actors, supplies, workspace, otherWorkspace }) {
   console.log("발주 API 검증 통과: 요청·확정·부분 입고·완료, 중복과 동시 처리, 접근 제한, 기존 재고 반영");
 }
 
+async function checkExpiryApi({ actors, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const storeId = STORE_C;
+  const stock = (await expect("sp/sup/save", { branch_id: storeId, name: "C 유통기한 시험", qty: 4, min_qty: 4, unit: "팩" }, admin)).supply;
+  const supplyId = stock.id;
+  const ref = { storeId, supplyId };
+  const read = () => readStockLots(admin, storeId, supplyId);
+  const readAlert = async days => (await readStockAlerts(admin, days)).items.find(item => item.supplyId === supplyId);
+  const legacy = await read();
+  const { today } = legacy;
+  assert.equal(today, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10));
+  assert.deepEqual([legacy.item.qty, legacy.item.usableQty, legacy.item.undatedQty, legacy.lots], [4, 4, 4, []]);
+  const past = offsetDate(today, -1), soon = offsetDate(today, 7), later = offsetDate(today, 8);
+  const assign = (qty, expiresOn) => ({ ...ref, qty, expiresOn, requestId: crypto.randomUUID() });
+
+  await readStockAlerts(undefined, 7, 401);
+  for (const actor of [worker, facility, partner, outside]) {
+    await readStockAlerts(actor, 7, 403);
+    await readStockLots(actor, storeId, supplyId, 403);
+    await saveStockLot(actor, assign(1, today), 403);
+  }
+  for (const days of [-1, 1.5, 91]) await readStockAlerts(admin, days, 400);
+  assert.equal((await readStockAlerts(staff)).days, 7);
+  assert.equal((await readAlert(7)).low, true);
+  await readStockLots(admin, STORE_A, supplyId, 404);
+  await saveStockLot(admin, { ...assign(1, today), storeId: STORE_A }, 404);
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    assert.deepEqual((await readStockAlerts(outside)).items, []);
+    await readStockLots(outside, storeId, supplyId, 404);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+  for (const invalid of [null, "2026-02-30", "2126-13-01", "12-15"]) {
+    assert.equal((await saveStockLot(admin, assign(1, invalid), 400)).error, "bad-expiry");
+  }
+
+  const order = (await expect("sp/order/request", { ...ref, qty: 8, requestId: crypto.randomUUID() }, admin)).order;
+  const orderRef = { storeId, id: order.id };
+  await expect("sp/order/confirm", orderRef, staff);
+  const receive = (qty, expiresOn) => ({ ...orderRef, qty, expiresOn, requestId: crypto.randomUUID() });
+  assert.equal((await expect("sp/order/receive", receive(1, "2026-02-30"), staff, 400)).error, "bad-expiry");
+  const expiredReceipt = receive(2, past);
+  const [first, retry] = await Promise.all([expiredReceipt, expiredReceipt].map(input => expect("sp/order/receive", input, staff)));
+  assert.equal(first.order.receivedQty, 2);
+  assert.equal(retry.v, first.v);
+  assert.equal((await expect("sp/order/receive", { ...expiredReceipt, expiresOn: today }, staff, 409)).error, "request-conflict");
+  await expect("sp/order/receive", receive(3, soon), staff);
+  await expect("sp/order/receive", receive(2, later), staff);
+  assert.equal((await expect("sp/order/receive", receive(2, today), staff, 409)).error, "over-receipt");
+  const final = await expect("sp/order/receive", receive(1, undefined), staff);
+  assert.equal(final.order.status, "received");
+  let detail = await readOrderDetail(admin, storeId, order.id);
+  assert.deepEqual(detail.receipts.map(receipt => receipt.expiresOn).sort(), [past, soon, later, null].sort());
+
+  await expect("sp/sup/save", { id: supplyId, min_qty: 10 }, admin);
+  let alert = await readAlert(7);
+  assert.deepEqual([alert.storeId, alert.qty, alert.usableQty, alert.minQty, alert.low], [storeId, 12, 10, 10, true]);
+  assert.deepEqual(alert.lots.map(lot => [lot.expiresOn, lot.remainingQty]), [[past, 2], [soon, 3]]);
+  assert.deepEqual((await readAlert(0)).lots.map(lot => lot.expiresOn), [past]);
+  assert.deepEqual((await readAlert(8)).lots.map(lot => lot.expiresOn), [past, soon, later]);
+  const expiryStore = await readStorePage(admin, storeId, "inventory");
+  assert.equal(expiryStore.today, today);
+  const stockRow = expiryStore.items.find(item => item.id === supplyId);
+  assert.deepEqual([stockRow.qty, stockRow.usable_qty, stockRow.undated_qty, stockRow.expiry_on], [12, 10, 5, past]);
+
+  const expiredLot = (await read()).lots.find(lot => lot.expiresOn === past);
+  assert.equal(expiredLot.receiptId, detail.receipts.find(receipt => receipt.expiresOn === past).id);
+  const correction = { ...ref, id: expiredLot.id, expectedExpiresOn: past, expiresOn: later };
+  const corrected = await saveStockLot(admin, correction);
+  assert.equal(corrected.lot.expiresOn, later);
+  assert.equal((await saveStockLot(admin, correction)).v, corrected.v);
+  assert.equal((await saveStockLot(staff, { ...correction, expiresOn: today }, 409)).error, "stale-expiry");
+  detail = await readOrderDetail(admin, storeId, order.id);
+  assert.equal(detail.receipts.find(receipt => receipt.id === expiredLot.receiptId).expiresOn, later);
+  const correctedReplay = await expect("sp/order/receive", expiredReceipt, staff);
+  assert.equal(correctedReplay.order.receivedQty, 8);
+  assert.equal((await expect("sp/order/receive", { ...expiredReceipt, expiresOn: later }, staff, 409)).error, "request-conflict");
+  await saveStockLot(admin, { ...ref, id: expiredLot.id, expectedExpiresOn: later, expiresOn: past });
+
+  const assignToday = assign(2, today);
+  const [assigned, assignedRetry] = await Promise.all([assignToday, assignToday].map(input => saveStockLot(staff, input)));
+  assert.equal(assigned.lot.remainingQty, 2);
+  assert.equal(assignedRetry.lot.id, assigned.lot.id);
+  assert.equal(assignedRetry.v, assigned.v);
+  assert.equal((await saveStockLot(staff, { ...assignToday, expiresOn: soon }, 409)).error, "request-conflict");
+  assert.equal((await saveStockLot(staff, assign(4, today), 409)).error, "untracked-stock");
+  assert.deepEqual((await readAlert(0)).lots.map(lot => lot.expiresOn), [past, today]);
+  const beforeDebit = await read();
+  assert.deepEqual([beforeDebit.item.qty, beforeDebit.item.undatedQty], [12, 3]);
+  assert.equal((await expect("sp/sup/save", { id: supplyId, branch_id: STORE_B }, admin, 409)).error, "tracked-stock");
+  assert.equal((await expect("sp/sup/save", { id: supplyId, unit: "박스" }, admin, 409)).error, "tracked-stock");
+  assert.equal((await expect("sp/sup/del", { id: supplyId }, admin, 409)).error, "tracked-stock");
+
+  await expect("sp/sup/save", { id: supplyId, qtyDelta: -1 }, admin);
+  const partialLot = (await read()).lots.find(lot => lot.id === expiredLot.id);
+  assert.equal(partialLot.remainingQty, 1);
+  await expect("sp/sup/save", { id: supplyId, qty: 8, expectedQty: 11 }, admin);
+  const afterDebit = await read();
+  assert.deepEqual([afterDebit.item.qty, afterDebit.item.usableQty, afterDebit.item.undatedQty], [8, 8, 3]);
+  assert.deepEqual(afterDebit.lots.map(lot => [lot.expiresOn, lot.remainingQty]), [[soon, 3], [later, 2]]);
+  assert.deepEqual((await readAlert(7)).lots.map(lot => lot.expiresOn), [soon]);
+  assert.deepEqual((await readAlert(0)).lots, []);
+  assert.equal((await readOrderDetail(admin, storeId, order.id)).receipts.find(receipt => receipt.id === expiredLot.receiptId).expiresOn, past);
+
+  console.log("유통기한 API 검증 통과: 입고·재고 연결, 기한·수량·재시도, 부족 및 날짜 경계, 권한과 지점 격리");
+  return { stock, today, soon };
+}
+
 async function checkReservationApi({ actors, workspace, otherWorkspace }) {
   const { admin, staff, worker, facility, partner, outside } = actors;
   const month = "2025-01";
@@ -355,9 +468,12 @@ async function checkReservationApi({ actors, workspace, otherWorkspace }) {
   return { month, booking: a, payment: latest.payment };
 }
 
-async function checkReservationBackup(admin, { month, booking, payment }) {
+async function checkReservationBackup(admin, { month, booking, payment }, expiry) {
   const bills = (await readVendorBills(admin)).bills;
   const { backup } = await expect("backup", null, admin);
+  const stockRef = [admin, expiry.stock.branch_id, expiry.stock.id];
+  const stockState = await readStockLots(...stockRef);
+  assert.ok(backup.space.sp_stock_lot.length >= stockState.lots.length);
   assert.equal(backup.mods.os_vendor_bill.length, bills.length);
   assert.ok(backup.mods.os_vendor_payment.length > 0);
   const updated = await saveReservationPayment(admin, { storeId: booking.branch_id, id: booking.id, deposit: 1, balance: 1, revision: payment.revision });
@@ -366,18 +482,25 @@ async function checkReservationBackup(admin, { month, booking, payment }) {
   const original = (await readReservationOverview(admin, month)).reservations.find(row => row.id === booking.id);
   assert.deepEqual(original.payment, payment);
   assert.deepEqual((await readVendorBills(admin)).bills, bills);
-  const oldBackup = { ...backup, mods: { ...backup.mods } };
+  assert.deepEqual((await readStockLots(...stockRef)).lots, stockState.lots);
+  const oldBackup = { ...backup, mods: { ...backup.mods }, space: { ...backup.space } };
   delete oldBackup.mods.os_vendor_bill;
   delete oldBackup.mods.os_vendor_payment;
+  delete oldBackup.space.sp_stock_lot;
   await expect("restore", { data: oldBackup }, admin);
   assert.deepEqual((await readVendorBills(admin)).bills, []);
   assert.ok((await expect("state", null, admin)).entities.fin.some(row => row.id === "f_vendor_a_direct"));
+  const olderStock = await readStockLots(...stockRef);
+  assert.deepEqual([olderStock.item.qty, olderStock.item.undatedQty, olderStock.lots], [stockState.item.qty, stockState.item.qty, []]);
   await expect("restore", { data: backup }, admin);
   assert.deepEqual((await readVendorBills(admin)).bills, bills);
+  assert.deepEqual((await readStockLots(...stockRef)).lots, stockState.lots);
   await expect("wipe", {}, admin);
   assert.deepEqual((await readReservationOverview(admin, month)).reservations, []);
   const { backup: wiped } = await expect("backup", null, admin);
   assert.deepEqual((await readVendorBills(admin)).bills, []);
+  assert.deepEqual((await readStockAlerts(admin, 7)).items, []);
+  assert.deepEqual(wiped.space.sp_stock_lot, []);
   for (const table of ["os_vendor_bill", "os_vendor_payment"]) assert.deepEqual(wiped.mods[table], []);
   for (const [table, rows] of Object.entries(wiped.space)) {
     if (table.startsWith("sp_res") && Array.isArray(rows)) assert.deepEqual(rows, []);
@@ -799,11 +922,17 @@ async function checkOrderBrowser({ admin, staff, mobile, base, actors, supplies 
 
   await openDetail(admin, inboundA);
   await admin.locator("[data-order-receive-qty]").fill("2");
+  const today = (await readStockAlerts(actors.admin)).today;
+  const expiresOn = offsetDate(today, 3);
+  await orderDialog(admin).getByLabel(/유통기한/).fill(expiresOn);
   await admin.locator("[data-order-receive]").click();
   await inboundA.getByText("부분 입고", { exact: true }).waitFor();
   await inboundA.getByText("미입고 3 개", { exact: true }).waitFor();
   const partialStock = (await readStorePage(actors.admin, STORE_A, "inventory")).items.find(item => item.id === stockA.id);
   assert.equal(partialStock.qty, stockA.qty + 2);
+  assert.equal(partialStock.expiry_on, expiresOn);
+  const datedLots = await readStockLots(actors.admin, STORE_A, stockA.id);
+  assert.deepEqual(datedLots.lots.map(lot => [lot.remainingQty, lot.expiresOn]), [[2, expiresOn]]);
 
   await openInbound(mobile, true);
   await row(group(mobile, STORE_A), stockA.name).getByText("부분 입고", { exact: true }).waitFor();
@@ -1046,7 +1175,65 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
-async function checkBrowser({ actors, supplies }, labor, vendor) {
+async function checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, supplies }) {
+  const title = "전체 매장 재고·유통기한";
+  const overview = "#/stores/stock";
+  const group = (page, storeId) => page.locator(`[data-stock-store="${storeId}"]`);
+  const row = (page, supply) => page.locator(`[data-stock-item="${supply.id}"]`);
+  const stockA = supplies[STORE_A], stockC = expiry.stock;
+
+  await admin.goto(`${base}/app/#/stores`);
+  await admin.getByRole("button", { name: title, exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === overview);
+  await admin.getByRole("heading", { name: title, exact: true }).waitFor();
+  for (const storeId of [STORE_A, STORE_B, STORE_C]) await group(admin, storeId).waitFor();
+  await row(group(admin, STORE_A), stockA).waitFor();
+  await row(group(admin, STORE_C), stockC).waitFor();
+  assert.match(await row(admin, stockC).innerText(), /부족/);
+  assert.match(await row(admin, stockA).innerText(), /임박/);
+  assert.equal(await row(group(admin, STORE_A), stockC).count(), 0);
+  assert.equal(await row(group(admin, STORE_C), stockA).count(), 0);
+
+  await staff.goto(`${base}/app/${overview}`);
+  await row(staff, stockA).waitFor();
+  await mobile.goto(`${base}/app/${overview}`);
+  await row(mobile, stockC).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await worker.goto(`${base}/app/${overview}`);
+  await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+  assert.equal(await worker.locator("[data-stock-item]").count(), 0);
+
+  await admin.goto(`${base}/app/#/store/${STORE_C}/inventory`);
+  const inventory = admin.locator(".sup-row").filter({ hasText: stockC.name });
+  await inventory.getByRole("button", { name: "유통기한 관리", exact: true }).click();
+  const manage = admin.getByRole("dialog", { name: "유통기한 관리", exact: true });
+  assert.match(await manage.innerText(), new RegExp(stockC.name));
+  assert.match(await manage.innerText(), /기한 미등록 3\s*팩/);
+  await manage.getByRole("button", { name: "기존 재고에 기한 등록", exact: true }).click();
+  const create = admin.getByRole("dialog", { name: "유통기한 등록", exact: true });
+  await create.getByLabel("기한을 등록할 수량", { exact: true }).fill("1");
+  await create.getByLabel("유통기한", { exact: true }).fill(offsetDate(expiry.today, -2));
+  await create.getByRole("button", { name: "유통기한 저장", exact: true }).click();
+  await create.waitFor({ state: "hidden" });
+  await admin.goto(`${base}/app/${overview}`);
+  const expireFilter = admin.getByRole("button", { name: "기한 지남", exact: true });
+  await expireFilter.click();
+  await row(admin, stockC).waitFor();
+  assert.match(await row(admin, stockC).innerText(), /가용 7\s*팩 · 보유 8\s*팩/);
+  assert.equal(await row(admin, stockA).count(), 0);
+  await row(admin, stockC).getByRole("button", { name: "유통기한 관리", exact: true }).click();
+  const expiredLot = manage.locator("[data-stock-lot]").filter({ hasText: "기한 지남" });
+  await expiredLot.getByRole("button", { name: "기한 수정", exact: true }).click();
+  const correction = admin.getByRole("dialog", { name: "유통기한 수정", exact: true });
+  await correction.getByLabel("유통기한", { exact: true }).fill(offsetDate(expiry.today, 14));
+  await correction.getByRole("button", { name: "유통기한 저장", exact: true }).click();
+  await correction.waitFor({ state: "hidden" });
+  await expireFilter.click();
+  await row(admin, stockC).waitFor({ state: "hidden" });
+  console.log("유통기한 브라우저 검증 통과: 입고 기한 입력, 기존 재고 등록·수정, 매장별 부족·임박·기한 경과, 모바일과 권한");
+}
+
+async function checkBrowser({ actors, supplies }, labor, vendor, expiry) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -1287,6 +1474,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor) {
     await checkReservationBrowser({ admin, mobile, worker, base });
     await checkLaborBrowser({ admin, staff, mobile, worker, base, labor, actors });
     await checkVendorBrowser({ admin, staff, mobile, worker, base, vendor });
+    await checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, supplies });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
@@ -1310,8 +1498,9 @@ try {
   if (reservation) await checkReservationImport(fixture.actors.admin);
   const labor = await checkLaborApi(fixture);
   const vendor = !servePreview || browserTest ? await checkVendorApi(fixture) : null;
-  if (browserTest) await checkBrowser(fixture, labor, vendor);
-  if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation);
+  const expiry = !servePreview || browserTest ? await checkExpiryApi(fixture) : null;
+  if (browserTest) await checkBrowser(fixture, labor, vendor, expiry);
+  if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation, expiry);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);
     await serveLocalPreview();

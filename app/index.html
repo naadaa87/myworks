@@ -341,6 +341,12 @@ details.schema pre{margin-top:10px}
 .vendor-payment-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
 .vendor-pay-dialog .store-labor-list li{align-items:center}
 .fin-row.vendor-money-focus{background:var(--accent-soft);border-radius:6px}
+.store-stock-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.store-stock-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:11px 0}
+.store-stock-row .vendor-payment-actions{justify-content:flex-end;align-items:flex-start}
+.store-stock-lots{grid-column:1/-1;list-style:none;padding:0;margin:2px 0 0;display:flex;gap:6px;flex-wrap:wrap}
+.store-stock-lots li{padding:3px 7px;border:1px solid var(--line-soft);border-radius:6px;color:var(--sub);font-size:12px}
+.store-stock-lots li .pill{margin-right:4px}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -350,6 +356,8 @@ details.schema pre{margin-top:10px}
   .store-order-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
   .store-order-balance{grid-column:1/-1;grid-row:2}
   .store-summary-metrics,.store-booking-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .store-stock-row{grid-template-columns:1fr}
+  .store-stock-row .vendor-payment-actions{justify-content:flex-start}
 }
 .layout-help{font-size:13px;color:var(--sub);margin:-6px 0 12px}
 .layout-items{padding:0;margin:0;list-style:none}
@@ -1225,7 +1233,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .su-q{display:flex;align-items:center;gap:8px}
 .su-q b{min-width:58px;text-align:center;font-family:var(--mono);font-size:15px}
 .su-q b em{font-style:normal;font-size:11.5px;color:var(--faint);margin-left:2px;font-family:var(--sans)}
-.su-a{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.su-a{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .sup-line{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px}
 .sup-line:last-child{border-bottom:0}
 .rv-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 16px;margin-bottom:9px}
@@ -2673,7 +2681,7 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
     if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
@@ -3033,6 +3041,16 @@ function route(){
       STORE_ORDERS.fill(null);
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 발주를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    }else location.replace("#/stores");
+    return;
+  }
+  if(page==="stores"&&arg==="stock"){
+    setNav("stores");
+    if(canUseStoreOperations()){
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 재고·유통기한</h1></div>`+STORE_STOCK.loading();
+      STORE_STOCK.fill();
+    }else if(!LAYOUT.ready()){
+      v.innerHTML='<div class="card" role="status">재고 현황을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
     }else location.replace("#/stores");
     return;
   }
@@ -3696,7 +3714,7 @@ function vStores(){
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
-      ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
+      ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn" data-act="open-stock-overview">전체 매장 재고·유통기한</button>':""}
       ${canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':""}
       ${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
@@ -3835,6 +3853,7 @@ const STORE_ORDERS=(()=>{
     "over-receipt":"남은 수량을 초과했습니다. 상세를 다시 열어 미입고 수량을 확인하세요.",
     "stock-unavailable":"이 매장의 재고 항목을 확인할 수 없습니다.",
     "stock-limit":"입고 후 재고가 최대 수량을 초과합니다.",
+    "bad-expiry":"유통기한을 확인하세요.",
     "bad-request":"품목과 수량을 다시 확인하세요.",
     "request-conflict":"이미 사용한 요청입니다. 상세에서 처리 결과를 확인하세요.",
     "not-found":"발주 또는 재고 항목을 찾을 수 없습니다.",
@@ -3960,9 +3979,9 @@ const STORE_ORDERS=(()=>{
       <p class="store-order-note">요청 ${quantity(order.requestedQty,order.unit)} · 입고 ${quantity(order.receivedQty,order.unit)}${order.status==="requested"?"":` · 미입고 ${quantity(left,order.unit)}`}</p>
       <p class="store-order-meta">요청 ${orderDate(order.requestedAt)} ${esc(order.requestedBy||"")}${order.orderedAt?`<br>주문 ${orderDate(order.orderedAt)} ${esc(order.orderedBy||"")}`:""}</p>
       ${order.note?`<p class="store-order-note">${esc(order.note)}</p>`:""}
-      ${receipts.length?`<ul class="store-order-history" aria-label="입고 이력">${receipts.map(receipt=>`<li><b>${quantity(receipt.qty,order.unit)}</b> · ${orderDate(receipt.at)} ${esc(receipt.by||"")}</li>`).join("")}</ul>`:""}
+      ${receipts.length?`<ul class="store-order-history" aria-label="입고 이력">${receipts.map(receipt=>`<li><b>${quantity(receipt.qty,order.unit)}</b> · ${orderDate(receipt.at)} ${esc(receipt.by||"")}${receipt.expiresOn?" · 유통기한 "+fmtD(receipt.expiresOn):""}</li>`).join("")}</ul>`:""}
       ${order.status==="requested"?'<p class="hint store-order-note">거래처에 주문한 뒤 완료를 표시하세요.</p>':""}
-      ${canReceive?`<label for="order-receive-qty">이번 입고 수량</label><input type="number" id="order-receive-qty" data-order-receive-qty min="1" max="${left}" step="1" required inputmode="numeric"><p class="hint">입고한 수량을 이 매장 재고에 더합니다.</p>`:""}`,
+      ${canReceive?`<div class="m-grid2"><div><label for="order-receive-qty">이번 입고 수량</label><input type="number" id="order-receive-qty" data-order-receive-qty min="1" max="${left}" step="1" required inputmode="numeric"></div><div><label for="order-receive-expiry">유통기한(선택)</label><input type="date" id="order-receive-expiry" data-order-receive-expiry></div></div><p class="hint">입고 수량은 매장 재고에 더해집니다. 유통기한이 다르면 날짜별로 나눠 입고하세요.</p>`:""}`,
       order.status==="requested"?'<button class="btn btn-pri" data-order-confirm>주문 완료</button>':
         canReceive?'<button class="btn btn-pri" data-order-receive>입고 기록</button>':"");
     const target={storeId:order.storeId,id:order.id};
@@ -3971,11 +3990,153 @@ const STORE_ORDERS=(()=>{
       const key=requestId();
       bindMutation(editor,"[data-order-receive]","receive",()=>{
         const qty=readQty(editor.querySelector("[data-order-receive-qty]"));
-        return qty==null?null:{...target,qty,requestId:key};
+        const expiry=editor.querySelector("[data-order-receive-expiry]");
+        return qty==null||!expiry.reportValidity()?null:{...target,qty,expiresOn:expiry.value||null,requestId:key};
       },updated=>{route();toast(updated.status==="received"?"입고를 완료하고 재고에 반영했습니다.":"부분 입고를 재고에 반영했습니다.");});
     }
   }
   return {loading,fill,request};
+})();
+
+/* ═══════════ 매장별 재고와 유통기한 ═══════════ */
+const STORE_STOCK=(()=>{
+  const days=7,number=new Intl.NumberFormat("ko-KR");
+  const receiptDate=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric"});
+  const qty=(value,unit)=>number.format(value)+(unit?" "+esc(unit):"");
+  const labels={all:"전체",low:"재고 부족",soon:"기한 임박",expired:"기한 지남"};
+  const dateOffset=(date,today)=>(Date.parse(date+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/864e5;
+  const expiryState=(date,today)=>{const left=dateOffset(date,today);return left<0?"expired":left<=days?"soon":"";};
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">재고와 유통기한을 불러오는 중입니다.</p></div>';
+  const badge=(state,text)=>`<span class="pill ${state==="soon"?"p-amber":"p-red"}">${text||labels[state]}</span>`;
+  function expiryBadge(date,today){
+    if(!date)return "";
+    const state=expiryState(date,today),left=dateOffset(date,today);
+    return state?badge(state,state==="expired"?"기한 지남":left===0?"오늘까지":left+"일 남음"):"";
+  }
+  function errorText(error){
+    return ({
+      "bad-expiry":"유통기한을 확인하세요.",
+      "untracked-stock":"기한을 등록할 수 있는 재고보다 많습니다. 현재 수량을 다시 확인하세요.",
+      "tracked-stock":"유통기한이 등록된 재고가 남아 있습니다.",
+      "stale-expiry":"다른 곳에서 유통기한이 바뀌었습니다. 창을 닫고 해당 품목을 다시 열어 확인하세요.",
+      "not-found":"품목이나 입고분을 찾을 수 없습니다.",
+      "request-conflict":"저장 요청의 내용이 바뀌었습니다. 재고를 새로고침해 확인하세요.",
+      "bad-request":"수량과 유통기한을 확인하세요."
+    })[error.code]||"저장 결과를 확인하지 못했습니다. 다시 시도해 주세요.";
+  }
+  function states(item,today){
+    const result=new Set(item.lots.map(lot=>expiryState(lot.expiresOn,today)));
+    if(item.low)result.add("low");
+    return result;
+  }
+  function render(panel,{items,today}){
+    const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")).map(store=>[store.id,{store,items:[]}]));
+    items.forEach(item=>groups.get(item.storeId)?.items.push({...item,states:states(item,today)}));
+    const groupsList=[...groups.values()],all=groupsList.flatMap(group=>group.items);
+    let filter="all";
+    const draw=()=>{
+      panel.innerHTML=`<section class="card"><h2>확인이 필요한 품목</h2>
+        <dl class="store-summary-metrics store-stock-metrics">${["low","soon","expired"].map(state=>`<div><dt>${labels[state]}</dt><dd>${all.filter(item=>item.states.has(state)).length}종</dd></div>`).join("")}</dl>
+        <p class="store-summary-note">가용 재고가 기준 수량 이하이면 부족으로 표시합니다. 가용 재고에서는 기한이 지난 수량을 뺍니다. 오늘부터 ${days}일 안에 기한이 오는 입고분은 임박으로 표시합니다.</p>
+        <div class="filters" style="margin:11px 0 0">${Object.entries(labels).map(([value,label])=>`<button type="button" class="fchip ${filter===value?"on":""}" data-stock-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div></section>`+
+        groupsList.map(({store,items:rows})=>{
+          const shown=rows.filter(item=>filter==="all"||item.states.has(filter));
+          return `<section class="card" data-stock-store="${esc(store.id)}"><div class="store-page-head"><h2>${esc(store.name)} <span class="cnt">${shown.length}종</span></h2>
+            <a class="btn btn-sm" href="${esc(storeUrl(store.id,"inventory"))}" aria-label="${esc(store.name)} 재고 보기">재고 보기</a></div>
+            ${shown.length?`<ul class="store-records">${shown.map(item=>row(item,today,filter)).join("")}</ul>`:'<p class="store-summary-note">확인할 품목이 없습니다.</p>'}</section>`;
+        }).join("");
+      panel.querySelectorAll("[data-stock-filter]").forEach(button=>button.onclick=()=>{filter=button.dataset.stockFilter;draw();panel.querySelector(`[data-stock-filter="${filter}"]`).focus();});
+      panel.querySelectorAll("[data-stock-manage]").forEach(button=>button.onclick=()=>{
+        const row=button.closest("[data-stock-item]"),store=row.closest("[data-stock-store]").dataset.stockStore;
+        open(store,row.dataset.stockItem,panel,button);
+      });
+      panel.querySelectorAll("[data-stock-request]").forEach(button=>button.onclick=()=>{
+        const row=button.closest("[data-stock-item]"),store=storeById(row.closest("[data-stock-store]").dataset.stockStore);
+        STORE_ORDERS.request(store,row.dataset.stockItem);
+      });
+    };
+    draw();
+  }
+  function row(item,today,filter){
+    const {name,low,unit,usableQty,minQty,supplyId}=item;
+    const shownLots=item.lots.filter(lot=>filter==="all"||filter==="low"||expiryState(lot.expiresOn,today)===filter);
+    return `<li class="store-stock-row" data-stock-item="${esc(supplyId)}">
+      <div><div class="store-order-title"><b>${esc(name)}</b>${low?badge("low"):""}${item.states.has("expired")?badge("expired"):""}${item.states.has("soon")?badge("soon"):""}</div>
+        <div class="hint">가용 ${qty(usableQty,unit)} · 보유 ${qty(item.qty,unit)} · 기준 ${qty(minQty,unit)}</div></div>
+        <div class="vendor-payment-actions"><button class="btn btn-sm" type="button" data-stock-manage>유통기한 관리</button>${low?'<button class="btn btn-sm" type="button" data-stock-request>발주 요청</button>':""}</div>
+      ${shownLots.length?`<ul class="store-stock-lots" aria-label="확인이 필요한 입고분">${shownLots.map(lot=>`<li>${expiryBadge(lot.expiresOn,today)}${fmtD(lot.expiresOn)} · ${qty(lot.remainingQty,unit)}</li>`).join("")}</ul>`:""}
+    </li>`;
+  }
+  async function fill(){
+    const panel=$("#store-page-data");
+    try{
+      const result=await api("sp/stock/alerts?days="+days);
+      if(!panel.isConnected)return;
+      panel.dataset.version=result.v??"";
+      render(panel,result);
+    }catch(error){
+      if(!panel.isConnected)return;
+      panel.innerHTML='<section class="card"><p role="status">재고와 유통기한을 불러오지 못했습니다.</p><button class="btn btn-sm" data-stock-retry>다시 불러오기</button></section>';
+      panel.querySelector("[data-stock-retry]").onclick=route;
+    }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
+  }
+  function dialog(title,body,buttons=""){
+    openModal(`<section role="dialog" aria-modal="true" aria-labelledby="stock-dialog-title" data-stock-dialog>
+      <h2 id="stock-dialog-title" tabindex="-1">${esc(title)}</h2>${body}<div class="store-order-error" role="status"></div>
+      <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">닫기</button>${buttons}</div></section>`);
+    $("#stock-dialog-title").focus();
+    return $("[data-stock-dialog]");
+  }
+  async function open(storeId,supplyId,panel,button){
+    button.disabled=true;
+    let result;
+    try{result=await api("sp/stock/lots?"+new URLSearchParams({storeId,supplyId}));}
+    catch(error){if(panel.isConnected)toast(errorText(error));return;}
+    finally{button.disabled=false;}
+    if(!panel.isConnected)return;
+    const {item,lots,today}=result,unit=item.unit,store=storeById(storeId);
+    const editor=dialog("유통기한 관리",`<p><b>${esc(item.name)}</b> · ${esc(store?.name||"")}</p>
+      <p class="store-summary-note">가용 ${qty(item.usableQty,unit)} · 보유 ${qty(item.qty,unit)} · 기한 미등록 ${qty(item.undatedQty,unit)}</p>
+      ${lots.length?`<ul class="store-labor-list">${lots.map((lot,i)=>`<li data-stock-lot="${esc(lot.id)}"><div><b>${fmtD(lot.expiresOn)}</b> · ${qty(lot.remainingQty,unit)} ${expiryBadge(lot.expiresOn,today)}
+        <div class="hint">${lot.receiptId?"발주 입고":"기존 재고 등록"}${Number.isFinite(Date.parse(lot.receivedAt))?" · "+receiptDate.format(new Date(lot.receivedAt)):""}</div></div>
+        <button type="button" class="btn btn-sm" data-stock-change="${i}">기한 수정</button></li>`).join("")}</ul>`:'<p class="store-summary-note">유통기한이 등록된 재고가 없습니다.</p>'}
+      <p class="store-summary-note">재고 수량을 줄이면 등록된 기한이 빠른 입고분부터 차감합니다.</p>`,
+      item.undatedQty>0?'<button type="button" class="btn btn-pri" data-stock-date-new>기존 재고에 기한 등록</button>':"");
+    editor.querySelector("[data-stock-date-new]")?.addEventListener("click",()=>edit(item,null));
+    editor.querySelectorAll("[data-stock-change]").forEach(control=>control.onclick=()=>edit(item,lots[Number(control.dataset.stockChange)]));
+  }
+  function edit(item,lot){
+    const requestId=typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("lot");
+    const editor=dialog(lot?"유통기한 수정":"유통기한 등록",`<p class="store-summary-note">${esc(item.name)} · ${lot?"남은 수량 "+qty(lot.remainingQty,item.unit):"등록 가능 "+qty(item.undatedQty,item.unit)}</p>
+      ${lot?"":`<label for="stock-lot-qty">기한을 등록할 수량</label><input id="stock-lot-qty" type="number" min="1" max="${item.undatedQty}" step="1" inputmode="numeric" required>`}
+      <label for="stock-lot-expiry">유통기한</label><input id="stock-lot-expiry" type="date" required value="${esc(lot?.expiresOn||"")}">`,
+      '<button class="btn btn-pri" type="button" data-stock-date-save>유통기한 저장</button>');
+    const button=editor.querySelector("[data-stock-date-save]"),inputs=[...editor.querySelectorAll("input")],notice=editor.querySelector('[role="status"]');
+    let pending=null;
+    button.onclick=async()=>{
+      if(!pending){
+        if(!inputs.every(input=>input.reportValidity()))return;
+        pending={storeId:item.storeId,supplyId:item.supplyId,expiresOn:editor.querySelector("#stock-lot-expiry").value,requestId};
+        if(lot){pending.id=lot.id;pending.expectedExpiresOn=lot.expiresOn;}
+        else pending.qty=editor.querySelector("#stock-lot-qty").valueAsNumber;
+      }
+      notice.textContent="";button.disabled=true;inputs.forEach(input=>input.disabled=true);
+      try{
+        const result=await api("sp/stock/lot/save",pending);
+        if(!result.ok)throw new Error("invalid-response");
+        if(!editor.isConnected){needRender=true;return;}
+        closeModal();route();toast("유통기한을 저장했습니다.");
+      }catch(error){
+        if(!editor.isConnected)return;
+        if(error.status>=400&&error.status<500)pending=null;
+        if(!pending&&error.code!=="stale-expiry")inputs.forEach(input=>input.disabled=false);
+        notice.textContent=errorText(error);
+        if(error.code==="stale-expiry")return;
+      }
+      button.disabled=false;
+    };
+  }
+  return {loading,fill,open,expiryBadge};
 })();
 
 /* ═══════════ 전체 매장 예약·수납 ═══════════ */
@@ -6958,15 +7119,19 @@ function supView(){
   return`<div class="sp-bar"><span class="hint">${low?`<b class="d-late">부족 ${low}개</b> · `:""}남은 수량이 기준 이하이면 부족으로 표시하고 현황에 알립니다.</span><span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="su-add">＋ 소모품</button>`:""}</div>
   ${groups.length?groups.map(([id,nm,a])=>`<div class="sp-sect">${esc(nm)} <span class="cnt">${a.length}</span></div><div class="card" style="padding:4px 16px">${supplyRows(a)}</div>`).join(""):empty("등록한 소모품이 없습니다",mgr()?"원두·컵·휴지·세제처럼 떨어지면 곤란한 것을 넣어 두면, 근무자가 남은 수량을 고치고 부족하면 알려 줍니다.":"관리자가 소모품을 등록하면 여기서 남은 수량을 고칠 수 있습니다.")}`;
 }
-function supplyRows(items,store){
-  return items.map(x=>`<div class="sup-row ${supLow(x)?"low":""}">
-    <div class="su-nm"><b>${esc(x.name)}</b>${supLow(x)?`<span class="pill p-red">부족</span>`:""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div></div>
+function supplyRows(items,store,today){
+  return items.map(x=>{
+    const hasUsable=store&&Number.isFinite(x.usable_qty),low=hasUsable?x.usable_qty<=x.min_qty:supLow(x);
+    return `<div class="sup-row ${low?"low":""}">
+    <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
+      ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
     <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
-    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}">발주 요청</button>`:""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
-  </div>`).join("");
+    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-expiry="${esc(x.id)}">유통기한 관리</button><button class="btn btn-xs" data-sp-order="${esc(x.id)}">발주 요청</button>`:""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
+  </div>`;}).join("");
 }
 function stockFailure(error){
   if(error.code==="outstanding-orders")toast("진행 중인 발주의 입고를 완료한 뒤 재고 항목을 이동하거나 삭제할 수 있습니다.");
+  else if(error.code==="tracked-stock")toast("유통기한이 등록된 재고가 남아 있습니다. 남은 수량을 먼저 확인하세요.");
   else if(error.code==="stale-stock")toast("다른 재고 변경이 반영되었습니다. 항목을 다시 열어 수량을 확인하세요.");
   else failToast(error);
 }
@@ -6975,6 +7140,7 @@ function bindSup(items=SP.sup,store){
   const ad=root.querySelector("#su-add");if(ad)ad.onclick=()=>supModal(null,store);
   root.querySelectorAll("[data-sp-sedit]").forEach(b=>b.onclick=()=>supModal(items.find(x=>x.id===b.dataset.spSedit),store));
   root.querySelectorAll("[data-sp-order]").forEach(b=>b.onclick=()=>STORE_ORDERS.request(store,b.dataset.spOrder));
+  if(store)root.querySelectorAll("[data-sp-expiry]").forEach(b=>b.onclick=()=>STORE_STOCK.open(store.id,b.dataset.spExpiry,root,b));
   root.querySelectorAll("[data-sp-sq]").forEach(b=>b.onclick=async()=>{
     const[id,dlt]=b.dataset.spSq.split("|"),x=items.find(y=>y.id===id);if(!x)return;
     b.disabled=true;
@@ -7025,8 +7191,8 @@ async function fillStorePage(store,selected){
   if(reservations)renderStoreReservations(panel,store,month,result);
   else{
     const items=result.items;
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><button class="btn btn-sm btn-pri" id="su-add">＋ 소모품 추가</button></div>
-      ${items.length?supplyRows(items,store):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><div class="store-page-controls"><button class="btn btn-sm" data-act="open-stock-overview">전체 매장 재고·유통기한</button><button class="btn btn-sm btn-pri" id="su-add">＋ 소모품 추가</button></div></div>
+      ${items.length?supplyRows(items,store,result.today):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
     bindSup(items,store);
   }
 }
@@ -16627,6 +16793,7 @@ document.addEventListener("click",e=>{
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
     case"open-store-inbound":if(canUseStoreOperations())go("#/stores/inbound");break;
+    case"open-stock-overview":if(canUseStoreOperations())go("#/stores/stock");break;
     case"open-store-reservations":if(canUseStoreOperations())go(storeReservationsUrl(b.dataset.month));break;
     case"open-store-labor":if(canUseStoreLabor())go(id?storeUrl(id,"staff",b.dataset.month):storeLaborUrl(b.dataset.month));break;
     case"open-people-from-store":if(canUseStoreLabor()&&validStoreMonth(b.dataset.month))MP.openFromStore(b.dataset.page,b.dataset.month);break;
