@@ -52,6 +52,8 @@ const resetPrefs = (token, storeId) => expect("ui/prefs", storeId ? { reset: tru
 const readStorePage = (token, storeId, page, status) => expect(`sp/store-page?${new URLSearchParams({ storeId, page })}`, null, token, status);
 const readOrders = (token, filter, status) => expect(`sp/orders?${new URLSearchParams(filter)}`, null, token, status);
 const readOrderDetail = (token, storeId, id, status) => expect(`sp/order/detail?${new URLSearchParams({ storeId, id })}`, null, token, status);
+const readReservationOverview = (token, month, status) => expect(`sp/res/overview?${new URLSearchParams({ month })}`, null, token, status);
+const saveReservationPayment = (token, body, status) => expect("sp/res/payment", body, token, status);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
@@ -76,7 +78,7 @@ async function seed() {
   ] }, owner.token);
   for (const store of STORE_PAGE_FIXTURES) {
     await expect("sp/prof", { sid: store.id, on: 1, type: "space" }, owner.token);
-    await expect("sp/res/save", { branch_id: store.id, res_date: today, slot: store.slot, status: "확정", customer: store.customer }, owner.token);
+    await expect("sp/res/save", { branch_id: store.id, res_date: today, slot: store.slot, status: "확정", customer: store.customer, amount: 150000 }, owner.token);
     const { supply } = await expect("sp/sup/save", { branch_id: store.id, name: store.supply, qty: store.quantity, min_qty: 5, unit: "개" }, owner.token);
     supplies[store.id] = supply;
   }
@@ -98,6 +100,8 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.deepEqual((await readPrefs(admin, STORE_A)).prefs, storeDefaults);
   await savePrefs(admin, { hidden: ["projects"] }, undefined, 403);
   await readStorePage(admin, STORE_A, "reservations", 403);
+  assert.equal((await readReservationOverview(admin, "2025-01", 403)).error, "feature-disabled");
+  assert.equal((await saveReservationPayment(admin, { storeId: STORE_A, id: "r_unavailable", deposit: 0, balance: 0, revision: null }, 403)).error, "feature-disabled");
 
   env.MW_LAYOUT_WORKSPACES = workspace;
   assert.equal((await readPrefs(admin)).enabled, true);
@@ -260,6 +264,136 @@ async function checkOrderApi({ actors, supplies, workspace, otherWorkspace }) {
     assert.equal(oldInventory.find(item => item.id === original.id).qty, original.qty + (original.id === stock.id ? 10 : 0));
   }
   console.log("발주 API 검증 통과: 요청·확정·부분 입고·완료, 중복과 동시 처리, 접근 제한, 기존 재고 반영");
+}
+
+async function checkReservationApi({ actors, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const month = "2025-01";
+  const create = async (branch_id, res_date, rest) => (await expect("sp/res/save", { branch_id, res_date, ...rest }, admin)).reservation;
+  const a = await create(STORE_A, `${month}-01`, { customer: "예약금 시험", amount: 200000, phone: "010-0000-0000", memo: "개인 메모", issue: "개인 확인 사항" });
+  const b = await create(STORE_B, `${month}-20`, { customer: "잔금 시험", amount: 175000 });
+  const c = await create(STORE_C, `${month}-31`, { customer: "미수납 확인", amount: 90000, status: "취소" });
+  const next = await create(STORE_A, "2025-02-01", { customer: "다음 달 시험", amount: 100000 });
+  const paymentInput = (reservation, deposit, balance, revision = null) => ({ storeId: reservation.branch_id, id: reservation.id, deposit, balance, revision });
+
+  await readReservationOverview(undefined, month, 401);
+  await saveReservationPayment(undefined, paymentInput(a, 1, 0), 401);
+  for (const token of [worker, facility, partner, outside]) {
+    await readReservationOverview(token, month, 403);
+    await saveReservationPayment(token, paymentInput(a, 1, 0), 403);
+  }
+  for (const invalid of ["2025-00", "2025-13", "2025-1", "2025-01-01"]) await readReservationOverview(admin, invalid, 400);
+  await expect(`sp/res/overview?month=${month}`, {}, admin, 405);
+  await expect("sp/res/payment", null, admin, 405);
+
+  const first = await readReservationOverview(admin, month);
+  assert.deepEqual(first.reservations.map(({ id, branch_id, amount, payment }) => [id, branch_id, amount, payment]), [
+    [a.id, STORE_A, 200000, null], [b.id, STORE_B, 175000, null], [c.id, STORE_C, 90000, null],
+  ]);
+  for (const field of ["phone", "memo", "issue"]) assert.equal(Object.hasOwn(first.reservations[0], field), false);
+  assert.deepEqual((await readReservationOverview(staff, "2025-02")).reservations.map(r => r.id), [next.id]);
+  const scoped = async (storeId, id) => {
+    const params = new URLSearchParams({ storeId, page: "reservations", from: `${month}-01`, to: `${month}-31` });
+    return (await expect(`sp/store-page?${params}`, null, admin)).reservations.find(r => r.id === id);
+  };
+  assert.equal((await scoped(STORE_A, a.id)).phone, "010-0000-0000");
+  assert.equal((await scoped(STORE_A, a.id)).payment, null);
+
+  const initial = paymentInput(a, 50000, 15000);
+  for (const deposit of [-1, 1.5, "100", 1000000001]) await saveReservationPayment(admin, { ...initial, deposit }, 400);
+  await saveReservationPayment(admin, { ...initial, storeId: STORE_B }, 404);
+  await saveReservationPayment(admin, { ...initial, id: "r_missing" }, 404);
+  await expect("ws/modules", { modules: [] }, admin);
+  assert.equal((await readReservationOverview(admin, month, 403)).error, "module-off");
+  assert.equal((await saveReservationPayment(admin, initial, 403)).error, "module-off");
+  await expect("ws/modules", { modules: ["space"] }, admin);
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    await expect("push", { ops: [{ kind: "store", id: STORE_A, data: { id: STORE_A, name: "별도 예약 지점", status: "운영중" } }] }, outside);
+    const isolated = (await expect("sp/res/save", { branch_id: STORE_A, res_date: `${month}-01`, customer: "별도 예약자", amount: 42000 }, outside)).reservation;
+    assert.deepEqual((await readReservationOverview(outside, month)).reservations.map(r => r.id), [isolated.id]);
+    await saveReservationPayment(outside, initial, 404);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+
+  const saved = await saveReservationPayment(staff, initial);
+  assert.deepEqual([saved.payment.deposit, saved.payment.balance, saved.payment.updatedBy], [50000, 15000, "직원"]);
+  assert.ok(saved.payment.revision);
+  assert.ok(Number.isFinite(Date.parse(saved.payment.updatedAt)));
+  const replay = await saveReservationPayment(staff, initial);
+  assert.deepEqual(replay.payment, saved.payment);
+  assert.equal(replay.v, saved.v);
+  assert.deepEqual((await scoped(STORE_A, a.id)).payment, saved.payment);
+  const knownDepositOnly = await saveReservationPayment(admin, paymentInput(b, 30000, null));
+  assert.deepEqual([knownDepositOnly.payment.deposit, knownDepositOnly.payment.balance], [30000, null]);
+  const zero = await saveReservationPayment(admin, paymentInput(c, 0, 0));
+  assert.deepEqual([zero.payment.deposit, zero.payment.balance], [0, 0]);
+
+  const competing = [65000, 75000].map(balance => paymentInput(a, 50000, balance, saved.payment.revision));
+  const results = await Promise.all(competing.map(input => request("sp/res/payment", input, admin)));
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+  const latest = results.find(result => result.status === 200).data;
+  assert.notEqual(latest.payment.revision, saved.payment.revision);
+  assert.equal(results.find(result => result.status === 409).data.error, "stale-payment");
+  assert.equal((await saveReservationPayment(staff, initial, 409)).error, "stale-payment");
+  const after = await readReservationOverview(staff, month);
+  assert.deepEqual(after.reservations.map(({ id, payment }) => [id, payment]), [[a.id, latest.payment], [b.id, knownDepositOnly.payment], [c.id, zero.payment]]);
+  assert.deepEqual((await scoped(STORE_A, a.id)).payment, latest.payment);
+  assert.equal((await expect("sp/res/del", { id: a.id }, admin, 409)).error, "booking-has-payments");
+  await expect("sp/res/del", { id: c.id }, admin);
+  const { backup } = await expect("backup", null, admin);
+  assert.equal(backup.space.sp_res_payment.some(row => row.reservation_id === c.id), false);
+  assert.deepEqual((await readReservationOverview(staff, month)).reservations.map(row => row.id), [a.id, b.id]);
+  console.log("예약·수납 API 검증 통과: 월·지점 범위, 금액 미기록과 확인된 0원, 권한, 동시 수정과 재시도");
+  return { month, booking: a, payment: latest.payment };
+}
+
+async function checkReservationBackup(admin, { month, booking, payment }) {
+  const { backup } = await expect("backup", null, admin);
+  const updated = await saveReservationPayment(admin, { storeId: booking.branch_id, id: booking.id, deposit: 1, balance: 1, revision: payment.revision });
+  assert.notEqual(updated.payment.revision, payment.revision);
+  await expect("restore", { data: backup }, admin);
+  const original = (await readReservationOverview(admin, month)).reservations.find(row => row.id === booking.id);
+  assert.deepEqual(original.payment, payment);
+  await expect("wipe", {}, admin);
+  assert.deepEqual((await readReservationOverview(admin, month)).reservations, []);
+  const { backup: wiped } = await expect("backup", null, admin);
+  for (const [table, rows] of Object.entries(wiped.space)) {
+    if (table.startsWith("sp_res") && Array.isArray(rows)) assert.deepEqual(rows, []);
+  }
+  console.log("예약 수납 백업·복원·초기화 검증 통과");
+}
+
+async function checkReservationImport(admin) {
+  const month = "2025-03", res_date = `${month}-15`;
+  const kept = { branch_id: STORE_A, res_date, resno: "EXCEL-1", customer: "엑셀 이름", amount: 100000 };
+  const removed = { branch_id: STORE_B, res_date, resno: "EXCEL-2", customer: "엑셀 취소", amount: 200000 };
+  const untracked = { branch_id: STORE_C, res_date, resno: "EXCEL-3", customer: "엑셀 미수납", amount: 300000 };
+  await expect("sp/res/import", { mode: "replace", rows: [kept, removed, untracked] }, admin);
+  const before = (await readReservationOverview(admin, month)).reservations;
+  const original = [kept, removed, untracked].map(imported => before.find(row => row.customer === imported.customer));
+  const [paymentA, paymentB] = await Promise.all(original.slice(0, 2).map(row => saveReservationPayment(admin, {
+    storeId: row.branch_id, id: row.id, deposit: 10000, balance: 0, revision: null,
+  })));
+  await expect("sp/res/import", { mode: "replace", rows: [
+    { ...kept, customer: "수정한 엑셀 이름", amount: 120000 },
+    { ...kept, branch_id: STORE_C, customer: "다른 지점 동일 예약번호" },
+  ] }, admin);
+  const current = (await readReservationOverview(admin, month)).reservations;
+  const updated = current.find(row => row.id === original[0].id);
+  assert.deepEqual({ customer: updated.customer, amount: updated.amount, payment: updated.payment }, {
+    customer: "수정한 엑셀 이름", amount: 120000, payment: paymentA.payment,
+  });
+  const held = current.find(row => row.id === original[1].id);
+  assert.match(held.status, /취소|환불|cancel|refund/i);
+  assert.deepEqual(held.payment, paymentB.payment);
+  assert.equal(current.some(row => row.id === original[2].id), false);
+  const other = current.find(row => row.customer === "다른 지점 동일 예약번호");
+  assert.notEqual(other.id, original[0].id);
+  assert.equal(other.payment, null);
+  console.log("예약 수납 엑셀 검증 통과: 동일 예약 다시 가져오기, 삭제된 수납 기록 보존, 다른 지점의 같은 번호 제외");
 }
 
 async function openServer() {
@@ -443,6 +577,75 @@ async function checkOrderBrowser({ admin, staff, mobile, base, actors, supplies 
   assert.equal(inventory.find(item => item.id === stockB.id).qty, stockB.qty);
   assert.equal(inventory.find(item => item.id === stockC.id).qty, stockC.qty + 10);
   console.log("발주 브라우저 검증: A·B 지점 요청과 확정, C 지점 격리, 부분·완료 입고, 모바일 전체 미입고와 재고 반영");
+}
+
+async function checkReservationBrowser({ admin, mobile, worker, base }) {
+  const overview = "#/stores/reservations";
+  const title = "전체 매장 예약·수납";
+  const group = (page, storeId) => page.locator(`[data-booking-store="${storeId}"]`);
+  const booking = (page, store) => group(page, store.id).locator("[data-booking-id]").filter({ hasText: store.customer });
+  const paymentButton = (record, recorded = false) => record.getByRole("button", { name: recorded ? "수납 수정" : "수납 기록", exact: true });
+  const dialog = page => page.getByRole("dialog", { name: "예약 수납" });
+  const receivedDeposit = page => dialog(page).getByLabel("받은 예약금(원)", { exact: true });
+  const receivedBalance = page => dialog(page).getByLabel("받은 잔금(원)", { exact: true });
+
+  async function openOverview(page, tap = false) {
+    await page.goto(`${base}/app/#/stores`);
+    const link = page.getByRole("button", { name: title, exact: true });
+    if (tap) await link.tap(); else await link.click();
+    await page.waitForURL(url => url.hash.split("?")[0] === overview);
+    await page.getByRole("heading", { name: title, exact: true }).waitFor();
+    await group(page, STORE_C).waitFor();
+  }
+
+  async function recordPayment(page, row, deposit, balance) {
+    await paymentButton(row).click();
+    await receivedDeposit(page).fill(String(deposit));
+    await receivedBalance(page).fill(String(balance));
+    await dialog(page).getByRole("button", { name: "수납 저장", exact: true }).click();
+    await dialog(page).waitFor({ state: "hidden" });
+    await paymentButton(row, true).waitFor();
+  }
+
+  const [a, b] = STORE_PAGE_FIXTURES;
+  await openOverview(admin);
+  const aRow = booking(admin, a), bRow = booking(admin, b);
+  await aRow.getByText("수납 미기록", { exact: true }).waitFor();
+  await bRow.getByText("수납 미기록", { exact: true }).waitFor();
+  assert.equal(await group(admin, STORE_A).getByText(b.customer, { exact: true }).count(), 0);
+  assert.equal(await group(admin, STORE_C).locator("[data-booking-id]").count(), 0);
+  await recordPayment(admin, aRow, 50000, 10000);
+  await recordPayment(admin, bRow, 25000, 100000);
+  assert.match(await aRow.innerText(), /50,000\s*원/);
+  assert.match(await aRow.innerText(), /10,000\s*원/);
+  const totals = await admin.locator("#view").innerText();
+  assert.match(totals, /받은 예약금\s*75,000\s*원/);
+  assert.match(totals, /받은 잔금\s*110,000\s*원/);
+  assert.match(totals, /확인된 남은 금액\s*115,000\s*원/);
+
+  const previous = admin.getByRole("button", { name: "이전 달", exact: true });
+  const previousMonth = await previous.getAttribute("data-month");
+  await previous.click();
+  await admin.waitForURL(url => url.hash === `${overview}?month=${previousMonth}`);
+  await aRow.waitFor({ state: "hidden" });
+  await group(admin, STORE_C).waitFor();
+  await admin.getByRole("button", { name: "다음 달", exact: true }).click();
+  await paymentButton(aRow, true).waitFor();
+  await group(admin, STORE_A).getByRole("link", { name: `${a.name} 예약 보기`, exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_A}/reservations`);
+  await admin.getByRole("button", { name: "수납 수정", exact: true }).click();
+  assert.equal((await receivedDeposit(admin).inputValue()).replaceAll(",", ""), "50000");
+  assert.equal((await receivedBalance(admin).inputValue()).replaceAll(",", ""), "10000");
+  await dialog(admin).getByRole("button", { name: "닫기", exact: true }).click();
+
+  await openOverview(mobile, true);
+  await paymentButton(booking(mobile, b), true).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await worker.goto(`${base}/app/${overview}`);
+  await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+  assert.equal(await worker.getByRole("heading", { name: title, exact: true }).count(), 0);
+  assert.equal(await worker.getByText(a.customer, { exact: true }).count(), 0);
+  console.log("예약·수납 브라우저 검증: 전체 매장과 지점별 동일 기록, 합계, 월 이동, 화면 폭 320px, 현장 권한");
 }
 
 async function checkBrowser({ actors, supplies }) {
@@ -683,6 +886,7 @@ async function checkBrowser({ actors, supplies }) {
     await worker.waitForFunction(() => location.hash.startsWith("#/space"));
     assert.equal(await storeTab(worker, "orders").count(), 0);
     await checkOrderBrowser({ admin, staff, mobile, base, actors, supplies });
+    await checkReservationBrowser({ admin, mobile, worker, base });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
@@ -702,7 +906,10 @@ try {
   const fixture = await seed();
   await checkApi(fixture);
   if (!servePreview || browserTest) await checkOrderApi(fixture);
+  const reservation = !servePreview || browserTest ? await checkReservationApi(fixture) : null;
+  if (reservation) await checkReservationImport(fixture.actors.admin);
   if (browserTest) await checkBrowser(fixture);
+  if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);
     await serveLocalPreview();

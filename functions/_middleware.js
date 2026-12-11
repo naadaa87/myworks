@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "16";
+const SCHEMA = "17";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (v !== SCHEMA && v !== "15") {
+  if (v !== SCHEMA && v !== "15" && v !== "16") {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -207,7 +207,8 @@ async function ensure(db) {
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
   if (v !== SCHEMA) {
-    await db.exec(SP_ORDER_DDL.join("\n"));
+    if (v !== "16") await db.exec(SP_ORDER_DDL.join("\n"));
+    await db.prepare(SP_RES_PAYMENT_DDL).run();
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -980,6 +981,7 @@ const PRIVATE = {
     await db.batch([
       db.prepare("UPDATE ent SET deleted=1, data=NULL, ua=?1 WHERE ws=?2 AND kind NOT IN ('member','meta') AND deleted=0").bind(now, me.ws),
       ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1118,12 +1120,20 @@ const SP_ORDER_DDL = [
 ];
 const SP_ORDER_TABLES = ["sp_purchase_order", "sp_purchase_receipt"];
 const SP_ORDER_STOCK_TABLES = ["sp_sup", ...SP_ORDER_TABLES];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", "sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev", ...SP_ORDER_TABLES];
+const SP_RES_PAYMENT_DDL = `CREATE TABLE IF NOT EXISTS sp_res_payment(
+  ws TEXT NOT NULL, reservation_id TEXT NOT NULL,
+  deposit INTEGER CHECK(deposit BETWEEN 0 AND 1000000000), balance INTEGER CHECK(balance BETWEEN 0 AND 1000000000),
+  revision TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
+  PRIMARY KEY(ws,reservation_id)
+)`;
+const SP_RES_TABLES = ["sp_res", "sp_res_payment"];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev", ...SP_ORDER_TABLES];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
   sp_chk: ["id", "scope", "branch_id", "category", "label", "sort", "active", "list"],
   sp_res: ["id", "branch_id", "res_date", "slot", "resno", "customer", "phone", "amount", "status", "issue", "memo", "start_t", "end_t", "source", "created_at", "channel", "staff", "service"],
+  sp_res_payment: ["reservation_id", "deposit", "balance", "revision", "updated_at", "updated_by"],
   sp_cln: ["id", "task_key", "branch_id", "clean_date", "kind", "assignee", "status", "checks", "note", "submitted_by", "submitted_name", "submitted_at", "review_by", "review_name", "review_at", "feedback", "manual", "window_label", "created_at"],
   sp_iss: ["id", "branch_id", "category", "equip", "title", "detail", "priority", "status", "reporter", "reporter_name", "assignee", "cost", "comments", "created_at", "resolved_at"],
   sp_chn: ["id", "branch_id", "channel", "url", "status", "owner", "last_check", "memo", "sort"],
@@ -1368,7 +1378,7 @@ const setCols = (o, from) => Object.keys(o).map((k, i) => `${k}=?${i + from}`).j
 
 const SP_STOCK_MAX = 1000000;
 const spStockQty = qty => Number.isInteger(qty) && qty >= 0 && qty <= SP_STOCK_MAX;
-const spOrderId = id => typeof id === "string" && id.trim() && id.length <= 120;
+const spStoreRecordId = id => typeof id === "string" && id.trim() && id.length <= 120;
 const SP_ORDER_SELECT = `SELECT o.*, w.sp_ver AS v, e.id AS live_store,
   CASE WHEN json_valid(e.data) THEN CAST(json_extract(e.data,'$.name') AS TEXT) END AS store_name,
   s.qty AS stock_qty
@@ -1377,7 +1387,7 @@ const SP_ORDER_SELECT = `SELECT o.*, w.sp_ver AS v, e.id AS live_store,
   LEFT JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id`;
 const SP_ORDER_PENDING_STOCK = "EXISTS (SELECT 1 FROM sp_purchase_order o WHERE o.ws=sp_sup.ws AND o.supply_id=sp_sup.id AND o.status IN ('requested','ordered','partial'))";
 const SP_ORDER_LIVE_STORE = "EXISTS (SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0)";
-const spOrderFirst = result => result.results?.[0];
+const spFirst = result => result.results?.[0];
 const spOrderRead = (db, ws, storeId, id) => db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3").bind(ws, storeId, id);
 function spOrderView(row) {
   return {
@@ -1388,7 +1398,7 @@ function spOrderView(row) {
   };
 }
 const spOrderResult = row => json({ ok: true, v: Number(row.v), order: spOrderView(row) });
-function spOrderGate(req, method, me, env) {
+function spStorePageGate(req, method, me, env) {
   if (req.method !== method) {
     const response = fail("method-not-allowed", 405);
     response.headers.set("allow", method);
@@ -1401,13 +1411,28 @@ function spBumpChanged(db, ws) {
   return db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 AND changes()>0").bind(ws);
 }
 const spVersion = (db, ws) => db.prepare("SELECT sp_ver AS v FROM workspaces WHERE id=?1").bind(ws);
+const SP_RES_OVERVIEW_COLUMNS = "r.id, r.branch_id, r.res_date, r.start_t, r.end_t, r.slot, r.customer, r.service, r.status, r.source, r.amount";
+const SP_RES_PAYMENT_COLUMNS = "p.deposit, p.balance, p.revision, p.updated_at, p.updated_by";
+const SP_RES_PAYMENT_JOIN = "LEFT JOIN sp_res_payment p ON p.ws=r.ws AND p.reservation_id=r.id";
+const SP_RES_STORE_JOIN = "JOIN ent e ON e.ws=r.ws AND e.kind='store' AND e.id=r.branch_id AND e.deleted=0";
+const SP_RES_HAS_PAYMENT = "EXISTS (SELECT 1 FROM sp_res_payment p WHERE p.ws=sp_res.ws AND p.reservation_id=sp_res.id)";
+const SP_RES_CANCELLED = "취소";
+const spExcelKey = r => JSON.stringify([r.branch_id, r.res_date, r.resno]);
+const spPaymentAmount = amount => amount === null || (Number.isInteger(amount) && amount >= 0 && amount <= 1000000000);
+function spPaymentView(row) {
+  return row.revision ? { deposit: row.deposit, balance: row.balance, revision: row.revision, updatedAt: row.updated_at, updatedBy: row.updated_by } : null;
+}
+function spReservationView(row) {
+  const { deposit, balance, revision, updated_at, updated_by, ...reservation } = row;
+  return { ...reservation, payment: spPaymentView(row) };
+}
 
 const SPACE = {
   async orders(db, me, b, req, url, env) {
-    const denied = spOrderGate(req, "GET", me, env); if (denied) return denied;
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
     const storeId = url.searchParams.get("storeId"), scope = url.searchParams.get("scope");
     const inbound = scope === "inbound" && storeId === null;
-    if (!inbound && (scope !== null || !spOrderId(storeId))) return fail("bad-request");
+    if (!inbound && (scope !== null || !spStoreRecordId(storeId))) return fail("bad-request");
     if (!inbound && !await storeOk(db, me, storeId)) return fail("not-found", 404);
 
     const from = SP_ORDER_SELECT + " WHERE o.ws=?1 AND e.id IS NOT NULL AND ";
@@ -1416,26 +1441,26 @@ const SPACE = {
       ? db.prepare(from + "o.status IN ('ordered','partial')" + sort).bind(me.ws)
       : db.prepare(from + "o.branch_id=?2" + sort).bind(me.ws, storeId);
     const [version, result] = await db.batch([spVersion(db, me.ws), orders]);
-    return json({ ok: true, v: Number(spOrderFirst(version)?.v), orders: (result.results || []).map(spOrderView) });
+    return json({ ok: true, v: Number(spFirst(version)?.v), orders: (result.results || []).map(spOrderView) });
   },
 
   async "order/detail"(db, me, b, req, url, env) {
-    const denied = spOrderGate(req, "GET", me, env); if (denied) return denied;
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
     const storeId = url.searchParams.get("storeId"), id = url.searchParams.get("id");
-    if (!spOrderId(storeId) || !spOrderId(id)) return fail("bad-request");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
     const [result, history] = await db.batch([
       spOrderRead(db, me.ws, storeId, id),
       db.prepare("SELECT id, qty, at, by_name AS 'by' FROM sp_purchase_receipt WHERE ws=?1 AND order_id=?2 ORDER BY at, id").bind(me.ws, id)
     ]);
-    const order = spOrderFirst(result);
+    const order = spFirst(result);
     if (!order?.live_store) return fail("not-found", 404);
     return json({ ok: true, order: spOrderView(order), receipts: history.results || [] });
   },
 
   async "order/request"(db, me, b, req, url, env) {
-    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
     const { storeId, supplyId, qty, requestId } = b;
-    if (!spOrderId(storeId) || !spOrderId(supplyId) || !spOrderId(requestId) || !spStockQty(qty) || qty === 0 ||
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0 ||
         (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 500))) return fail("bad-request");
     if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
     const note = (b.note || "").trim(), now = iso(), id = crypto.randomUUID();
@@ -1447,7 +1472,7 @@ const SPACE = {
       spBumpChanged(db, me.ws),
       db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.request_id=?2").bind(me.ws, requestId)
     ]);
-    const order = spOrderFirst(result);
+    const order = spFirst(result);
     if (!order) return fail("not-found", 404);
     if (order.branch_id !== storeId || order.supply_id !== supplyId || order.requested_qty !== qty || order.note !== note || order.requested_member_id !== me.id)
       return fail("request-conflict", 409);
@@ -1455,9 +1480,9 @@ const SPACE = {
   },
 
   async "order/confirm"(db, me, b, req, url, env) {
-    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
     const { storeId, id } = b;
-    if (!spOrderId(storeId) || !spOrderId(id)) return fail("bad-request");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
     const [, , result] = await db.batch([
       db.prepare(`UPDATE sp_purchase_order SET status='ordered', ordered_at=?4, ordered_by=?5
         WHERE ws=?1 AND branch_id=?2 AND id=?3 AND status='requested' AND ${SP_ORDER_LIVE_STORE}
@@ -1465,16 +1490,16 @@ const SPACE = {
       spBumpChanged(db, me.ws),
       spOrderRead(db, me.ws, storeId, id)
     ]);
-    const order = spOrderFirst(result);
+    const order = spFirst(result);
     if (!order?.live_store) return fail("not-found", 404);
     if (order.status === "requested") return fail("stock-unavailable", 409);
     return spOrderResult(order);
   },
 
   async "order/receive"(db, me, b, req, url, env) {
-    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
     const { storeId, id, qty, requestId } = b;
-    if (!spOrderId(storeId) || !spOrderId(id) || !spOrderId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
     const receiptId = crypto.randomUUID(), now = iso(), actor = me.name || "";
     // A fresh receipt authorizes the two dependent writes within this transaction.
     // A retry with the same client key never acquires a fresh receipt ID.
@@ -1497,7 +1522,7 @@ const SPACE = {
       spOrderRead(db, me.ws, storeId, id),
       db.prepare("SELECT order_id, qty, member_id FROM sp_purchase_receipt WHERE ws=?1 AND request_id=?2").bind(me.ws, requestId)
     ]);
-    const order = spOrderFirst(result), receipt = spOrderFirst(saved);
+    const order = spFirst(result), receipt = spFirst(saved);
     if (!order?.live_store) return fail("not-found", 404);
     if (receipt) {
       if (receipt.order_id !== id || receipt.qty !== qty || receipt.member_id !== me.id) return fail("request-conflict", 409);
@@ -1512,12 +1537,7 @@ const SPACE = {
 
   /* 매장 상세의 지점별 예약·소모품 목록 */
   async "store-page"(db, me, b, req, url, env) {
-    if (req.method !== "GET") {
-      const response = fail("method-not-allowed", 405);
-      response.headers.set("allow", "GET");
-      return response;
-    }
-    if (!uiPrefsEnabled(me, env)) return fail("feature-disabled", 403);
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
 
     const storeId = url.searchParams.get("storeId"), page = url.searchParams.get("page");
     if (!storeId || storeId.length > 120 || (page !== "reservations" && page !== "inventory")) return fail("bad-request");
@@ -1542,12 +1562,54 @@ const SPACE = {
     const span = timestamp(to) - timestamp(from);
     if (!Number.isFinite(span) || span < 0 || span > 400 * 864e5) return fail("bad-date");
     const [result, profile] = await db.batch([
-      db.prepare("SELECT id, branch_id, res_date, slot, resno, customer, phone, amount, status, issue, memo, start_t, end_t, source, channel, staff, service FROM sp_res WHERE ws=?1 AND branch_id=?2 AND res_date>=?3 AND res_date<=?4 ORDER BY res_date, start_t, id").bind(me.ws, storeId, from, to),
+      db.prepare(`SELECT ${SP_RES_OVERVIEW_COLUMNS}, r.resno, r.phone, r.issue, r.memo, r.channel, r.staff, ${SP_RES_PAYMENT_COLUMNS}
+        FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.res_date>=?3 AND r.res_date<=?4 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, storeId, from, to),
       db.prepare("SELECT d FROM sp_prof WHERE ws=?1 AND sid=?2").bind(me.ws, storeId)
     ]);
     const settings = parse(profile.results?.[0]?.d) || {};
     const booking = { enabled: !!settings.on, kind: SP_TYPES.includes(settings.type) ? settings.type : "" };
-    return json({ ok: true, v: me.spv, reservations: result.results || [], booking });
+    return json({ ok: true, v: me.spv, reservations: (result.results || []).map(spReservationView), booking });
+  },
+
+  async "res/overview"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const month = url.searchParams.get("month");
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month || "")) return fail("bad-date");
+    const last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    const [version, result] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(`SELECT ${SP_RES_OVERVIEW_COLUMNS}, ${SP_RES_PAYMENT_COLUMNS} FROM sp_res r
+        ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.res_date>=?2 AND r.res_date<=?3 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, month + "-01", last)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), reservations: (result.results || []).map(spReservationView) });
+  },
+
+  async "res/payment"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id, deposit, balance, revision } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spPaymentAmount(deposit) || !spPaymentAmount(balance) ||
+        (revision !== null && !spStoreRecordId(revision))) return fail("bad-request");
+
+    // A revision comparison and the write share a statement. Replays of the same amounts need no write.
+    const [, , version, result] = await db.batch([
+      db.prepare(`INSERT INTO sp_res_payment(ws,reservation_id,deposit,balance,revision,updated_at,updated_by)
+        SELECT r.ws,r.id,?4,?5,?7,?8,?9 FROM sp_res r ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.id=?3 AND p.revision IS ?6
+          AND (p.deposit IS NOT ?4 OR p.balance IS NOT ?5)
+        ON CONFLICT(ws,reservation_id) DO UPDATE SET
+          deposit=excluded.deposit,balance=excluded.balance,revision=excluded.revision,
+          updated_at=excluded.updated_at,updated_by=excluded.updated_by`).bind(me.ws, storeId, id, deposit, balance, revision, crypto.randomUUID(), iso(), me.name || ""),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws),
+      db.prepare(`SELECT ${SP_RES_PAYMENT_COLUMNS} FROM sp_res r ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.id=?3`).bind(me.ws, storeId, id)
+    ]);
+    const row = spFirst(result);
+    if (!row) return fail("not-found", 404);
+    if (row.deposit !== deposit || row.balance !== balance) return fail("stale-payment", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v), payment: spPaymentView(row) });
   },
 
   /* 화면에 필요한 스페이스 데이터 한 번에 — 기간(from~to) 기준 */
@@ -1694,8 +1756,19 @@ const SPACE = {
   },
   async "res/del"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
-    const { v } = await spRun(db, me, [db.prepare("DELETE FROM sp_res WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
-    return json({ ok: true, v });
+    const id = clip(b.id, 60);
+    const [, , , version, remaining] = await db.batch([
+      db.prepare(`DELETE FROM sp_res WHERE ws=?1 AND id=?2 AND NOT EXISTS (
+        SELECT 1 FROM sp_res_payment WHERE ws=?1 AND reservation_id=?2 AND (deposit>0 OR balance>0)
+      )`).bind(me.ws, id),
+      spBumpChanged(db, me.ws),
+      db.prepare(`DELETE FROM sp_res_payment WHERE ws=?1 AND reservation_id=?2 AND (deposit IS NULL OR deposit=0)
+        AND (balance IS NULL OR balance=0) AND NOT EXISTS (SELECT 1 FROM sp_res WHERE ws=?1 AND id=?2)`).bind(me.ws, id),
+      spVersion(db, me.ws),
+      db.prepare("SELECT 1 FROM sp_res WHERE ws=?1 AND id=?2").bind(me.ws, id)
+    ]);
+    if (spFirst(remaining)) return fail("booking-has-payments", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
   // "확인 후 진행" 표시 — 엑셀·동기화 예약은 내용 대신 이 표시만 바꿉니다
   async "res/issue"(db, me, b) {
@@ -1725,14 +1798,45 @@ const SPACE = {
     if (mode === "replace") {
       const months = new Set(clean.map(r => r.res_date.slice(0, 7)));
       if (Array.isArray(b.months)) b.months.slice(0, 60).forEach(m => { if (ymOk(m)) months.add(m); });
-      stmts.push(db.prepare("DELETE FROM sp_res WHERE ws=?1 AND source='excel' AND substr(res_date,1,7) IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify([...months])));
+      const selected = "ws=?1 AND source='excel' AND substr(res_date,1,7) IN (SELECT value FROM json_each(?2))";
+      const selectedMonths = JSON.stringify([...months]);
+      stmts.push(
+        db.prepare(`DELETE FROM sp_res WHERE ${selected} AND NOT ${SP_RES_HAS_PAYMENT}`).bind(me.ws, selectedMonths),
+        db.prepare(`UPDATE sp_res SET status=?3 WHERE ${selected} AND ${SP_RES_HAS_PAYMENT}`).bind(me.ws, selectedMonths, SP_RES_CANCELLED)
+      );
     } else if (mode === "merge") {
       const nos = [...new Set(clean.map(r => r.resno).filter(Boolean))];
       const have = nos.length ? new Set(((await db.prepare("SELECT resno FROM sp_res WHERE ws=?1 AND resno IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(nos)).all()).results || []).map(r => r.resno)) : new Set();
       const seen = new Set(); list = [];
       for (const r of clean) { if (r.resno) { if (have.has(r.resno) || seen.has(r.resno)) continue; seen.add(r.resno); } list.push(r); }
     }
-    stmts.push(...spBulk(db, "sp_res", me.ws, list));
+    if (mode === "replace" || mode === "append") {
+      // A re-import may update the original booking, but only with a unique, unchanged source identity.
+      const counts = new Map();
+      const nos = new Set();
+      for (const r of list) {
+        if (!r.resno) continue;
+        const key = spExcelKey(r);
+        counts.set(key, (counts.get(key) || 0) + 1);
+        nos.add(r.resno);
+      }
+      if (nos.size) {
+        const retained = await db.prepare(`SELECT r.branch_id, r.res_date, r.resno,
+          MAX(CASE WHEN p.reservation_id IS NOT NULL AND (?3='replace' OR r.status=?4) THEN r.id END) AS tracked_id
+          FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+          WHERE r.ws=?1 AND r.source='excel' AND r.resno IN (SELECT value FROM json_each(?2))
+          GROUP BY r.branch_id,r.res_date,r.resno HAVING COUNT(*)=1 AND tracked_id IS NOT NULL`).bind(me.ws, JSON.stringify([...nos]), mode, SP_RES_CANCELLED).all();
+        const tracked = new Map((retained.results || []).map(r => [spExcelKey(r), r.tracked_id]));
+        for (const r of list) {
+          const key = spExcelKey(r);
+          if (counts.get(key) === 1 && tracked.has(key)) r.id = tracked.get(key);
+        }
+      }
+      const fields = SPC.sp_res.filter(c => !["id", "branch_id", "res_date", "resno", "source", "created_at"].includes(c));
+      const update = "ON CONFLICT(ws,id) DO UPDATE SET " + fields.map(c => `${c}=excluded.${c}`).join(",") +
+        " WHERE sp_res.source='excel' AND sp_res.branch_id=excluded.branch_id AND sp_res.res_date=excluded.res_date AND sp_res.resno=excluded.resno";
+      stmts.push(...spBulk(db, "sp_res", me.ws, list, update));
+    } else stmts.push(...spBulk(db, "sp_res", me.ws, list));
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, added: list.length, skipped: rows.length - list.length });
   },
@@ -1884,14 +1988,14 @@ const SPACE = {
         spVersion(db, me.ws),
         db.prepare(spSel("sp_sup", "ws=?1 AND id=?2")).bind(me.ws, id)
       ]);
-      const supply = parse(spOrderFirst(result)?.j);
+      const supply = parse(spFirst(result)?.j);
       if (!supply) return fail("not-found", 404);
       if (!write.meta.changes) {
         if (!mgr && supply.branch_id !== ex.branch_id) return fail("forbidden", 403);
         if (expected !== undefined && expected !== supply.qty) return fail("stale-stock", 409);
         return fail("outstanding-orders", 409);
       }
-      return json({ ok: true, v: Number(spOrderFirst(version)?.v), supply });
+      return json({ ok: true, v: Number(spFirst(version)?.v), supply });
     }
     if (!o.name) return fail("bad-request");
     const row = Object.assign({ id: uid("su"), branch_id: null, name: "", unit: "개", qty: 0, min_qty: 0, vendor: "", memo: "", sort: 99 }, o);
@@ -1907,8 +2011,8 @@ const SPACE = {
       spVersion(db, me.ws),
       db.prepare("SELECT id FROM sp_sup WHERE ws=?1 AND id=?2").bind(me.ws, id)
     ]);
-    if (spOrderFirst(remaining)) return fail("outstanding-orders", 409);
-    return json({ ok: true, v: Number(spOrderFirst(version)?.v) });
+    if (spFirst(remaining)) return fail("outstanding-orders", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
 
   /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리합니다 (관리자·직원) */
@@ -2202,22 +2306,34 @@ async function spHostSync(H, db, me) {
       status: "확정", start_t: start || null, end_t: tOk(col.end ? hr[col.end] : null) || null, memo: col.memo ? clip(hr[col.memo], 500) : ""
     });
   }
-  const ex = (await db.prepare("SELECT id, resno, branch_id, res_date, slot, customer, phone, amount, start_t, end_t, memo, issue FROM sp_res WHERE ws=?1 AND source='sync' AND ((res_date>=?2 AND res_date<=?3) OR resno IN (SELECT value FROM json_each(?4)))").bind(me.ws, f, t, JSON.stringify([...act.keys()])).all()).results || [];
-  // 같은 예약번호가 두 줄 이상이면 하나만 남깁니다 (확인 메모가 있는 줄 우선)
+  const ex = (await db.prepare(`SELECT r.id, r.resno, r.branch_id, r.res_date, r.slot, r.customer, r.phone, r.amount,
+    r.start_t, r.end_t, r.memo, r.issue, r.status, p.reservation_id IS NOT NULL AS has_payment FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+    WHERE r.ws=?1 AND r.source='sync' AND ((r.res_date>=?2 AND r.res_date<=?3) OR r.resno IN (SELECT value FROM json_each(?4)))`).bind(me.ws, f, t, JSON.stringify([...act.keys()])).all()).results || [];
+  // 중복 예약은 진행 중인 예약, 수납 기록, 확인 메모가 있는 순으로 우선합니다.
   const exBy = new Map(), dels = [];
-  for (const e of ex.slice().sort((x, y) => (y.issue ? 1 : 0) - (x.issue ? 1 : 0))) { if (exBy.has(e.resno)) dels.push(e.id); else exBy.set(e.resno, e); }
+  const rank = e => (e.status === SP_RES_CANCELLED ? 0 : 4) + (e.has_payment ? 2 : 0) + (e.issue ? 1 : 0);
+  for (const e of ex.sort((x, y) => rank(y) - rank(x))) {
+    if (!exBy.has(e.resno)) exBy.set(e.resno, e);
+    else if (e.status !== SP_RES_CANCELLED || !e.has_payment) dels.push(e.id);
+  }
   const ups = [], now = iso();
   let added = 0, updated = 0;
   for (const r of act.values()) {
     const e = exBy.get(r.resno);
     if (!e) { ups.push({ id: bulkId("r"), ...r, issue: "", source: "sync", created_at: now }); added++; continue; }
-    if (["branch_id", "res_date", "slot", "customer", "phone", "amount", "start_t", "end_t", "memo"].some(k => String(e[k] ?? "") !== String(r[k] ?? ""))) { ups.push({ id: e.id, ...r, issue: "", source: "sync", created_at: now }); updated++; }
+    if (e.status === SP_RES_CANCELLED || ["branch_id", "res_date", "slot", "customer", "phone", "amount", "start_t", "end_t", "memo"].some(k => String(e[k] ?? "") !== String(r[k] ?? ""))) { ups.push({ id: e.id, ...r, issue: "", source: "sync", created_at: now }); updated++; }
   }
-  // 호스트에서 사라졌거나 취소된 예약만 지웁니다 (지점을 못 맞췄거나 스페이스를 끈 매장 예약은 그대로 둠)
-  for (const e of exBy.values()) if (e.res_date >= f && e.res_date <= t && (!seen.has(e.resno) || gone.has(e.resno))) dels.push(e.id);
+  // 호스트에서 사라졌거나 취소된 예약은 정리하되 수납 기록이 있으면 취소 상태로 보존합니다.
+  for (const e of exBy.values()) if ((e.status !== SP_RES_CANCELLED || !e.has_payment) && e.res_date >= f && e.res_date <= t && (!seen.has(e.resno) || gone.has(e.resno))) dels.push(e.id);
   const msg = `테이블 ${tbl} · ${f}~${t}` + (unmatched.size ? " · 미매칭: " + [...unmatched].slice(0, 8).join(", ") : " · 전 지점 매칭") + (offSkipped ? ` · 스페이스 꺼진 매장 ${offSkipped}건 건너뜀` : "");
   const stmts = spBulk(db, "sp_res", me.ws, ups, "ON CONFLICT(ws,id) DO UPDATE SET branch_id=excluded.branch_id, res_date=excluded.res_date, slot=excluded.slot, customer=excluded.customer, phone=excluded.phone, amount=excluded.amount, status=excluded.status, start_t=excluded.start_t, end_t=excluded.end_t, memo=excluded.memo");
-  if (dels.length) stmts.push(db.prepare("DELETE FROM sp_res WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(dels)));
+  if (dels.length) {
+    const selected = "ws=?1 AND source='sync' AND id IN (SELECT value FROM json_each(?2))", ids = JSON.stringify(dels);
+    stmts.push(
+      db.prepare(`DELETE FROM sp_res WHERE ${selected} AND NOT ${SP_RES_HAS_PAYMENT}`).bind(me.ws, ids),
+      db.prepare(`UPDATE sp_res SET status=?3 WHERE ${selected} AND ${SP_RES_HAS_PAYMENT}`).bind(me.ws, ids, SP_RES_CANCELLED)
+    );
+  }
   stmts.push(db.prepare("INSERT OR REPLACE INTO sp_log(ws,ran_at,by_name,ok,added,updated,removed,skipped,message) VALUES(?1,?2,?3,1,?4,?5,?6,?7,?8)").bind(me.ws, now, me.name, added, updated, dels.length, skipped, msg));
   const { v } = await spRun(db, me, stmts);
   return json({ ok: true, v, added, updated, removed: dels.length, skipped, offSkipped, table: tbl, unmatched: [...unmatched], window: [f, t], ran_at: now });
@@ -2382,6 +2498,10 @@ function spRestoreStmts(db, ws, sp) {
       // Stock and its order history are restored together, including older backups without orders.
       if (!Array.isArray(sp.sp_sup)) continue;
       stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+    } else if (SP_RES_TABLES.includes(t)) {
+      // Older backups contain reservations without received amounts. Restore both together.
+      if (!Array.isArray(sp.sp_res)) continue;
+      stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
     } else {
       if (!Array.isArray(sp[t])) continue;
       dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
@@ -2416,7 +2536,7 @@ function modRestoreStmts(db, ws, m) {
   return { dels, stmts };
 }
 const spWipeSql = ws => [
-  ...["sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
+  ...["sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
   `DELETE FROM sp_chk WHERE ws=${wsLit(ws)} AND scope<>'common'`,
   `DELETE FROM sp_set WHERE ws=${wsLit(ws)} AND k='legacy'`
 ];

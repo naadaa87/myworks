@@ -305,6 +305,22 @@ details.schema pre{margin-top:10px}
 .store-order-history li{border-top:1px solid var(--line-soft);padding:6px 0}
 .store-order-error:not(:empty){margin-top:8px;color:var(--late);font-size:13px}
 .store-order-note{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.store-booking-overview{display:grid;gap:14px}
+.store-booking-overview .card{margin:0}
+.store-booking-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.store-booking-metrics>div{min-width:0;background:var(--paper);border:1px solid var(--line-soft);border-radius:9px;padding:9px 11px}
+.store-booking-metrics dt,.store-booking-amounts dt{color:var(--sub);font-size:12px}
+.store-booking-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
+.store-booking-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.store-booking-note{margin:9px 0 0;color:var(--sub);font-size:12px}
+.store-booking-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0}
+.store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
+.store-booking-row .btn{min-height:34px}
+.store-booking-identity{flex:1;min-width:0;overflow-wrap:anywhere}
+.store-booking-identity .pill{margin-left:5px}
+.store-booking-amounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.store-booking-amounts dt{font-weight:400}
+.store-booking-row .store-booking-note{width:100%;margin:0}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -313,6 +329,7 @@ details.schema pre{margin-top:10px}
   .store-res-time{white-space:normal}
   .store-order-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
   .store-order-balance{grid-column:1/-1;grid-row:2}
+  .store-booking-metrics,.store-booking-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .layout-help{font-size:13px;color:var(--sub);margin:-6px 0 12px}
 .layout-items{padding:0;margin:0;list-style:none}
@@ -2557,7 +2574,8 @@ function storePages(){
   if(!LAYOUT.enabled())return [];
   return modOn("space")?STORE_PAGES:STORE_PAGES.filter(([page])=>page==="overview"||page==="work");
 }
-const canSeeStoreOrders=()=>LAYOUT.enabled()&&modOn("space");
+const canUseStoreOperations=()=>LAYOUT.enabled()&&modOn("space");
+const storeReservationsUrl=(month="")=>"#/stores/reservations"+(validStoreMonth(month)?"?month="+month:"");
 const STORE_SECTIONS=[
   ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
   ["checks","정기 점검"],
@@ -2631,9 +2649,9 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),inbound=location.hash==="#/stores/inbound";
-    const inStores=location.hash==="#/stores"||inbound||page;
-    if(inStores&&(wasEnabled!==enabled()||(!wasReady&&(inbound||page&&page.page!=="overview")))){
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations"].includes(location.hash.split("?")[0]);
+    const inStores=location.hash==="#/stores"||aggregate||page;
+    if(inStores&&(wasEnabled!==enabled()||(!wasReady&&(aggregate||page&&page.page!=="overview")))){
       if(uiSafe())route();else needRender=true;
     }else if(changed){
       const store=currentStore();
@@ -2952,9 +2970,19 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="reservations"){
+    setNav("stores");
+    if(canUseStoreOperations()){
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-booking-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">예약과 수납을 불러오는 중입니다.</p></div>`;
+      STORE_BOOKINGS.fill(new URLSearchParams(arg.split("?")[1]).get("month"));
+    }else if(!LAYOUT.ready()){
+      v.innerHTML='<div class="card" role="status">매장 예약을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    }else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg==="inbound"){
     setNav("stores");
-    if(canSeeStoreOrders()){
+    if(canUseStoreOperations()){
       v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 미입고</h1></div>`+STORE_ORDERS.loading();
       STORE_ORDERS.fill(null);
     }else if(!LAYOUT.ready()){
@@ -3613,7 +3641,7 @@ function vStores(){
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
-      ${canSeeStoreOrders()?'<button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
+      ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
@@ -3830,7 +3858,7 @@ const STORE_ORDERS=(()=>{
   }
   const readQty=input=>input.reportValidity()?input.valueAsNumber:null;
   async function request(store,preset){
-    if(!canSeeStoreOrders()||!store||!canSeeStore(store))return;
+    if(!canUseStoreOperations()||!store||!canSeeStore(store))return;
     const panel=$("#store-page-data");
     let items;
     try{
@@ -3891,6 +3919,152 @@ const STORE_ORDERS=(()=>{
     }
   }
   return {loading,fill,request};
+})();
+
+/* ═══════════ 전체 매장 예약·수납 ═══════════ */
+const STORE_BOOKINGS=(()=>{
+  const maxPayment=1000000000;
+  const amountText=amount=>amount==null?"미기록":fmtWon(amount);
+  const cancelled=r=>/취소|환불|cancel|refund/i.test(r.status||"");
+  const missing=r=>r.payment?.deposit==null||r.payment?.balance==null;
+  function remaining(r){
+    if(cancelled(r)||r.amount<=0||missing(r))return null;
+    return Math.max(0,r.amount-r.payment.deposit-r.payment.balance);
+  }
+  function total(rows,amount){
+    const known=rows.map(amount).filter(value=>value!=null);
+    return known.length||!rows.length?fmtWon(known.reduce((sum,value)=>sum+value,0)):"—";
+  }
+  function metrics(rows){
+    const cancels=rows.filter(cancelled).length;
+    const items=[
+      ["예약",rows.length-cancels+"건"+(cancels?` <small class="hint">취소 ${cancels}건</small>`:"")],
+      ["받은 예약금",total(rows,r=>r.payment?.deposit)],
+      ["받은 잔금",total(rows,r=>r.payment?.balance)],
+      ["확인된 남은 금액",total(rows.filter(r=>!cancelled(r)),remaining)]
+    ];
+    return `<dl class="store-booking-metrics">${items.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+  }
+  function amounts(r){
+    const left=remaining(r),p=r.payment;
+    const values=[
+      ["예약 금액",r.amount>0?fmtWon(r.amount):"미기록"],
+      ["받은 예약금",amountText(p?.deposit)],
+      ["받은 잔금",amountText(p?.balance)],
+      ["남은 금액",left==null?"—":fmtWon(left)]
+    ];
+    const paid=(p?.deposit??0)+(p?.balance??0);
+    let note="";
+    if(cancelled(r)&&paid>0)note="취소된 예약입니다. 환불이 있었다면 수납액을 수정하세요.";
+    else if(r.amount>0&&paid>r.amount)note="기록한 수납액이 예약 금액을 초과합니다.";
+    else if(p?.deposit==null&&p?.balance==null)note="수납 미기록";
+    else if(missing(r))note="수납 일부 미기록";
+    return `<dl class="store-booking-amounts">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>${note?`<p class="store-booking-note">${note}</p>`:""}`;
+  }
+  const paymentButton=(r,index)=>`<button type="button" class="btn btn-sm" data-booking-payment="${index}">${r.payment?.deposit!=null||r.payment?.balance!=null?"수납 수정":"수납 기록"}</button>`;
+
+  function bindPayments(panel,rows){
+    panel.querySelectorAll("[data-booking-payment]").forEach(button=>button.onclick=()=>edit(rows[Number(button.dataset.bookingPayment)],button));
+  }
+  function edit(r,opener){
+    const store=storeById(r.branch_id);
+    if(!store||!canUseStoreOperations()||!canSeeStore(store))return;
+    const field=(id,label,value)=>`<div><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="numeric" min="0" max="${maxPayment}" step="1" value="${value??""}"></div>`;
+    openModal(`<section role="dialog" aria-modal="true" aria-labelledby="booking-payment-title">
+      <h2 id="booking-payment-title" tabindex="-1">예약 수납</h2>
+      <p class="store-booking-note">${esc(store.name)} · ${fmtD(r.res_date)}${r.customer?" · "+esc(r.customer):""}${r.amount>0?" · 예약 금액 "+fmtWon(r.amount):""}</p>
+      <form id="booking-payment-form">
+        <div class="m-grid2">${field("booking-deposit","받은 예약금(원)",r.payment?.deposit)}${field("booking-balance","받은 잔금(원)",r.payment?.balance)}</div>
+        <p class="store-booking-note">지금까지 받은 합계를 입력하세요. 받지 않은 항목은 0원, 확인 전인 항목은 빈칸으로 두세요. 환불이 있었다면 돌려준 금액을 빼고 기록하세요.</p>
+        <div class="store-order-error" role="status"></div>
+        <div class="m-foot"><button type="button" class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" type="submit">수납 저장</button></div>
+      </form></section>`);
+    const form=$("#booking-payment-form"),title=$("#booking-payment-title"),notice=form.querySelector("[role=status]");
+    const fields=[form.querySelector("#booking-deposit"),form.querySelector("#booking-balance")];
+    const save=form.querySelector("[type=submit]");
+    title.focus();
+    const close=form.querySelector("[data-g=modal-close]");
+    let stale=false,pending=null;
+    close.addEventListener("click",()=>{
+      if(stale)route();
+      else setTimeout(()=>{if(opener.isConnected)opener.focus();},0);
+    });
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(stale||save.disabled)return;
+      if(!pending){
+        const [deposit,balance]=fields.map(input=>input.value===""?null:input.valueAsNumber);
+        if(deposit==null&&balance==null&&!r.payment){notice.textContent="확인한 수납액을 한 항목 이상 입력하세요.";return;}
+        pending={storeId:store.id,id:r.id,deposit,balance,revision:r.payment?.revision??null};
+      }
+      save.disabled=true;
+      fields.forEach(input=>input.disabled=true);
+      notice.textContent="";
+      try{
+        const result=await api("sp/res/payment",pending);
+        if(!result.ok)throw new Error("invalid-response");
+        if(!form.isConnected){needRender=true;return;}
+        closeModal();
+        route();
+        toast("수납액을 저장했습니다.");
+      }catch(error){
+        if(!form.isConnected)return;
+        if(error.code==="stale-payment"||error.code==="not-found"){
+          stale=true;
+          needRender=true;
+          notice.textContent="예약이나 수납 기록이 바뀌었습니다. 창을 닫고 최신 내역을 확인하세요.";
+        }else{
+          const rejected=error.status>=400&&error.status<500;
+          if(rejected){pending=null;fields.forEach(input=>input.disabled=false);}
+          save.disabled=false;
+          notice.textContent=rejected?"수납액을 저장하지 못했습니다. 권한과 입력값을 확인하세요.":"저장 결과를 확인하지 못했습니다. 수납 저장을 다시 눌러 확인하세요.";
+        }
+      }
+    };
+  }
+  function summarize(panel,month,rows){
+    const now=monKey(),prev=monShift(month,-1),next=monShift(month,1);
+    const monthButton=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-reservations" data-month="${value}" aria-label="${label}">${text}</button>`:"";
+    const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")).map(store=>[store.id,[]]));
+    rows.forEach((r,index)=>groups.get(r.branch_id)?.push({r,index}));
+    const unrecorded=rows.filter(missing).length;
+    panel.innerHTML=`<section class="card">
+      <div class="store-page-head"><h2>${monLabel(month)}</h2>
+        <div class="store-page-controls">${monthButton(prev,"이전 달","〈")}${monthButton(next,"다음 달","〉")}${month!==now?monthButton(now,"이번 달","이번 달"):""}</div>
+      </div>
+      ${metrics(rows)}
+      <p class="store-booking-note">예약 이용일 기준으로 집계합니다.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
+    </section>`+[...groups].map(([id,bookings])=>{
+      const store=storeById(id);
+      return `<section class="card" data-booking-store="${esc(id)}">
+        <div class="store-page-head"><h2>${esc(store.name)}</h2><a class="btn btn-sm" href="${esc(storeUrl(id,"reservations",month))}" aria-label="${esc(store.name)} 예약 보기">예약 보기</a></div>
+        ${bookings.length?`${metrics(bookings.map(({r})=>r))}<ol class="store-records">${bookings.map(({r,index})=>{
+          const status=r.status||"확정",time=[r.start_t,r.end_t].filter(Boolean).join(" ~ ");
+          const title=r.customer||r.service||"예약";
+          return `<li class="store-booking-row" data-booking-id="${esc(r.id)}">
+            <div class="store-booking-identity"><b>${esc(title)}</b><span class="pill ${cancelled(r)?"p-gray":status==="노쇼"?"p-amber":"p-line"}">${esc(status)}</span>
+              <div class="hint">${fmtD(r.res_date)}${time?" · "+esc(time):""}${r.customer&&r.service?" · "+esc(r.service):""}</div></div>
+            ${paymentButton(r,index)}${amounts(r)}
+          </li>`;
+        }).join("")}</ol>`:'<p class="store-booking-note">이 달 예약이 없습니다.</p>'}
+      </section>`;
+    }).join("");
+    bindPayments(panel,rows);
+  }
+  async function fill(value){
+    const panel=$("#store-page-data"),month=validStoreMonth(value)?value:monKey();
+    try{
+      const {reservations,v}=await api("sp/res/overview?month="+month);
+      if(!panel.isConnected)return;
+      panel.dataset.version=v??"";
+      summarize(panel,month,reservations.filter(r=>storeById(r.branch_id)&&canSeeStore(storeById(r.branch_id))));
+    }catch(error){
+      if(!panel.isConnected)return;
+      panel.innerHTML='<section class="card"><p role="status">예약과 수납을 불러오지 못했습니다.</p><button class="btn btn-sm" data-booking-retry>다시 불러오기</button></section>';
+      panel.querySelector("[data-booking-retry]").onclick=route;
+    }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
+  }
+  return {fill,paymentButton,amounts,bindPayments};
 })();
 
 /* ═══════════ 업무보드 ═══════════ */
@@ -5153,7 +5327,7 @@ function peopleOpts(sel,empty){
 const rateOf=v=>{const m=memberById(v)||DB.members.find(x=>x.name===v);return m&&m.spRate!=null&&m.spRate!==""?Number(m.spRate):RATE0;};
 
 /* ── 서버 ── */
-const ERR={forbidden:"권한이 없습니다.","not-mine":"다른 담당자에게 배정된 청소입니다. 관리자에게 문의하세요.",locked:"이미 확인 완료된 청소라 수정할 수 없습니다.","feedback-required":"보완 요청 사유를 적어 주세요.","bad-branch":"지점을 찾을 수 없습니다. 새로고침 후 다시 시도하세요.","bad-date":"날짜를 확인해 주세요.","not-found":"대상을 찾을 수 없습니다. 이미 삭제되었을 수 있어요.",empty:"반영할 행이 없습니다.","host-not-bound":"호스트 예약 DB(HOSTDB)가 아직 연결되지 않았습니다.","host-not-allowed":"호스트 예약 동기화는 운영자 워크스페이스에서만 쓸 수 있습니다.","host-no-table":"호스트 DB에서 예약 테이블을 찾지 못했습니다.","host-no-col":"호스트 예약 테이블에서 필요한 칸을 찾지 못했습니다.","legacy-not-bound":"SPACEDB 바인딩이 연결되지 않았습니다.","legacy-empty":"가져올 지점 데이터가 없습니다.","legacy-base-first":"기본 데이터부터 가져와야 합니다.","bad-state":"이미 처리된 항목입니다. 새로고침해 주세요.","bad-request":"입력 내용을 확인해 주세요."};
+const ERR={forbidden:"권한이 없습니다.","not-mine":"다른 담당자에게 배정된 청소입니다. 관리자에게 문의하세요.",locked:"이미 확인 완료된 청소라 수정할 수 없습니다.","feedback-required":"보완 요청 사유를 적어 주세요.","bad-branch":"지점을 찾을 수 없습니다. 새로고침 후 다시 시도하세요.","booking-has-payments":"수납액이 남아 있는 예약은 삭제할 수 없습니다.","bad-date":"날짜를 확인해 주세요.","not-found":"대상을 찾을 수 없습니다. 이미 삭제되었을 수 있어요.",empty:"반영할 행이 없습니다.","host-not-bound":"호스트 예약 DB(HOSTDB)가 아직 연결되지 않았습니다.","host-not-allowed":"호스트 예약 동기화는 운영자 워크스페이스에서만 쓸 수 있습니다.","host-no-table":"호스트 DB에서 예약 테이블을 찾지 못했습니다.","host-no-col":"호스트 예약 테이블에서 필요한 칸을 찾지 못했습니다.","legacy-not-bound":"SPACEDB 바인딩이 연결되지 않았습니다.","legacy-empty":"가져올 지점 데이터가 없습니다.","legacy-base-first":"기본 데이터부터 가져와야 합니다.","bad-state":"이미 처리된 항목입니다. 새로고침해 주세요.","bad-request":"입력 내용을 확인해 주세요."};
 const errMsg=e=>e&&e.code==="unauthorized"?"":(e&&ERR[e.code])||"처리하지 못했습니다. 잠시 후 다시 시도하세요.";
 const failToast=e=>{const m=errMsg(e);if(m)toast(m);};
 function normSet(s){s=s||{};const o=Object.assign(clone(DEF),s);o.times=Object.assign(clone(DEF.times),s.times||{});if(!Array.isArray(o.quick_items))o.quick_items=DEF.quick_items.slice();return o;}
@@ -6499,6 +6673,7 @@ function renderStoreReservations(panel,store,month,{reservations,booking}){
   panel.innerHTML=`<div class="store-page-head"><h2>예약 현황 <span class="cnt">${reservations.length}건</span></h2>
     <div class="store-page-controls">${monthButton(prev,"〈","이전 달")}<b class="store-month">${monLabel(month)}</b>${monthButton(next,"〉","다음 달")}
       ${month!==ymNow()?monthButton(ymNow(),"이번 달","이번 달"):""}
+      <button class="btn btn-sm" data-act="open-store-reservations" data-month="${month}">전체 매장 예약·수납</button>
       ${canAdd?'<button class="btn btn-sm btn-pri" data-store-res-add>＋ 예약 추가</button>':!booking.enabled&&usableStore?'<button class="btn btn-sm" data-store-booking-settings>운영 설정</button>':""}
     </div></div>
     ${reservations.length?`<ol class="store-records">${reservations.map((r,index)=>{
@@ -6506,11 +6681,11 @@ function renderStoreReservations(panel,store,month,{reservations,booking}){
       const time=[r.start_t,r.end_t].filter(Boolean).join(" ~ ");
       const info=[time,r.customer?r.service:"",r.staff].filter(Boolean).map(esc).join(" · ");
       const status=r.status||"확정";
-      return `<li><button class="store-res-row" type="button" data-store-reservation="${index}">
+      return `<li class="store-booking-row" data-booking-id="${esc(r.id)}"><button class="store-res-row" type="button" data-store-reservation="${index}">
         <span class="store-res-time mono">${esc(fmtD(r.res_date))}</span>
         <span><b class="store-res-title">${esc(title)}</b>${info?`<small class="hint">${info}</small>`:""}</span>
         <span class="pill ${status.includes("취소")?"p-gray":status==="노쇼"?"p-amber":"p-line"}">${esc(status)}</span>
-      </button></li>`;
+      </button>${STORE_BOOKINGS.paymentButton(r,index)}${STORE_BOOKINGS.amounts(r)}</li>`;
     }).join("")}</ol>`:empty("이 달 예약이 없습니다",!booking.enabled&&usableStore?"운영 설정에서 마이스토어를 켜면 새 예약을 추가할 수 있습니다.":"월을 바꾸면 다른 달의 예약을 볼 수 있습니다.")}`;
 
   function afterSave(date){
@@ -6543,6 +6718,7 @@ function renderStoreReservations(panel,store,month,{reservations,booking}){
     if(r.source==="manual"&&(type==="appt"||type==="food"))apptModal(r,null,{id:store.id,onSaved:afterSave});
     else openRes(r);
   }));
+  STORE_BOOKINGS.bindPayments(panel,reservations);
 }
 
 /* ── 리뷰·문의 — 채널에 달린 리뷰와 문의를 모아 답글을 챙깁니다 ── */
@@ -16067,7 +16243,8 @@ document.addEventListener("click",e=>{
       go(storeUrl(id,page,current?.month));break;
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
-    case"open-store-inbound":if(canSeeStoreOrders())go("#/stores/inbound");break;
+    case"open-store-inbound":if(canUseStoreOperations())go("#/stores/inbound");break;
+    case"open-store-reservations":if(canUseStoreOperations())go(storeReservationsUrl(b.dataset.month));break;
     case"store-page-month":{
       const selected=storeLocation();
       if(selected?.page==="reservations"&&validStoreMonth(b.dataset.month))go(storeUrl(selected.id,selected.page,b.dataset.month));
