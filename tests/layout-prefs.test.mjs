@@ -1375,12 +1375,14 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   await send(admin).click();
   await card(admin, text).getByText(text, { exact: true }).waitFor();
   assert.equal(await card(admin, text).locator("em").count(), 0);
+  assert.equal(await main(admin).getByRole("button", { name: "이전 메시지", exact: true }).count(), 0);
 
   await staff.goto(chatPage(STORE_A, "orders"));
   await card(staff, text).getByRole("button", { name: "댓글", exact: true }).click();
   await replyBox(staff).fill("브라우저 댓글로 발주 확인");
   await main(staff).getByRole("button", { name: "댓글 등록", exact: true }).click();
   await main(staff).getByText("브라우저 댓글로 발주 확인", { exact: true }).waitFor();
+  assert.equal(await main(staff).getByRole("button", { name: "이전 댓글", exact: true }).count(), 0);
   const done = card(staff, text).getByRole("checkbox", { name: "처리 완료", exact: true });
   await done.check();
   await card(staff, text).locator(".store-chat-done").waitFor();

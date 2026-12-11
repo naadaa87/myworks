@@ -357,6 +357,7 @@ details.schema pre{margin-top:10px}
 .store-chat-list{margin:0;padding:0;list-style:none}
 .store-chat-message{padding:11px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
 .store-chat-list li:last-child{border-bottom:0}
+[data-chat-older][hidden],[data-chat-older-replies][hidden],[data-chat-thread][hidden]{display:none}
 .store-chat-meta,.store-chat-actions{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
 .store-chat-meta time,.store-chat-done{font-size:12px;color:var(--sub)}
 .store-chat-body{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -4259,7 +4260,7 @@ const STORE_CHAT=(()=>{
   }
   function composer(parentId){
     const field=parentId?"store-chat-reply":"store-chat-message",label=parentId?"댓글":"메시지";
-    return `<form class="store-chat-composer"><label for="${field}">${label}</label><textarea id="${field}" maxlength="2000" required placeholder="${label}을 입력하세요"></textarea>
+    return `<form class="store-chat-composer"><label for="${field}">${label}</label><textarea id="${field}" maxlength="2000" required placeholder="${parentId?"댓글을 입력하세요":"메시지를 입력하세요"}"></textarea>
       <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">${parentId?"댓글 등록":"보내기"}</button></div></form>`;
   }
   function mount(panel,store,channel,worker){
@@ -4274,7 +4275,7 @@ const STORE_CHAT=(()=>{
       ${composer(null)}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
     const list=panel.querySelector("[data-chat-list]"),log=list.parentNode,feedback=panel.querySelector("[data-chat-feedback]"),more=panel.querySelector("[data-chat-older]");
     const filter=panel.querySelector("[data-chat-filter]"),threadPanel=panel.querySelector("[data-chat-thread]");
-    const messages=new Map(),checking=new Set();
+    const messages=new Map(),checking=new Map();
     let cursor=null,expanded=null,loaded=false,paged=false,reading=false,mutation=0;
     const live=()=>list.isConnected&&TOKEN===token;
 
@@ -4290,7 +4291,7 @@ const STORE_CHAT=(()=>{
       list.innerHTML=shown.length?shown.map(message=>`<li class="store-chat-message" data-chat-message="${esc(message.id)}">
         ${messageBody(message)}<div class="store-chat-actions">
           <button type="button" class="btn btn-sm btn-ghost" data-chat-replies="${esc(message.id)}" aria-expanded="${expanded?.id===message.id}">${message.replyCount?`댓글 ${message.replyCount}개`:"댓글"}</button>
-          <label class="store-chat-check"><input type="checkbox" data-chat-check="${esc(message.id)}" ${message.doneAt?"checked":""} ${checking.has(message.id)?"disabled":""}>처리 완료</label>
+          <label class="store-chat-check"><input type="checkbox" data-chat-check="${esc(message.id)}" ${(checking.get(message.id)??Boolean(message.doneAt))?"checked":""} ${checking.has(message.id)?"disabled":""}>처리 완료</label>
           ${message.doneAt?`<span class="store-chat-done">${esc(message.doneByName||"")} · ${time(message.doneAt)}</span>`:""}</div></li>`).join(""):
         `<li class="store-summary-note">${!loaded?"메시지를 불러오는 중입니다.":filter.value==="all"?"아직 메시지가 없습니다.":"이 상태의 메시지가 없습니다."}</li>`;
       more.hidden=!cursor;
@@ -4414,9 +4415,10 @@ const STORE_CHAT=(()=>{
     async function setDone(control){
       const message=messages.get(control.dataset.chatCheck);
       if(!message||checking.has(message.id))return;
-      checking.add(message.id);control.disabled=true;feedback.textContent="";
+      const done=control.checked;
+      checking.set(message.id,done);control.disabled=true;feedback.textContent="";
       try{
-        const result=await api("store-chat/check",{...scope,id:message.id,done:control.checked,expectedRevision:message.revision});
+        const result=await api("store-chat/check",{...scope,id:message.id,done,expectedRevision:message.revision});
         if(!result.ok||!result.message)throw new Error("invalid-response");
         if(live()){mutation++;mergeMessages(messages,[result.message]);}
       }catch(error){
