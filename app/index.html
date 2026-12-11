@@ -370,6 +370,18 @@ details.schema pre{margin-top:10px}
 .store-chat-feedback{color:var(--late);font-size:12px}
 .store-chat-thread-context{background:var(--paper);border-radius:8px;padding:9px 10px;margin-top:9px;max-height:155px;overflow:auto}
 .store-chat-thread-context .store-chat-body{margin-bottom:0}
+.store-chat-overview-filters{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.store-chat-overview-filters .store-chat-rooms{margin:0}
+.store-chat-overview-list{padding:0;margin:0;list-style:none}
+.store-chat-overview-list li+li{border-top:1px solid var(--line-soft)}
+.store-chat-overview-row{display:block;padding:12px 5px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.store-chat-overview-row:hover{background:var(--paper);text-decoration:none}
+.store-chat-overview-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+.store-chat-overview-row .store-chat-body{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.store-chat-overview-row .store-chat-meta:last-child{font-size:12px;color:var(--sub)}
+.store-chat-overview-status:not(:empty){margin-top:10px}
+.store-chat-overview-more:not([hidden]){margin-top:10px}
+.store-chat-overview-more[hidden]{display:none}
 @media (max-width:720px){.store-chat.thread-open{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
@@ -2610,7 +2622,13 @@ const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
 const STORE_PAGES=[["overview","개요"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
 const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
-const storeChatUrl=(id,channel)=>storeUrl(id,"chat")+"?channel="+channel;
+const storeChatUrl=(id,channel,message="")=>storeUrl(id,"chat")+"?"+new URLSearchParams(message?{channel,message}:{channel});
+function storeChatOverviewUrl(channel="all",status="all"){
+  const params=new URLSearchParams();
+  if(channel!=="all")params.set("channel",channel);
+  if(status!=="all")params.set("status",status);
+  return "#/stores/chat"+(params.size?"?"+params:"");
+}
 const workerChatUrl=id=>"#/store-chat"+(id?"/"+encodeURIComponent(id):"");
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
 function storeUrl(id,page="overview",month=""){
@@ -2627,7 +2645,7 @@ function storeLocation(){
   const params=new URLSearchParams(queryAt<0?"":path.slice(queryAt+1));
   const month=params.get("month")||"",channel=params.get("channel");
   try{return {id:decodeURIComponent(encoded),page:rest.length?"":page,month:validStoreMonth(month)?month:"",
-    channel:Object.hasOwn(STORE_CHAT_TOPICS,channel)?channel:"orders"};}
+    channel:Object.hasOwn(STORE_CHAT_TOPICS,channel)?channel:"orders",message:params.get("message")||""};}
   catch(e){return null;}
 }
 function storePages(){
@@ -2713,7 +2731,7 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
     if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
@@ -3046,6 +3064,13 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="chat"){
+    setNav("stores");
+    if(LAYOUT.enabled())STORE_CHAT.overview(v,new URLSearchParams(arg.split("?")[1]));
+    else if(!LAYOUT.ready())v.innerHTML='<div class="card" role="status">매장 채팅을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg.split("?")[0]==="payables"){
     setNav("stores");
     if(canUseVendorPayables()){
@@ -3116,7 +3141,7 @@ function route(){
       if(sub==="orders")STORE_ORDERS.fill(st);
       else if(sub==="staff")STORE_LABOR.fill(st,selected.month);
       else if(sub==="payables")VENDOR_PAYABLES.fill(st,"");
-      else if(sub==="chat")STORE_CHAT.mount($("#store-chat-content"),st,selected.channel,false);
+      else if(sub==="chat")STORE_CHAT.mount($("#store-chat-content"),st,selected.channel,false,selected.message);
       else if(!viewPage)SPACE.fillStorePage(st,selected);
     }
     return;
@@ -3758,6 +3783,7 @@ function vStores(){
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
+      ${LAYOUT.enabled()?`<a class="btn" href="${storeChatOverviewUrl()}">전체 매장 채팅</a>`:""}
       ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn" data-act="open-stock-overview">전체 매장 재고·유통기한</button>':""}
       ${canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':""}
       ${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
@@ -4258,16 +4284,64 @@ const STORE_CHAT=(()=>{
     return `<div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
       <p class="store-chat-body">${esc(message.text)}</p>`;
   }
+  async function overview(view,params){
+    const requested=params.get("channel"),channel=Object.hasOwn(STORE_CHAT_TOPICS,requested)?requested:"all";
+    const status=params.get("status")==="open"?"open":"all",token=TOKEN;
+    const focus=document.activeElement?.dataset.chatOverviewFilter;
+    const topics=[["all","전체"],...Object.entries(STORE_CHAT_TOPICS)];
+    view.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 채팅</h1></div>
+      <section class="card" aria-label="전체 매장 메시지">
+        <div class="store-chat-overview-filters">
+          <nav class="store-chat-rooms" aria-label="채팅 주제">${topics.map(([id,label])=>`<a href="${storeChatOverviewUrl(id,status)}" class="btn btn-sm" data-chat-overview-filter="${id}" ${channel===id?'aria-current="page"':""}>${label}</a>`).join("")}</nav>
+          <label class="store-chat-check"><input type="checkbox" data-chat-overview-filter="open" ${status==="open"?"checked":""}>미처리만 보기</label>
+        </div>
+        <div class="store-chat-overview-status hint" role="status" data-chat-overview-status></div>
+        <ul class="store-chat-overview-list" data-chat-overview-list></ul>
+        <button class="btn btn-sm store-chat-overview-more" type="button" data-chat-overview-more hidden>이전 메시지 더 보기</button>
+      </section>`;
+    const list=view.querySelector("[data-chat-overview-list]"),note=view.querySelector("[data-chat-overview-status]"),more=view.querySelector("[data-chat-overview-more]");
+    view.querySelector('[data-chat-overview-filter="open"]').onchange=event=>go(storeChatOverviewUrl(channel,event.target.checked?"open":"all"));
+    if(focus)view.querySelector(`[data-chat-overview-filter="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
+    let cursor=null,loading=false;
+    const live=()=>list.isConnected&&TOKEN===token;
+    const row=message=>`<li><a class="store-chat-overview-row" href="${esc(storeChatUrl(message.storeId,message.channel,message.id))}">
+      <div class="store-chat-meta"><strong>${esc(message.storeName)}</strong><span class="tag">${esc(STORE_CHAT_TOPICS[message.channel])}</span><span class="pill ${message.doneAt?"s-done":"s-wait"}">${message.doneAt?"처리 완료":"미처리"}</span></div>
+      <p class="store-chat-body">${esc(message.text)}</p>
+      <div class="store-chat-meta"><span>${esc(message.authorName||"구성원")}</span><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time><span>댓글 ${message.replyCount}개</span></div>
+      </a></li>`;
+    async function load(){
+      if(loading)return;
+      loading=true;more.disabled=true;list.setAttribute("aria-busy","true");
+      note.textContent="메시지를 불러오는 중입니다.";
+      try{
+        const result=await request("overview",{channel,status,...(cursor?{before:cursor}:{})});
+        if(!live())return;
+        list.insertAdjacentHTML("beforeend",result.messages.map(row).join(""));
+        cursor=result.nextCursor;
+        note.textContent=list.childElementCount?"":status==="open"?"미처리 메시지가 없습니다.":"표시할 메시지가 없습니다.";
+        more.textContent="이전 메시지 더 보기";more.hidden=!cursor;
+      }catch(error){
+        if(!live())return;
+        const unavailable=error.status===401||error.status===403;
+        if(unavailable)list.replaceChildren();
+        note.textContent=unavailable?"전체 매장 채팅을 볼 수 있는 권한이 없습니다.":"메시지를 불러오지 못했습니다.";
+        if(error.status===404){cursor=null;list.replaceChildren();}
+        more.textContent="다시 시도";more.hidden=unavailable;
+      }finally{loading=false;more.disabled=false;list.setAttribute("aria-busy","false");}
+    }
+    more.onclick=load;
+    await load();
+  }
   function composer(parentId){
     const field=parentId?"store-chat-reply":"store-chat-message",label=parentId?"댓글":"메시지";
     return `<form class="store-chat-composer"><label for="${field}">${label}</label><textarea id="${field}" maxlength="2000" required placeholder="${parentId?"댓글을 입력하세요":"메시지를 입력하세요"}"></textarea>
       <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">${parentId?"댓글 등록":"보내기"}</button></div></form>`;
   }
-  function mount(panel,store,channel,worker){
+  function mount(panel,store,channel,worker,initialMessage=""){
     const topic=STORE_CHAT_TOPICS[channel],token=TOKEN,scope={storeId:store.id,channel};
     if(draftToken!==token){drafts.clear();pendingPosts.clear();draftToken=token;}
     panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방">
-      ${worker?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}</nav>`}
+      ${worker?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
       <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
       ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
       <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
@@ -4298,7 +4372,6 @@ const STORE_CHAT=(()=>{
       if(pin==="older")log.scrollTop=priorTop+log.scrollHeight-priorHeight;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
       if(focusId)[...list.querySelectorAll("[data-chat-check]")].find(input=>input.dataset.chatCheck===focusId)?.focus({preventScroll:true});
-      if(expanded){const root=messages.get(expanded.id);if(root)threadPanel.querySelector("[data-chat-parent]").innerHTML=messageBody(root);}
     }
     async function refreshRoom(before="",quiet=false){
       if(reading)return;
@@ -4337,7 +4410,12 @@ const STORE_CHAT=(()=>{
         const result=await request("thread",{...scope,id:thread.id,...(before?{before}:{})});
         if(!live()||expanded!==thread||version!==mutation)return;
         const changed=mergeMessages(thread.replies,result.replies);
-        const updated=mergeMessages(messages,[result.message]);
+        const updated=messages.has(thread.id)&&mergeMessages(messages,[result.message]);
+        if(!thread.hasParent){
+          thread.hasParent=true;
+          threadPanel.querySelector("[data-chat-parent]").innerHTML=messageBody(result.message);
+          threadPanel.querySelector("form").hidden=false;
+        }
         if(!thread.paged||before)thread.cursor=result.nextCursor;
         if(before)thread.paged=true;
         if(changed||!thread.loaded||before){thread.loaded=true;renderReplies(thread,!!before);}
@@ -4346,7 +4424,13 @@ const STORE_CHAT=(()=>{
       }catch(error){
         if(!live()||expanded!==thread)return;
         if(denied(error)&&error.status!==404)blocked(error);
-        else if(!quiet||!thread.loaded)threadPanel.querySelector("[data-chat-thread-feedback]").textContent=errorText(error);
+        else if(!quiet||!thread.loaded){
+          if(!thread.hasParent){
+            threadPanel.querySelector("[data-chat-parent]").textContent="원문을 불러오지 못했습니다.";
+            threadPanel.querySelector("[data-chat-reply-list]").replaceChildren();
+          }
+          threadPanel.querySelector("[data-chat-thread-feedback]").textContent=errorText(error);
+        }
       }finally{thread.reading=false;}
     }
     function bindComposer(form,parentId,done){
@@ -4391,19 +4475,24 @@ const STORE_CHAT=(()=>{
     }
     function openThread(id){
       if(expanded?.id===id){threadPanel.querySelector("[data-chat-close-thread]").focus();return;}
-      const thread={id,replies:new Map(),cursor:null,loaded:false,reading:false,paged:false};
+      const parent=messages.get(id);
+      const thread={id,hasParent:!!parent,replies:new Map(),cursor:null,loaded:false,reading:false,paged:false};
       expanded=thread;
       panel.classList.add("thread-open");threadPanel.hidden=false;
       threadPanel.innerHTML=`<div class="store-page-head"><h2>댓글</h2><button class="btn btn-sm btn-ghost" type="button" data-chat-close-thread>댓글 닫기</button></div>
-        <div class="store-chat-thread-context" data-chat-parent>${messageBody(messages.get(id))}</div>
+        <div class="store-chat-thread-context" data-chat-parent>${parent?messageBody(parent):'<p class="hint">원문을 불러오는 중입니다.</p>'}</div>
         <button class="btn btn-sm" type="button" data-chat-older-replies hidden>이전 댓글</button><div class="store-chat-feedback" role="status" data-chat-thread-feedback></div>
         <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${composer(id)}`;
       threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
         expanded=null;threadPanel.hidden=true;threadPanel.innerHTML="";panel.classList.remove("thread-open");renderRoom();
-        [...list.querySelectorAll("[data-chat-replies]")].find(button=>button.dataset.chatReplies===id)?.focus({preventScroll:true});
+        if(!worker&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
+        const trigger=[...list.querySelectorAll("[data-chat-replies]")].find(button=>button.dataset.chatReplies===id);
+        (trigger||log).focus({preventScroll:true});
       };
       threadPanel.querySelector("[data-chat-older-replies]").onclick=()=>{if(thread.cursor)refreshThread(thread,thread.cursor);};
-      bindComposer(threadPanel.querySelector("form"),id,message=>{
+      const form=threadPanel.querySelector("form");
+      form.hidden=!parent;
+      bindComposer(form,id,message=>{
         if(expanded!==thread){refreshRoom();return;}
         if(mergeMessages(thread.replies,[message]))renderReplies(thread);
         refreshRoom();refreshThread(thread);
@@ -4434,7 +4523,9 @@ const STORE_CHAT=(()=>{
     list.onchange=event=>{if(event.target.matches("[data-chat-check]"))setDone(event.target);};
     filter.onchange=()=>renderRoom();more.onclick=()=>{if(cursor)refreshRoom(cursor);};
     bindComposer(panel.querySelector("form"),null,message=>{mergeMessages(messages,[message]);renderRoom("end");refreshRoom();});
-    renderRoom();refreshRoom();
+    if(initialMessage)openThread(initialMessage);
+    else renderRoom();
+    refreshRoom();
     const poll=async()=>{
       if(!live()||!list.isConnected)return;
       if(!document.hidden)await Promise.all([refreshRoom("",true),refreshThread(expanded,"",true)]);
@@ -4442,7 +4533,7 @@ const STORE_CHAT=(()=>{
     };
     setTimeout(poll,5000);
   }
-  return {container,mount,workerView,workerHasStores,discoverWorker,reset};
+  return {container,mount,overview,workerView,workerHasStores,discoverWorker,reset};
 })();
 
 /* ═══════════ 전체 매장 예약·수납 ═══════════ */

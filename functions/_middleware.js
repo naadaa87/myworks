@@ -549,6 +549,7 @@ function uiPrefsNormalize(raw, forStore) {
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
   "store-chat/stores": spChatStores,
+  "store-chat/overview": spChatOverview,
   "store-chat/list": spChatList,
   "store-chat/thread": spChatThread,
   "store-chat/post": spChatPost,
@@ -1458,7 +1459,8 @@ const spChatStoreScope = (manager, member) => `e.kind='store' AND e.deleted=0 AN
 const SP_CHAT_STORE_QUERY = `SELECT 1 FROM ent e WHERE e.ws=?1 AND e.id=?2 AND ?3 IN ('orders','reservations','staff') AND ${spChatStoreScope("?4", "?5")}`;
 const SP_CHAT_STORE_EXISTS = `EXISTS (${SP_CHAT_STORE_QUERY})`;
 const SP_CHAT_ROOM = "c.ws=?1 AND c.store_id=?2 AND c.channel=?3";
-const SP_CHAT_SELECT = `SELECT c.*, (SELECT count(*) FROM sp_store_chat r WHERE r.ws=c.ws AND r.store_id=c.store_id AND r.channel=c.channel AND r.parent_id=c.id) AS reply_count FROM sp_store_chat c`;
+const SP_CHAT_REPLY_COUNT = "(SELECT count(*) FROM sp_store_chat r WHERE r.ws=c.ws AND r.store_id=c.store_id AND r.channel=c.channel AND r.parent_id=c.id) AS reply_count";
+const SP_CHAT_SELECT = `SELECT c.*, ${SP_CHAT_REPLY_COUNT} FROM sp_store_chat c`;
 
 function spChatGate(req, method, me, env, channel) {
   if (req.method !== method) {
@@ -1504,6 +1506,30 @@ async function spChatStores(db, me, b, req, url, env) {
   const rows = (await db.prepare(`SELECT e.id,CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS name
     FROM ent e WHERE e.ws=?1 AND ${spChatStoreScope("?2", "?3")} ORDER BY name,e.id`).bind(me.ws, Number(isMgr(me)), me.id).all()).results || [];
   return json({ ok: true, stores: rows.map(row => ({ id: row.id, name: clip(row.name, 120) || "매장" })) });
+}
+async function spChatOverview(db, me, b, req, url, env) {
+  const channel = url.searchParams.get("channel") ?? "all", status = url.searchParams.get("status") ?? "all";
+  const before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel === "all" ? undefined : channel); if (denied) return denied;
+  if ((status !== "all" && status !== "open") || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const scope = `FROM sp_store_chat c JOIN ent e ON e.ws=c.ws AND e.id=c.store_id
+    WHERE c.ws=?1 AND c.parent_id IS NULL AND ${spChatStoreScope("?2", "?3")}
+    AND (?2=1 OR c.channel='staff') AND (?4 IS NULL OR c.channel=?4)`;
+  const cursor = `SELECT c.created_at,c.id ${scope} AND c.id=?5`;
+  const args = [me.ws, Number(isMgr(me)), me.id, channel === "all" ? null : channel, before];
+  // A visible cursor remains usable if its processing status changes between pages.
+  const page = db.prepare(`SELECT c.*, ${SP_CHAT_REPLY_COUNT} FROM (
+    SELECT c.*, CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS store_name
+    ${scope} AND (?5 IS NULL OR (c.created_at,c.id)<(${cursor})) AND (?6=0 OR c.done_at IS NULL)
+    ORDER BY c.created_at DESC,c.id DESC LIMIT ${SP_CHAT_PAGE_SIZE + 1}
+  ) c ORDER BY c.created_at DESC,c.id DESC`).bind(...args, Number(status === "open"));
+  const queries = before === null ? [page] : [page, db.prepare(cursor).bind(...args)];
+  const [result, anchor] = await db.batch(queries);
+  if (anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const rows = result.results || [], entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
+  return json({ ok: true,
+    messages: entries.map(row => ({ ...spChatMessage(row), storeId: row.store_id, storeName: clip(row.store_name, 120) || "매장", channel: row.channel })),
+    nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[entries.length - 1].id : null });
 }
 async function spChatList(db, me, b, req, url, env) {
   const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel"), before = url.searchParams.get("before");

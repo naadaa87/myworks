@@ -392,6 +392,7 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
   const orders = { storeId: STORE_A, channel: "orders" };
   const reservations = { storeId: STORE_B, channel: "reservations" };
   const shifts = { storeId: STORE_A, channel: "staff" };
+  const overview = (token, filter, status) => chatQuery(token, "overview", filter, status);
   const message = (room, text, parentId) => ({ ...room, text, parentId, requestId: crypto.randomUUID() });
   const check = (token, room, target, done, status) => chatAction(token, "check", {
     ...room, id: target.id, done, expectedRevision: target.revision,
@@ -405,11 +406,20 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
   };
 
   await chatQuery(undefined, "list", orders, 401);
+  await overview(undefined, null, 401);
   assert.equal((await chatQuery(outside, "stores", null, 403)).error, "feature-disabled");
+  assert.equal((await overview(outside, null, 403)).error, "feature-disabled");
   for (const token of [facility, partner]) {
     assert.equal((await chatQuery(token, "stores", null, 403)).error, "forbidden");
+    assert.equal((await overview(token, null, 403)).error, "forbidden");
     await chatAction(token, "post", message(shifts, "미승인 메시지"), 403);
   }
+  await chatAction(admin, "overview", {}, 405);
+  await overview(admin, { channel: "unknown" }, 400);
+  await overview(admin, { status: "done" }, 400);
+  await overview(admin, { before: "" }, 400);
+  await overview(worker, { channel: "orders" }, 403);
+  await overview(worker, { channel: "reservations" }, 403);
   assert.deepEqual((await chatQuery(worker, "stores")).stores, []);
   await chatQuery(worker, "list", shifts, 404);
   await setWorkerAssignment(true);
@@ -470,6 +480,8 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
   assert.equal((await check(worker, shifts, workerMessage, true)).message.doneByName, "현장 근무자");
   await setWorkerAssignment(false);
   assert.deepEqual((await chatQuery(worker, "stores")).stores, []);
+  assert.deepEqual(await overview(worker), { ok: true, messages: [], nextCursor: null });
+  await overview(worker, { before: workerMessage.id }, 404);
   await chatQuery(worker, "list", shifts, 404);
   await chatAction(worker, "post", message(shifts, "배정 해제 뒤 접근 금지"), 404);
   await setWorkerAssignment(true);
@@ -484,19 +496,74 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
   assert.deepEqual(new Set(ids), new Set(pages.map(entry => entry.message.id)));
   await chatQuery(admin, "list", { ...orders, before: latest.nextCursor }, 404);
 
+  const oldReservation = (await chatAction(staff, "post", message(reservations, "예전 예약 확인"))).message;
+  const oldReply = (await chatAction(staff, "post", message(reservations, "예전 예약 답변", oldReservation.id))).message;
+  DB.raw.prepare("UPDATE sp_store_chat SET created_at=? WHERE ws=? AND id=?")
+    .run("2000-01-01T00:00:00.000Z", workspace, oldReservation.id);
+  const cRoom = { ...shifts, storeId: STORE_C };
+  const cRoot = (await chatAction(staff, "post", message(cRoom, "C점 근무 교대 샘플"))).message;
+  const first = await overview(admin);
+  assert.equal(first.messages.length, 40);
+  assert.equal(first.nextCursor, first.messages.at(-1).id);
+  const second = await overview(admin, { before: first.nextCursor });
+  assert.equal(second.nextCursor, null);
+  const all = [...first.messages, ...second.messages];
+  const expectedIds = [...ids, root.id, workerMessage.id, oldReservation.id, cRoot.id];
+  assert.deepEqual(all.map(row => row.id).sort(), expectedIds.sort());
+  assert.deepEqual(all, [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)));
+  assert.deepEqual(all.find(row => row.id === root.id), {
+    ...(await chatQuery(admin, "thread", { ...orders, id: root.id })).message,
+    ...orders, storeName: STORE_PAGE_FIXTURES[0].name,
+  });
+  assert.deepEqual(all.find(row => row.id === cRoot.id), { ...cRoot, ...cRoom, storeName: STORE_C_NAME });
+  assert.deepEqual((await overview(staff, { channel: "orders", status: "open" })).messages.map(row => row.id), [root.id]);
+  assert.deepEqual((await overview(staff, { channel: "staff", status: "open" })).messages.map(row => row.id), [cRoot.id]);
+  assert.deepEqual((await overview(worker)).messages.map(row => row.id), [workerMessage.id]);
+  assert.deepEqual((await overview(worker, { channel: "staff", status: "open" })).messages, []);
+  await overview(worker, { before: root.id }, 404);
+  await overview(worker, { before: cRoot.id }, 404);
+  await overview(admin, { before: reply.id }, 404);
+  await overview(admin, { channel: "orders", before: latest.nextCursor }, 404);
+
+  const unread = await overview(admin, { channel: "reservations", status: "open" });
+  const anchor = unread.messages.at(-1);
+  assert.equal(unread.nextCursor, anchor.id);
+  await check(staff, reservations, anchor, true);
+  const unreadOlder = await overview(admin, { channel: "reservations", status: "open", before: anchor.id });
+  assert.equal(unreadOlder.messages.length, 4);
+  assert.equal(unreadOlder.messages.at(-1).id, oldReservation.id);
+  for (const row of unread.messages.slice(0, 3)) await check(staff, reservations, row, true);
+  const filtered = await overview(admin, { channel: "reservations", status: "open" });
+  assert.equal(filtered.messages.length, 40);
+  assert.equal(filtered.messages.at(-1).id, oldReservation.id);
+  assert.equal(filtered.nextCursor, null);
+  assert.ok(filtered.messages.every(row => row.channel === "reservations" && row.doneAt === null));
+  assert.ok(!(await chatQuery(admin, "list", reservations)).messages.some(row => row.id === oldReservation.id));
+  await check(staff, reservations, oldReservation, true);
+  assert.ok(!(await overview(admin, { channel: "reservations", status: "open" })).messages.some(row => row.id === oldReservation.id));
+  const oldThread = await chatQuery(admin, "thread", { ...reservations, id: oldReservation.id });
+  assert.equal(oldThread.message.id, oldReservation.id);
+  assert.ok(oldThread.message.doneAt);
+  assert.deepEqual(oldThread.replies.map(row => row.id), [oldReply.id]);
+
   env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
   try {
     await expect("push", { ops: [{ kind: "store", id: STORE_A, data: { id: STORE_A, name: "타 워크스페이스 동일 지점 키" } }] }, outside);
     const own = (await chatAction(outside, "post", message(orders, "별도 워크스페이스 메시지"))).message;
     assert.deepEqual((await chatQuery(outside, "list", orders)).messages.map(row => row.id), [own.id]);
     assert.deepEqual((await chatQuery(admin, "list", orders)).messages.map(row => row.id), [root.id]);
+    assert.deepEqual((await overview(outside)).messages.map(row => [row.id, row.storeName]), [[own.id, "타 워크스페이스 동일 지점 키"]]);
+    assert.deepEqual((await overview(admin, { channel: "orders" })).messages.map(row => row.id), [root.id]);
+    await overview(outside, { before: root.id }, 404);
+    await overview(admin, { before: own.id }, 404);
     await chatQuery(outside, "thread", { ...orders, id: root.id }, 404);
     await chatAction(outside, "post", message(orders, "워크스페이스 외부 댓글", root.id), 404);
   } finally {
     env.MW_LAYOUT_WORKSPACES = workspace;
   }
   console.log("매장 채팅 API 검증 통과: 주제·매장·워크스페이스 격리, 댓글과 확인 상태, 재시도와 페이지 이동, 배정 해제");
-  return { orders, root, reply, shifts, workerMessage };
+  console.log("통합 채팅 API 검증 통과: 지점·주제 필터, 페이지 이동, 권한과 범위, 이전 메시지 스레드");
+  return { orders, root, reply, shifts, workerMessage, cRoot, oldReservation, oldReply };
 }
 
 async function checkReservationApi({ actors, workspace, otherWorkspace }) {
@@ -1361,8 +1428,19 @@ async function checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, 
 async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   const storesPage = `${base}/app/#/stores`;
   const chatPage = (id, channel) => `${base}/app/#/store/${id}/chat?channel=${channel}`;
+  const overview = "#/stores/chat";
   const main = page => page.locator("#view");
   const card = (page, text) => main(page).locator("[data-chat-message]").filter({ hasText: text });
+  const overviewList = page => main(page).locator("[data-chat-overview-list]");
+  const overviewFilter = (page, value) => main(page).locator(`[data-chat-overview-filter="${value}"]`);
+  const threadHash = (storeId, channel, message) => `#/store/${storeId}/chat?channel=${channel}&message=${message.id}`;
+  const messageLink = (page, hash) => overviewList(page).locator(`a[href="${hash}"]`);
+  const showThread = async (page, hash, root, reply) => {
+    await page.waitForURL(url => url.hash === hash);
+    const thread = main(page).locator("[data-chat-thread]");
+    await thread.getByText(root.text, { exact: true }).waitFor();
+    await thread.getByText(reply.text, { exact: true }).waitFor();
+  };
   const composer = page => main(page).getByRole("textbox", { name: "메시지", exact: true });
   const send = page => main(page).getByRole("button", { name: "보내기", exact: true });
   const replyBox = page => main(page).getByRole("textbox", { name: "댓글", exact: true });
@@ -1419,7 +1497,7 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   assert.equal(await card(mobile, text).count(), 0);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await main(mobile).getByRole("button", { name: "이전 메시지", exact: true }).click();
-  await mobile.waitForFunction(() => document.querySelectorAll("#view [data-chat-message]").length === 43);
+  await card(mobile, chat.oldReservation.text).waitFor();
 
   await worker.goto(`${base}/app/#/store-chat`);
   await main(worker).getByRole("link", { name: `${STORE_PAGE_FIXTURES[0].name} 알바 채팅방`, exact: true }).click();
@@ -1427,6 +1505,51 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   assert.equal(await main(worker).getByRole("link", { name: "예약", exact: true }).count(), 0);
   assert.equal(await card(worker, text).count(), 0);
   console.log("매장 채팅 브라우저 검증 통과: 메시지·댓글·처리 표시, 주제 격리, 배정 근무자의 알바 방, 모바일");
+
+  await admin.goto(storesPage);
+  await main(admin).getByRole("link", { name: "전체 매장 채팅", exact: true }).click();
+  await admin.waitForURL(url => url.hash === overview);
+  await overviewList(admin).getByText(chat.cRoot.text, { exact: true }).waitFor();
+  await overviewList(admin).getByText(STORE_PAGE_FIXTURES[1].name, { exact: true }).first().waitFor();
+  await overviewFilter(admin, "orders").click();
+  await admin.waitForURL(url => url.hash === `${overview}?channel=orders`);
+  await overviewList(admin).getByText(text, { exact: true }).waitFor();
+  await overviewFilter(admin, "open").check();
+  const openOrders = `${overview}?channel=orders&status=open`;
+  await admin.waitForURL(url => url.hash === openOrders);
+  const orderHash = threadHash(STORE_A, "orders", chat.root);
+  const orderLink = messageLink(admin, orderHash);
+  await orderLink.waitFor();
+  assert.match(await orderLink.innerText(), /배치 A 지점.*발주/s);
+  assert.match(await orderLink.innerText(), /댓글 1개/);
+  assert.equal(await overviewList(admin).getByText(text, { exact: true }).count(), 0);
+  assert.equal(await overviewList(admin).getByText(chat.cRoot.text, { exact: true }).count(), 0);
+  await orderLink.click();
+  await showThread(admin, orderHash, chat.root, chat.reply);
+  await admin.reload();
+  await showThread(admin, orderHash, chat.root, chat.reply);
+  await admin.goBack();
+  await admin.waitForURL(url => url.hash === openOrders);
+  await orderLink.click();
+  await showThread(admin, orderHash, chat.root, chat.reply);
+  await main(admin).locator("[data-chat-close-thread]").click();
+  await admin.waitForURL(url => url.hash === `#/store/${STORE_A}/chat?channel=orders`);
+  await main(admin).locator("[data-chat-thread]").waitFor({ state: "hidden" });
+
+  await mobile.goto(`${base}/app/${overview}?channel=reservations`);
+  const oldHash = threadHash(STORE_B, "reservations", chat.oldReservation);
+  const oldLink = messageLink(mobile, oldHash);
+  const more = main(mobile).locator("[data-chat-overview-more]");
+  await more.waitFor();
+  assert.equal(await oldLink.count(), 0);
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await more.tap();
+  await oldLink.waitFor();
+  assert.match(await oldLink.innerText(), /처리 완료/);
+  await oldLink.tap();
+  await showThread(mobile, oldHash, chat.oldReservation, chat.oldReply);
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log("통합 채팅 브라우저 검증 통과: 목록 진입, 주제와 미처리 필터, 댓글 바로 열기·새로고침·닫기, 모바일에서 이전 메시지 열기");
 }
 
 async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
