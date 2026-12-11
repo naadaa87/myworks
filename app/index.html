@@ -305,14 +305,14 @@ details.schema pre{margin-top:10px}
 .store-order-history li{border-top:1px solid var(--line-soft);padding:6px 0}
 .store-order-error:not(:empty){margin-top:8px;color:var(--late);font-size:13px}
 .store-order-note{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
-.store-booking-overview{display:grid;gap:14px}
-.store-booking-overview .card{margin:0}
-.store-booking-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
-.store-booking-metrics>div{min-width:0;background:var(--paper);border:1px solid var(--line-soft);border-radius:9px;padding:9px 11px}
-.store-booking-metrics dt,.store-booking-amounts dt{color:var(--sub);font-size:12px}
-.store-booking-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
-.store-booking-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-.store-booking-note{margin:9px 0 0;color:var(--sub);font-size:12px}
+.store-summary-overview{display:grid;gap:14px}
+.store-summary-overview .card{margin:0}
+.store-summary-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.store-summary-metrics>div{min-width:0;background:var(--paper);border:1px solid var(--line-soft);border-radius:9px;padding:9px 11px}
+.store-summary-metrics dt,.store-booking-amounts dt{color:var(--sub);font-size:12px}
+.store-summary-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
+.store-summary-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.store-summary-note{margin:9px 0 0;color:var(--sub);font-size:12px}
 .store-booking-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
 .store-booking-row .btn{min-height:34px}
@@ -320,7 +320,17 @@ details.schema pre{margin-top:10px}
 .store-booking-identity .pill{margin-left:5px}
 .store-booking-amounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 .store-booking-amounts dt{font-weight:400}
-.store-booking-row .store-booking-note{width:100%;margin:0}
+.store-booking-row .store-summary-note{width:100%;margin:0}
+.store-labor-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:12px}
+.store-labor-grid>section{min-width:0}
+.store-labor-grid h3{margin:0;font-size:14px}
+.store-labor-list{list-style:none;margin:6px 0 0;padding:0}
+.store-labor-list li{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
+.store-labor-list li:last-child{border-bottom:0}
+.store-labor-time{font-variant-numeric:tabular-nums;font-size:13px;font-weight:600}
+.store-labor-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
+.store-labor-count{display:block;margin-top:2px;font-size:12px;color:var(--sub);font-weight:400}
+@media (max-width:680px){.store-labor-grid{grid-template-columns:1fr;gap:14px}}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -329,7 +339,7 @@ details.schema pre{margin-top:10px}
   .store-res-time{white-space:normal}
   .store-order-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
   .store-order-balance{grid-column:1/-1;grid-row:2}
-  .store-booking-metrics,.store-booking-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .store-summary-metrics,.store-booking-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 .layout-help{font-size:13px;color:var(--sub);margin:-6px 0 12px}
 .layout-items{padding:0;margin:0;list-style:none}
@@ -2553,11 +2563,11 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
-const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["work","업무·점검"]];
+const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["work","업무·점검"]];
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
 function storeUrl(id,page="overview",month=""){
   return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+
-    (page==="reservations"&&validStoreMonth(month)?"?month="+month:"");
+    ((page==="reservations"||page==="staff")&&validStoreMonth(month)?"?month="+month:"");
 }
 function storeLocation(){
   const h=location.hash.replace(/^#\/?/,"");
@@ -2572,9 +2582,11 @@ function storeLocation(){
 }
 function storePages(){
   if(!LAYOUT.enabled())return [];
-  return modOn("space")?STORE_PAGES:STORE_PAGES.filter(([page])=>page==="overview"||page==="work");
+  return STORE_PAGES.filter(([page])=>page==="staff"?modOn("people"):page==="overview"||page==="work"||modOn("space"));
 }
 const canUseStoreOperations=()=>LAYOUT.enabled()&&modOn("space");
+const canUseStoreLabor=()=>LAYOUT.enabled()&&modOn("people");
+const storeLaborUrl=(month="")=>"#/stores/staff"+(validStoreMonth(month)?"?month="+month:"");
 const storeReservationsUrl=(month="")=>"#/stores/reservations"+(validStoreMonth(month)?"?month="+month:"");
 const STORE_SECTIONS=[
   ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
@@ -2649,7 +2661,7 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     if(inStores&&(wasEnabled!==enabled()||(!wasReady&&(aggregate||page&&page.page!=="overview")))){
       if(uiSafe())route();else needRender=true;
@@ -2970,10 +2982,20 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="staff"){
+    setNav("stores");
+    if(canUseStoreLabor()){
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 알바·근무</h1></div>`+STORE_LABOR.loading();
+      STORE_LABOR.fill(null,new URLSearchParams(arg.split("?")[1]).get("month"));
+    }else if(!LAYOUT.ready()){
+      v.innerHTML='<div class="card" role="status">매장 근무표를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    }else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg.split("?")[0]==="reservations"){
     setNav("stores");
     if(canUseStoreOperations()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-booking-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">예약과 수납을 불러오는 중입니다.</p></div>`;
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">예약과 수납을 불러오는 중입니다.</p></div>`;
       STORE_BOOKINGS.fill(new URLSearchParams(arg.split("?")[1]).get("month"));
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 예약을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -3002,11 +3024,12 @@ function route(){
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
-    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
+    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
       LAYOUT.visit("");
       if(sub==="orders")STORE_ORDERS.fill(st);
+      else if(sub==="staff")STORE_LABOR.fill(st,selected.month);
       else if(!viewPage)SPACE.fillStorePage(st,selected);
     }
     return;
@@ -3642,6 +3665,7 @@ function vStores(){
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
       ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
+      ${canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':""}
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
@@ -3943,7 +3967,7 @@ const STORE_BOOKINGS=(()=>{
       ["받은 잔금",total(rows,r=>r.payment?.balance)],
       ["확인된 남은 금액",total(rows.filter(r=>!cancelled(r)),remaining)]
     ];
-    return `<dl class="store-booking-metrics">${items.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+    return `<dl class="store-summary-metrics">${items.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
   }
   function amounts(r){
     const left=remaining(r),p=r.payment;
@@ -3959,7 +3983,7 @@ const STORE_BOOKINGS=(()=>{
     else if(r.amount>0&&paid>r.amount)note="기록한 수납액이 예약 금액을 초과합니다.";
     else if(p?.deposit==null&&p?.balance==null)note="수납 미기록";
     else if(missing(r))note="수납 일부 미기록";
-    return `<dl class="store-booking-amounts">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>${note?`<p class="store-booking-note">${note}</p>`:""}`;
+    return `<dl class="store-booking-amounts">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>${note?`<p class="store-summary-note">${note}</p>`:""}`;
   }
   const paymentButton=(r,index)=>`<button type="button" class="btn btn-sm" data-booking-payment="${index}">${r.payment?.deposit!=null||r.payment?.balance!=null?"수납 수정":"수납 기록"}</button>`;
 
@@ -3972,10 +3996,10 @@ const STORE_BOOKINGS=(()=>{
     const field=(id,label,value)=>`<div><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="numeric" min="0" max="${maxPayment}" step="1" value="${value??""}"></div>`;
     openModal(`<section role="dialog" aria-modal="true" aria-labelledby="booking-payment-title">
       <h2 id="booking-payment-title" tabindex="-1">예약 수납</h2>
-      <p class="store-booking-note">${esc(store.name)} · ${fmtD(r.res_date)}${r.customer?" · "+esc(r.customer):""}${r.amount>0?" · 예약 금액 "+fmtWon(r.amount):""}</p>
+      <p class="store-summary-note">${esc(store.name)} · ${fmtD(r.res_date)}${r.customer?" · "+esc(r.customer):""}${r.amount>0?" · 예약 금액 "+fmtWon(r.amount):""}</p>
       <form id="booking-payment-form">
         <div class="m-grid2">${field("booking-deposit","받은 예약금(원)",r.payment?.deposit)}${field("booking-balance","받은 잔금(원)",r.payment?.balance)}</div>
-        <p class="store-booking-note">지금까지 받은 합계를 입력하세요. 받지 않은 항목은 0원, 확인 전인 항목은 빈칸으로 두세요. 환불이 있었다면 돌려준 금액을 빼고 기록하세요.</p>
+        <p class="store-summary-note">지금까지 받은 합계를 입력하세요. 받지 않은 항목은 0원, 확인 전인 항목은 빈칸으로 두세요. 환불이 있었다면 돌려준 금액을 빼고 기록하세요.</p>
         <div class="store-order-error" role="status"></div>
         <div class="m-foot"><button type="button" class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" type="submit">수납 저장</button></div>
       </form></section>`);
@@ -4033,7 +4057,7 @@ const STORE_BOOKINGS=(()=>{
         <div class="store-page-controls">${monthButton(prev,"이전 달","〈")}${monthButton(next,"다음 달","〉")}${month!==now?monthButton(now,"이번 달","이번 달"):""}</div>
       </div>
       ${metrics(rows)}
-      <p class="store-booking-note">예약 이용일 기준으로 집계합니다.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
+      <p class="store-summary-note">예약 이용일 기준으로 집계합니다.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
     </section>`+[...groups].map(([id,bookings])=>{
       const store=storeById(id);
       return `<section class="card" data-booking-store="${esc(id)}">
@@ -4046,7 +4070,7 @@ const STORE_BOOKINGS=(()=>{
               <div class="hint">${fmtD(r.res_date)}${time?" · "+esc(time):""}${r.customer&&r.service?" · "+esc(r.service):""}</div></div>
             ${paymentButton(r,index)}${amounts(r)}
           </li>`;
-        }).join("")}</ol>`:'<p class="store-booking-note">이 달 예약이 없습니다.</p>'}
+        }).join("")}</ol>`:'<p class="store-summary-note">이 달 예약이 없습니다.</p>'}
       </section>`;
     }).join("");
     bindPayments(panel,rows);
@@ -4065,6 +4089,98 @@ const STORE_BOOKINGS=(()=>{
     }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
   }
   return {fill,paymentButton,amounts,bindPayments};
+})();
+
+/* ═══════════ 매장별 근무표·급여 현황 ═══════════ */
+const STORE_LABOR=(()=>{
+  const payStates={paid:["지급 완료","p-green"],confirmed:["미지급","p-amber"],draft:["미확정","p-gray"]};
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">매장 근무표를 불러오는 중입니다.</p></div>';
+
+  function metrics(shifts,pays){
+    const people=new Set(shifts.map(shift=>shift.staff_id)).size;
+    const values=[["근무표",shifts.length+"건",people+"명"]];
+    if(pays){
+      Object.entries(payStates).forEach(([status,[label]])=>{
+        const rows=pays.filter(pay=>pay.status===status);
+        values.push([label,fmtWon(rows.reduce((sum,pay)=>sum+pay.net,0)),rows.length+"건"]);
+      });
+    }
+    return `<dl class="store-summary-metrics">${values.map(([label,value,count])=>`<div><dt>${label}</dt><dd>${value}<small class="store-labor-count">${count}</small></dd></div>`).join("")}</dl>`;
+  }
+  function shiftsHtml(shifts){
+    if(!shifts.length)return '<p class="store-summary-note">이 달 근무 일정이 없습니다.</p>';
+    return `<ul class="store-labor-list">${shifts.map(shift=>`<li data-labor-shift="${esc(shift.id)}">
+      <div><b>${esc(shift.name)}</b><div class="hint">${fmtD(shift.date)} · ${esc(MP.kindLabel(shift.kind))}</div></div>
+      <div class="store-labor-time">${esc(shift.t_start)} ~ ${esc(MP.shiftEndLabel(shift.t_end))}${shift.brk?`<span class="store-labor-count">휴게 ${Number(shift.brk)}분</span>`:""}</div>
+    </li>`).join("")}</ul>`;
+  }
+  function paysHtml(pays,showStores=false){
+    if(!pays.length)return '<p class="store-summary-note">이 달에 저장한 급여가 없습니다.</p>';
+    return `<ul class="store-labor-list">${pays.map(pay=>{
+      const [status,color]=payStates[pay.status]||["상태 미지정","p-gray"];
+      const interval=pay.pfrom&&pay.pto?`${fmtD(pay.pfrom)} ~ ${fmtD(pay.pto)}`:esc(pay.period);
+      const dateText=pay.status==="paid"&&pay.paid_at?`지급일 ${fmtD(pay.paid_at)}`:pay.status!=="paid"&&pay.pay_date?`예정일 ${fmtD(pay.pay_date)}`:"";
+      const stores=showStores?pay.store_ids.map(id=>storeById(id)?.name).filter(Boolean).map(esc).join(" · "):"";
+      return `<li data-labor-pay="${esc(pay.id)}">
+        <div><b>${esc(pay.name)}</b> <span class="pill ${color}">${status}</span><div class="hint">${interval}${dateText?" · "+dateText:""}${stores?" · "+stores:""}</div></div>
+        <b class="store-labor-amount">${fmtWon(pay.net)}</b>
+      </li>`;
+    }).join("")}</ul>`;
+  }
+  function render(panel,store,month,{shifts,pays}){
+    const now=monKey(),monthControls=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${value}" data-id="${esc(store?.id||"")}" aria-label="${label}">${text}</button>`:"";
+    const stores=(store?[store]:visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")));
+    const visible=new Set(stores.map(s=>s.id));
+    const shownShifts=shifts.filter(shift=>visible.has(shift.store_id)||(!store&&!shift.store_id));
+    const shownPays=pays?.filter(pay=>visible.has(pay.store_id)||(!store&&pay.scope!=="store"));
+    const outOfStore=pays?.some(pay=>pay.scope!=="store"&&pay.store_ids.includes(store?.id));
+    panel.innerHTML=`<section class="card">
+      <div class="store-page-head"><h2>${monLabel(month)} ${pays?"근무·급여":"근무"} 현황</h2>
+        <div class="store-page-controls">${monthControls(monShift(month,-1),"이전 달","〈")}${monthControls(monShift(month,1),"다음 달","〉")}
+          ${month!==now?monthControls(now,"이번 달","이번 달"):""}
+          ${store?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${month}">전체 매장 알바·근무</button>`:""}
+        </div>
+      </div>
+      ${metrics(shownShifts,shownPays)}
+      <div class="store-page-controls" style="margin-top:10px">
+        <button class="btn btn-sm" data-act="open-people-from-store" data-page="sched" data-month="${month}">근무표 열기</button>
+        <a class="btn btn-sm" href="#/people/staff">근무자 관리</a>
+        ${pays&&month<=now?`<button class="btn btn-sm" data-act="open-people-from-store" data-page="pay" data-month="${month}">급여 열기</button>`:""}
+      </div>
+      ${pays?'<p class="store-summary-note">급여는 선택한 월 급여 기록의 실지급액 기준입니다. 확정 후 지급 전인 급여는 미지급, 계산만 저장한 급여는 미확정으로 표시합니다.</p>':""}
+      ${outOfStore?'<p class="store-summary-note">이 매장 근무와 함께 기록된 여러 매장 급여는 전체 매장 화면에서 확인하세요.</p>':""}
+    </section>`+stores.map(s=>{
+      const shiftsHere=shownShifts.filter(shift=>shift.store_id===s.id),paysHere=shownPays?.filter(pay=>pay.store_id===s.id);
+      return `<section class="card" data-labor-store="${esc(s.id)}"><div class="store-page-head"><h2>${esc(s.name)}</h2>
+        ${!store?`<a class="btn btn-sm" href="${esc(storeUrl(s.id,"staff",month))}" aria-label="${esc(s.name)} 알바·근무 보기">매장 보기</a>`:""}</div>
+        <div class="store-labor-grid">
+          <section><h3>근무표 <span class="cnt">${shiftsHere.length}건</span></h3>${shiftsHtml(shiftsHere)}</section>
+          ${paysHere?`<section><h3>급여 <span class="cnt">${paysHere.length}건</span></h3>${paysHtml(paysHere)}</section>`:""}
+        </div></section>`;
+    }).join("");
+    if(store)return;
+    const unassigned=shownShifts.filter(shift=>!shift.store_id);
+    const multiPay=shownPays?.filter(pay=>pay.scope==="multi")||[],unassignedPay=shownPays?.filter(pay=>pay.scope==="unassigned")||[];
+    if(unassigned.length||unassignedPay.length)panel.insertAdjacentHTML("beforeend",`<section class="card" data-labor-store="unassigned"><h2>매장 미분류</h2>
+      <div class="store-labor-grid">${unassigned.length?`<section><h3>근무표</h3>${shiftsHtml(unassigned)}</section>`:""}
+      ${unassignedPay.length?`<section><h3>급여</h3><p class="store-summary-note">근무표에서 담당 매장을 확인할 수 없는 급여입니다.</p>${paysHtml(unassignedPay,true)}</section>`:""}</div></section>`);
+    if(multiPay.length)panel.insertAdjacentHTML("beforeend",`<section class="card" data-labor-store="multi"><h2>여러 매장 근무 급여</h2>
+      <p class="store-summary-note">같은 급여 건은 전체 합계에 한 번만 반영합니다.</p>${paysHtml(multiPay,true)}</section>`);
+  }
+  async function fill(store,value){
+    const panel=$("#store-page-data"),month=validStoreMonth(value)?value:monKey();
+    try{
+      const result=await api("pp/store-overview?month="+month);
+      if(!panel.isConnected)return;
+      panel.dataset.version=result.v??"";
+      render(panel,store,month,result);
+    }catch(error){
+      if(!panel.isConnected)return;
+      panel.innerHTML='<section class="card"><p role="status">매장 근무 현황을 불러오지 못했습니다.</p><button class="btn btn-sm" data-labor-retry>다시 불러오기</button></section>';
+      panel.querySelector("[data-labor-retry]").onclick=route;
+    }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
+  }
+  return {loading,fill};
 })();
 
 /* ═══════════ 업무보드 ═══════════ */
@@ -9760,6 +9876,7 @@ const M={ready:false,loading:null,err:"",data:null,at:0};   // 내 근무
 const U0=()=>({week:"",attDate:"",payYm:"",sf:"active",tick:null});
 const U=U0();
 const KIND={part:"아르바이트",full:"직원",job:"건당 근무",day:"일용직",free:"프리랜서"};
+const kindLabel=kind=>KIND[kind]||"근무자";
 const PAYT={hour:"시급",day:"일급",week:"주급",month:"월급",job:"건당"};
 const INS={four:"4대보험",biz33:"3.3% 원천징수",daily:"일용직 원천징수",none:"공제 없음"};
 const KDEF={part:["hour","none"],full:["month","four"],job:["job","biz33"],day:["day","daily"],free:["job","biz33"]};
@@ -9771,6 +9888,12 @@ const errMsg=e=>e&&e.code==="unauthorized"?"":(e&&ERR[e.code])||"처리하지 �
 const failToast=e=>{const m=errMsg(e);if(m)toast(m);};
 const fmt=n=>Math.round(Number(n)||0).toLocaleString("ko-KR");
 const pad2=n=>String(n).padStart(2,"0");
+function shiftEndParts(value){
+  const [hour,minute]=(value||"").split(":");
+  const nextDay=Number(hour)>=24;
+  return {time:nextDay?pad2(Number(hour)-24)+":"+minute:value,nextDay};
+}
+function shiftEndLabel(value){const {time,nextDay}=shiftEndParts(value);return (nextDay?"다음 날 ":"")+time;}
 const mgr=()=>!!ME&&(ME.role==="admin"||ME.role==="staff");
 const adm=()=>!!ME&&ME.role==="admin";
 const onPage=()=>/^#\/people(\/|$)/.test(location.hash);
@@ -10067,8 +10190,11 @@ function shiftModal(x,sid,date){
   const isNew=!x;const s=staffById(x?x.staff_id:sid);if(!s)return;
   const prev=S.shifts.filter(y=>y.staff_id===s.id).sort((a,b)=>b.date.localeCompare(a.date))[0];
   x=x||{staff_id:s.id,date,t_start:prev?prev.t_start:"09:00",t_end:prev?prev.t_end:"18:00",brk:prev?prev.brk:60,store_id:s.store_id||"",note:""};
+  const end=shiftEndParts(x.t_end),stores=visibleStores(),home=storeById(s.store_id);
   openModal(`<h2><span class="bars"></span>${esc(s.name)} · ${fmtD(x.date)} (${WD[(new Date(x.date+"T00:00:00").getDay()+6)%7]})</h2>
-  <div class="m-grid3"><div><label>시작</label><input id="sh-s" type="time" value="${esc(x.t_start)}"></div><div><label>끝</label><input id="sh-e" type="time" value="${esc(x.t_end==="24:00"?"23:59":x.t_end)}"></div><div><label>휴게 (분)</label><input id="sh-b" type="number" min="0" step="10" value="${x.brk||0}"></div></div>
+  <label for="sh-store">근무 매장</label><select id="sh-store"><option value="">${home?"기본 매장 · "+esc(home.name):"매장 미지정"}</option>${stores.map(store=>`<option value="${esc(store.id)}" ${store.id===x.store_id?"selected":""}>${esc(store.name)}</option>`).join("")}${x.store_id&&!stores.some(store=>store.id===x.store_id)?`<option value="${esc(x.store_id)}" selected>이전 매장 (현재 없음)</option>`:""}</select>
+  <div class="m-grid3"><div><label for="sh-s">시작</label><input id="sh-s" type="time" value="${esc(x.t_start)}"></div><div><label for="sh-e">끝</label><input id="sh-e" type="time" value="${esc(end.time)}"></div><div><label for="sh-b">휴게 (분)</label><input id="sh-b" type="number" min="0" step="10" value="${x.brk||0}"></div></div>
+  <label class="checkline"><input type="checkbox" id="sh-end-next" ${end.nextDay?"checked":""}>다음 날 퇴근</label>
   <div class="hint">밤을 넘기면 끝 시각을 다음 날 기준으로 적어도 됩니다 (예: 22:00 → 02:00). 4시간마다 30분 이상 휴게가 필요합니다.</div>
   ${isNew?`<label class="checkline"><input type="checkbox" id="sh-rep">이번 주 근무 요일에 같은 시간으로 넣기</label>`:""}
   <label>메모</label><input id="sh-n" value="${esc(x.note||"")}" maxlength="200">
@@ -10076,8 +10202,8 @@ function shiftModal(x,sid,date){
 }
 async function shiftSave(id,sid,date){
   let s0=$("#sh-s").value,e0=$("#sh-e").value;if(!s0||!e0)return toast("시간을 넣어 주세요.");
-  if(e0<=s0){const [h,m]=e0.split(":").map(Number);e0=pad2(h+24)+":"+pad2(m);}
-  const base={staff_id:sid,t_start:s0,t_end:e0,brk:Number($("#sh-b").value)||0,note:$("#sh-n").value.trim()};
+  if($("#sh-end-next").checked||e0<=s0){const [h,m]=e0.split(":").map(Number);e0=pad2(h+24)+":"+pad2(m);}
+  const base={staff_id:sid,t_start:s0,t_end:e0,brk:Number($("#sh-b").value)||0,store_id:$("#sh-store").value,note:$("#sh-n").value.trim()};
   let rows=[Object.assign({id:id||undefined,date},base)];
   const rep=$("#sh-rep");if(rep&&rep.checked){const s=staffById(sid),mon=monday(date);rows=(s.days||[]).map(d=>addDaysStr(mon,(d+6)%7)).filter(d=>!S.shifts.some(x=>x.staff_id===sid&&x.date===d)).map(d=>Object.assign({date:d},base));if(!rows.some(r=>r.date===date))rows.push(Object.assign({date},base));}
   try{const r=await call("shift/save",{rows});r.shifts.forEach(x=>upd(S.shifts,x));closeModal();route();}catch(e){failToast(e);}
@@ -10461,7 +10587,13 @@ function weekText(s0,s1){
 }
 /* 연락처 목록에 붙이는 작은 표시 */
 const ctBadge=c=>!usable()?"":`${c.rating?stars(c.rating):""}${c.again==="yes"?` <span class="pill p-green">다시 함께</span>`:c.again==="no"?` <span class="pill p-gray">보류</span>`:""}${(c.refs||[]).length?` <span class="tag">레퍼런스 ${(c.refs||[]).length}</span>`:""}`;
-return{view,fillDash,onVersion,reset,refresh,weekText,partnerModal,parseCard,ctBadge,tabs:tabsHtml,usable,slipHtml};
+function openFromStore(page,month){
+  if(page==="sched")U.week=monday(month===monKey()?todayStr():month+"-01");
+  else if(page==="pay"&&adm()&&month<=monKey())U.payYm=month;
+  else return;
+  go("#/people/"+page);
+}
+return{view,fillDash,onVersion,reset,refresh,weekText,partnerModal,parseCard,ctBadge,tabs:tabsHtml,usable,slipHtml,kindLabel,shiftEndLabel,openFromStore};
 })();
 
 /* ═══════════ 마이마케팅 — 광고·홍보 채널과 캠페인, 성과, 콘텐츠, 키워드, 최적화·부스터 ═══════════
@@ -16245,6 +16377,8 @@ document.addEventListener("click",e=>{
     case"retry-store-pages":LAYOUT.refreshMenu();break;
     case"open-store-inbound":if(canUseStoreOperations())go("#/stores/inbound");break;
     case"open-store-reservations":if(canUseStoreOperations())go(storeReservationsUrl(b.dataset.month));break;
+    case"open-store-labor":if(canUseStoreLabor())go(id?storeUrl(id,"staff",b.dataset.month):storeLaborUrl(b.dataset.month));break;
+    case"open-people-from-store":if(canUseStoreLabor()&&validStoreMonth(b.dataset.month))MP.openFromStore(b.dataset.page,b.dataset.month);break;
     case"store-page-month":{
       const selected=storeLocation();
       if(selected?.page==="reservations"&&validStoreMonth(b.dataset.month))go(storeUrl(selected.id,selected.page,b.dataset.month));

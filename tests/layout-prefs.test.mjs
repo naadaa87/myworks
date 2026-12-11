@@ -54,6 +54,7 @@ const readOrders = (token, filter, status) => expect(`sp/orders?${new URLSearchP
 const readOrderDetail = (token, storeId, id, status) => expect(`sp/order/detail?${new URLSearchParams({ storeId, id })}`, null, token, status);
 const readReservationOverview = (token, month, status) => expect(`sp/res/overview?${new URLSearchParams({ month })}`, null, token, status);
 const saveReservationPayment = (token, body, status) => expect("sp/res/payment", body, token, status);
+const readLaborOverview = (token, month, status) => expect(`pp/store-overview?${new URLSearchParams({ month })}`, null, token, status);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
@@ -87,7 +88,7 @@ async function seed() {
   await expect("admin/settings", { op: "save", settings: { signup: "open" } }, owner.token);
   await expect("signup", { mode: "new", workspace: "별도 워크스페이스", name: "별도 관리자", loginId: "layout-outside", pw: PW, contact: "outside@example.invalid", agree: true });
   actors.outside = (await expect("login", { loginId: "layout-outside", pw: PW })).token;
-  return { actors, supplies, workspace: ownerState.ws.id, otherWorkspace: (await expect("state", null, actors.outside)).ws.id };
+  return { actors, supplies, memberIds: ids, workspace: ownerState.ws.id, otherWorkspace: (await expect("state", null, actors.outside)).ws.id };
 }
 
 async function checkApi({ actors, workspace, otherWorkspace }) {
@@ -396,6 +397,116 @@ async function checkReservationImport(admin) {
   console.log("예약 수납 엑셀 검증 통과: 동일 예약 다시 가져오기, 삭제된 수납 기록 보존, 다른 지점의 같은 번호 제외");
 }
 
+async function checkLaborApi({ actors, memberIds, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const month = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+  const [year, mon] = month.split("-").map(Number);
+  const previousLastDay = new Date(Date.UTC(year, mon - 1, 0)).toISOString().slice(0, 10);
+  const nextFirstDay = new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
+  const firstDay = `${month}-01`, secondDay = `${month}-02`;
+  const lastDay = new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
+
+  await readLaborOverview(undefined, month, 401);
+  assert.equal((await readLaborOverview(admin, month, 403)).error, "module-off");
+  await expect("ws/modules", { modules: ["space", "people"] }, admin);
+  await expect("ws/modules", { modules: ["space", "people"] }, outside);
+  for (const token of [worker, facility, partner]) assert.equal((await readLaborOverview(token, month, 403)).error, "forbidden");
+  assert.equal((await readLaborOverview(outside, month, 403)).error, "feature-disabled");
+  for (const invalid of ["", "2025-00", "2025-13", "2025-1", "2025-01-01"])
+    await readLaborOverview(admin, invalid, 400);
+  await expect(`pp/store-overview?month=${month}`, {}, admin, 405);
+
+  const addStaff = async (name, store_id, values = {}) => (await expect("pp/staff/save", {
+    name, store_id, kind: "part", rate: 11000, phone: "010-0000-0000", bank: "가상 급여 계좌", memo: "비공개 고용 메모", ...values,
+  }, admin)).staff;
+  const a = await addStaff("A점 가상 아르바이트", STORE_A, { member_id: memberIds.staff });
+  const b = await addStaff("B점 가상 아르바이트", STORE_C);
+  const c = await addStaff("C점 가상 아르바이트", STORE_C);
+  const shared = await addStaff("여러 매장 가상 근무자", STORE_A);
+  const unscheduled = await addStaff("근무표 미등록 가상 근무자", STORE_C);
+  const noStore = await addStaff("매장 미지정 가상 근무자", null);
+  const removedStore = "s_layout_removed";
+  await expect("push", { ops: [{ kind: "store", id: removedStore, data: { id: removedStore, name: "삭제 시험 매장", status: "운영중" } }] }, admin);
+  const shiftInputs = [
+    [a, firstDay, null, "09:00", "14:00"],
+    [b, secondDay, STORE_B, "10:00", "16:00"],
+    [c, lastDay, STORE_C, "15:00", "20:00"],
+    [shared, previousLastDay, STORE_A, "12:00", "18:00"],
+    [shared, firstDay, STORE_B, "14:00", "20:00"],
+    [unscheduled, nextFirstDay, STORE_C, "10:00", "14:00"],
+    [noStore, secondDay, null, "16:00", "20:00"],
+    [a, secondDay, removedStore, "16:00", "20:00"],
+  ].map(([person, date, store_id, t_start, t_end]) => ({
+    staff_id: person.id, date, store_id, t_start, t_end, brk: 30, note: "비공개 근무 메모",
+  }));
+  const { shifts } = await expect("pp/shift/save", { rows: shiftInputs }, staff);
+  await expect("push", { ops: [{ kind: "store", id: removedStore, deleted: true }] }, admin);
+  const addPay = async (person, period, pfrom, pto, gross, deduction, status) => {
+    const { pay } = await expect("pp/pay/save", {
+      staff_id: person.id, period, pfrom, pto, pay_date: nextFirstDay,
+      items: [{ k: "base", label: "급여 시험", amount: gross }],
+      deds: deduction ? [{ k: "deduct", label: "공제 시험", amount: deduction }] : [],
+      memo: "비공개 급여 메모",
+    }, admin);
+    return status === "draft" ? pay : (await expect("pp/pay/status", { id: pay.id, status, paid_at: nextFirstDay }, admin)).pay;
+  };
+  const aPay = await addPay(a, month, firstDay, firstDay, 60000, 5000, "paid");
+  const bPay = await addPay(b, month, firstDay, lastDay, 72000, 0, "confirmed");
+  const cPay = await addPay(c, month, firstDay, lastDay, 15000, 0, "draft");
+  const sharedPay = await addPay(shared, `${month}-W1`, previousLastDay, secondDay, 28000, 0, "confirmed");
+  const unassignedPay = await addPay(unscheduled, month, firstDay, lastDay, 21000, 0, "draft");
+  const nextPay = await addPay(unscheduled, nextFirstDay.slice(0, 7), nextFirstDay, nextFirstDay, 28000, 0, "confirmed");
+
+  const overview = await readLaborOverview(admin, month);
+  assert.equal(overview.admin, true);
+  assert.equal(overview.month, month);
+  assert.deepEqual(new Map(overview.shifts.map(shift => [shift.id, shift.store_id || null])), new Map([
+    [shifts[0].id, STORE_A], [shifts[1].id, STORE_B], [shifts[2].id, STORE_C], [shifts[4].id, STORE_B], [shifts[6].id, null], [shifts[7].id, null],
+  ]));
+  const byId = (rows, id) => rows.find(row => row.id === id);
+  const aShift = byId(overview.shifts, shifts[0].id);
+  assert.deepEqual([aShift.staff_id, aShift.date, aShift.t_start, aShift.t_end, aShift.brk], [a.id, firstDay, "09:00", "14:00", 30]);
+  for (const field of ["phone", "bank", "birth", "rate", "memo", "note"])
+    assert.equal(Object.hasOwn(aShift, field), false);
+  const payScope = id => {
+    const { scope, store_id, net, status } = byId(overview.pays, id);
+    return [scope, store_id || null, net, status];
+  };
+  assert.equal(overview.pays.length, 5);
+  assert.deepEqual(payScope(aPay.id), ["store", STORE_A, 55000, "paid"]);
+  assert.deepEqual(payScope(bPay.id), ["store", STORE_B, 72000, "confirmed"]);
+  assert.deepEqual(payScope(cPay.id), ["store", STORE_C, 15000, "draft"]);
+  assert.deepEqual(payScope(sharedPay.id), ["multi", null, 28000, "confirmed"]);
+  assert.deepEqual(payScope(unassignedPay.id), ["unassigned", null, 21000, "draft"]);
+  assert.deepEqual(byId(overview.pays, sharedPay.id).store_ids.slice().sort(), [STORE_A, STORE_B]);
+  assert.equal(byId(overview.pays, aPay.id).paid_at, nextFirstDay);
+  for (const field of ["memo", "items", "deds", "fin_id", "employer"])
+    assert.equal(Object.hasOwn(byId(overview.pays, aPay.id), field), false);
+
+  const team = await readLaborOverview(staff, month);
+  assert.equal(team.admin, false);
+  assert.equal(Object.hasOwn(team, "pays"), false);
+  assert.deepEqual(team.shifts, overview.shifts);
+  const next = await readLaborOverview(admin, nextFirstDay.slice(0, 7));
+  assert.deepEqual(next.shifts.map(row => row.id), [shifts[5].id]);
+  assert.deepEqual(next.pays.map(row => row.id), [nextPay.id]);
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    await expect("push", { ops: [{ kind: "store", id: STORE_A, data: { id: STORE_A, name: "별도 근무 지점", status: "운영중" } }] }, outside);
+    const ownStaff = (await expect("pp/staff/save", { name: "별도 근무자", store_id: STORE_A }, outside)).staff;
+    const ownShift = (await expect("pp/shift/save", { staff_id: ownStaff.id, date: firstDay, t_start: "09:00", t_end: "14:00" }, outside)).shifts[0];
+    const unrelated = await readLaborOverview(outside, month);
+    assert.deepEqual(unrelated.shifts.map(row => row.id), [ownShift.id]);
+    assert.deepEqual(unrelated.pays, []);
+    assert.equal((await readLaborOverview(admin, month)).shifts.some(row => row.id === ownShift.id), false);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+  console.log("알바·근무 API 검증 통과: 지점과 기간 구분, 급여 중복 방지, 개인정보와 워크스페이스 격리");
+  return { month, aPay, bPay, cPay, sharedPay, unassignedPay, shifts };
+}
+
 async function openServer() {
   const assets = new Map([
     ["/app", ["app/index.html", "text/html; charset=utf-8"]],
@@ -648,7 +759,84 @@ async function checkReservationBrowser({ admin, mobile, worker, base }) {
   console.log("예약·수납 브라우저 검증: 전체 매장과 지점별 동일 기록, 합계, 월 이동, 화면 폭 320px, 현장 권한");
 }
 
-async function checkBrowser({ actors, supplies }) {
+async function checkLaborBrowser({ admin, staff, mobile, worker, base, labor, actors }) {
+  const title = "전체 매장 알바·근무";
+  const overview = "#/stores/staff";
+  const group = (page, storeId) => page.locator(`[data-labor-store="${storeId}"]`);
+  const shift = (panel, row) => panel.locator(`[data-labor-shift="${row.id}"]`);
+  const pay = (panel, row) => panel.locator(`[data-labor-pay="${row.id}"]`);
+  const { month, aPay, bPay, cPay, sharedPay, unassignedPay, shifts } = labor;
+
+  await admin.goto(`${base}/app/#/stores`);
+  await admin.getByRole("button", { name: title, exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === overview);
+  await admin.getByRole("heading", { name: title, exact: true }).waitFor();
+  await group(admin, STORE_C).waitFor();
+  await shift(group(admin, STORE_A), shifts[0]).waitFor();
+  await shift(group(admin, STORE_B), shifts[1]).waitFor();
+  await shift(group(admin, STORE_C), shifts[2]).waitFor();
+  assert.match(await shift(group(admin, STORE_A), shifts[0]).innerText(), /09:00.*14:00/s);
+  assert.equal(await shift(group(admin, STORE_A), shifts[1]).count(), 0);
+  assert.match(await pay(group(admin, STORE_A), aPay).innerText(), /지급 완료/);
+  assert.match(await pay(group(admin, STORE_A), aPay).innerText(), /55,000\s*원/);
+  assert.match(await pay(group(admin, STORE_B), bPay).innerText(), /미지급/);
+  assert.match(await pay(group(admin, STORE_C), cPay).innerText(), /미확정/);
+  assert.equal(await pay(admin, sharedPay).count(), 1);
+  assert.equal(await pay(admin, unassignedPay).count(), 1);
+  for (const storeId of [STORE_A, STORE_B, STORE_C]) {
+    assert.equal(await pay(group(admin, storeId), sharedPay).count(), 0);
+    assert.equal(await pay(group(admin, storeId), unassignedPay).count(), 0);
+  }
+  assert.match(await admin.locator("#view").innerText(), /100,000\s*원/);
+
+  await admin.goto(`${base}/app/#/store/${STORE_B}`);
+  await admin.getByRole("button", { name: "알바·근무", exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_B}/staff`);
+  await shift(admin, shifts[1]).waitFor();
+  assert.equal(await shift(admin, shifts[0]).count(), 0);
+  assert.match(await pay(admin, bPay).innerText(), /72,000\s*원/);
+  assert.equal(await pay(admin, aPay).count(), 0);
+
+  await staff.goto(`${base}/app/${overview}?month=${month}`);
+  await shift(group(staff, STORE_A), shifts[0]).waitFor();
+  assert.equal(await staff.locator("[data-labor-pay]").count(), 0);
+  assert.doesNotMatch(await staff.locator("#view").innerText(), /55,000|72,000|100,000/);
+  await mobile.goto(`${base}/app/${overview}?month=${month}`);
+  await shift(group(mobile, STORE_B), shifts[1]).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await worker.goto(`${base}/app/${overview}?month=${month}`);
+  await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+  assert.equal(await worker.getByRole("heading", { name: title, exact: true }).count(), 0);
+  assert.equal(await worker.locator("[data-labor-shift], [data-labor-pay]").count(), 0);
+
+  await admin.getByRole("button", { name: "근무표 열기", exact: true }).click();
+  await admin.waitForURL(url => url.hash === "#/people/sched");
+  const workerId = shifts[6].staff_id;
+  const cell = admin.locator(`[data-mp="cell"][data-s="${workerId}"][data-d^="${month}"]`)
+    .filter({ hasNot: admin.locator('[data-mp="shift"]') }).first();
+  await cell.waitFor();
+  const date = await cell.getAttribute("data-d");
+  await cell.click();
+  const form = admin.locator("#m-box");
+  await form.getByLabel("근무 매장", { exact: true }).selectOption(STORE_B);
+  await form.getByLabel("시작", { exact: true }).fill("22:00");
+  await form.getByLabel("끝", { exact: true }).fill("02:00");
+  await form.getByLabel("다음 날 퇴근", { exact: true }).check();
+  await form.getByRole("button", { name: "저장", exact: true }).click();
+  await form.getByLabel("근무 매장", { exact: true }).waitFor({ state: "hidden" });
+  const saved = (await readLaborOverview(actors.admin, month)).shifts.find(row => row.staff_id === workerId && row.date === date);
+  assert.deepEqual([saved.store_id, saved.t_start, saved.t_end], [STORE_B, "22:00", "26:00"]);
+  await cell.locator('[data-mp="shift"]').click();
+  assert.equal(await form.getByLabel("근무 매장", { exact: true }).inputValue(), STORE_B);
+  assert.equal(await form.getByLabel("다음 날 퇴근", { exact: true }).isChecked(), true);
+  await form.getByRole("button", { name: "취소", exact: true }).click();
+  await admin.goto(`${base}/app/${overview}?month=${month}`);
+  await shift(group(admin, STORE_B), saved).waitFor();
+  assert.match(await shift(group(admin, STORE_B), saved).innerText(), /22:00.*다음 날 02:00/s);
+  console.log("알바·근무 브라우저 검증: 지점별 근무와 급여, 전체 미지급 합계, 화면 폭 320px, 역할 제한");
+}
+
+async function checkBrowser({ actors, supplies }, labor) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -887,6 +1075,7 @@ async function checkBrowser({ actors, supplies }) {
     assert.equal(await storeTab(worker, "orders").count(), 0);
     await checkOrderBrowser({ admin, staff, mobile, base, actors, supplies });
     await checkReservationBrowser({ admin, mobile, worker, base });
+    await checkLaborBrowser({ admin, staff, mobile, worker, base, labor, actors });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
@@ -908,7 +1097,8 @@ try {
   if (!servePreview || browserTest) await checkOrderApi(fixture);
   const reservation = !servePreview || browserTest ? await checkReservationApi(fixture) : null;
   if (reservation) await checkReservationImport(fixture.actors.admin);
-  if (browserTest) await checkBrowser(fixture);
+  const labor = await checkLaborApi(fixture);
+  if (browserTest) await checkBrowser(fixture, labor);
   if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);

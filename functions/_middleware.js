@@ -3887,7 +3887,45 @@ function ppNorm(s) {
 async function ppSettings(db, ws) { const m = await modSettings(db, ws, "pp"); return ppNorm(m.settings); }
 function distM(a, b) { const R = 6371000, t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); }
 const kstDateOf = isoS => new Date(Date.parse(isoS) + 9 * 3600e3).toISOString().slice(0, 10);
+const PP_SHIFT_STORE = `LEFT JOIN ent e ON e.ws=sh.ws AND e.kind='store' AND e.deleted=0
+  AND e.id=COALESCE(NULLIF(sh.store_id,''), NULLIF(st.store_id,''))`;
 const PEOP = {
+  async "store-overview"(db, me, b, req, url, env) {
+    if (!isMgr(me)) return fail("forbidden", 403);
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const month = url.searchParams.get("month");
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month || "")) return fail("bad-date");
+    const from = month + "-01", to = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    const admin = ppAdmin(me);
+    const queries = [
+      spVersion(db, me.ws),
+      db.prepare(`SELECT sh.id, sh.staff_id, st.name, st.kind, sh.date, sh.t_start, sh.t_end, sh.brk, e.id AS store_id
+        FROM pp_shift sh JOIN pp_staff st ON st.ws=sh.ws AND st.id=sh.staff_id ${PP_SHIFT_STORE}
+        WHERE sh.ws=?1 AND sh.date BETWEEN ?2 AND ?3 ORDER BY sh.date, sh.t_start, st.name, sh.id`).bind(me.ws, from, to)
+    ];
+    if (admin) queries.push(db.prepare(`WITH payroll AS (
+      SELECT p.id, p.ws, p.staff_id, p.period, p.pfrom, p.pto, p.net, p.status, p.pay_date, p.paid_at,
+        date(p.pfrom,'+0 days')=p.pfrom AND date(p.pto,'+0 days')=p.pto AND p.pfrom<=p.pto AS valid_range,
+        p.period=?2 AND NULLIF(p.pfrom,'') IS NULL AND NULLIF(p.pto,'') IS NULL AS use_month
+      FROM pp_pay p WHERE p.ws=?1 AND (p.period=?2 OR p.period GLOB (?2||'-W[0-9]'))
+    )
+    SELECT p.id, p.staff_id, st.name, st.kind, p.period, p.pfrom, p.pto, p.net, p.status, p.pay_date, p.paid_at,
+      json_group_array(DISTINCT e.id) AS matched_stores
+    FROM payroll p JOIN pp_staff st ON st.ws=p.ws AND st.id=p.staff_id
+    LEFT JOIN pp_shift sh ON sh.ws=p.ws AND sh.staff_id=p.staff_id AND sh.date BETWEEN
+      CASE WHEN p.valid_range THEN p.pfrom WHEN p.use_month THEN ?3 END AND
+      CASE WHEN p.valid_range THEN p.pto WHEN p.use_month THEN ?4 END
+    ${PP_SHIFT_STORE} GROUP BY p.id ORDER BY p.period, st.name, p.id`).bind(me.ws, month, from, to));
+    const [version, schedule, payroll] = await db.batch(queries);
+    const out = { ok: true, v: Number(spFirst(version)?.v), month, admin, shifts: schedule.results || [] };
+    if (admin) out.pays = (payroll.results || []).map(({ matched_stores, ...pay }) => {
+      const matches = JSON.parse(matched_stores), store_ids = matches.filter(Boolean).sort();
+      // Assign an existing pay record at most once. Missing or removed site assignments remain visible for review.
+      const scope = store_ids.length > 1 ? "multi" : store_ids.length === 1 && !matches.includes(null) ? "store" : "unassigned";
+      return { ...pay, store_id: scope === "store" ? store_ids[0] : null, scope, store_ids };
+    });
+    return json(out);
+  },
   async data(db, me, b, req, url) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const admin = ppAdmin(me), today = kstToday();
