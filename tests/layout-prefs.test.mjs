@@ -16,6 +16,8 @@ const PW = "local-layout-test-only";
 const STORE_A = "s_layout_a";
 const STORE_B = "s_layout_b";
 const STORE_C = "s_layout_c";
+const STORE_C_NAME = "배치 C 지점";
+const STORE_C_SUPPLY = "C 세제";
 const STORE_PAGE_FIXTURES = [
   { id: STORE_A, name: "배치 A 지점", customer: "A 가상 예약자", supply: "A 원두", task: "A 지점 업무 보존", slot: "day", quantity: 2 },
   { id: STORE_B, name: "배치 B 지점", customer: "B 가상 예약자", supply: "B 종이컵", task: "B 지점 별도 업무", slot: "night", quantity: 8 },
@@ -48,12 +50,15 @@ const readPrefs = (token, storeId, status) => expect(`ui/prefs${storeId ? `?stor
 const savePrefs = (token, prefs, storeId, status) => expect("ui/prefs", storeId ? { prefs, storeId } : { prefs }, token, status);
 const resetPrefs = (token, storeId) => expect("ui/prefs", storeId ? { reset: true, storeId } : { reset: true }, token);
 const readStorePage = (token, storeId, page, status) => expect(`sp/store-page?${new URLSearchParams({ storeId, page })}`, null, token, status);
+const readOrders = (token, filter, status) => expect(`sp/orders?${new URLSearchParams(filter)}`, null, token, status);
+const readOrderDetail = (token, storeId, id, status) => expect(`sp/order/detail?${new URLSearchParams({ storeId, id })}`, null, token, status);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
   const ownerState = await expect("state", null, owner.token);
   const ids = {};
   const actors = { admin: owner.token };
+  const supplies = {};
   for (const [role, name] of [["staff", "직원"], ["worker", "현장 근무자"], ["facility", "시설 담당자"], ["partner", "협력사"]]) {
     const loginId = `layout-${role}`;
     const created = await expect("member/create", { loginId, pw: PW, name, role }, owner.token);
@@ -65,20 +70,22 @@ async function seed() {
   await expect("push", { ops: [
     { kind: "store", id: STORE_A, data: { id: STORE_A, name: "배치 A 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.partner], status: "운영중", monthlyTarget: 1000000, checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "A 지점 메모" } },
     { kind: "store", id: STORE_B, data: { id: STORE_B, name: "배치 B 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [], status: "운영중", checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "B 지점 메모" } },
-    { kind: "store", id: STORE_C, data: { id: STORE_C, name: "배치 C 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "준비중", checkCycleDays: 14, createdAt: now, updatedAt: now, checks: [], notes: "C 지점 메모" } },
+    { kind: "store", id: STORE_C, data: { id: STORE_C, name: STORE_C_NAME, brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "오픈준비", checkCycleDays: 14, createdAt: now, updatedAt: now, checks: [], notes: "C 지점 메모" } },
     { kind: "task", id: "t_layout_a", data: { id: "t_layout_a", storeId: STORE_A, title: STORE_PAGE_FIXTURES[0].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
     { kind: "task", id: "t_layout_b", data: { id: "t_layout_b", storeId: STORE_B, title: STORE_PAGE_FIXTURES[1].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
   ] }, owner.token);
   for (const store of STORE_PAGE_FIXTURES) {
     await expect("sp/prof", { sid: store.id, on: 1, type: "space" }, owner.token);
     await expect("sp/res/save", { branch_id: store.id, res_date: today, slot: store.slot, status: "확정", customer: store.customer }, owner.token);
-    await expect("sp/sup/save", { branch_id: store.id, name: store.supply, qty: store.quantity, min_qty: 5, unit: "개" }, owner.token);
+    const { supply } = await expect("sp/sup/save", { branch_id: store.id, name: store.supply, qty: store.quantity, min_qty: 5, unit: "개" }, owner.token);
+    supplies[store.id] = supply;
   }
-  await expect("sp/sup/save", { name: "공통 보충품", qty: 12, min_qty: 5, unit: "개" }, owner.token);
+  supplies[STORE_C] = (await expect("sp/sup/save", { branch_id: STORE_C, name: STORE_C_SUPPLY, qty: 4, min_qty: 5, unit: "개" }, owner.token)).supply;
+  supplies.common = (await expect("sp/sup/save", { name: "공통 보충품", qty: 12, min_qty: 5, unit: "개" }, owner.token)).supply;
   await expect("admin/settings", { op: "save", settings: { signup: "open" } }, owner.token);
   await expect("signup", { mode: "new", workspace: "별도 워크스페이스", name: "별도 관리자", loginId: "layout-outside", pw: PW, contact: "outside@example.invalid", agree: true });
   actors.outside = (await expect("login", { loginId: "layout-outside", pw: PW })).token;
-  return { actors, workspace: ownerState.ws.id, otherWorkspace: (await expect("state", null, actors.outside)).ws.id };
+  return { actors, supplies, workspace: ownerState.ws.id, otherWorkspace: (await expect("state", null, actors.outside)).ws.id };
 }
 
 async function checkApi({ actors, workspace, otherWorkspace }) {
@@ -160,6 +167,99 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.equal(state.entities.task.find(task => task.id === "t_layout_a").storeId, STORE_A);
   console.log("배치 API 검증 통과: 기능 게이트, 역할과 워크스페이스, 개인·지점 격리, 초기화, 기존 기록 보존");
   console.log("매장 페이지 API 검증 통과: 지점별 예약과 재고, 공통 재고 제외, 역할과 워크스페이스 권한");
+}
+
+async function checkOrderApi({ actors, supplies, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const stock = supplies[STORE_C];
+  const storeId = stock.branch_id;
+  const orderInput = { storeId, supplyId: stock.id, qty: 10, note: "테스트 발주", requestId: crypto.randomUUID() };
+  const inbound = { scope: "inbound" };
+  const change = (action, body, token = admin, status) => expect(`sp/order/${action}`, body, token, status);
+  const stockQty = async () => (await readStorePage(admin, storeId, "inventory")).items.find(item => item.id === stock.id).qty;
+
+  await readOrders(undefined, inbound, 401);
+  for (const token of [worker, facility, partner, outside]) {
+    await readOrders(token, inbound, 403);
+    await change("request", orderInput, token, 403);
+  }
+  for (const qty of [0, -1, 1.5]) await change("request", { ...orderInput, qty }, admin, 400);
+  await change("request", { ...orderInput, supplyId: supplies[STORE_A].id }, admin, 404);
+  await change("request", { ...orderInput, supplyId: supplies.common.id }, admin, 404);
+
+  const [created, repeated] = await Promise.all([
+    change("request", orderInput, staff),
+    change("request", orderInput, staff),
+  ]);
+  const { order } = created;
+  const ref = { storeId, id: order.id };
+  assert.deepEqual(repeated.order, order);
+  assert.equal(repeated.v, created.v);
+  assert.deepEqual([order.storeId, order.supplyId, order.itemName, order.requestedQty, order.receivedQty, order.status],
+    [storeId, stock.id, stock.name, 10, 0, "requested"]);
+  assert.deepEqual((await readOrders(admin, { storeId })).orders.map(entry => entry.id), [order.id]);
+  assert.deepEqual((await readOrders(admin, inbound)).orders, []);
+  assert.equal(await stockQty(), stock.qty);
+  assert.equal((await change("request", { ...orderInput, qty: 11 }, staff, 409)).error, "request-conflict");
+  await readOrderDetail(admin, STORE_A, order.id, 404);
+  await change("confirm", { ...ref, storeId: STORE_A }, admin, 404);
+  const early = { ...ref, qty: 1, requestId: crypto.randomUUID() };
+  assert.equal((await change("receive", early, staff, 409)).error, "bad-state");
+
+  const ordered = await change("confirm", ref, admin);
+  assert.equal(ordered.order.status, "ordered");
+  assert.equal((await change("confirm", ref, staff)).v, ordered.v);
+  assert.deepEqual((await readOrders(staff, inbound)).orders.map(entry => entry.id), [order.id]);
+  assert.equal(await stockQty(), stock.qty);
+  assert.equal((await expect("sp/sup/del", { id: stock.id }, admin, 409)).error, "outstanding-orders");
+  assert.equal((await expect("sp/sup/save", { id: stock.id, branch_id: STORE_B }, admin, 409)).error, "outstanding-orders");
+  assert.equal((await expect("sp/sup/save", { id: stock.id, unit: "박스" }, admin, 409)).error, "outstanding-orders");
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    await expect("push", { ops: [{ kind: "store", id: storeId, data: { id: storeId, name: "별도 워크스페이스 매장", status: "운영중" } }] }, outside);
+    assert.deepEqual((await readOrders(outside, { storeId })).orders, []);
+    assert.deepEqual((await readOrders(outside, inbound)).orders, []);
+    await readOrderDetail(outside, storeId, order.id, 404);
+    await change("confirm", ref, outside, 404);
+    await change("receive", early, outside, 404);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+
+  for (const qty of [0, -1, 1.5]) await change("receive", { ...early, qty }, staff, 400);
+  const duplicate = { ...ref, qty: 3, requestId: crypto.randomUUID() };
+  const [partial, replay] = await Promise.all([
+    change("receive", duplicate, staff),
+    change("receive", duplicate, staff),
+  ]);
+  assert.deepEqual(replay.order, partial.order);
+  assert.equal(replay.v, partial.v);
+  assert.equal(partial.order.status, "partial");
+  assert.equal(partial.order.receivedQty, 3);
+  assert.equal(await stockQty(), stock.qty + 3);
+  assert.deepEqual((await readOrders(admin, inbound)).orders.map(entry => [entry.id, entry.status]), [[order.id, "partial"]]);
+  assert.equal((await change("receive", { ...duplicate, qty: 4 }, staff, 409)).error, "request-conflict");
+  assert.equal((await change("receive", { ...ref, qty: 8, requestId: crypto.randomUUID() }, staff, 409)).error, "over-receipt");
+  assert.equal(await stockQty(), stock.qty + 3);
+
+  const finalInputs = [4, 3].map(qty => ({ ...ref, qty, requestId: crypto.randomUUID() }));
+  await Promise.all(finalInputs.map(input => change("receive", input, staff)));
+  const { order: completed, receipts } = await readOrderDetail(admin, storeId, order.id);
+  assert.equal(completed.status, "received");
+  assert.equal(completed.requestedQty, 10);
+  assert.equal(completed.receivedQty, 10);
+  assert.deepEqual(receipts.map(receipt => receipt.qty).sort((a, b) => a - b), [3, 3, 4]);
+  assert.equal((await change("receive", finalInputs[0], staff)).order.receivedQty, 10);
+  assert.equal((await change("receive", { ...ref, qty: 1, requestId: crypto.randomUUID() }, staff, 409)).error, "over-receipt");
+  assert.deepEqual((await readOrders(admin, inbound)).orders, []);
+  assert.equal(await stockQty(), stock.qty + 10);
+
+  const oldInventory = (await expect("sp/data", null, admin)).sup;
+  for (const original of Object.values(supplies)) {
+    assert.equal(oldInventory.find(item => item.id === original.id).qty, original.qty + (original.id === stock.id ? 10 : 0));
+  }
+  console.log("발주 API 검증 통과: 요청·확정·부분 입고·완료, 중복과 동시 처리, 접근 제한, 기존 재고 반영");
 }
 
 async function openServer() {
@@ -247,7 +347,105 @@ async function serveLocalPreview() {
   }
 }
 
-async function checkBrowser({ actors }) {
+async function checkOrderBrowser({ admin, staff, mobile, base, actors, supplies }) {
+  const storesPage = `${base}/app/#/stores`;
+  const storeOrderRoute = storeId => `#/store/${storeId}/orders`;
+  const row = (view, item) => view.locator("[data-order-id]").filter({ hasText: item });
+  const group = (page, storeId) => page.locator(`[data-order-store="${storeId}"]`);
+  const orderDialog = page => page.locator("[data-order-dialog]");
+
+  async function openStoreOrders(page, storeId) {
+    await page.goto(storesPage);
+    await page.locator(`[data-store-id="${storeId}"] [data-store-shortcut="orders"]`).click();
+    await page.waitForURL(url => url.hash === storeOrderRoute(storeId));
+    await page.locator('#view [data-store-page="orders"][aria-current="page"]').waitFor();
+  }
+
+  async function submitOrder(page, stock, qty) {
+    const supply = page.locator("[data-order-supply]");
+    await supply.waitFor();
+    assert.equal(await supply.inputValue(), stock.id);
+    assert.deepEqual(await supply.locator('option[value]:not([value=""])').evaluateAll(options => options.map(option => option.value)), [stock.id]);
+    await page.locator("[data-order-qty]").fill(String(qty));
+    await page.locator("[data-order-note]").fill("브라우저 발주 시험");
+    await page.locator("[data-order-save]").click();
+    await page.waitForURL(url => url.hash === storeOrderRoute(stock.branch_id));
+    await row(page, stock.name).getByText("발주 요청", { exact: true }).waitFor();
+  }
+
+  async function openInbound(page, tap = false) {
+    await page.goto(storesPage);
+    const link = page.locator("#view [data-act='open-store-inbound']");
+    if (tap) await link.tap(); else await link.click();
+    await page.waitForURL(url => url.hash === "#/stores/inbound");
+    await page.locator('#store-page-data[aria-busy="false"]').waitFor();
+  }
+
+  async function openDetail(page, orderRow) {
+    await orderRow.locator("[data-order-open]").click();
+    await orderDialog(page).waitFor();
+  }
+
+  const stockA = supplies[STORE_A], stockB = supplies[STORE_B], stockC = supplies[STORE_C];
+  await openStoreOrders(staff, STORE_A);
+  await staff.locator("[data-order-new]").click();
+  await submitOrder(staff, stockA, 5);
+  await openInbound(admin);
+  await group(admin, STORE_A).getByText("미입고 건이 없습니다.", { exact: true }).waitFor();
+
+  await openStoreOrders(admin, STORE_A);
+  await openDetail(admin, row(admin, stockA.name));
+  await admin.locator("[data-order-confirm]").click();
+  await row(admin, stockA.name).getByText("주문 완료", { exact: true }).waitFor();
+  await openStoreOrders(admin, STORE_B);
+  assert.equal(await row(admin, stockA.name).count(), 0);
+  await admin.locator('#view [data-store-page="inventory"]').click();
+  await admin.locator(`[data-sp-order="${stockB.id}"]`).click();
+  await submitOrder(admin, stockB, 4);
+  await openDetail(admin, row(admin, stockB.name));
+  await admin.locator("[data-order-confirm]").click();
+  await row(admin, stockB.name).getByText("주문 완료", { exact: true }).waitFor();
+
+  await openStoreOrders(admin, STORE_C);
+  await row(admin, stockC.name).getByText("입고 완료", { exact: true }).waitFor();
+  assert.equal(await row(admin, stockA.name).count() + await row(admin, stockB.name).count(), 0);
+  await openInbound(admin);
+  const inboundA = row(group(admin, STORE_A), stockA.name);
+  const inboundB = row(group(admin, STORE_B), stockB.name);
+  await inboundA.waitFor();
+  await inboundB.waitFor();
+  await group(admin, STORE_C).getByText("미입고 건이 없습니다.", { exact: true }).waitFor();
+
+  await openDetail(admin, inboundA);
+  await admin.locator("[data-order-receive-qty]").fill("2");
+  await admin.locator("[data-order-receive]").click();
+  await inboundA.getByText("부분 입고", { exact: true }).waitFor();
+  await inboundA.getByText("미입고 3 개", { exact: true }).waitFor();
+  const partialStock = (await readStorePage(actors.admin, STORE_A, "inventory")).items.find(item => item.id === stockA.id);
+  assert.equal(partialStock.qty, stockA.qty + 2);
+
+  await openInbound(mobile, true);
+  await row(group(mobile, STORE_A), stockA.name).getByText("부분 입고", { exact: true }).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  await openDetail(admin, inboundA);
+  const remainingInput = admin.locator("[data-order-receive-qty]");
+  assert.equal(await remainingInput.getAttribute("max"), "3");
+  await remainingInput.fill("3");
+  await admin.locator("[data-order-receive]").click();
+  await inboundA.waitFor({ state: "hidden" });
+  await inboundB.getByText("주문 완료", { exact: true }).waitFor();
+  await openStoreOrders(admin, STORE_A);
+  await row(admin, stockA.name).getByText("입고 완료", { exact: true }).waitFor();
+
+  const inventory = (await expect("sp/data", null, actors.admin)).sup;
+  assert.equal(inventory.find(item => item.id === stockA.id).qty, stockA.qty + 5);
+  assert.equal(inventory.find(item => item.id === stockB.id).qty, stockB.qty);
+  assert.equal(inventory.find(item => item.id === stockC.id).qty, stockC.qty + 10);
+  console.log("발주 브라우저 검증: A·B 지점 요청과 확정, C 지점 격리, 부분·완료 입고, 모바일 전체 미입고와 재고 반영");
+}
+
+async function checkBrowser({ actors, supplies }) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -480,6 +678,11 @@ async function checkBrowser({ actors }) {
     await worker.locator("#topbar [data-g='settings']").tap();
     await saveSettings(worker).waitFor();
     assert.equal(await menuSettings(worker).count(), 0);
+    await cancelSettings(worker).tap();
+    await worker.goto(`${base}/app/#/store/${STORE_A}/orders`);
+    await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+    assert.equal(await storeTab(worker, "orders").count(), 0);
+    await checkOrderBrowser({ admin, staff, mobile, base, actors, supplies });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
@@ -498,6 +701,7 @@ try {
   }
   const fixture = await seed();
   await checkApi(fixture);
+  if (!servePreview || browserTest) await checkOrderApi(fixture);
   if (browserTest) await checkBrowser(fixture);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);

@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "15";
+const SCHEMA = "16";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (v !== SCHEMA) {
+  if (v !== SCHEMA && v !== "15") {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -205,6 +205,9 @@ async function ensure(db) {
     await migrateLegacy(db);
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
+  }
+  if (v !== SCHEMA) {
+    await db.exec(SP_ORDER_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -976,6 +979,7 @@ const PRIVATE = {
     await db.exec(spWipeSql(me.ws).concat(OS_TABLES.concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 스페이스·안건·주문 기록은 지우고, 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
     await db.batch([
       db.prepare("UPDATE ent SET deleted=1, data=NULL, ua=?1 WHERE ws=?2 AND kind NOT IN ('member','meta') AND deleted=0").bind(now, me.ws),
+      ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1104,7 +1108,17 @@ const SP_DDL = [
   "CREATE TABLE IF NOT EXISTS sp_sup(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT, name TEXT NOT NULL, unit TEXT, qty INTEGER NOT NULL DEFAULT 0, min_qty INTEGER NOT NULL DEFAULT 0, vendor TEXT, memo TEXT, sort INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_name TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS sp_rev(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT, channel TEXT, kind TEXT NOT NULL DEFAULT 'review', rating INTEGER, author TEXT, body TEXT NOT NULL, date TEXT, status TEXT NOT NULL DEFAULT 'todo', reply TEXT, replied_at TEXT, replied_name TEXT, created_at TEXT, PRIMARY KEY(ws,id))"
 ];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", "sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev"];
+const SP_ORDER_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_purchase_order(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT NOT NULL, supply_id TEXT NOT NULL, item_name TEXT NOT NULL, unit TEXT, requested_qty INTEGER NOT NULL CHECK(requested_qty BETWEEN 1 AND 1000000), received_qty INTEGER NOT NULL DEFAULT 0 CHECK(received_qty BETWEEN 0 AND requested_qty), status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','ordered','partial','received')), note TEXT NOT NULL DEFAULT '', requested_at TEXT NOT NULL, requested_by TEXT NOT NULL, requested_member_id TEXT NOT NULL, ordered_at TEXT, ordered_by TEXT, completed_at TEXT, request_id TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_branch ON sp_purchase_order(ws,branch_id,requested_at)",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_stock ON sp_purchase_order(ws,supply_id,status)",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_status ON sp_purchase_order(ws,status,requested_at)",
+  "CREATE TABLE IF NOT EXISTS sp_purchase_receipt(ws TEXT NOT NULL, id TEXT NOT NULL, order_id TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 1000000), at TEXT NOT NULL, by_name TEXT NOT NULL, member_id TEXT NOT NULL, request_id TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_receipt_order ON sp_purchase_receipt(ws,order_id,at)"
+];
+const SP_ORDER_TABLES = ["sp_purchase_order", "sp_purchase_receipt"];
+const SP_ORDER_STOCK_TABLES = ["sp_sup", ...SP_ORDER_TABLES];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", "sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev", ...SP_ORDER_TABLES];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
@@ -1120,6 +1134,8 @@ const SPC = {
   sp_log: ["ran_at", "by_name", "ok", "added", "updated", "removed", "skipped", "message"],
   sp_day: ["branch_id", "date", "sales", "guests", "cash_open", "cash_out", "cash_close", "note", "status", "closed_by", "closed_name", "closed_at", "check_by", "check_name", "check_at"],
   sp_sup: ["id", "branch_id", "name", "unit", "qty", "min_qty", "vendor", "memo", "sort", "updated_at", "updated_name"],
+  sp_purchase_order: ["id", "branch_id", "supply_id", "item_name", "unit", "requested_qty", "received_qty", "status", "note", "requested_at", "requested_by", "requested_member_id", "ordered_at", "ordered_by", "completed_at", "request_id"],
+  sp_purchase_receipt: ["id", "order_id", "qty", "at", "by_name", "member_id", "request_id"],
   sp_rev: ["id", "branch_id", "channel", "kind", "rating", "author", "body", "date", "status", "reply", "replied_at", "replied_name", "created_at"]
 };
 const SPJ = { sp_cln: { checks: "{}" }, sp_iss: { comments: "[]" }, sp_prof: { d: "{}" }, sp_set: { v: "null" }, sp_day: { sales: "{}" } };   // JSON으로 저장하는 칸
@@ -1350,7 +1366,150 @@ function spChecks(c) {
 }
 const setCols = (o, from) => Object.keys(o).map((k, i) => `${k}=?${i + from}`).join(",");
 
+const SP_STOCK_MAX = 1000000;
+const spStockQty = qty => Number.isInteger(qty) && qty >= 0 && qty <= SP_STOCK_MAX;
+const spOrderId = id => typeof id === "string" && id.trim() && id.length <= 120;
+const SP_ORDER_SELECT = `SELECT o.*, w.sp_ver AS v, e.id AS live_store,
+  CASE WHEN json_valid(e.data) THEN CAST(json_extract(e.data,'$.name') AS TEXT) END AS store_name,
+  s.qty AS stock_qty
+  FROM sp_purchase_order o JOIN workspaces w ON w.id=o.ws
+  LEFT JOIN ent e ON e.ws=o.ws AND e.kind='store' AND e.id=o.branch_id AND e.deleted=0
+  LEFT JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id`;
+const SP_ORDER_PENDING_STOCK = "EXISTS (SELECT 1 FROM sp_purchase_order o WHERE o.ws=sp_sup.ws AND o.supply_id=sp_sup.id AND o.status IN ('requested','ordered','partial'))";
+const SP_ORDER_LIVE_STORE = "EXISTS (SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0)";
+const spOrderFirst = result => result.results?.[0];
+const spOrderRead = (db, ws, storeId, id) => db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3").bind(ws, storeId, id);
+function spOrderView(row) {
+  return {
+    id: row.id, storeId: row.branch_id, storeName: row.store_name || "", supplyId: row.supply_id,
+    itemName: row.item_name, unit: row.unit || "", requestedQty: row.requested_qty, receivedQty: row.received_qty,
+    status: row.status, note: row.note, requestedAt: row.requested_at, requestedBy: row.requested_by,
+    orderedAt: row.ordered_at, orderedBy: row.ordered_by, completedAt: row.completed_at
+  };
+}
+const spOrderResult = row => json({ ok: true, v: Number(row.v), order: spOrderView(row) });
+function spOrderGate(req, method, me, env) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  return uiPrefsEnabled(me, env) ? null : fail("feature-disabled", 403);
+}
+function spBumpChanged(db, ws) {
+  // This statement follows the write in the same D1 batch; no mutation means no version change.
+  return db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 AND changes()>0").bind(ws);
+}
+const spVersion = (db, ws) => db.prepare("SELECT sp_ver AS v FROM workspaces WHERE id=?1").bind(ws);
+
 const SPACE = {
+  async orders(db, me, b, req, url, env) {
+    const denied = spOrderGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), scope = url.searchParams.get("scope");
+    const inbound = scope === "inbound" && storeId === null;
+    if (!inbound && (scope !== null || !spOrderId(storeId))) return fail("bad-request");
+    if (!inbound && !await storeOk(db, me, storeId)) return fail("not-found", 404);
+
+    const from = SP_ORDER_SELECT + " WHERE o.ws=?1 AND e.id IS NOT NULL AND ";
+    const sort = " ORDER BY o.requested_at DESC, o.id DESC";
+    const orders = inbound
+      ? db.prepare(from + "o.status IN ('ordered','partial')" + sort).bind(me.ws)
+      : db.prepare(from + "o.branch_id=?2" + sort).bind(me.ws, storeId);
+    const [version, result] = await db.batch([spVersion(db, me.ws), orders]);
+    return json({ ok: true, v: Number(spOrderFirst(version)?.v), orders: (result.results || []).map(spOrderView) });
+  },
+
+  async "order/detail"(db, me, b, req, url, env) {
+    const denied = spOrderGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), id = url.searchParams.get("id");
+    if (!spOrderId(storeId) || !spOrderId(id)) return fail("bad-request");
+    const [result, history] = await db.batch([
+      spOrderRead(db, me.ws, storeId, id),
+      db.prepare("SELECT id, qty, at, by_name AS 'by' FROM sp_purchase_receipt WHERE ws=?1 AND order_id=?2 ORDER BY at, id").bind(me.ws, id)
+    ]);
+    const order = spOrderFirst(result);
+    if (!order?.live_store) return fail("not-found", 404);
+    return json({ ok: true, order: spOrderView(order), receipts: history.results || [] });
+  },
+
+  async "order/request"(db, me, b, req, url, env) {
+    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, supplyId, qty, requestId } = b;
+    if (!spOrderId(storeId) || !spOrderId(supplyId) || !spOrderId(requestId) || !spStockQty(qty) || qty === 0 ||
+        (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 500))) return fail("bad-request");
+    if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
+    const note = (b.note || "").trim(), now = iso(), id = crypto.randomUUID();
+    const [, , result] = await db.batch([
+      db.prepare(`INSERT INTO sp_purchase_order(ws,id,branch_id,supply_id,item_name,unit,requested_qty,note,requested_at,requested_by,requested_member_id,request_id)
+        SELECT s.ws,?4,s.branch_id,s.id,s.name,s.unit,?5,?6,?7,?8,?9,?10 FROM sp_sup s
+        WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3 AND ${SP_ORDER_LIVE_STORE}
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, supplyId, id, qty, note, now, me.name || "", me.id, requestId),
+      spBumpChanged(db, me.ws),
+      db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.request_id=?2").bind(me.ws, requestId)
+    ]);
+    const order = spOrderFirst(result);
+    if (!order) return fail("not-found", 404);
+    if (order.branch_id !== storeId || order.supply_id !== supplyId || order.requested_qty !== qty || order.note !== note || order.requested_member_id !== me.id)
+      return fail("request-conflict", 409);
+    return order.live_store ? spOrderResult(order) : fail("not-found", 404);
+  },
+
+  async "order/confirm"(db, me, b, req, url, env) {
+    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id } = b;
+    if (!spOrderId(storeId) || !spOrderId(id)) return fail("bad-request");
+    const [, , result] = await db.batch([
+      db.prepare(`UPDATE sp_purchase_order SET status='ordered', ordered_at=?4, ordered_by=?5
+        WHERE ws=?1 AND branch_id=?2 AND id=?3 AND status='requested' AND ${SP_ORDER_LIVE_STORE}
+        AND EXISTS (SELECT 1 FROM sp_sup s WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=sp_purchase_order.supply_id)`).bind(me.ws, storeId, id, iso(), me.name || ""),
+      spBumpChanged(db, me.ws),
+      spOrderRead(db, me.ws, storeId, id)
+    ]);
+    const order = spOrderFirst(result);
+    if (!order?.live_store) return fail("not-found", 404);
+    if (order.status === "requested") return fail("stock-unavailable", 409);
+    return spOrderResult(order);
+  },
+
+  async "order/receive"(db, me, b, req, url, env) {
+    const denied = spOrderGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id, qty, requestId } = b;
+    if (!spOrderId(storeId) || !spOrderId(id) || !spOrderId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
+    const receiptId = crypto.randomUUID(), now = iso(), actor = me.name || "";
+    // A fresh receipt authorizes the two dependent writes within this transaction.
+    // A retry with the same client key never acquires a fresh receipt ID.
+    const freshReceipt = "EXISTS (SELECT 1 FROM sp_purchase_receipt WHERE ws=?1 AND id=?4)";
+    const [, , , , result, saved] = await db.batch([
+      db.prepare(`INSERT INTO sp_purchase_receipt(ws,id,order_id,qty,at,by_name,member_id,request_id)
+        SELECT o.ws,?4,o.id,?5,?6,?7,?8,?9 FROM sp_purchase_order o
+        JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id
+        WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3 AND o.status IN ('ordered','partial')
+        AND ?5<=o.requested_qty-o.received_qty AND s.qty+?5<=${SP_STOCK_MAX} AND ${SP_ORDER_LIVE_STORE}
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, id, receiptId, qty, now, actor, me.id, requestId),
+      db.prepare(`UPDATE sp_sup SET qty=qty+?5, updated_at=?6, updated_name=?7
+        WHERE ws=?1 AND branch_id=?2 AND id=(SELECT supply_id FROM sp_purchase_order WHERE ws=?1 AND id=?3)
+        AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now, actor),
+      db.prepare(`UPDATE sp_purchase_order SET received_qty=received_qty+?5,
+        status=CASE WHEN received_qty+?5=requested_qty THEN 'received' ELSE 'partial' END,
+        completed_at=CASE WHEN received_qty+?5=requested_qty THEN ?6 END
+        WHERE ws=?1 AND branch_id=?2 AND id=?3 AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now),
+      spBumpChanged(db, me.ws),
+      spOrderRead(db, me.ws, storeId, id),
+      db.prepare("SELECT order_id, qty, member_id FROM sp_purchase_receipt WHERE ws=?1 AND request_id=?2").bind(me.ws, requestId)
+    ]);
+    const order = spOrderFirst(result), receipt = spOrderFirst(saved);
+    if (!order?.live_store) return fail("not-found", 404);
+    if (receipt) {
+      if (receipt.order_id !== id || receipt.qty !== qty || receipt.member_id !== me.id) return fail("request-conflict", 409);
+      return spOrderResult(order);
+    }
+    if (order.status === "requested") return fail("bad-state", 409);
+    if (qty > order.requested_qty - order.received_qty) return fail("over-receipt", 409);
+    if (order.stock_qty === null) return fail("stock-unavailable", 409);
+    if (order.stock_qty + qty > SP_STOCK_MAX) return fail("stock-limit", 409);
+    return fail("bad-state", 409);
+  },
+
   /* 매장 상세의 지점별 예약·소모품 목록 */
   async "store-page"(db, me, b, req, url, env) {
     if (req.method !== "GET") {
@@ -1688,26 +1847,51 @@ const SPACE = {
     const id = clip(b.id, 60), mgr = isMgr(me);
     const ex = id ? await spOne(db, "sp_sup", me.ws, id) : null;
     if (id && !ex) return fail("not-found", 404);
-    const q = v => clampInt(v, 0, 1000000, 0);
-    if (!mgr) {
-      if (!ex || !("qty" in b)) return fail("forbidden", 403);
-      if (ex.branch_id) { const sc = await spScope(db, me); if (!sc.vis.has(ex.branch_id)) return fail("forbidden", 403); }
-      const { v } = await spRun(db, me, [db.prepare("UPDATE sp_sup SET qty=?3, updated_at=?4, updated_name=?5 WHERE ws=?1 AND id=?2").bind(me.ws, id, q(b.qty), iso(), me.name)]);
-      return json({ ok: true, v, supply: await spOne(db, "sp_sup", me.ws, id) });
-    }
+    const q = v => clampInt(v, 0, SP_STOCK_MAX, 0);
+    const delta = b.qtyDelta, expected = b.expectedQty;
+    if (delta !== undefined && (!ex || (delta !== -1 && delta !== 1) || "qty" in b)) return fail("bad-request");
+    if (expected !== undefined && (!ex || !("qty" in b) || !spStockQty(expected))) return fail("bad-request");
     const o = {};
-    if ("branch_id" in b) { o.branch_id = clip(b.branch_id, 60) || null; if (o.branch_id && !await storeOk(db, me, o.branch_id)) return fail("bad-branch"); }
-    if ("name" in b) { o.name = clip(b.name, 80); if (!o.name) return fail("bad-request"); }
-    if ("unit" in b) o.unit = clip(b.unit, 20);
+    if (!mgr) {
+      if (!ex || (!("qty" in b) && delta === undefined)) return fail("forbidden", 403);
+      if (ex.branch_id) { const sc = await spScope(db, me); if (!sc.vis.has(ex.branch_id)) return fail("forbidden", 403); }
+    } else {
+      if ("branch_id" in b) { o.branch_id = clip(b.branch_id, 60) || null; if (o.branch_id && !await storeOk(db, me, o.branch_id)) return fail("bad-branch"); }
+      if ("name" in b) { o.name = clip(b.name, 80); if (!o.name) return fail("bad-request"); }
+      if ("unit" in b) o.unit = clip(b.unit, 20);
+      if ("min_qty" in b) o.min_qty = q(b.min_qty);
+      if ("vendor" in b) o.vendor = clip(b.vendor, 300);
+      if ("memo" in b) o.memo = clip(b.memo, 300);
+      if ("sort" in b) o.sort = intOr(b.sort, 0);
+    }
     if ("qty" in b) o.qty = q(b.qty);
-    if ("min_qty" in b) o.min_qty = q(b.min_qty);
-    if ("vendor" in b) o.vendor = clip(b.vendor, 300);
-    if ("memo" in b) o.memo = clip(b.memo, 300);
-    if ("sort" in b) o.sort = intOr(b.sort, 0);
     o.updated_at = iso(); o.updated_name = me.name;
     if (ex) {
-      const { v } = await spRun(db, me, [db.prepare(`UPDATE sp_sup SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
-      return json({ ok: true, v, supply: await spOne(db, "sp_sup", me.ws, id) });
+      const args = [me.ws, id, ...Object.values(o)];
+      const param = value => `?${args.push(value)}`;
+      const adjust = delta === undefined ? "" : `,qty=MIN(${SP_STOCK_MAX},MAX(0,qty+${param(delta)}))`;
+      const guard = [];
+      if (!mgr) guard.push(`branch_id IS ${param(ex.branch_id)}`);
+      if (expected !== undefined) guard.push(`qty=${param(expected)}`);
+      const sameOrderStock = [];
+      if ("branch_id" in o) sameOrderStock.push(`branch_id IS ${param(o.branch_id)}`);
+      if ("unit" in o) sameOrderStock.push(`COALESCE(unit,'')=${param(o.unit)}`);
+      if (sameOrderStock.length) guard.push(`((${sameOrderStock.join(" AND ")}) OR NOT ${SP_ORDER_PENDING_STOCK})`);
+      const where = ["ws=?1", "id=?2", ...guard].join(" AND ");
+      const [write, , version, result] = await db.batch([
+        db.prepare(`UPDATE sp_sup SET ${setCols(o, 3)}${adjust} WHERE ${where}`).bind(...args),
+        spBumpChanged(db, me.ws),
+        spVersion(db, me.ws),
+        db.prepare(spSel("sp_sup", "ws=?1 AND id=?2")).bind(me.ws, id)
+      ]);
+      const supply = parse(spOrderFirst(result)?.j);
+      if (!supply) return fail("not-found", 404);
+      if (!write.meta.changes) {
+        if (!mgr && supply.branch_id !== ex.branch_id) return fail("forbidden", 403);
+        if (expected !== undefined && expected !== supply.qty) return fail("stale-stock", 409);
+        return fail("outstanding-orders", 409);
+      }
+      return json({ ok: true, v: Number(spOrderFirst(version)?.v), supply });
     }
     if (!o.name) return fail("bad-request");
     const row = Object.assign({ id: uid("su"), branch_id: null, name: "", unit: "개", qty: 0, min_qty: 0, vendor: "", memo: "", sort: 99 }, o);
@@ -1716,8 +1900,15 @@ const SPACE = {
   },
   async "sup/del"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
-    const { v } = await spRun(db, me, [db.prepare("DELETE FROM sp_sup WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
-    return json({ ok: true, v });
+    const id = clip(b.id, 60);
+    const [, , version, remaining] = await db.batch([
+      db.prepare(`DELETE FROM sp_sup WHERE ws=?1 AND id=?2 AND NOT ${SP_ORDER_PENDING_STOCK}`).bind(me.ws, id),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws),
+      db.prepare("SELECT id FROM sp_sup WHERE ws=?1 AND id=?2").bind(me.ws, id)
+    ]);
+    if (spOrderFirst(remaining)) return fail("outstanding-orders", 409);
+    return json({ ok: true, v: Number(spOrderFirst(version)?.v) });
   },
 
   /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리합니다 (관리자·직원) */
@@ -2187,9 +2378,15 @@ function spRestoreStmts(db, ws, sp) {
   if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels: [], stmts: [] };
   const dels = [], stmts = [];
   for (const t of SP_TABLES) {
-    if (!Array.isArray(sp[t])) continue;
-    dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
-    stmts.push(...spBulk(db, t, ws, sp[t].slice(0, 200000), "ignore"));
+    if (SP_ORDER_STOCK_TABLES.includes(t)) {
+      // Stock and its order history are restored together, including older backups without orders.
+      if (!Array.isArray(sp.sp_sup)) continue;
+      stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+    } else {
+      if (!Array.isArray(sp[t])) continue;
+      dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
+    }
+    if (Array.isArray(sp[t])) stmts.push(...spBulk(db, t, ws, sp[t].slice(0, 200000), "ignore"));
   }
   return { dels, stmts };
 }
@@ -2219,7 +2416,7 @@ function modRestoreStmts(db, ws, m) {
   return { dels, stmts };
 }
 const spWipeSql = ws => [
-  ...["sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_sup", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
+  ...["sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
   `DELETE FROM sp_chk WHERE ws=${wsLit(ws)} AND scope<>'common'`,
   `DELETE FROM sp_set WHERE ws=${wsLit(ws)} AND k='legacy'`
 ];

@@ -294,12 +294,25 @@ details.schema pre{margin-top:10px}
 .store-res-row:hover{background:var(--paper)}
 .store-res-title{display:block;overflow-wrap:anywhere}
 .store-res-time{white-space:nowrap}
+.store-order-group{margin-top:17px}
+.store-order-group h3{font-size:14px;line-height:1.5}
+.store-order-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+.store-order-title{display:flex;align-items:center;column-gap:7px;row-gap:3px;flex-wrap:wrap;overflow-wrap:anywhere}
+.store-order-meta{font-size:12.5px;color:var(--sub);overflow-wrap:anywhere}
+.store-order-balance{display:flex;gap:5px 9px;flex-wrap:wrap;font-size:12.5px;color:var(--sub)}
+.store-order-row .btn{min-height:34px;white-space:nowrap}
+.store-order-history{margin-top:14px;list-style:none;padding:0}
+.store-order-history li{border-top:1px solid var(--line-soft);padding:6px 0}
+.store-order-error:not(:empty){margin-top:8px;color:var(--late);font-size:13px}
+.store-order-note{margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
   .store-pages button{padding-inline:9px;font-size:13px}
   .store-res-row{grid-template-columns:minmax(55px,67px) minmax(0,1fr) auto;gap:7px}
   .store-res-time{white-space:normal}
+  .store-order-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
+  .store-order-balance{grid-column:1/-1;grid-row:2}
 }
 .layout-help{font-size:13px;color:var(--sub);margin:-6px 0 12px}
 .layout-items{padding:0;margin:0;list-style:none}
@@ -2523,7 +2536,7 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
-const STORE_PAGES=[["overview","개요"],["reservations","예약"],["inventory","재고"],["work","업무·점검"]];
+const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["work","업무·점검"]];
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
 function storeUrl(id,page="overview",month=""){
   return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+
@@ -2544,6 +2557,7 @@ function storePages(){
   if(!LAYOUT.enabled())return [];
   return modOn("space")?STORE_PAGES:STORE_PAGES.filter(([page])=>page==="overview"||page==="work");
 }
+const canSeeStoreOrders=()=>LAYOUT.enabled()&&modOn("space");
 const STORE_SECTIONS=[
   ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
   ["checks","정기 점검"],
@@ -2617,8 +2631,9 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),inStores=location.hash==="#/stores"||page;
-    if(inStores&&(wasEnabled!==enabled()||(!wasReady&&page&&page.page!=="overview"))){
+    const page=storeLocation(),inbound=location.hash==="#/stores/inbound";
+    const inStores=location.hash==="#/stores"||inbound||page;
+    if(inStores&&(wasEnabled!==enabled()||(!wasReady&&(inbound||page&&page.page!=="overview")))){
       if(uiSafe())route();else needRender=true;
     }else if(changed){
       const store=currentStore();
@@ -2937,6 +2952,16 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg==="inbound"){
+    setNav("stores");
+    if(canSeeStoreOrders()){
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 미입고</h1></div>`+STORE_ORDERS.loading();
+      STORE_ORDERS.fill(null);
+    }else if(!LAYOUT.ready()){
+      v.innerHTML='<div class="card" role="status">매장 발주를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    }else location.replace("#/stores");
+    return;
+  }
   if(page==="store"){
     const selected=storeLocation(),st=selected&&storeById(selected.id);
     if(!st||!canSeeStore(st)){location.replace("#/stores");return;}
@@ -2949,11 +2974,12 @@ function route(){
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
-    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
+    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
       LAYOUT.visit("");
-      if(!viewPage)SPACE.fillStorePage(st,selected);
+      if(sub==="orders")STORE_ORDERS.fill(st);
+      else if(!viewPage)SPACE.fillStorePage(st,selected);
     }
     return;
   }
@@ -3586,7 +3612,10 @@ function vStores(){
   return `
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
-    ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
+    <div class="store-page-controls">
+      ${canSeeStoreOrders()?'<button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
+      ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
+    </div>
   </div>
   <div class="filters">
     ${["전체",...STORE_ST].map(x=>`<button class="fchip ${F.stStatus===x?"on":""}" data-act="f-st-status" data-v="${x}">${x}</button>`).join("")}
@@ -3705,6 +3734,164 @@ function vStoreDetail(st,page){
   };
   return page==="work"?sections.tasks+sections.checks:LAYOUT.renderSections(sections);
 }
+
+/* ═══════════ 매장별 발주 ═══════════ */
+const STORE_ORDERS=(()=>{
+  const states={requested:["발주 요청","p-gray"],ordered:["주문 완료","p-blue"],partial:["부분 입고","p-amber"],received:["입고 완료","p-green"]};
+  const dateFormat=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const numberFormat=new Intl.NumberFormat("ko-KR");
+  const orderDate=value=>Number.isFinite(Date.parse(value))?dateFormat.format(new Date(value)):"";
+  const quantity=(value,unit)=>numberFormat.format(value)+(unit?" "+esc(unit):"");
+  const remaining=order=>order.requestedQty-order.receivedQty;
+  const stateBadge=state=>`<span class="pill ${states[state][1]}">${states[state][0]}</span>`;
+  const requestId=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("ord");
+  const failMessage=error=>({
+    "bad-state":"발주 상태가 이미 바뀌었습니다. 상세를 다시 열어 확인하세요.",
+    "over-receipt":"남은 수량을 초과했습니다. 상세를 다시 열어 미입고 수량을 확인하세요.",
+    "stock-unavailable":"이 매장의 재고 항목을 확인할 수 없습니다.",
+    "stock-limit":"입고 후 재고가 최대 수량을 초과합니다.",
+    "bad-request":"품목과 수량을 다시 확인하세요.",
+    "request-conflict":"이미 사용한 요청입니다. 상세에서 처리 결과를 확인하세요.",
+    "not-found":"발주 또는 재고 항목을 찾을 수 없습니다.",
+    "feature-disabled":"현재 계정에서는 매장 발주를 사용할 수 없습니다."
+  }[error.code]||"처리 결과를 확인하지 못했습니다. 잠시 후 다시 시도하세요.");
+  const loading=()=>'<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">발주 내역을 불러오는 중입니다.</p></section>';
+
+  function renderRows(orders){
+    return orders.map(order=>`<div class="store-order-row" data-order-id="${esc(order.id)}" data-order-status="${esc(order.status)}">
+      <div>
+        <div class="store-order-title"><b>${esc(order.itemName)}</b>${stateBadge(order.status)}</div>
+        <div class="store-order-meta">${orderDate(order.orderedAt||order.requestedAt)}</div>
+      </div>
+      <div class="store-order-balance"><span>요청 ${quantity(order.requestedQty,order.unit)}</span><span>입고 ${quantity(order.receivedQty,order.unit)}</span>${order.status!=="requested"?`<b>미입고 ${quantity(remaining(order),order.unit)}</b>`:""}</div>
+      <button class="btn btn-sm" data-order-open data-order-index="${order.index}" aria-label="${esc(order.itemName)} ${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}">${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}</button>
+    </div>`).join("");
+  }
+  function renderInbound(orders){
+    const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name)).map(store=>[store.id,{store,orders:[]}]));
+    for(const order of orders)groups.get(order.storeId)?.orders.push(order);
+    return `<div class="store-page-head"><h2>미입고 <span class="cnt">${orders.length}건</span></h2></div>
+      ${[...groups.values()].map(({store,orders})=>`<section class="store-order-group" data-order-store="${esc(store.id)}">
+        <h3>${esc(store.name)} <span class="cnt">${orders.length}건</span></h3>
+        ${orders.length?renderRows(orders):'<p class="store-order-meta">미입고 건이 없습니다.</p>'}
+      </section>`).join("")}`;
+  }
+  async function fill(store){
+    const panel=$("#store-page-data");
+    try{
+      const params=new URLSearchParams(store?{storeId:store.id}:{scope:"inbound"});
+      const result=await api("sp/orders?"+params);
+      if(!panel.isConnected)return;
+      const orders=result.orders.map((order,index)=>({...order,index}));
+      panel.dataset.version=result.v??"";
+      panel.innerHTML=store?`<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2>
+        <div class="store-page-controls"><button class="btn btn-sm" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
+        </div>${orders.length?renderRows(orders):'<div class="empty"><b>등록된 발주가 없습니다</b>매장 재고에서 품목을 선택해 발주를 요청하세요.</div>'}`:renderInbound(orders);
+      panel.querySelector("[data-order-new]")?.addEventListener("click",()=>request(store));
+      panel.querySelectorAll("[data-order-open]").forEach(button=>button.onclick=()=>openDetail(orders[Number(button.dataset.orderIndex)],button,panel));
+    }catch(error){
+      if(!panel.isConnected)return;
+      panel.innerHTML='<p role="status">발주 내역을 불러오지 못했습니다.</p><button class="btn btn-sm" data-order-retry>다시 불러오기</button>';
+      panel.querySelector("[data-order-retry]").onclick=route;
+    }finally{
+      if(panel.isConnected)panel.setAttribute("aria-busy","false");
+    }
+  }
+  function showDialog(title,body,actions){
+    openModal(`<section data-order-dialog role="dialog" aria-modal="true" aria-labelledby="order-dialog-title">
+      <h2 id="order-dialog-title" tabindex="-1">${esc(title)}</h2>${body}<div class="store-order-error" role="status"></div>
+      <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">${actions?"취소":"닫기"}</button>${actions}</div></section>`);
+    $("#order-dialog-title").focus();
+    return $("[data-order-dialog]");
+  }
+  function bindMutation(editor,selector,path,collect,done){
+    const button=editor.querySelector(selector),message=editor.querySelector(".store-order-error");
+    let pending=null;
+    button.onclick=async()=>{
+      if(!pending)pending=collect();
+      if(!pending)return;
+      button.disabled=true;
+      const fields=editor.querySelectorAll("input,select,textarea");
+      fields.forEach(field=>field.disabled=true);
+      message.textContent="";
+      try{
+        const result=await api("sp/order/"+path,pending);
+        if(!result.ok)throw new Error("invalid-response");
+        if(!editor.isConnected){needRender=true;return;}
+        closeModal();
+        done(result.order);
+      }catch(error){
+        if(!editor.isConnected)return;
+        if(error.status>=400&&error.status<500)pending=null;
+        message.textContent=failMessage(error);
+        if(!pending)fields.forEach(field=>field.disabled=false);
+      }finally{button.disabled=false;}
+    };
+  }
+  const readQty=input=>input.reportValidity()?input.valueAsNumber:null;
+  async function request(store,preset){
+    if(!canSeeStoreOrders()||!store||!canSeeStore(store))return;
+    const panel=$("#store-page-data");
+    let items;
+    try{
+      const params=new URLSearchParams({storeId:store.id,page:"inventory"});
+      items=(await api("sp/store-page?"+params)).items;
+    }catch(error){if(panel?.isConnected)toast(failMessage(error));return;}
+    if(!panel?.isConnected)return;
+    if(!items.length){
+      const editor=showDialog("발주 요청",'<p>발주할 품목을 이 매장의 재고에 먼저 등록하세요.</p>',
+        '<button class="btn btn-pri" data-order-go-stock>재고로 이동</button>');
+      editor.querySelector("[data-order-go-stock]").onclick=()=>{closeModal();go(storeUrl(store.id,"inventory"));};
+      return;
+    }
+    const editor=showDialog("발주 요청",`<p class="hint">${esc(store.name)}</p>
+      <label for="order-supply">재고 품목</label><select id="order-supply" data-order-supply>${items.map(item=>`<option value="${esc(item.id)}" ${item.id===preset?"selected":""}>${esc(item.name)} · 현재 ${quantity(item.qty,item.unit)}</option>`).join("")}</select>
+      <label for="order-qty">요청 수량</label><input type="number" id="order-qty" data-order-qty min="1" max="1000000" step="1" value="1" required inputmode="numeric">
+      <label for="order-note">메모</label><textarea id="order-note" data-order-note maxlength="300" placeholder="거래처나 요청 사항"></textarea>`,
+      '<button class="btn btn-pri" data-order-save>요청 등록</button>');
+    const key=requestId();
+    bindMutation(editor,"[data-order-save]","request",()=>{
+      const qty=readQty(editor.querySelector("[data-order-qty]"));
+      return qty==null?null:{storeId:store.id,supplyId:editor.querySelector("[data-order-supply]").value,qty,
+        note:editor.querySelector("[data-order-note]").value.trim(),requestId:key};
+    },()=>{
+      const url=storeUrl(store.id,"orders");
+      if(location.hash===url)route();else go(url);
+      toast("발주 요청을 등록했습니다.");
+    });
+  }
+  async function openDetail(summary,button,panel){
+    button.disabled=true;
+    let result;
+    try{
+      const params=new URLSearchParams({storeId:summary.storeId,id:summary.id});
+      result=await api("sp/order/detail?"+params);
+    }catch(error){if(panel.isConnected)toast(failMessage(error));return;}
+    finally{button.disabled=false;}
+    if(!panel.isConnected)return;
+    const {order,receipts}=result,left=remaining(order);
+    const canReceive=order.status==="ordered"||order.status==="partial";
+    const editor=showDialog(order.itemName,`<div class="store-order-title"><b>${esc(order.storeName)}</b>${stateBadge(order.status)}</div>
+      <p class="store-order-note">요청 ${quantity(order.requestedQty,order.unit)} · 입고 ${quantity(order.receivedQty,order.unit)}${order.status==="requested"?"":` · 미입고 ${quantity(left,order.unit)}`}</p>
+      <p class="store-order-meta">요청 ${orderDate(order.requestedAt)} ${esc(order.requestedBy||"")}${order.orderedAt?`<br>주문 ${orderDate(order.orderedAt)} ${esc(order.orderedBy||"")}`:""}</p>
+      ${order.note?`<p class="store-order-note">${esc(order.note)}</p>`:""}
+      ${receipts.length?`<ul class="store-order-history" aria-label="입고 이력">${receipts.map(receipt=>`<li><b>${quantity(receipt.qty,order.unit)}</b> · ${orderDate(receipt.at)} ${esc(receipt.by||"")}</li>`).join("")}</ul>`:""}
+      ${order.status==="requested"?'<p class="hint store-order-note">거래처에 주문한 뒤 완료를 표시하세요.</p>':""}
+      ${canReceive?`<label for="order-receive-qty">이번 입고 수량</label><input type="number" id="order-receive-qty" data-order-receive-qty min="1" max="${left}" step="1" required inputmode="numeric"><p class="hint">입고한 수량을 이 매장 재고에 더합니다.</p>`:""}`,
+      order.status==="requested"?'<button class="btn btn-pri" data-order-confirm>주문 완료</button>':
+        canReceive?'<button class="btn btn-pri" data-order-receive>입고 기록</button>':"");
+    const target={storeId:order.storeId,id:order.id};
+    if(order.status==="requested")bindMutation(editor,"[data-order-confirm]","confirm",()=>target,()=>{route();toast("주문 완료를 기록했습니다.");});
+    if(canReceive){
+      const key=requestId();
+      bindMutation(editor,"[data-order-receive]","receive",()=>{
+        const qty=readQty(editor.querySelector("[data-order-receive-qty]"));
+        return qty==null?null:{...target,qty,requestId:key};
+      },updated=>{route();toast(updated.status==="received"?"입고를 완료하고 재고에 반영했습니다.":"부분 입고를 재고에 반영했습니다.");});
+    }
+  }
+  return {loading,fill,request};
+})();
 
 /* ═══════════ 업무보드 ═══════════ */
 function vBoard(){
@@ -6232,21 +6419,27 @@ function supView(){
   return`<div class="sp-bar"><span class="hint">${low?`<b class="d-late">부족 ${low}개</b> · `:""}남은 수량이 기준 이하이면 부족으로 표시하고 현황에 알립니다.</span><span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="su-add">＋ 소모품</button>`:""}</div>
   ${groups.length?groups.map(([id,nm,a])=>`<div class="sp-sect">${esc(nm)} <span class="cnt">${a.length}</span></div><div class="card" style="padding:4px 16px">${supplyRows(a)}</div>`).join(""):empty("등록한 소모품이 없습니다",mgr()?"원두·컵·휴지·세제처럼 떨어지면 곤란한 것을 넣어 두면, 근무자가 남은 수량을 고치고 부족하면 알려 줍니다.":"관리자가 소모품을 등록하면 여기서 남은 수량을 고칠 수 있습니다.")}`;
 }
-function supplyRows(items){
+function supplyRows(items,store){
   return items.map(x=>`<div class="sup-row ${supLow(x)?"low":""}">
     <div class="su-nm"><b>${esc(x.name)}</b>${supLow(x)?`<span class="pill p-red">부족</span>`:""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div></div>
     <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
-    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
+    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}">발주 요청</button>`:""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
   </div>`).join("");
+}
+function stockFailure(error){
+  if(error.code==="outstanding-orders")toast("진행 중인 발주의 입고를 완료한 뒤 재고 항목을 이동하거나 삭제할 수 있습니다.");
+  else if(error.code==="stale-stock")toast("다른 재고 변경이 반영되었습니다. 항목을 다시 열어 수량을 확인하세요.");
+  else failToast(error);
 }
 function bindSup(items=SP.sup,store){
   const root=store?$("#store-page-data"):$("#view");
   const ad=root.querySelector("#su-add");if(ad)ad.onclick=()=>supModal(null,store);
   root.querySelectorAll("[data-sp-sedit]").forEach(b=>b.onclick=()=>supModal(items.find(x=>x.id===b.dataset.spSedit),store));
+  root.querySelectorAll("[data-sp-order]").forEach(b=>b.onclick=()=>STORE_ORDERS.request(store,b.dataset.spOrder));
   root.querySelectorAll("[data-sp-sq]").forEach(b=>b.onclick=async()=>{
     const[id,dlt]=b.dataset.spSq.split("|"),x=items.find(y=>y.id===id);if(!x)return;
-    const q=Math.max(0,(+x.qty||0)+(+dlt));b.disabled=true;
-    try{const r=await call("sup/save",{id,qty:q});upd(SP.sup,Object.assign({},x,r.supply));route();}catch(e){b.disabled=false;failToast(e);}
+    b.disabled=true;
+    try{const r=await call("sup/save",{id,qtyDelta:Number(dlt)});upd(SP.sup,Object.assign({},x,r.supply));route();}catch(e){b.disabled=false;stockFailure(e);}
   });
 }
 function supModal(x,store){
@@ -6258,9 +6451,13 @@ function supModal(x,store){
   $("#sm-go").onclick=async()=>{
     const name=$("#sm-n").value.trim();if(!name)return toast("이름을 넣으세요.");
     const body={name,branch_id:store?store.id:$("#sm-b").value,qty:+$("#sm-q").value||0,min_qty:+$("#sm-m").value||0,unit:$("#sm-u").value.trim(),vendor:$("#sm-v").value.trim(),memo:$("#sm-memo").value.trim(),sort:x?x.sort:SP.sup.length+1};
-    try{const r=await call("sup/save",x?Object.assign({id:x.id},body):body);upd(SP.sup,r.supply);closeModal();toast("저장했습니다.");route();}catch(e){failToast(e);}
+    if(x){
+      if(body.qty===Number(x.qty))delete body.qty;
+      else body.expectedQty=Number(x.qty);
+    }
+    try{const r=await call("sup/save",x?Object.assign({id:x.id},body):body);upd(SP.sup,r.supply);closeModal();toast("저장했습니다.");route();}catch(e){stockFailure(e);}
   };
-  const del=$("#sm-del");if(del)del.onclick=async()=>{if(!await confirm2(`"${esc(x.name)}"을(를) 삭제할까요?`,"삭제"))return;try{await call("sup/del",{id:x.id});SP.sup=SP.sup.filter(y=>y.id!==x.id);closeModal();route();}catch(e){failToast(e);}};
+  const del=$("#sm-del");if(del)del.onclick=async()=>{if(!await confirm2(`"${esc(x.name)}"을(를) 삭제할까요?`,"삭제"))return;try{await call("sup/del",{id:x.id});SP.sup=SP.sup.filter(y=>y.id!==x.id);closeModal();route();}catch(e){stockFailure(e);}};
 }
 
 /* ── 매장별 예약·재고 페이지 ── */
@@ -6290,7 +6487,7 @@ async function fillStorePage(store,selected){
   else{
     const items=result.items;
     panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><button class="btn btn-sm btn-pri" id="su-add">＋ 소모품 추가</button></div>
-      ${items.length?supplyRows(items):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
+      ${items.length?supplyRows(items,store):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
     bindSup(items,store);
   }
 }
@@ -15870,6 +16067,7 @@ document.addEventListener("click",e=>{
       go(storeUrl(id,page,current?.month));break;
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
+    case"open-store-inbound":if(canSeeStoreOrders())go("#/stores/inbound");break;
     case"store-page-month":{
       const selected=storeLocation();
       if(selected?.page==="reservations"&&validStoreMonth(b.dataset.month))go(storeUrl(selected.id,selected.page,b.dataset.month));
