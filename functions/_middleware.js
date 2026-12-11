@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "19";
+const SCHEMA = "20";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -207,11 +207,14 @@ async function ensure(db) {
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
   if (v !== SCHEMA) {
-    if (!["16", "17", "18"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
-    if (!["17", "18"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
-    if (v !== "18") await db.exec(OS_VENDOR_DDL.join("\n"));
-    await db.exec(SP_STOCK_DDL.join("\n"));
-    await db.prepare(SP_STOCK_FEFO_TRIGGER).run();
+    if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
+    if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
+    if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
+    if (v !== "19") {
+      await db.exec(SP_STOCK_DDL.join("\n"));
+      await db.prepare(SP_STOCK_FEFO_TRIGGER).run();
+    }
+    await db.exec(SP_STORE_CHAT_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -530,10 +533,11 @@ const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsou
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
-function uiPrefsEnabled(me, env) {
+function layoutPilotEnabled(me, env) {
   const workspaces = String(env.MW_LAYOUT_WORKSPACES || "").split(",").map(id => id.trim());
-  return (me.role === "admin" || me.role === "staff") && workspaces.includes(me.ws);
+  return workspaces.includes(me.ws);
 }
+const uiPrefsEnabled = (me, env) => isMgr(me) && layoutPilotEnabled(me, env);
 function uiPrefsNormalize(raw, forStore) {
   const p = raw && typeof raw === "object" ? raw : {};
   const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
@@ -544,6 +548,11 @@ function uiPrefsNormalize(raw, forStore) {
 
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "store-chat/stores": spChatStores,
+  "store-chat/list": spChatList,
+  "store-chat/thread": spChatThread,
+  "store-chat/post": spChatPost,
+  "store-chat/check": spChatCheck,
   async "ui/prefs"(db, me, b, req, url, env) {
     const write = req.method === "POST";
     if (!write && req.method !== "GET") {
@@ -986,6 +995,7 @@ const PRIVATE = {
       ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      db.prepare("DELETE FROM sp_store_chat WHERE ws=?1").bind(me.ws),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1144,13 +1154,18 @@ const SP_RES_PAYMENT_DDL = `CREATE TABLE IF NOT EXISTS sp_res_payment(
   PRIMARY KEY(ws,reservation_id)
 )`;
 const SP_RES_TABLES = ["sp_res", "sp_res_payment"];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES];
+const SP_STORE_CHAT_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_store_chat(ws TEXT NOT NULL,id TEXT NOT NULL,store_id TEXT NOT NULL,channel TEXT NOT NULL CHECK(channel IN ('orders','reservations','staff')),parent_id TEXT,body TEXT NOT NULL,author_id TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,done_at TEXT,done_by_id TEXT,done_by_name TEXT,revision TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,id),UNIQUE(ws,author_id,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_store_chat_room ON sp_store_chat(ws,store_id,channel,parent_id,created_at,id)"
+];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES, "sp_store_chat"];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
   sp_chk: ["id", "scope", "branch_id", "category", "label", "sort", "active", "list"],
   sp_res: ["id", "branch_id", "res_date", "slot", "resno", "customer", "phone", "amount", "status", "issue", "memo", "start_t", "end_t", "source", "created_at", "channel", "staff", "service"],
   sp_res_payment: ["reservation_id", "deposit", "balance", "revision", "updated_at", "updated_by"],
+  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id"],
   sp_cln: ["id", "task_key", "branch_id", "clean_date", "kind", "assignee", "status", "checks", "note", "submitted_by", "submitted_name", "submitted_at", "review_by", "review_name", "review_at", "feedback", "manual", "window_label", "created_at"],
   sp_iss: ["id", "branch_id", "category", "equip", "title", "detail", "priority", "status", "reporter", "reporter_name", "assignee", "cost", "comments", "created_at", "resolved_at"],
   sp_chn: ["id", "branch_id", "channel", "url", "status", "owner", "last_check", "memo", "sort"],
@@ -1432,6 +1447,127 @@ function spBumpChanged(db, ws) {
   return db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 AND changes()>0").bind(ws);
 }
 const spVersion = (db, ws) => db.prepare("SELECT sp_ver AS v FROM workspaces WHERE id=?1").bind(ws);
+
+/* 매장 채팅 — 내부 구성원과 해당 매장에 직접 배정된 현장 근무자만 */
+const SP_CHAT_CHANNELS = new Set(["orders", "reservations", "staff"]);
+const SP_CHAT_PAGE_SIZE = 40;
+const spChatStoreScope = (manager, member) => `e.kind='store' AND e.deleted=0 AND (${manager}=1 OR CASE WHEN json_valid(e.data) THEN (
+  json_extract(e.data,'$.managerId')=${member} OR (json_type(e.data,'$.memberIds')='array' AND
+  EXISTS (SELECT 1 FROM json_each(e.data,'$.memberIds') m WHERE m.type='text' AND m.value=${member}))
+) ELSE 0 END)`;
+const SP_CHAT_STORE_QUERY = `SELECT 1 FROM ent e WHERE e.ws=?1 AND e.id=?2 AND ?3 IN ('orders','reservations','staff') AND ${spChatStoreScope("?4", "?5")}`;
+const SP_CHAT_STORE_EXISTS = `EXISTS (${SP_CHAT_STORE_QUERY})`;
+const SP_CHAT_ROOM = "c.ws=?1 AND c.store_id=?2 AND c.channel=?3";
+const SP_CHAT_SELECT = `SELECT c.*, (SELECT count(*) FROM sp_store_chat r WHERE r.ws=c.ws AND r.store_id=c.store_id AND r.channel=c.channel AND r.parent_id=c.id) AS reply_count FROM sp_store_chat c`;
+
+function spChatGate(req, method, me, env, channel) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  if (!isMgr(me) && me.role !== "worker") return fail("forbidden", 403);
+  if (!layoutPilotEnabled(me, env)) return fail("feature-disabled", 403);
+  if (channel !== undefined) {
+    if (!SP_CHAT_CHANNELS.has(channel)) return fail("bad-request");
+    if (me.role === "worker" && channel !== "staff") return fail("forbidden", 403);
+  }
+  return null;
+}
+const spChatRoomArgs = (me, storeId, channel) => [me.ws, storeId, channel, Number(isMgr(me)), me.id];
+function spChatMessage(row) {
+  return { id: row.id, parentId: row.parent_id, text: row.body, authorId: row.author_id,
+    authorName: row.author_name, createdAt: row.created_at, doneAt: row.done_at,
+    doneByName: row.done_by_name, revision: row.revision, replyCount: row.reply_count };
+}
+function spChatPage(rows) {
+  const entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
+  return { messages: entries.reverse().map(spChatMessage),
+    nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[0].id : null };
+}
+function spChatReadPage(db, room, parentId, before) {
+  return db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.parent_id IS ?6 AND ${SP_CHAT_STORE_EXISTS}
+    AND (?7 IS NULL OR (c.created_at,c.id)<(SELECT created_at,id FROM sp_store_chat
+      WHERE ws=?1 AND store_id=?2 AND channel=?3 AND parent_id IS ?6 AND id=?7))
+    ORDER BY c.created_at DESC,c.id DESC LIMIT ${SP_CHAT_PAGE_SIZE + 1}`).bind(...room, parentId, before);
+}
+function spChatReadCursor(db, room, parentId, before) {
+  return db.prepare(`SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.parent_id IS ?6 AND c.id=?7 AND ${SP_CHAT_STORE_EXISTS}`)
+    .bind(...room, parentId, before);
+}
+function spChatRoot(db, room, id) {
+  return db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.parent_id IS NULL AND ${SP_CHAT_STORE_EXISTS}`)
+    .bind(...room, id);
+}
+async function spChatStores(db, me, b, req, url, env) {
+  const denied = spChatGate(req, "GET", me, env); if (denied) return denied;
+  const rows = (await db.prepare(`SELECT e.id,CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS name
+    FROM ent e WHERE e.ws=?1 AND ${spChatStoreScope("?2", "?3")} ORDER BY name,e.id`).bind(me.ws, Number(isMgr(me)), me.id).all()).results || [];
+  return json({ ok: true, stores: rows.map(row => ({ id: row.id, name: clip(row.name, 120) || "매장" })) });
+}
+async function spChatList(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel"), before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const queries = [db.prepare(SP_CHAT_STORE_QUERY).bind(...room), spChatReadPage(db, room, null, before)];
+  if (before !== null) queries.push(spChatReadCursor(db, room, null, before));
+  const [store, page, cursor] = await db.batch(queries);
+  if (!spFirst(store) || (cursor && !spFirst(cursor))) return fail("not-found", 404);
+  return json({ ok: true, ...spChatPage(page.results || []) });
+}
+async function spChatThread(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel");
+  const id = url.searchParams.get("id"), before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const queries = [spChatRoot(db, room, id), spChatReadPage(db, room, id, before)];
+  if (before !== null) queries.push(spChatReadCursor(db, room, id, before));
+  const [root, page, cursor] = await db.batch(queries);
+  const message = spFirst(root);
+  if (!message || (cursor && !spFirst(cursor))) return fail("not-found", 404);
+  const { messages, nextCursor } = spChatPage(page.results || []);
+  return json({ ok: true, message: spChatMessage(message), replies: messages, nextCursor });
+}
+async function spChatPost(db, me, b, req, url, env) {
+  const { storeId, channel, requestId } = b, parentId = b.parentId ?? null;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  const text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || (parentId !== null && !spStoreRecordId(parentId)) || !text || text.length > 2000)
+    return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel), id = crypto.randomUUID(), revision = crypto.randomUUID();
+  const [, result] = await db.batch([
+    db.prepare(`INSERT INTO sp_store_chat(ws,id,store_id,channel,parent_id,body,author_id,author_name,created_at,revision,request_id)
+      SELECT ?1,?6,?2,?3,?7,?8,?5,?9,?10,?11,?12 WHERE ${SP_CHAT_STORE_EXISTS} AND (?7 IS NULL OR EXISTS (
+        SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?7 AND c.parent_id IS NULL))
+      ON CONFLICT(ws,author_id,request_id) DO NOTHING`).bind(...room, id, parentId, text, clip(me.name, 100), iso(), revision, requestId),
+    db.prepare(`${SP_CHAT_SELECT} WHERE c.ws=?1 AND c.author_id=?5 AND c.request_id=?6 AND ${SP_CHAT_STORE_EXISTS}`)
+      .bind(...room, requestId)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || message.body !== text)
+    return fail("request-conflict", 409);
+  return json({ ok: true, message: spChatMessage(message) });
+}
+async function spChatCheck(db, me, b, req, url, env) {
+  const { storeId, channel, id, done, expectedRevision } = b;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(expectedRevision) || typeof done !== "boolean") return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const [, result] = await db.batch([
+    db.prepare(`UPDATE sp_store_chat AS c SET done_at=?8,done_by_id=?9,done_by_name=?10,revision=?11
+      WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.parent_id IS NULL AND c.revision=?7 AND (c.done_at IS NULL)<>(?8 IS NULL) AND ${SP_CHAT_STORE_EXISTS}`)
+      .bind(...room, id, expectedRevision, done ? iso() : null, done ? me.id : null, done ? clip(me.name, 100) : null, crypto.randomUUID()),
+    spChatRoot(db, room, id)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (Boolean(message.done_at) !== done) return fail("stale-message", 409);
+  return json({ ok: true, message: spChatMessage(message) });
+}
+
 function spExpiryDate(value) {
   if (typeof value !== "string" || !dOk(value)) return false;
   const ms = Date.parse(value + "T00:00:00Z");
@@ -2623,10 +2759,12 @@ async function spBackupRaw(db, ws) {
 // 복원: 지울 표는 exec 한 번으로(쿼리 수 절약), 넣기는 batch 안에서
 const wsLit = ws => "'" + String(ws).replace(/[^a-z0-9_]/gi, "") + "'";
 function spRestoreStmts(db, ws, sp) {
-  if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels: [], stmts: [] };
-  const dels = [], stmts = [];
+  const dels = [], stmts = [db.prepare("DELETE FROM sp_store_chat WHERE ws=?1").bind(ws)];
+  if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels, stmts };
   for (const t of SP_TABLES) {
-    if (SP_ORDER_STOCK_TABLES.includes(t)) {
+    if (t === "sp_store_chat") {
+      if (!Array.isArray(sp[t])) continue;
+    } else if (SP_ORDER_STOCK_TABLES.includes(t)) {
       // Stock and its order history are restored together, including older backups without orders.
       if (!Array.isArray(sp.sp_sup)) continue;
       stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));

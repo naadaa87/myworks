@@ -347,6 +347,29 @@ details.schema pre{margin-top:10px}
 .store-stock-lots{grid-column:1/-1;list-style:none;padding:0;margin:2px 0 0;display:flex;gap:6px;flex-wrap:wrap}
 .store-stock-lots li{padding:3px 7px;border:1px solid var(--line-soft);border-radius:6px;color:var(--sub);font-size:12px}
 .store-stock-lots li .pill{margin-right:4px}
+.store-chat{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.store-chat.thread-open{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.store-chat .card{margin:0;min-width:0}
+.store-chat-rooms{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.store-chat-rooms a{min-height:36px}
+.store-chat-rooms a[aria-current=page]{background:var(--ink);border-color:var(--ink);color:#fff;text-decoration:none}
+.store-chat-log{min-height:140px;max-height:420px;overflow:auto;overscroll-behavior:contain;margin:9px 0 11px}
+.store-chat-list{margin:0;padding:0;list-style:none}
+.store-chat-message{padding:11px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
+.store-chat-list li:last-child{border-bottom:0}
+.store-chat-meta,.store-chat-actions{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
+.store-chat-meta time,.store-chat-done{font-size:12px;color:var(--sub)}
+.store-chat-body{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.store-chat-check{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);cursor:pointer}
+.store-chat-check input{margin:0;width:16px;height:16px;accent-color:var(--ok)}
+.store-chat-composer label{display:block;margin-bottom:4px;font-size:13px;font-weight:600}
+.store-chat-composer textarea{width:100%;min-height:68px;resize:vertical}
+.store-chat-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
+.store-chat-composer-footer .btn{flex:none}
+.store-chat-feedback{color:var(--late);font-size:12px}
+.store-chat-thread-context{background:var(--paper);border-radius:8px;padding:9px 10px;margin-top:9px;max-height:155px;overflow:auto}
+.store-chat-thread-context .store-chat-body{margin-bottom:0}
+@media (max-width:720px){.store-chat.thread-open{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -2259,6 +2282,7 @@ async function pollSync(force){
     const me2=memberById(ME.id);
     if(me2&&me2!==ME){ME=me2;sideUser();}
     if(a.full||ME.role!==prevRole){await cloudRefresh();return;}
+    STORE_CHAT.discoverWorker();
     if(n||needRender){if(uiSafe()){needRender=false;route();}else needRender=true;}
     persistMeta();syncUI();
   }catch(e){if(e.code!=="unauthorized"){OFFLINE=true;syncUI();}}
@@ -2323,6 +2347,7 @@ async function cloudRefresh(){
     if(!ME)return cloudSignOut("expired");
     sideUser();renderNav();route();syncUI();
     LAYOUT.refreshMenu();
+    STORE_CHAT.discoverWorker();
   }catch(e){}
   finally{refreshing=false;}
 }
@@ -2331,6 +2356,7 @@ function cloudSignOut(reason){
   [TKEY,CKEY,CMETA,CPEND].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
   CLOUD={owner:false,op:"",perms:[],ws:null,badges:{},tier:null};ADMIN=null;REQS=null;ADMIN_AT=0;REQS_AT=0;TOKENS=null;SPACE.reset();OUTS.reset();COMM.reset();TX.reset();MP.reset();MK.reset();CR.reset();ED.reset();ADM.reset();PPL.reset();NT.reset();MSG.reset();
   LAYOUT.clear();
+  STORE_CHAT.reset();
   if($("#modal-root").classList.contains("show"))closeModal();
   location.hash="";showGate("login");
   if(reason==="expired")toast("로그인이 만료되었습니다. 다시 로그인하세요.");
@@ -2581,7 +2607,10 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
-const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
+const STORE_PAGES=[["overview","개요"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
+const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
+const storeChatUrl=(id,channel)=>storeUrl(id,"chat")+"?channel="+channel;
+const workerChatUrl=id=>"#/store-chat"+(id?"/"+encodeURIComponent(id):"");
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
 function storeUrl(id,page="overview",month=""){
   return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+
@@ -2594,8 +2623,10 @@ function storeLocation(){
   if(DB&&storeById(path))return {id:path,page:"overview",month:""};
   const queryAt=path.indexOf("?");
   const [encoded,page="overview",...rest]=(queryAt<0?path:path.slice(0,queryAt)).split("/");
-  const month=queryAt<0?"":new URLSearchParams(path.slice(queryAt+1)).get("month")||"";
-  try{return {id:decodeURIComponent(encoded),page:rest.length?"":page,month:validStoreMonth(month)?month:""};}
+  const params=new URLSearchParams(queryAt<0?"":path.slice(queryAt+1));
+  const month=params.get("month")||"",channel=params.get("channel");
+  try{return {id:decodeURIComponent(encoded),page:rest.length?"":page,month:validStoreMonth(month)?month:"",
+    channel:Object.hasOwn(STORE_CHAT_TOPICS,channel)?channel:"orders"};}
   catch(e){return null;}
 }
 function storePages(){
@@ -2883,6 +2914,7 @@ function enterApp(){
   if(!location.hash||location.hash==="#")location.hash="#/"+(isField()?navList()[0][0]:"dashboard");
   route();
   LAYOUT.refreshMenu();
+  STORE_CHAT.discoverWorker();
 }
 function setNav(name){$$("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===name));{const mb=$("#tb-more");if(mb)mb.classList.toggle("on",!$("#tabbar [data-nav].on"));}const tb=$("#tabbar"),t=tb&&tb.querySelector("button.on");if(t&&tb.scrollWidth>tb.clientWidth+2){const l=t.offsetLeft,r=l+t.offsetWidth;if(l<tb.scrollLeft)tb.scrollLeft=Math.max(0,l-8);else if(r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=r-tb.clientWidth+8;}}
 function navList(){
@@ -2892,6 +2924,7 @@ function navList(){
     if(modOn("commerce"))L.push(["commerce","오늘 발송","▧","발송"]);
     if(modOn("edu"))L.push(["edu","내 수업","✎","수업"]);
     if(modOn("people"))L.push(["people/me","내 근무","◷","근무"]);
+    if(STORE_CHAT.workerHasStores())L.push(["store-chat","매장 채팅","◎","채팅"]);
     return L.length?L:[["space","오늘 할 일","▦","오늘"],["space/fac","시설·소모품","⚒","시설"]];
   }
   if(ME&&ME.role==="facility")return[["space","현황","▦"],["space/fac","시설 관리","⚒","시설"],["space/clean","점검·청소 현황","▤","청소"]].concat(modOn("people")?[["people/me","내 근무","◷","근무"]]:[]);
@@ -2944,6 +2977,15 @@ function route(){
   if(page!=="store")LAYOUT.visit("");
   if(page==="link"){linkPage(arg);return;}
   if(page==="invite"){PPL.invitePage(arg);return;}
+  if(ME.role==="worker"&&page==="store-chat"){
+    setNav("store-chat");
+    STORE_CHAT.workerView(v,arg);
+    return;
+  }
+  if(ME.role==="worker"&&page==="store"){
+    const chat=storeLocation();
+    if(chat?.page==="chat"&&chat.channel==="staff"){location.replace(workerChatUrl(chat.id));return;}
+  }
   if(isField()&&!MOD_ROUTES.includes(page)){location.hash="#/"+navList()[0][0];return;}
   if(page==="space"){
     if(ME.role==="partner"){location.hash="#/dashboard";return;}
@@ -3066,13 +3108,14 @@ function route(){
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
-    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
+    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():sub==="chat"?STORE_CHAT.container():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
       LAYOUT.visit("");
       if(sub==="orders")STORE_ORDERS.fill(st);
       else if(sub==="staff")STORE_LABOR.fill(st,selected.month);
       else if(sub==="payables")VENDOR_PAYABLES.fill(st,"");
+      else if(sub==="chat")STORE_CHAT.mount($("#store-chat-content"),st,selected.channel,false);
       else if(!viewPage)SPACE.fillStorePage(st,selected);
     }
     return;
@@ -4137,6 +4180,267 @@ const STORE_STOCK=(()=>{
     };
   }
   return {loading,fill,open,expiryBadge};
+})();
+
+/* ═══════════ 매장 채팅 ═══════════ */
+const STORE_CHAT=(()=>{
+  const fmtTime=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const time=value=>Number.isFinite(Date.parse(value))?fmtTime.format(new Date(value)):"";
+  const key=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("chat");
+  const container=()=>'<div id="store-chat-content" class="store-chat"></div>';
+  const request=(path,params)=>api("store-chat/"+path+(params?"?"+new URLSearchParams(params):""));
+  const errorText=error=>({
+    "forbidden":"이 채팅방을 볼 수 있는 권한이 없습니다.",
+    "feature-disabled":"이 워크스페이스에서는 매장 채팅을 사용할 수 없습니다.",
+    "not-found":"채팅방이나 메시지를 찾을 수 없습니다.",
+    "bad-request":"메시지를 2,000자 이내로 입력하세요.",
+    "stale-message":"다른 사람이 처리 상태를 바꿨습니다. 현재 표시를 확인하세요.",
+    "request-conflict":"같은 전송 요청의 내용이 달라졌습니다. 방을 다시 열어 전송 여부를 확인하세요."
+  }[error.code]||"연결 상태를 확인한 뒤 다시 시도하세요.");
+  const denied=error=>[401,403,404].includes(error.status);
+  let workerAccess={token:"",at:0,stores:[]},workerRequest=null;
+  let draftToken="";
+  const drafts=new Map(),pendingPosts=new Map();
+  const workerHasStores=()=>workerAccess.token===TOKEN&&workerAccess.stores.length>0;
+  function reset(){workerAccess={token:"",at:0,stores:[]};workerRequest=null;draftToken="";drafts.clear();pendingPosts.clear();}
+
+  async function workerStores(force){
+    const token=TOKEN;
+    if(MODE!=="cloud"||ME?.role!=="worker"||!token)return [];
+    if(workerRequest?.token===token)return workerRequest.promise;
+    if(!force&&workerAccess.token===token&&Date.now()-workerAccess.at<60000)return workerAccess.stores;
+    const work={token,promise:null};
+    workerRequest=work;
+    work.promise=(async()=>{
+      let stores;
+      try{stores=(await request("stores")).stores;if(!Array.isArray(stores))throw new Error("invalid-response");}
+      catch(error){if(!denied(error))throw error;stores=[];}
+      if(TOKEN!==token||ME?.role!=="worker")return [];
+      const changed=workerHasStores()!==Boolean(stores.length);
+      workerAccess={token,at:Date.now(),stores};
+      if(changed)renderNav();
+      return stores;
+    })().finally(()=>{if(workerRequest===work)workerRequest=null;});
+    return work.promise;
+  }
+  function discoverWorker(){workerStores(false).catch(()=>{});}
+  async function workerView(view,id){
+    view.innerHTML='<div class="page-head"><h1><span class="bars"></span>매장 채팅</h1></div><div class="card" data-worker-chat role="status">배정된 매장을 불러오는 중입니다.</div>';
+    const placeholder=view.querySelector("[data-worker-chat]");
+    let stores;
+    try{stores=await workerStores(true);}
+    catch(error){if(placeholder.isConnected)placeholder.textContent="매장 채팅을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.";return;}
+    if(!placeholder.isConnected)return;
+    let selected="";
+    try{selected=decodeURIComponent(id);}catch(error){selected="";}
+    const store=stores.find(store=>store.id===selected);
+    if(store){
+      view.innerHTML=`<a class="back" href="${workerChatUrl("")}">← 매장 채팅 목록</a><div class="page-head"><h1><span class="bars"></span>${esc(store.name)}</h1></div>`+container();
+      mount(view.querySelector("#store-chat-content"),store,"staff",true);
+    }else if(stores.length){
+      placeholder.removeAttribute("role");
+      placeholder.innerHTML=`${id?'<p role="status">이 매장 채팅을 열 수 없습니다.</p>':""}<ul class="store-records">${stores.map(s=>`<li style="padding:8px 0"><a class="btn" href="${esc(workerChatUrl(s.id))}">${esc(s.name)} 알바 채팅방</a></li>`).join("")}</ul>`;
+    }else placeholder.textContent="참여할 수 있는 매장 채팅방이 없습니다.";
+  }
+
+  const sortMessages=messages=>[...messages.values()].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
+  function mergeMessages(target,source){
+    let changed=false;
+    for(const message of source){
+      if(JSON.stringify(target.get(message.id))===JSON.stringify(message))continue;
+      target.set(message.id,message);
+      changed=true;
+    }
+    return changed;
+  }
+  function messageBody(message){
+    return `<div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
+      <p class="store-chat-body">${esc(message.text)}</p>`;
+  }
+  function composer(parentId){
+    const field=parentId?"store-chat-reply":"store-chat-message",label=parentId?"댓글":"메시지";
+    return `<form class="store-chat-composer"><label for="${field}">${label}</label><textarea id="${field}" maxlength="2000" required placeholder="${label}을 입력하세요"></textarea>
+      <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">${parentId?"댓글 등록":"보내기"}</button></div></form>`;
+  }
+  function mount(panel,store,channel,worker){
+    const topic=STORE_CHAT_TOPICS[channel],token=TOKEN,scope={storeId:store.id,channel};
+    if(draftToken!==token){drafts.clear();pendingPosts.clear();draftToken=token;}
+    panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방">
+      ${worker?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}</nav>`}
+      <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
+      ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
+      <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
+      <div class="store-chat-log" role="log" aria-label="메시지 목록" tabindex="0"><ul class="store-chat-list" data-chat-list></ul></div>
+      ${composer(null)}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
+    const list=panel.querySelector("[data-chat-list]"),log=list.parentNode,feedback=panel.querySelector("[data-chat-feedback]"),more=panel.querySelector("[data-chat-older]");
+    const filter=panel.querySelector("[data-chat-filter]"),threadPanel=panel.querySelector("[data-chat-thread]");
+    const messages=new Map(),checking=new Set();
+    let cursor=null,expanded=null,loaded=false,paged=false,reading=false,mutation=0;
+    const live=()=>list.isConnected&&TOKEN===token;
+
+    function blocked(error){
+      if(!live())return;
+      panel.innerHTML=`<div class="card" role="status">${esc(errorText(error))}</div>`;
+      if(worker)workerStores(true).catch(()=>{});
+    }
+    function renderRoom(pin="",focusId=""){
+      const priorTop=log.scrollTop,priorHeight=log.scrollHeight;
+      const atEnd=priorHeight-priorTop-log.clientHeight<=36;
+      const shown=sortMessages(messages).filter(message=>filter.value==="all"||Boolean(message.doneAt)===(filter.value==="done"));
+      list.innerHTML=shown.length?shown.map(message=>`<li class="store-chat-message" data-chat-message="${esc(message.id)}">
+        ${messageBody(message)}<div class="store-chat-actions">
+          <button type="button" class="btn btn-sm btn-ghost" data-chat-replies="${esc(message.id)}" aria-expanded="${expanded?.id===message.id}">${message.replyCount?`댓글 ${message.replyCount}개`:"댓글"}</button>
+          <label class="store-chat-check"><input type="checkbox" data-chat-check="${esc(message.id)}" ${message.doneAt?"checked":""} ${checking.has(message.id)?"disabled":""}>처리 완료</label>
+          ${message.doneAt?`<span class="store-chat-done">${esc(message.doneByName||"")} · ${time(message.doneAt)}</span>`:""}</div></li>`).join(""):
+        `<li class="store-summary-note">${!loaded?"메시지를 불러오는 중입니다.":filter.value==="all"?"아직 메시지가 없습니다.":"이 상태의 메시지가 없습니다."}</li>`;
+      more.hidden=!cursor;
+      if(pin==="older")log.scrollTop=priorTop+log.scrollHeight-priorHeight;
+      else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
+      if(focusId)[...list.querySelectorAll("[data-chat-check]")].find(input=>input.dataset.chatCheck===focusId)?.focus({preventScroll:true});
+      if(expanded){const root=messages.get(expanded.id);if(root)threadPanel.querySelector("[data-chat-parent]").innerHTML=messageBody(root);}
+    }
+    async function refreshRoom(before="",quiet=false){
+      if(reading)return;
+      reading=true;more.disabled=true;
+      const version=mutation;
+      try{
+        const result=await request("list",before?{...scope,before}:scope);
+        if(!live()||version!==mutation)return;
+        const changed=mergeMessages(messages,result.messages);
+        const initial=!loaded;
+        if(!paged||before)cursor=result.nextCursor;
+        if(before)paged=true;
+        loaded=true;feedback.textContent="";
+        if(changed||before||initial)renderRoom(before?"older":initial?"end":"");
+      }catch(failure){
+        if(!live())return;
+        if(denied(failure))blocked(failure);
+        else if(!quiet||!loaded)feedback.textContent=errorText(failure);
+      }finally{reading=false;more.disabled=false;}
+    }
+
+    function renderReplies(thread,older=false){
+      const replyList=threadPanel.querySelector("[data-chat-reply-list]"),replyLog=replyList.parentNode;
+      const top=replyLog.scrollTop,height=replyLog.scrollHeight,atEnd=height-top-replyLog.clientHeight<=36;
+      replyList.innerHTML=thread.replies.size?sortMessages(thread.replies).map(reply=>`<li class="store-chat-message" data-chat-reply="${esc(reply.id)}">${messageBody(reply)}</li>`).join(""):
+        `<li class="store-summary-note">${thread.loaded?"아직 댓글이 없습니다.":"댓글을 불러오는 중입니다."}</li>`;
+      threadPanel.querySelector("[data-chat-older-replies]").hidden=!thread.cursor;
+      if(older)replyLog.scrollTop=top+replyLog.scrollHeight-height;
+      else if(atEnd)replyLog.scrollTop=replyLog.scrollHeight;
+    }
+    async function refreshThread(thread,before="",quiet=false){
+      if(!thread||thread.reading)return;
+      thread.reading=true;
+      const version=mutation;
+      try{
+        const result=await request("thread",{...scope,id:thread.id,...(before?{before}:{})});
+        if(!live()||expanded!==thread||version!==mutation)return;
+        const changed=mergeMessages(thread.replies,result.replies);
+        const updated=mergeMessages(messages,[result.message]);
+        if(!thread.paged||before)thread.cursor=result.nextCursor;
+        if(before)thread.paged=true;
+        if(changed||!thread.loaded||before){thread.loaded=true;renderReplies(thread,!!before);}
+        if(updated)renderRoom();
+        threadPanel.querySelector("[data-chat-thread-feedback]").textContent="";
+      }catch(error){
+        if(!live()||expanded!==thread)return;
+        if(denied(error)&&error.status!==404)blocked(error);
+        else if(!quiet||!thread.loaded)threadPanel.querySelector("[data-chat-thread-feedback]").textContent=errorText(error);
+      }finally{thread.reading=false;}
+    }
+    function bindComposer(form,parentId,done){
+      const draftKey=JSON.stringify([store.id,channel,parentId]),input=form.querySelector("textarea"),button=form.querySelector("button"),notice=form.querySelector('[role="status"]');
+      if(drafts.has(draftKey))input.value=drafts.get(draftKey);
+      let shownPending=pendingPosts.get(draftKey);
+      if(shownPending){
+        input.disabled=true;
+        notice.textContent="이전 전송 결과를 확인하려면 전송 버튼을 다시 누르세요.";
+      }
+      input.oninput=()=>{if(input.value)drafts.set(draftKey,input.value);else drafts.delete(draftKey);};
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if(button.disabled||!live())return;
+        let pending=pendingPosts.get(draftKey);
+        if(shownPending&&!pending){
+          shownPending=null;input.value=drafts.get(draftKey)||"";input.disabled=false;notice.textContent="";input.focus();return;
+        }
+        if(!pending){
+          const text=input.value.trim();if(!text){notice.textContent="내용을 입력하세요.";return;}
+          pending={...scope,parentId,text,requestId:key()};pendingPosts.set(draftKey,pending);
+        }
+        button.disabled=input.disabled=true;notice.textContent="";
+        try{
+          const result=await api("store-chat/post",pending);
+          if(!result.ok||!result.message)throw new Error("invalid-response");
+          if(pendingPosts.get(draftKey)===pending){pendingPosts.delete(draftKey);if((drafts.get(draftKey)||"").trim()===pending.text)drafts.delete(draftKey);}
+          if(!live())return;
+          shownPending=null;
+          mutation++;
+          if(form.isConnected){input.value="";input.disabled=false;input.focus();}
+          done(result.message);
+        }catch(error){
+          const rejected=error.status>=400&&error.status<500;
+          if(rejected&&pendingPosts.get(draftKey)===pending)pendingPosts.delete(draftKey);
+          if(!live()||!form.isConnected)return;
+          if(denied(error)&&error.status!==404){blocked(error);return;}
+          if(rejected){shownPending=null;input.disabled=false;}
+          notice.textContent=errorText(error);
+        }finally{button.disabled=false;}
+      };
+    }
+    function openThread(id){
+      if(expanded?.id===id){threadPanel.querySelector("[data-chat-close-thread]").focus();return;}
+      const thread={id,replies:new Map(),cursor:null,loaded:false,reading:false,paged:false};
+      expanded=thread;
+      panel.classList.add("thread-open");threadPanel.hidden=false;
+      threadPanel.innerHTML=`<div class="store-page-head"><h2>댓글</h2><button class="btn btn-sm btn-ghost" type="button" data-chat-close-thread>댓글 닫기</button></div>
+        <div class="store-chat-thread-context" data-chat-parent>${messageBody(messages.get(id))}</div>
+        <button class="btn btn-sm" type="button" data-chat-older-replies hidden>이전 댓글</button><div class="store-chat-feedback" role="status" data-chat-thread-feedback></div>
+        <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${composer(id)}`;
+      threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
+        expanded=null;threadPanel.hidden=true;threadPanel.innerHTML="";panel.classList.remove("thread-open");renderRoom();
+        [...list.querySelectorAll("[data-chat-replies]")].find(button=>button.dataset.chatReplies===id)?.focus({preventScroll:true});
+      };
+      threadPanel.querySelector("[data-chat-older-replies]").onclick=()=>{if(thread.cursor)refreshThread(thread,thread.cursor);};
+      bindComposer(threadPanel.querySelector("form"),id,message=>{
+        if(expanded!==thread){refreshRoom();return;}
+        if(mergeMessages(thread.replies,[message]))renderReplies(thread);
+        refreshRoom();refreshThread(thread);
+      });
+      renderRoom();renderReplies(thread);refreshThread(thread);
+      threadPanel.querySelector("[data-chat-close-thread]").focus({preventScroll:true});
+      if(matchMedia("(max-width:720px)").matches)threadPanel.scrollIntoView({block:"nearest"});
+    }
+    async function setDone(control){
+      const message=messages.get(control.dataset.chatCheck);
+      if(!message||checking.has(message.id))return;
+      checking.add(message.id);control.disabled=true;feedback.textContent="";
+      try{
+        const result=await api("store-chat/check",{...scope,id:message.id,done:control.checked,expectedRevision:message.revision});
+        if(!result.ok||!result.message)throw new Error("invalid-response");
+        if(live()){mutation++;mergeMessages(messages,[result.message]);}
+      }catch(error){
+        if(!live())return;
+        if(denied(error)&&error.status!==404){blocked(error);return;}
+        if(error.code==="stale-message"){
+          try{const latest=await request("thread",{...scope,id:message.id});if(live()){mutation++;mergeMessages(messages,[latest.message]);}}catch(refreshError){if(denied(refreshError))blocked(refreshError);}
+        }
+        feedback.textContent=errorText(error);
+      }finally{checking.delete(message.id);if(live()&&list.isConnected)renderRoom("",message.id);}
+    }
+    list.onclick=event=>{const button=event.target.closest("[data-chat-replies]");if(button)openThread(button.dataset.chatReplies);};
+    list.onchange=event=>{if(event.target.matches("[data-chat-check]"))setDone(event.target);};
+    filter.onchange=()=>renderRoom();more.onclick=()=>{if(cursor)refreshRoom(cursor);};
+    bindComposer(panel.querySelector("form"),null,message=>{mergeMessages(messages,[message]);renderRoom("end");refreshRoom();});
+    renderRoom();refreshRoom();
+    const poll=async()=>{
+      if(!live()||!list.isConnected)return;
+      if(!document.hidden)await Promise.all([refreshRoom("",true),refreshThread(expanded,"",true)]);
+      if(live()&&list.isConnected)setTimeout(poll,5000);
+    };
+    setTimeout(poll,5000);
+  }
+  return {container,mount,workerView,workerHasStores,discoverWorker,reset};
 })();
 
 /* ═══════════ 전체 매장 예약·수납 ═══════════ */
@@ -16936,7 +17240,7 @@ document.addEventListener("change",e=>{
   if(!el)return;
   const act=el.dataset.act,id=el.dataset.id;
   switch(act){
-    case"switch-store-page":{const current=storeLocation();if(current&&el.value)go(storeUrl(el.value,current.page,current.month));break;}
+    case"switch-store-page":{const current=storeLocation();if(current&&el.value)go(current.page==="chat"?storeChatUrl(el.value,current.channel):storeUrl(el.value,current.page,current.month));break;}
     case"pj-status":{const p=projectById(id);if(!p||!canWorkProject(p))break;p.status=el.value;p.updatedAt=new Date().toISOString();logAct(`프로젝트 "${p.name}" 상태를 ${el.value}(으)로 바꿨습니다.`);saveDB();route();break;}
     case"task-status":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;t.status=el.value;t.updatedAt=new Date().toISOString();logAct(`"${t.title}" 상태를 ${el.value}(으)로 바꿨습니다.`);saveDB();route();break;}
     case"task-assignee":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;t.assigneeId=el.value;t.assigneeName="";t.updatedAt=new Date().toISOString();saveDB();route();break;}
