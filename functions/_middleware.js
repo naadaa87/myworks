@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "17";
+const SCHEMA = "18";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (v !== SCHEMA && v !== "15" && v !== "16") {
+  if (![SCHEMA, "15", "16", "17"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -207,8 +207,9 @@ async function ensure(db) {
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
   if (v !== SCHEMA) {
-    if (v !== "16") await db.exec(SP_ORDER_DDL.join("\n"));
-    await db.prepare(SP_RES_PAYMENT_DDL).run();
+    if (v !== "16" && v !== "17") await db.exec(SP_ORDER_DDL.join("\n"));
+    if (v !== "17") await db.prepare(SP_RES_PAYMENT_DDL).run();
+    await db.exec(OS_VENDOR_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -977,11 +978,12 @@ const PRIVATE = {
   async wipe(db, me) {
     if (me.role !== "admin") return fail("forbidden", 403);
     const now = ts(), tpl = defaultTemplate();
-    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 스페이스·안건·주문 기록은 지우고, 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
+    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.filter(t => !OS_VENDOR_TABLES.includes(t)).concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
     await db.batch([
       db.prepare("UPDATE ent SET deleted=1, data=NULL, ua=?1 WHERE ws=?2 AND kind NOT IN ('member','meta') AND deleted=0").bind(now, me.ws),
       ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -2522,11 +2524,12 @@ async function modBackupRaw(db, ws) {
   return '{"v":1,' + MOD_TABLES.map(t => JSON.stringify(t) + ":[" + by[t].join(",") + "]").join(",") + ',"mod_set":' + rawArr(rs[pairs.length]) + "}";
 }
 function modRestoreStmts(db, ws, m) {
-  if (!m || typeof m !== "object" || m.v !== 1) return { dels: [], stmts: [] };
-  const dels = [], stmts = [];
+  // Money is restored in the main batch, so vendor obligations and links must follow it, even for earlier backups.
+  const dels = [], stmts = OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+  if (!m || typeof m !== "object" || m.v !== 1) return { dels, stmts };
   for (const t of modTables()) {
     if (!Array.isArray(m[t])) continue;
-    dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
+    if (!OS_VENDOR_TABLES.includes(t)) dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
     stmts.push(...spBulk(db, t, ws, m[t].slice(0, 200000), "ignore"));
   }
   if (Array.isArray(m.mod_set)) {
@@ -2553,11 +2556,20 @@ const OS_DDL = [
   "CREATE TABLE IF NOT EXISTS os_invoice(ws TEXT NOT NULL, id TEXT NOT NULL, job_id TEXT NOT NULL, no TEXT, amount INTEGER NOT NULL DEFAULT 0, tax_mode TEXT NOT NULL DEFAULT 'vat', tax INTEGER NOT NULL DEFAULT 0, net INTEGER NOT NULL DEFAULT 0, due_date TEXT, status TEXT NOT NULL DEFAULT 'issued', paid_at TEXT, pay_link TEXT, memo TEXT, ack_at TEXT, ack_by TEXT, ack_note TEXT, fin_id TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_os_inv_job ON os_invoice(ws,job_id)"
 ];
-const OS_TABLES = ["os_job", "os_quote", "os_invoice"];
+const OS_VENDOR_DDL = [
+  "CREATE TABLE IF NOT EXISTS os_vendor_bill(ws TEXT NOT NULL, id TEXT NOT NULL, store_id TEXT NOT NULL, vendor_name TEXT NOT NULL, contact_id TEXT, title TEXT NOT NULL, total INTEGER NOT NULL CHECK(total BETWEEN 1 AND 1000000000), bill_date TEXT NOT NULL, due_date TEXT, job_id TEXT, revision TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_os_vendor_bill_store ON os_vendor_bill(ws,store_id,bill_date)",
+  "CREATE TABLE IF NOT EXISTS os_vendor_payment(ws TEXT NOT NULL, id TEXT NOT NULL, bill_id TEXT NOT NULL, fin_id TEXT NOT NULL, fin_store_id TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 1000000000), date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '', linked_at TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,fin_id))",
+  "CREATE INDEX IF NOT EXISTS idx_os_vendor_payment_bill ON os_vendor_payment(ws,bill_id)"
+];
+const OS_VENDOR_TABLES = ["os_vendor_bill", "os_vendor_payment"];
+const OS_TABLES = ["os_job", "os_quote", "os_invoice", ...OS_VENDOR_TABLES];
 Object.assign(SPC, {
   os_job: ["id", "client_id", "client_name", "title", "status", "detail", "due", "amount", "terms", "source", "created_by", "created_at", "updated_at", "closed_at"],
   os_quote: ["id", "job_id", "no", "items", "vat", "supply", "tax", "total", "valid_until", "status", "note", "reply_note", "replied_at", "replied_by", "approved_at", "created_at", "updated_at"],
-  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "created_at", "updated_at"]
+  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "created_at", "updated_at"],
+  os_vendor_bill: ["id", "store_id", "vendor_name", "contact_id", "title", "total", "bill_date", "due_date", "job_id", "revision", "request_id", "created_at", "updated_at"],
+  os_vendor_payment: ["id", "bill_id", "fin_id", "fin_store_id", "amount", "date", "memo", "linked_at"]
 });
 Object.assign(SPJ, { os_job: { terms: "null" }, os_quote: { items: "[]" } });
 const OS_JOB_ST = ["inquiry", "quote", "active", "delivered", "billing", "done", "hold"];
@@ -2628,7 +2640,213 @@ async function osAiSummary(db, me) {
 // 견적 승인 → 안건 계약 조건에 승인 견적을 합칩니다 (직접 적어 둔 범위·대금 조건은 그대로 둡니다)
 const osAccept = (j, q, now, by) => Object.assign({}, (j && j.terms && typeof j.terms === "object") ? j.terms : {}, { accepted_quote: q.id, total: q.total, vat: !!q.vat, at: now, by: clip(by, 40) });
 const osJobOk = async (db, me, id) => !!(await db.prepare("SELECT 1 AS x FROM os_job WHERE ws=?1 AND id=?2").bind(me.ws, String(id || "")).first());
+/* 업체 대금 — 안건은 참고용, 실제 지급액은 연결된 돈 지출에서만 집계 */
+const OS_VENDOR_FIN_AMOUNT = "json_extract(f.data,'$.amount')";
+const OS_VENDOR_FIN_DATE = "json_extract(f.data,'$.date')";
+const OS_VENDOR_FIN_MEMO = "substr(COALESCE(json_extract(f.data,'$.memo'),''),1,500)";
+const OS_VENDOR_MANUAL = "COALESCE(json_extract(f.data,'$.source'),'') IN ('','direct','manual','import')";
+const OS_VENDOR_OWN_EXPENSE = "json_extract(f.data,'$.source')='vendor' AND json_extract(f.data,'$.vendorBillId')=b.id";
+const OS_VENDOR_FIN_SCOPE = "f.kind='fin' AND f.deleted=0 AND COALESCE(f.sid,'') IN ('',b.store_id)";
+function osVendorFinanceEligibility(allowOwnExpense) {
+  return `(${OS_VENDOR_FIN_SCOPE} AND CASE WHEN json_valid(f.data) THEN (
+    json_extract(f.data,'$.kind')='지출' AND json_type(f.data,'$.amount')='integer' AND ${OS_VENDOR_FIN_AMOUNT} BETWEEN 1 AND 1000000000
+    AND date(${OS_VENDOR_FIN_DATE},'+0 days')=${OS_VENDOR_FIN_DATE} AND ${OS_VENDOR_FIN_DATE}<=date('now','+9 hours')
+    AND (${OS_VENDOR_MANUAL}${allowOwnExpense ? ` OR (${OS_VENDOR_OWN_EXPENSE})` : ""})
+  ) ELSE 0 END)`;
+}
+const OS_VENDOR_LINK_OK = `CASE WHEN ${osVendorFinanceEligibility(true)} AND COALESCE(f.sid,'')=p.fin_store_id
+  THEN CASE WHEN ${OS_VENDOR_FIN_AMOUNT}=p.amount THEN 1 ELSE 0 END ELSE 0 END`;
+const OS_VENDOR_STORE_JOIN = "JOIN ent s ON s.ws=b.ws AND s.kind='store' AND s.id=b.store_id AND s.deleted=0";
+const OS_VENDOR_PAYMENT_FIN_JOIN = "LEFT JOIN ent f ON f.ws=p.ws AND f.kind='fin' AND f.id=p.fin_id";
+const OS_VENDOR_LIVE_REFS = `EXISTS(SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?4 AND deleted=0)
+  AND (?6 IS NULL OR EXISTS(SELECT 1 FROM ent WHERE ws=?1 AND kind='contact' AND id=?6 AND deleted=0))
+  AND (?11 IS NULL OR EXISTS(SELECT 1 FROM os_job WHERE ws=?1 AND id=?11))`;
+const OS_VENDOR_PAYMENT_COLS = "ws,id,bill_id,fin_id,fin_store_id,amount,date,memo,linked_at";
+function osVendorSummary(where) {
+  return `SELECT b.*, j.title AS job_title,
+    COALESCE(SUM(CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN p.amount ELSE 0 END),0) AS paid,
+    SUM(CASE WHEN p.fin_id IS NOT NULL AND (${OS_VENDOR_LINK_OK})=0 THEN 1 ELSE 0 END) AS issue_count,
+    COUNT(p.fin_id) AS link_count
+    FROM os_vendor_bill b ${OS_VENDOR_STORE_JOIN}
+    LEFT JOIN os_job j ON j.ws=b.ws AND j.id=b.job_id
+    LEFT JOIN os_vendor_payment p ON p.ws=b.ws AND p.bill_id=b.id ${OS_VENDOR_PAYMENT_FIN_JOIN}
+    WHERE ${where} GROUP BY b.ws,b.id`;
+}
+const osVendorById = (db, me, id) => db.prepare(osVendorSummary("b.ws=?1 AND b.id=?2")).bind(me.ws, id);
+function osVendorView(row) {
+  const { id, store_id, vendor_name, contact_id, title, total, bill_date, due_date, job_id, job_title, paid, issue_count, revision } = row;
+  return { id, storeId: store_id, vendorName: vendor_name, contactId: contact_id, title, total, billDate: bill_date, dueDate: due_date,
+    jobId: job_id, jobTitle: job_title || "", paid, remaining: issue_count ? null : Math.max(0, total - paid), issueCount: issue_count, revision };
+}
+const osVendorDate = value => {
+  if (typeof value !== "string" || !dOk(value)) return false;
+  const ms = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+};
+const osVendorAmount = value => Number.isSafeInteger(value) && value > 0 && value <= 1000000000;
+const osVendorResult = (version, row, extra = {}) => json({ ok: true, v: Number(spFirst(version)?.v), bill: osVendorView(row), ...extra });
+const osVendorExistingPayment = (db, me, finId) => db.prepare("SELECT bill_id, amount, date, memo FROM os_vendor_payment WHERE ws=?1 AND fin_id=?2").bind(me.ws, finId);
+const osVendorExpenseById = (db, me, id, finId) => db.prepare(`SELECT f.id FROM os_vendor_bill b
+  JOIN ent f ON f.ws=b.ws AND f.kind='fin' AND f.id=?3
+  WHERE b.ws=?1 AND b.id=?2 AND ${osVendorFinanceEligibility(true)}`).bind(me.ws, id, finId);
+const osVendorExpenseConflict = (row, existing, id) => {
+  if (!row) return fail("not-found", 404);
+  if (existing && existing.bill_id !== id) return fail("payment-linked", 409);
+  return null;
+};
+const osVendorRequestHash = async value => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))));
 const OUTS = {
+  async "vendor/bills"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const [version, result] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(osVendorSummary("b.ws=?1") + " ORDER BY b.bill_date DESC,b.id").bind(me.ws)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), bills: (result.results || []).map(osVendorView) });
+  },
+
+  async "vendor/detail"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const id = url.searchParams.get("id");
+    if (!spStoreRecordId(id)) return fail("bad-request");
+    const [state, detail] = await db.batch([
+      osVendorById(db, me, id),
+      db.prepare(`SELECT p.fin_id,p.amount,p.date,p.memo,${OS_VENDOR_LINK_OK} AS valid,
+        CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN ${OS_VENDOR_FIN_DATE} END AS current_date,
+        CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN ${OS_VENDOR_FIN_MEMO} END AS current_memo
+        FROM os_vendor_bill b JOIN os_vendor_payment p ON p.ws=b.ws AND p.bill_id=b.id ${OS_VENDOR_PAYMENT_FIN_JOIN}
+        WHERE b.ws=?1 AND b.id=?2 ORDER BY COALESCE(current_date,p.date) DESC,p.id`).bind(me.ws, id)
+    ]);
+    const row = spFirst(state);
+    if (!row) return fail("not-found", 404);
+    const payments = (detail.results || []).map(p => ({ finId: p.fin_id, amount: p.amount, date: p.current_date || p.date, memo: p.current_memo ?? p.memo, valid: !!p.valid }));
+    return json({ ok: true, bill: osVendorView(row), payments });
+  },
+
+  async "vendor/expenses"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const id = url.searchParams.get("id"), q = clip(url.searchParams.get("q"), 100);
+    if (!spStoreRecordId(id)) return fail("bad-request");
+    const [state, matches] = await db.batch([
+      osVendorById(db, me, id),
+      db.prepare(`SELECT f.id,${OS_VENDOR_FIN_AMOUNT} AS amount,${OS_VENDOR_FIN_DATE} AS date,${OS_VENDOR_FIN_MEMO} AS memo,
+        substr(COALESCE(json_extract(f.data,'$.category'),''),1,100) AS category,COALESCE(f.sid,'') AS storeId
+        FROM os_vendor_bill b JOIN ent f ON f.ws=b.ws AND f.kind='fin'
+        WHERE b.ws=?1 AND b.id=?2 AND ${osVendorFinanceEligibility(true)}
+        AND NOT EXISTS(SELECT 1 FROM os_vendor_payment p WHERE p.ws=f.ws AND p.fin_id=f.id)
+        AND (?3='' OR CASE WHEN json_valid(f.data) THEN instr(lower(${OS_VENDOR_FIN_MEMO}||' '||COALESCE(json_extract(f.data,'$.category'),'')||' '||${OS_VENDOR_FIN_DATE}||' '||${OS_VENDOR_FIN_AMOUNT}),lower(?3))>0 ELSE 0 END)
+        ORDER BY date DESC,f.id LIMIT 100`).bind(me.ws, id, q)
+    ]);
+    if (!spFirst(state)) return fail("not-found", 404);
+    return json({ ok: true, expenses: matches.results || [] });
+  },
+
+  async "vendor/save"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, total, billDate, requestId, revision } = b;
+    const id = b.id || null, contactId = b.contactId || null, jobId = b.jobId || null, dueDate = b.dueDate || null;
+    const title = clip(b.title, 120);
+    if (!spStoreRecordId(storeId) || (id ? !spStoreRecordId(id) || !spStoreRecordId(revision) : revision !== null || !spStoreRecordId(requestId)) ||
+        (contactId && !spStoreRecordId(contactId)) || (jobId && !spStoreRecordId(jobId)) ||
+        !title || !osVendorAmount(total) || !osVendorDate(billDate) || (dueDate && !osVendorDate(dueDate))) return fail("bad-request");
+    const contact = contactId ? await entData(db, me.ws, "contact", contactId) : null;
+    if (contactId && !contact) return fail("not-found", 404);
+    const vendorName = clip(b.vendorName, 100) || clip(contact?.company || contact?.name, 100);
+    if (!vendorName) return fail("bad-request");
+    const newRevision = crypto.randomUUID(), now = iso();
+    const vals = [storeId, vendorName, contactId, title, total, billDate, dueDate, jobId, newRevision, now];
+    const matches = row => row.store_id === storeId && row.vendor_name === vendorName && row.contact_id === contactId && row.title === title && row.total === total &&
+      row.bill_date === billDate && row.due_date === dueDate && row.job_id === jobId;
+    if (!id) {
+      const [, , version, result] = await db.batch([
+        db.prepare(`INSERT INTO os_vendor_bill(ws,id,request_id,store_id,vendor_name,contact_id,title,total,bill_date,due_date,job_id,revision,created_at,updated_at)
+          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13 WHERE ${OS_VENDOR_LIVE_REFS}
+          ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, crypto.randomUUID(), requestId, ...vals),
+        spBumpChanged(db, me.ws), spVersion(db, me.ws),
+        db.prepare(osVendorSummary("b.ws=?1 AND b.request_id=?2")).bind(me.ws, requestId)
+      ]);
+      const row = spFirst(result);
+      if (!row) return fail("not-found", 404);
+      if (!matches(row)) return fail("request-conflict", 409);
+      return osVendorResult(version, row);
+    }
+    const [, , version, result] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        UPDATE os_vendor_bill SET store_id=?4,vendor_name=?5,contact_id=?6,title=?7,total=?8,bill_date=?9,due_date=?10,job_id=?11,revision=?12,updated_at=?13
+        WHERE ws=?1 AND id=?2 AND revision=?3 AND ${OS_VENDOR_LIVE_REFS} AND EXISTS(SELECT 1 FROM current c
+          WHERE (?4=c.store_id OR c.link_count=0) AND (?8=c.total OR (c.issue_count=0 AND ?8>=c.paid)))`).bind(me.ws, id, revision, ...vals),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id)
+    ]);
+    const row = spFirst(result);
+    if (!row) return fail("not-found", 404);
+    if (matches(row)) return osVendorResult(version, row);
+    if (row.revision !== revision) return fail("stale-bill", 409);
+    if (row.store_id !== storeId && row.link_count) return fail("payment-linked", 409);
+    if (row.total !== total && row.issue_count) return fail("payment-review", 409);
+    if (total < row.paid) return fail("over-payment", 409);
+    return fail("not-found", 404);
+  },
+
+  async "vendor/link"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, finId } = b;
+    if (!spStoreRecordId(id) || !spStoreRecordId(finId)) return fail("bad-request");
+    const [, , version, result, link, expense] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        INSERT INTO os_vendor_payment(${OS_VENDOR_PAYMENT_COLS})
+        SELECT b.ws,?4,b.id,f.id,COALESCE(f.sid,''),${OS_VENDOR_FIN_AMOUNT},${OS_VENDOR_FIN_DATE},${OS_VENDOR_FIN_MEMO},?5
+        FROM current b JOIN ent f ON f.ws=b.ws AND f.kind='fin' AND f.id=?3
+        WHERE ${osVendorFinanceEligibility(true)} AND b.issue_count=0 AND b.paid+${OS_VENDOR_FIN_AMOUNT}<=b.total
+        ON CONFLICT(ws,fin_id) DO NOTHING`).bind(me.ws, id, finId, crypto.randomUUID(), iso()),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id),
+      osVendorExistingPayment(db, me, finId), osVendorExpenseById(db, me, id, finId)
+    ]);
+    const row = spFirst(result), payment = spFirst(link);
+    const conflict = osVendorExpenseConflict(row, payment, id); if (conflict) return conflict;
+    if (payment) return osVendorResult(version, row);
+    if (!spFirst(expense)) return fail("expense-unavailable", 404);
+    return fail(row.issue_count ? "payment-review" : "over-payment", 409);
+  },
+
+  async "vendor/unlink"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, finId } = b;
+    if (!spStoreRecordId(id) || !spStoreRecordId(finId)) return fail("bad-request");
+    const [, , version, result, link] = await db.batch([
+      db.prepare(`DELETE FROM os_vendor_payment WHERE ws=?1 AND bill_id=?2 AND fin_id=?3 AND EXISTS(
+        SELECT 1 FROM os_vendor_bill b ${OS_VENDOR_STORE_JOIN} WHERE b.ws=?1 AND b.id=?2)`).bind(me.ws, id, finId),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id), osVendorExistingPayment(db, me, finId)
+    ]);
+    const row = spFirst(result), conflict = osVendorExpenseConflict(row, spFirst(link), id);
+    return conflict || osVendorResult(version, row);
+  },
+
+  async "vendor/record"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, requestId, amount, date } = b, memo = clip(b.memo, 500);
+    if (!spStoreRecordId(id) || !spStoreRecordId(requestId) || !osVendorAmount(amount) || !osVendorDate(date) || date > kstToday()) return fail("bad-request");
+    const finId = "f-vendor-" + await osVendorRequestHash(requestId), paymentId = crypto.randomUUID(), now = iso();
+    const [, , , version, result, link, money] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        INSERT INTO os_vendor_payment(${OS_VENDOR_PAYMENT_COLS})
+        SELECT b.ws,?3,b.id,?4,b.store_id,?5,?6,?7,?8 FROM current b
+        WHERE b.issue_count=0 AND b.paid+?5<=b.total AND NOT EXISTS(SELECT 1 FROM ent e WHERE e.ws=b.ws AND e.kind='fin' AND e.id=?4)
+        ON CONFLICT(ws,fin_id) DO NOTHING`).bind(me.ws, id, paymentId, finId, amount, date, memo, now),
+      db.prepare(`INSERT INTO ent(ws,kind,id,data,deleted,ua,own,pid,sid)
+        SELECT p.ws,'fin',p.fin_id,json_object('id',p.fin_id,'projectId','','storeId',p.fin_store_id,'kind','지출','amount',p.amount,
+          'category','외주비','date',p.date,'memo',p.memo,'memberId',?3,'createdAt',?4,'source','vendor','vendorBillId',p.bill_id),
+          0,?5,?3,NULL,p.fin_store_id FROM os_vendor_payment p WHERE p.ws=?1 AND p.id=?2`).bind(me.ws, paymentId, me.id, now, ts()),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id), osVendorExistingPayment(db, me, finId),
+      db.prepare("SELECT data,deleted FROM ent WHERE ws=?1 AND kind='fin' AND id=?2").bind(me.ws, finId)
+    ]);
+    const row = spFirst(result), payment = spFirst(link), finance = spFirst(money), fin = finance && !finance.deleted ? parse(finance.data) : null;
+    if (!row) return fail("not-found", 404);
+    if (payment && payment.bill_id === id && payment.amount === amount && payment.date === date && payment.memo === memo &&
+        fin?.source === "vendor" && fin.vendorBillId === id && fin.amount === amount) return osVendorResult(version, row, { fin });
+    if (payment || finance) return fail("request-conflict", 409);
+    return fail(row.issue_count ? "payment-review" : "over-payment", 409);
+  },
+
   async data(db, me) {
     const since = new Date(Date.now() - 400 * 864e5).toISOString();
     const rs = await db.batch([

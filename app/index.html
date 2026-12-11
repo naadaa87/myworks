@@ -331,6 +331,16 @@ details.schema pre{margin-top:10px}
 .store-labor-amount{white-space:nowrap;font-variant-numeric:tabular-nums}
 .store-labor-count{display:block;margin-top:2px;font-size:12px;color:var(--sub);font-weight:400}
 @media (max-width:680px){.store-labor-grid{grid-template-columns:1fr;gap:14px}}
+.vendor-payment-row{display:flex;align-items:center;justify-content:space-between;gap:8px 15px;flex-wrap:wrap;padding:12px 0}
+.vendor-payment-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.vendor-payment-row .pill{margin-left:5px}
+.vendor-payment-amounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;font-size:13px;min-width:min(100%,280px);flex:1}
+.vendor-payment-amounts dt{color:var(--sub);font-size:12px}
+.vendor-payment-amounts dd{margin:3px 0 0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vendor-payment-actions{display:flex;gap:5px;flex-wrap:wrap}
+.vendor-payment-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.vendor-pay-dialog .store-labor-list li{align-items:center}
+.fin-row.vendor-money-focus{background:var(--accent-soft);border-radius:6px}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -2563,7 +2573,7 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
-const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["work","업무·점검"]];
+const STORE_PAGES=[["overview","개요"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
 function storeUrl(id,page="overview",month=""){
   return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+
@@ -2582,10 +2592,12 @@ function storeLocation(){
 }
 function storePages(){
   if(!LAYOUT.enabled())return [];
-  return STORE_PAGES.filter(([page])=>page==="staff"?modOn("people"):page==="overview"||page==="work"||modOn("space"));
+  const modules={staff:"people",payables:"outsourcing",reservations:"space",orders:"space",inventory:"space"};
+  return STORE_PAGES.filter(([page])=>!modules[page]||modOn(modules[page]));
 }
 const canUseStoreOperations=()=>LAYOUT.enabled()&&modOn("space");
 const canUseStoreLabor=()=>LAYOUT.enabled()&&modOn("people");
+const canUseVendorPayables=()=>LAYOUT.enabled()&&modOn("outsourcing");
 const storeLaborUrl=(month="")=>"#/stores/staff"+(validStoreMonth(month)?"?month="+month:"");
 const storeReservationsUrl=(month="")=>"#/stores/reservations"+(validStoreMonth(month)?"?month="+month:"");
 const STORE_SECTIONS=[
@@ -2661,9 +2673,10 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
-    if(inStores&&(wasEnabled!==enabled()||(!wasReady&&(aggregate||page&&page.page!=="overview")))){
+    const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
+    if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
       if(uiSafe())route();else needRender=true;
     }else if(changed){
       const store=currentStore();
@@ -2982,6 +2995,17 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="payables"){
+    setNav("stores");
+    if(canUseVendorPayables()){
+      const jobId=new URLSearchParams(arg.split("?")[1]).get("job")||"";
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 업체 대금</h1></div>`+VENDOR_PAYABLES.loading();
+      VENDOR_PAYABLES.fill(null,jobId);
+    }else if(!LAYOUT.ready()){
+      v.innerHTML='<div class="card" role="status">업체 대금을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    }else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg.split("?")[0]==="staff"){
     setNav("stores");
     if(canUseStoreLabor()){
@@ -3024,12 +3048,13 @@ function route(){
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
-    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
+    v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
       LAYOUT.visit("");
       if(sub==="orders")STORE_ORDERS.fill(st);
       else if(sub==="staff")STORE_LABOR.fill(st,selected.month);
+      else if(sub==="payables")VENDOR_PAYABLES.fill(st,"");
       else if(!viewPage)SPACE.fillStorePage(st,selected);
     }
     return;
@@ -3042,6 +3067,10 @@ function route(){
   setNav(pg);
   const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
   v.innerHTML=VIEWS[pg]();
+  if(pg==="money"){
+    const focused=v.querySelector(".vendor-money-focus");
+    if(focused)requestAnimationFrame(()=>{if(focused.isConnected)focused.scrollIntoView({block:"nearest"});});
+  }
   if(pg==="data"){wireDropzone();if(MODE==="cloud"&&canFinance()){if(modOn("space"))SPACE.prefetch(weekRange(1)[0],weekRange(0)[1]);loadTokens();loadWsSet();}}
   if(pg==="dashboard"){if(modOn("space"))SPACE.fillDash();if(modOn("outsourcing"))OUTS.fillDash();if(modOn("commerce"))COMM.fillDash();if(modOn("tax"))TX.fillDash();if(modOn("people"))MP.fillDash();if(modOn("marketing"))MK.fillDash();if(modOn("creator"))CR.fillDash();if(modOn("edu"))ED.fillDash();}
   if(pg==="admin")ADM.view(arg);
@@ -3549,6 +3578,7 @@ function finAddForm(scopeAttr){
 /* ═══════════ 돈 — 수입·지출과 월별 손익 ═══════════ */
 function finWhere(f){
   if(f.projectId){const p=projectById(f.projectId);return["프로젝트",p?p.name:"삭제된 프로젝트"];}
+  if(f.source==="vendor")return ["업체 대금",storeById(f.storeId)?.name||""];
   if(f.storeId&&f.source!=="space"){const x=storeById(f.storeId);return["매장",x?x.name:"삭제된 매장"];}
   if(f.source==="space"||/^스페이스 집계|^마이스토어/.test(f.memo||"")){const x=f.storeId?storeById(f.storeId):null;return["마이스토어",x?x.name:""];}
   if(f.source==="commerce"||/^커머스 |^마이셀러 /.test(f.memo||""))return["마이셀러",""];
@@ -3560,6 +3590,8 @@ function finWhere(f){
 }
 function vMoney(){
   if(!F.mnYm)F.mnYm=monKey();if(!F.mnK)F.mnK="전체";if(F.mnQ===undefined)F.mnQ="";
+  const vendorFocus=F.mnVendorFocus;
+  delete F.mnVendorFocus;
   const ym=F.mnYm,yr=ym.slice(0,4),all=DB.finance;
   const inM=all.filter(f=>monKey(f.date)===ym),s=finSum(inM),ys=finSum(all.filter(f=>(f.date||"").slice(0,4)===yr));
   const months=[];for(let i=11;i>=0;i--){const k=monShift(ym,-i);months.push({k,...finSum(all.filter(f=>monKey(f.date)===k))});}
@@ -3575,7 +3607,7 @@ function vMoney(){
   return`
   <div class="page-head">
     <div><h1><span class="bars"></span>돈</h1><div class="desc">수입·지출과 월별 손익입니다. 직접 기록한 것, 프로젝트·매장에 적은 것, 거래 입금과 확장판 손익이 모두 여기에 모입니다.</div></div>
-    <button class="btn" data-act="fin-csv">CSV 내려받기</button>
+    <div class="store-page-controls">${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">업체 대금</button>':""}<button class="btn" data-act="fin-csv">CSV 내려받기</button></div>
   </div>
   <div class="mn-month"><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="1" aria-label="다음 달">›</button>${ym!==monKey()?`<button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="0">이번 달</button>`:""}</div>
   <div class="stats mn-stats">
@@ -3602,7 +3634,7 @@ function vMoney(){
   <div class="card">
     <h2><span class="bars"></span>${monLabel(ym)} 내역 <span class="cnt">${list.length}건</span></h2>
     <div class="filters" style="margin:0 0 10px">${["전체","수입","지출"].map(k=>`<button class="fchip ${F.mnK===k?"on":""}" data-act="mn-k" data-v="${k}">${k}</button>`).join("")}<input type="search" placeholder="분류·메모·출처 검색" value="${esc(F.mnQ)}" data-act="mn-q"></div>
-    ${list.length?list.map(f=>{const [k,n]=finWhere(f);return`<div class="fin-row"><span class="fk ${f.kind==="수입"?"in":"out"}">${f.kind==="수입"?"수입":"지출"}</span><span class="mono" style="font-size:12px;color:var(--faint);white-space:nowrap">${fmtD(f.date)}</span><span class="fc">${esc(f.category)}</span><span class="fm">${esc(f.memo||"")}<em class="mn-from">${esc(k)}${n?" · "+esc(n):""}</em></span><span class="fa" style="color:${f.kind==="수입"?"#1E7F4D":"var(--ink)"}">${f.kind==="수입"?"+":"−"}${fmtWon(f.amount)}</span><button class="tk-x btn-ghost" data-act="fin-del" data-id="${f.id}" aria-label="내역 삭제" style="color:var(--faint)">✕</button></div>`;}).join(""):`<div class="empty" style="padding:18px 6px">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 위에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</div>`}
+    ${list.length?list.map(f=>{const [k,n]=finWhere(f);return`<div class="fin-row${f.id===vendorFocus?" vendor-money-focus":""}"><span class="fk ${f.kind==="수입"?"in":"out"}">${f.kind==="수입"?"수입":"지출"}</span><span class="mono" style="font-size:12px;color:var(--faint);white-space:nowrap">${fmtD(f.date)}</span><span class="fc">${esc(f.category)}</span><span class="fm">${esc(f.memo||"")}<em class="mn-from">${esc(k)}${n?" · "+esc(n):""}</em></span><span class="fa" style="color:${f.kind==="수입"?"#1E7F4D":"var(--ink)"}">${f.kind==="수입"?"+":"−"}${fmtWon(f.amount)}</span><button class="tk-x btn-ghost" data-act="fin-del" data-id="${f.id}" aria-label="내역 삭제" style="color:var(--faint)">✕</button></div>`;}).join(""):`<div class="empty" style="padding:18px 6px">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 위에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</div>`}
   </div>`;
 }
 
@@ -3666,6 +3698,7 @@ function vStores(){
     <div class="store-page-controls">
       ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>':""}
       ${canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':""}
+      ${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
@@ -4179,6 +4212,222 @@ const STORE_LABOR=(()=>{
       panel.innerHTML='<section class="card"><p role="status">매장 근무 현황을 불러오지 못했습니다.</p><button class="btn btn-sm" data-labor-retry>다시 불러오기</button></section>';
       panel.querySelector("[data-labor-retry]").onclick=route;
     }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
+  }
+  return {loading,fill};
+})();
+
+/* ═══════════ 매장별 업체 대금 ═══════════ */
+const VENDOR_PAYABLES=(()=>{
+  const filters={all:"전체",open:"지급 남음",paid:"지급 완료",review:"연결 확인"};
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">업체 대금을 불러오는 중입니다.</p></div>';
+  const key=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("vp");
+  const tradeUrl=id=>"#/outsourcing/jobs/"+encodeURIComponent(id);
+  const state=bill=>bill.remaining==null?"review":bill.remaining===0?"paid":"open";
+  const status=bill=>({review:["연결 확인 필요","p-red"],paid:["지급 완료","p-green"],open:[bill.paid>0?"일부 지급":"미지급","p-amber"]}[state(bill)]);
+  const message=error=>({
+    "bad-request":"매장과 금액, 날짜를 다시 확인하세요.",
+    "bad-date":"날짜를 다시 확인하세요.",
+    "not-found":"선택한 매장·안건·업체 대금 기록을 찾을 수 없습니다.",
+    "expense-unavailable":"선택한 지출을 연결할 수 없습니다. 지출 내역과 매장을 확인하세요.",
+    "over-payment":"금액이 남은 대금을 초과합니다.",
+    "payment-linked":"이 지출은 이미 다른 업체 대금에 연결되어 있습니다.",
+    "payment-review":"바뀐 지출이 있습니다. 기존 연결을 먼저 확인하세요.",
+    "stale-bill":"다른 곳에서 대금이 수정됐습니다. 상세를 다시 열어 확인하세요.",
+    "request-conflict":"저장 요청의 내용이 바뀌었습니다. 먼저 새로고침해 확인하세요.",
+    "bill-has-payment":"지급 기록이 연결된 대금의 매장은 바꿀 수 없습니다."
+  }[error.code]||"저장 결과를 확인하지 못했습니다. 잠시 뒤 다시 시도하세요.");
+  const dateText=value=>value?fmtD(value):"—";
+  const jobLink=(id,title)=>id&&title?`<a href="${esc(tradeUrl(id))}">${esc(title)}</a>`:"";
+
+  function amountGrid(total,paid,left,className="vendor-payment-amounts"){
+    const cells=[["지급할 총액",fmtWon(total)],["지급액",fmtWon(paid)],["남은 금액",left==null?"확인 필요":fmtWon(left)]];
+    return `<dl class="${className}">${cells.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+  }
+  function totals(rows){
+    const sum=rows.reduce((o,bill)=>{o.total+=bill.total;o.paid+=bill.paid;if(bill.remaining==null)o.review++;else o.left+=bill.remaining;return o;},{total:0,paid:0,left:0,review:0});
+    return amountGrid(sum.total,sum.paid,sum.review&&sum.review===rows.length?null:sum.left,"store-summary-metrics vendor-payment-summary")+
+      (sum.review?`<p class="store-summary-note">연결 확인이 필요한 ${sum.review}건의 잔액을 합계에서 보류했습니다.</p>`:"");
+  }
+  function row(bill){
+    const [label,color]=status(bill),job=jobLink(bill.jobId,bill.jobTitle);
+    const late=bill.remaining>0&&bill.dueDate&&bill.dueDate<todayStr();
+    return `<li class="vendor-payment-row" data-vendor-bill="${esc(bill.id)}" data-vendor-status="${state(bill)}">
+      <div><b>${esc(bill.vendorName)}</b><span class="pill ${color}">${label}</span><div>${esc(bill.title)}</div>
+        <div class="hint">청구 ${dateText(bill.billDate)}${bill.dueDate?` · <span ${late?'class="d-late"':""}>기한 ${dateText(bill.dueDate)}${late?" 지남":""}</span>`:""}${job?" · "+job:""}</div></div>
+      ${amountGrid(bill.total,bill.paid,bill.remaining)}<button type="button" class="btn btn-sm" data-vendor-detail="${esc(bill.id)}">상세</button>
+    </li>`;
+  }
+  function render(panel,store,jobId,bills){
+    const stores=store?[store]:visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+    const groups=new Map(stores.map(s=>[s.id,[]]));
+    bills.forEach(bill=>{if(!jobId||jobId===bill.jobId)groups.get(bill.storeId)?.push(bill);});
+    let filter="all";
+    const draw=()=>{
+      const all=[...groups.values()].flat(),title=all[0]?.jobTitle;
+      panel.innerHTML=`<section class="card"><div class="store-page-head"><h2>${jobId?esc(title||"안건에 연결된 대금"):"업체 대금 요약"}</h2>
+        <div class="store-page-controls">${store||jobId?'<button class="btn btn-sm" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
+          ${stores.length?'<button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button>':""}</div></div>
+        ${totals(all)}
+        <div class="filters" style="margin:11px 0 0">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>
+      </section>`+stores.map(s=>{
+        const rows=groups.get(s.id),shown=rows.filter(bill=>filter==="all"||state(bill)===filter);
+        return `<section class="card" data-vendor-store="${esc(s.id)}"><div class="store-page-head"><h2>${esc(s.name)} <span class="cnt">${rows.length}건</span></h2>
+          ${store||jobId?"":`<a class="btn btn-sm" href="${esc(storeUrl(s.id,"payables"))}" aria-label="${esc(s.name)} 업체 대금 보기">매장 보기</a>`}</div>
+          ${rows.length?totals(rows):""}${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없습니다.":"등록된 업체 대금이 없습니다."}</p>`}</section>`;
+      }).join("");
+      panel.querySelector("[data-vendor-new]")?.addEventListener("click",()=>editBill(null,store?.id||"",jobId,panel));
+      panel.querySelectorAll("[data-vendor-detail]").forEach(button=>button.onclick=()=>detail(button.dataset.vendorDetail,panel,button));
+      panel.querySelectorAll("[data-vendor-filter]").forEach(button=>button.onclick=()=>{filter=button.dataset.vendorFilter;draw();panel.querySelector(`[data-vendor-filter="${filter}"]`).focus();});
+    };
+    draw();
+  }
+  async function fill(store,jobId){
+    const panel=$("#store-page-data");
+    try{
+      const result=await api("os/vendor/bills");
+      if(!panel.isConnected)return;
+      panel.dataset.version=result.v??"";
+      render(panel,store,jobId,result.bills);
+    }catch(error){
+      if(!panel.isConnected)return;
+      panel.innerHTML='<section class="card"><p role="status">업체 대금을 불러오지 못했습니다.</p><button class="btn btn-sm" data-vendor-retry>다시 불러오기</button></section>';
+      panel.querySelector("[data-vendor-retry]").onclick=route;
+    }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
+  }
+
+  function show(title,body,buttons=""){
+    openModal(`<section class="vendor-pay-dialog" role="dialog" aria-modal="true" aria-labelledby="vendor-dialog-title">
+      <h2 id="vendor-dialog-title" tabindex="-1">${esc(title)}</h2>${body}<div class="store-order-error" role="status"></div>
+      <div class="m-foot"><button type="button" class="btn btn-ghost" data-g="modal-close">닫기</button>${buttons}</div></section>`);
+    $("#vendor-dialog-title").focus();
+    return $(".vendor-pay-dialog");
+  }
+  function submit(dialog,button,path,collect,success){
+    let pending=null;
+    button.onclick=async()=>{
+      if(!pending)pending=collect();
+      if(!pending)return;
+      const status=dialog.querySelector('[role="status"]'),fields=dialog.querySelectorAll("input,select,textarea,[data-vendor-find]");
+      const initiallyEnabled=[...fields].filter(field=>!field.disabled);
+      status.textContent="";button.disabled=true;initiallyEnabled.forEach(field=>field.disabled=true);
+      try{
+        const result=await api("os/vendor/"+path,pending);
+        if(!result.ok)throw new Error("invalid-response");
+        if(result.fin)applyRemote([{kind:"fin",id:result.fin.id,data:result.fin}]);
+        if(!dialog.isConnected){needRender=true;return;}
+        closeModal();route();toast(success);
+      }catch(error){
+        if(!dialog.isConnected)return;
+        if(error.status>=400&&error.status<500)pending=null;
+        status.textContent=message(error);
+        if(!pending)initiallyEnabled.forEach(field=>field.disabled=false);
+        button.disabled=false;
+      }
+    };
+  }
+  const readValue=(dialog,selector)=>dialog.querySelector(selector).value;
+  function validFields(dialog){return [...dialog.querySelectorAll("input,select")].every(field=>field.reportValidity());}
+
+  async function editBill(bill,storeId,jobId,panel){
+    const before=$("#m-box").firstElementChild;
+    const jobs=await OUTS.vendorJobs().catch(()=>[]);
+    if(!panel?.isConnected||$("#m-box").firstElementChild!==before)return;
+    const job=bill?.jobId||jobId,contact=bill?.contactId||"",requestId=key();
+    const option=(value,label,selected)=>`<option value="${esc(value)}" ${value===selected?"selected":""}>${esc(label)}</option>`;
+    const store=bill?.storeId||storeId;
+    const contacts=(DB.contacts||[]).map(c=>option(c.id,c.company?`${c.company} · ${c.name}`:c.name,contact)).join("");
+    const savedJob=job&&!jobs.some(j=>j.id===job)?option(job,bill?.jobTitle||"연결된 거래 안건",job):"";
+    const dialog=show(bill?"업체 대금 수정":"업체 대금 등록",`
+      <div class="m-grid2"><div><label for="vp-store">매장</label><select id="vp-store" required><option value="">매장 선택</option>${visibleStores().map(s=>option(s.id,s.name,store)).join("")}</select></div>
+      <div><label for="vp-contact">기존 연락처</label><select id="vp-contact"><option value="">업체명 직접 입력</option>${contacts}</select></div></div>
+      <label for="vp-name">업체명</label><input id="vp-name" required maxlength="80" value="${esc(bill?.vendorName||"")}" placeholder="예) 케이터링 업체명">
+      <label for="vp-title">지급 내용</label><input id="vp-title" required maxlength="120" value="${esc(bill?.title||"")}" placeholder="예) 건대점 행사 출장뷔페">
+      <label for="vp-total">지급할 총액(원)</label><input type="number" inputmode="numeric" id="vp-total" min="1" max="1000000000" step="1" required value="${bill?.total??""}">
+      <div class="m-grid2"><div><label for="vp-date">청구일</label><input type="date" id="vp-date" required value="${esc(bill?.billDate||todayStr())}"></div><div><label for="vp-due">지급 기한</label><input type="date" id="vp-due" value="${esc(bill?.dueDate||"")}"></div></div>
+      <label for="vp-job">거래 안건</label><select id="vp-job"><option value="">연결 안 함</option>${savedJob}${jobs.map(j=>option(j.id,j.title,job)).join("")}</select>`,
+      '<button class="btn btn-pri" type="button" data-vendor-save>대금 저장</button>');
+    dialog.querySelector("#vp-contact").onchange=event=>{
+      const selected=contactById(event.target.value);
+      if(selected)dialog.querySelector("#vp-name").value=selected.company||selected.name;
+    };
+    submit(dialog,dialog.querySelector("[data-vendor-save]"),"save",()=>{
+      if(!validFields(dialog))return null;
+      const get=selector=>readValue(dialog,selector);
+      return {id:bill?.id,requestId,revision:bill?.revision??null,storeId:get("#vp-store"),contactId:get("#vp-contact")||null,
+        vendorName:get("#vp-name").trim(),title:get("#vp-title").trim(),total:Number(get("#vp-total")),billDate:get("#vp-date"),dueDate:get("#vp-due")||null,jobId:get("#vp-job")||null};
+    },"업체 대금을 저장했습니다.");
+  }
+  async function detail(id,panel,button){
+    button.disabled=true;
+    let result;
+    try{result=await api("os/vendor/detail?"+new URLSearchParams({id}));}
+    catch(error){if(panel.isConnected)toast(message(error));return;}
+    finally{button.disabled=false;}
+    if(!panel.isConnected)return;
+    const {bill,payments}=result,job=jobLink(bill.jobId,bill.jobTitle),store=storeById(bill.storeId);
+    const dialog=show("업체 대금 상세",`<p><b>${esc(bill.vendorName)}</b> · ${esc(bill.title)}</p>
+      <p class="store-summary-note">${esc(store?.name||"")} · 청구 ${dateText(bill.billDate)}${bill.dueDate?" · 기한 "+dateText(bill.dueDate):""}${job?" · "+job:""}</p>
+      ${amountGrid(bill.total,bill.paid,bill.remaining,"store-summary-metrics vendor-payment-summary")}
+      <h3 style="margin:14px 0 0">지급 내역</h3>
+      ${payments.length?`<ul class="store-labor-list">${payments.map((p,i)=>`<li><div><b>${fmtWon(p.amount)}</b> · ${dateText(p.date)}
+        <div class="hint">${esc(p.memo||"")}${p.valid?"":" · 연결 확인 필요"}</div></div><div class="vendor-payment-actions">
+        ${p.valid?`<button type="button" class="btn btn-sm" data-vendor-money="${i}">돈에서 보기</button>`:""}
+        <button type="button" class="btn btn-sm btn-ghost" data-vendor-unlink="${i}">연결 해제</button></div></li>`).join("")}</ul>`:'<p class="store-summary-note">연결된 지급 내역이 없습니다.</p>'}
+      ${bill.remaining==null?'<p class="store-summary-note">돈에서 삭제되거나 바뀐 기록의 연결을 확인한 뒤 잔액을 확인하세요.</p>':""}`,
+      `<button type="button" class="btn" data-vendor-edit>대금 수정</button>${bill.remaining>0?'<button type="button" class="btn" data-vendor-link>기존 지출 연결</button><button type="button" class="btn btn-pri" data-vendor-record>지급 기록</button>':""}`);
+    dialog.querySelector("[data-vendor-edit]").onclick=()=>editBill(bill,bill.storeId,bill.jobId,panel);
+    dialog.querySelector("[data-vendor-record]")?.addEventListener("click",()=>recordPayment(bill));
+    dialog.querySelector("[data-vendor-link]")?.addEventListener("click",()=>linkExpense(bill));
+    dialog.querySelectorAll("[data-vendor-money]").forEach(control=>control.onclick=()=>openMoney(payments[Number(control.dataset.vendorMoney)]));
+    dialog.querySelectorAll("[data-vendor-unlink]").forEach(control=>control.onclick=()=>unlinkExpense(bill,payments[Number(control.dataset.vendorUnlink)]));
+  }
+  function recordPayment(bill){
+    const requestId=key(),dialog=show("지급 기록",`<p class="store-summary-note">${esc(bill.vendorName)} · 남은 금액 ${fmtWon(bill.remaining)}</p>
+      <p class="store-summary-note">이미 지급한 금액을 돈 메뉴에 지출로 기록합니다.</p>
+      <div class="m-grid2"><div><label for="vp-paid">실제 지급액(원)</label><input type="number" inputmode="numeric" id="vp-paid" min="1" max="${bill.remaining}" step="1" required></div>
+      <div><label for="vp-paid-date">지급일</label><input type="date" id="vp-paid-date" required value="${todayStr()}" max="${todayStr()}"></div></div>
+      <label for="vp-memo">메모</label><input id="vp-memo" maxlength="80">`,
+      '<button class="btn btn-pri" type="button" data-vendor-add-payment>지급 저장</button>');
+    submit(dialog,dialog.querySelector("[data-vendor-add-payment]"),"record",()=>validFields(dialog)?{
+      id:bill.id,requestId,amount:Number(readValue(dialog,"#vp-paid")),date:readValue(dialog,"#vp-paid-date"),
+      memo:readValue(dialog,"#vp-memo").trim()||`${bill.vendorName} · ${bill.title}`.slice(0,80)
+    }:null,"지급액을 돈 내역에 기록했습니다.");
+  }
+  function linkExpense(bill){
+    const dialog=show("기존 지출 연결",`<p class="store-summary-note">${esc(bill.vendorName)} · 남은 금액 ${fmtWon(bill.remaining)}</p>
+      <label for="vp-query">돈 내역 검색</label><div class="store-page-controls"><input id="vp-query" type="search" maxlength="80" placeholder="메모 또는 날짜"><button class="btn btn-sm" data-vendor-find type="button">찾기</button></div>
+      <label for="vp-expense">연결할 지출</label><select id="vp-expense" required disabled><option value="">불러오는 중</option></select>
+      <p class="store-summary-note">기존 지출을 연결하면 돈 메뉴의 원본을 그대로 사용합니다.</p>`,
+      '<button class="btn btn-pri" type="button" data-vendor-attach disabled>지출 연결</button>');
+    const select=dialog.querySelector("#vp-expense"),button=dialog.querySelector("[data-vendor-attach]"),search=dialog.querySelector("[data-vendor-find]");
+    async function find(){
+      search.disabled=button.disabled=select.disabled=true;
+      const status=dialog.querySelector('[role="status"]');
+      status.textContent="";
+      try{
+        await flushPush();
+        const {expenses}=await api("os/vendor/expenses?"+new URLSearchParams({id:bill.id,q:readValue(dialog,"#vp-query").trim()}));
+        if(!dialog.isConnected)return;
+        select.innerHTML=expenses.length?'<option value="">지출 선택</option>'+expenses.map(f=>`<option value="${esc(f.id)}">${dateText(f.date)} · ${fmtWon(f.amount)} · ${esc(f.memo||f.category||"지출")}${f.storeId?"":" · 매장 미지정"}</option>`).join(""):'<option value="">연결할 수 있는 지출이 없습니다</option>';
+        select.disabled=!expenses.length;
+        button.disabled=!expenses.length;
+      }catch(error){if(dialog.isConnected)status.textContent=message(error);}
+      finally{search.disabled=false;}
+    }
+    search.onclick=find;
+    dialog.querySelector("#vp-query").onkeydown=event=>{if(event.key==="Enter"&&!search.disabled){event.preventDefault();find();}};
+    submit(dialog,button,"link",()=>select.reportValidity()?{id:bill.id,finId:select.value}:null,"기존 지출을 연결했습니다.");
+    find();
+  }
+  function unlinkExpense(bill,payment){
+    const dialog=show("지출 연결 해제",`<p>${fmtWon(payment.amount)} 지출을 업체 대금에서 해제합니다. 돈 메뉴의 원본 내역은 유지됩니다.</p>`,
+      '<button class="btn btn-pri" type="button" data-vendor-detach>연결 해제</button>');
+    submit(dialog,dialog.querySelector("[data-vendor-detach]"),"unlink",()=>({id:bill.id,finId:payment.finId}),"지출 연결을 해제했습니다.");
+  }
+  function openMoney(payment){
+    closeModal();
+    F.mnYm=monKey(payment.date);F.mnK="지출";F.mnQ="";F.mnVendorFocus=payment.finId;
+    go("#/money");
   }
   return {loading,fill};
 })();
@@ -7196,7 +7445,7 @@ function shell(sub,inner,head){
     <div><h1><span class="bars"></span>${esc(h.title||"거래")}</h1><div class="desc">${h.desc||"고객·안건 → 견적 → 진행·납품 → 청구·입금을 한곳에서 관리합니다."}</div></div>
     ${h.actions||""}
   </div>
-  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>
+  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}${canUseVendorPayables()?'<button data-act="open-store-payables">업체 대금</button>':""}</nav>
   <div class="osx">${inner}</div>`;
 }
 const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
@@ -7285,6 +7534,7 @@ function vJob(j){
       </div>
       <div class="pd-ctl">
         <select data-osc="job-status" data-id="${j.id}" aria-label="안건 상태">${JOB_ORDER.map(k=>`<option value="${k}" ${k===j.status?"selected":""}>${JOB_ST[k][0]}</option>`).join("")}</select>
+        ${canUseVendorPayables()?`<button class="btn btn-sm" data-act="open-store-payables" data-id="${esc(j.id)}">연결한 업체 대금</button>`:""}
         <button class="btn btn-sm" data-os="job-edit" data-id="${j.id}">수정</button>
         <button class="btn btn-sm btn-danger" data-os="job-del" data-id="${j.id}">삭제</button>
       </div>
@@ -7630,7 +7880,8 @@ function msgInfo(kind,id){   // 문자·알림톡 창에 채울 받는 사람과
   const j=jobById(x.job_id)||{},c=(DB.contacts||[]).find(k=>k.id===j.client_id)||{};
   return{name:c.name||j.client_name||"",phone:c.phone||"",fields:{제목:j.title||x.no||"",금액:fmtWon(kind==="quote"?x.total:x.net),기한:x.due_date?fmtD(x.due_date).replace(/\.$/,""):x.valid_until?fmtD(x.valid_until).replace(/\.$/,""):""}};
 }
-return{view,fillDash,onVersion,reset,refresh,weekText,msgInfo};
+async function vendorJobs(){await ensure();if(OS.stale)await load();return OS.jobs.map(({id,title})=>({id,title}));}
+return{view,fillDash,onVersion,reset,refresh,weekText,msgInfo,vendorJobs};
 })();
 
 /* ═══════════ 마이셀러 — 상품 판매 운영 (주문 → 송장·발송 → 재고·발주 → 반품·교환 → 문의 → 손익·정산) ═══════════
@@ -16379,6 +16630,7 @@ document.addEventListener("click",e=>{
     case"open-store-reservations":if(canUseStoreOperations())go(storeReservationsUrl(b.dataset.month));break;
     case"open-store-labor":if(canUseStoreLabor())go(id?storeUrl(id,"staff",b.dataset.month):storeLaborUrl(b.dataset.month));break;
     case"open-people-from-store":if(canUseStoreLabor()&&validStoreMonth(b.dataset.month))MP.openFromStore(b.dataset.page,b.dataset.month);break;
+    case"open-store-payables":if(canUseVendorPayables())go("#/stores/payables"+(id?"?job="+encodeURIComponent(id):""));break;
     case"store-page-month":{
       const selected=storeLocation();
       if(selected?.page==="reservations"&&validStoreMonth(b.dataset.month))go(storeUrl(selected.id,selected.page,b.dataset.month));

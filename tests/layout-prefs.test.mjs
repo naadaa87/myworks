@@ -55,6 +55,9 @@ const readOrderDetail = (token, storeId, id, status) => expect(`sp/order/detail?
 const readReservationOverview = (token, month, status) => expect(`sp/res/overview?${new URLSearchParams({ month })}`, null, token, status);
 const saveReservationPayment = (token, body, status) => expect("sp/res/payment", body, token, status);
 const readLaborOverview = (token, month, status) => expect(`pp/store-overview?${new URLSearchParams({ month })}`, null, token, status);
+const readVendorBills = (token, status) => expect("os/vendor/bills", null, token, status);
+const vendorQuery = (token, action, filter, status) => expect(`os/vendor/${action}?${new URLSearchParams(filter)}`, null, token, status);
+const vendorAction = (token, action, body, status) => expect(`os/vendor/${action}`, body, token, status);
 
 async function seed() {
   const owner = await expect("owner-setup", { loginId: "layout-owner", pw: PW, name: "관리자", workspace: "지점 배치 시험" });
@@ -103,6 +106,7 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   await readStorePage(admin, STORE_A, "reservations", 403);
   assert.equal((await readReservationOverview(admin, "2025-01", 403)).error, "feature-disabled");
   assert.equal((await saveReservationPayment(admin, { storeId: STORE_A, id: "r_unavailable", deposit: 0, balance: 0, revision: null }, 403)).error, "feature-disabled");
+  assert.equal((await readVendorBills(admin, 403)).error, "feature-disabled");
 
   env.MW_LAYOUT_WORKSPACES = workspace;
   assert.equal((await readPrefs(admin)).enabled, true);
@@ -352,15 +356,29 @@ async function checkReservationApi({ actors, workspace, otherWorkspace }) {
 }
 
 async function checkReservationBackup(admin, { month, booking, payment }) {
+  const bills = (await readVendorBills(admin)).bills;
   const { backup } = await expect("backup", null, admin);
+  assert.equal(backup.mods.os_vendor_bill.length, bills.length);
+  assert.ok(backup.mods.os_vendor_payment.length > 0);
   const updated = await saveReservationPayment(admin, { storeId: booking.branch_id, id: booking.id, deposit: 1, balance: 1, revision: payment.revision });
   assert.notEqual(updated.payment.revision, payment.revision);
   await expect("restore", { data: backup }, admin);
   const original = (await readReservationOverview(admin, month)).reservations.find(row => row.id === booking.id);
   assert.deepEqual(original.payment, payment);
+  assert.deepEqual((await readVendorBills(admin)).bills, bills);
+  const oldBackup = { ...backup, mods: { ...backup.mods } };
+  delete oldBackup.mods.os_vendor_bill;
+  delete oldBackup.mods.os_vendor_payment;
+  await expect("restore", { data: oldBackup }, admin);
+  assert.deepEqual((await readVendorBills(admin)).bills, []);
+  assert.ok((await expect("state", null, admin)).entities.fin.some(row => row.id === "f_vendor_a_direct"));
+  await expect("restore", { data: backup }, admin);
+  assert.deepEqual((await readVendorBills(admin)).bills, bills);
   await expect("wipe", {}, admin);
   assert.deepEqual((await readReservationOverview(admin, month)).reservations, []);
   const { backup: wiped } = await expect("backup", null, admin);
+  assert.deepEqual((await readVendorBills(admin)).bills, []);
+  for (const table of ["os_vendor_bill", "os_vendor_payment"]) assert.deepEqual(wiped.mods[table], []);
   for (const [table, rows] of Object.entries(wiped.space)) {
     if (table.startsWith("sp_res") && Array.isArray(rows)) assert.deepEqual(rows, []);
   }
@@ -505,6 +523,124 @@ async function checkLaborApi({ actors, memberIds, workspace, otherWorkspace }) {
   }
   console.log("알바·근무 API 검증 통과: 지점과 기간 구분, 급여 중복 방지, 개인정보와 워크스페이스 격리");
   return { month, aPay, bPay, cPay, sharedPay, unassignedPay, shifts };
+}
+
+async function checkVendorApi({ actors, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const date = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const options = { billDate: date, dueDate: null, revision: null, contactId: null, jobId: null };
+  const inputA = { ...options, storeId: STORE_A, vendorName: "A 샘플 케이터링", title: "A점 케이터링 대금", total: 300000, requestId: crypto.randomUUID() };
+  const inputB = { ...options, storeId: STORE_B, vendorName: "B 샘플 출장뷔페", title: "B점 출장뷔페 대금", total: 150000, requestId: crypto.randomUUID() };
+  const inputC = { ...options, storeId: STORE_C, vendorName: "C 샘플 케이터링", title: "C점 행사 케이터링 대금", total: 90000, requestId: crypto.randomUUID() };
+
+  await readVendorBills(undefined, 401);
+  for (const token of [worker, facility, partner, outside]) {
+    await readVendorBills(token, 403);
+    await vendorAction(token, "save", inputA, 403);
+  }
+  await expect("os/vendor/bills", {}, admin, 405);
+  await expect("os/vendor/save", null, admin, 405);
+  for (const total of [0, -1, 1.5, "300000"]) await vendorAction(admin, "save", { ...inputA, total }, 400);
+  await vendorAction(admin, "save", { ...inputA, billDate: "2025-02-30" }, 400);
+  await vendorAction(admin, "save", { ...inputA, storeId: "s_vendor_missing" }, 404);
+
+  const contact = { id: "c_vendor_contact", name: inputA.vendorName, kind: "거래처", phone: "010-0000-0000" };
+  const expense = (id, storeId, amount, extra = {}) => ({ id, storeId, amount, kind: "지출", category: "외주비", date, memo: id, ...extra });
+  const direct = expense("f_vendor_a_direct", STORE_A, 60000);
+  const unassigned = expense("f_vendor_unassigned", "", 40000);
+  const directB = expense("f_vendor_b_direct", STORE_B, 150000);
+  const spareC = expense("f_vendor_c_manual", STORE_C, 15000, { memo: "C점 브라우저 시험 지출" });
+  const invalidC = expense("f_vendor_c_removed", STORE_C, 20000);
+  const income = expense("f_vendor_income", STORE_A, 60000, { kind: "수입", source: "outsourcing" });
+  const payroll = expense("f_vendor_payroll", STORE_A, 60000, { source: "people" });
+  const large = expense("f_vendor_a_large", STORE_A, 900000);
+  const putFin = data => ({ kind: "fin", id: data.id, data });
+  await expect("push", { ops: [{ kind: "contact", id: contact.id, data: contact }, ...[direct, unassigned, directB, spareC, invalidC, income, payroll, large].map(putFin)] }, admin);
+  const { job } = await expect("os/job/save", { title: "기존 고객 행사 안건", client_name: "가상 고객", amount: 900000 }, admin);
+  await expect("os/invoice/save", { job_id: job.id, amount: 900000, status: "paid", fin_id: income.id }, admin);
+  const firstA = { ...inputA, contactId: contact.id, jobId: job.id };
+  const [first, retry] = await Promise.all([vendorAction(staff, "save", firstA), vendorAction(staff, "save", firstA)]);
+  assert.equal(first.bill.id, retry.bill.id);
+  assert.deepEqual([first.bill.vendorName, first.bill.jobId, first.bill.jobTitle, first.bill.paid, first.bill.remaining],
+    [contact.name, job.id, job.title, 0, inputA.total]);
+  assert.equal(Object.hasOwn(first.bill, "phone"), false);
+  const edit = { ...firstA, id: first.bill.id, requestId: crypto.randomUUID(), revision: first.bill.revision, total: 300000, title: "A점 행사 케이터링 대금" };
+  const { bill: a } = await vendorAction(staff, "save", edit);
+  assert.notEqual(a.revision, first.bill.revision);
+  await vendorAction(staff, "save", { ...edit, requestId: crypto.randomUUID(), title: "오래된 수정" }, 409);
+  const { bill: b } = await vendorAction(admin, "save", inputB);
+  const { bill: c } = await vendorAction(admin, "save", inputC);
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    const foreignFin = expense("f_vendor_other_tenant", STORE_A, 60000);
+    await expect("push", { ops: [{ kind: "store", id: STORE_A, data: { id: STORE_A, name: "다른 곳 A점", status: "운영중" } }, putFin(foreignFin)] }, outside);
+    assert.deepEqual((await readVendorBills(outside)).bills, []);
+    await vendorQuery(outside, "detail", { id: a.id }, 404);
+    await vendorAction(outside, "link", { id: a.id, finId: foreignFin.id }, 404);
+    assert.equal((await vendorQuery(admin, "expenses", { id: a.id, q: foreignFin.id })).expenses.length, 0);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+
+  const aLink = finId => ({ id: a.id, finId });
+  const bLink = finId => ({ id: b.id, finId });
+  const candidates = (await vendorQuery(staff, "expenses", { id: a.id })).expenses;
+  for (const row of [direct, unassigned]) assert.ok(candidates.some(item => item.id === row.id));
+  assert.deepEqual((await vendorQuery(staff, "expenses", { id: a.id, q: direct.memo })).expenses.map(item => item.id), [direct.id]);
+  for (const row of [income, payroll, directB]) {
+    assert.equal(candidates.some(item => item.id === row.id), false);
+    const rejected = await request("os/vendor/link", aLink(row.id), staff);
+    assert.ok([400, 404, 409].includes(rejected.status), JSON.stringify(rejected));
+  }
+  await vendorAction(admin, "link", aLink(large.id), 409);
+  const duplicate = await Promise.all([vendorAction(staff, "link", aLink(direct.id)), vendorAction(staff, "link", aLink(direct.id))]);
+  assert.deepEqual(duplicate.map(response => response.bill.paid), [60000, 60000]);
+  assert.equal((await vendorAction(admin, "link", aLink(unassigned.id))).bill.paid, 100000);
+  await vendorAction(admin, "link", bLink(unassigned.id), 409);
+  await vendorAction(admin, "unlink", aLink(unassigned.id));
+  assert.equal((await vendorAction(staff, "link", bLink(unassigned.id))).bill.paid, 40000);
+  await vendorAction(staff, "unlink", bLink(unassigned.id));
+  await vendorAction(staff, "link", aLink(unassigned.id));
+  assert.equal((await vendorAction(staff, "link", bLink(directB.id))).bill.remaining, 0);
+
+  const payment = (id, amount, memo) => ({ id, amount, date, memo, requestId: crypto.randomUUID() });
+  const advance = payment(a.id, 80000, "샘플 업체대금 직접 기록");
+  const added = await Promise.all([vendorAction(staff, "record", advance), vendorAction(staff, "record", advance)]);
+  assert.deepEqual(added.map(response => response.bill.paid), [180000, 180000]);
+  await vendorAction(staff, "record", { ...advance, amount: 1 }, 409);
+  const race = await Promise.all(["동시 지급 검증 1", "동시 지급 검증 2"].map(memo => request("os/vendor/record", payment(a.id, 100000, memo), staff)));
+  assert.deepEqual(race.map(response => response.status).sort(), [200, 409]);
+
+  const { bill: settledA, payments } = await vendorQuery(staff, "detail", { id: a.id });
+  assert.deepEqual([settledA.paid, settledA.remaining, payments.length], [280000, 20000, 4]);
+  assert.ok(payments.every(row => row.valid));
+  await vendorAction(staff, "save", { ...edit, requestId: crypto.randomUUID(), revision: settledA.revision, total: 100000 }, 409);
+  const finances = (await expect("state", null, staff)).entities.fin;
+  assert.equal(finances.find(row => row.id === unassigned.id).storeId || "", "");
+  const createdExpenses = finances.filter(row => row.source === "vendor");
+  assert.equal(createdExpenses.length, 2);
+  assert.deepEqual(createdExpenses.map(row => row.amount).sort((x, y) => x - y), [80000, 100000]);
+  assert.ok(createdExpenses.every(row => row.kind === "지출" && row.storeId === STORE_A && row.date === date));
+
+  const cLink = { id: c.id, finId: invalidC.id };
+  await vendorAction(admin, "link", cLink);
+  await expect("push", { ops: [{ kind: "fin", id: invalidC.id, deleted: true }] }, admin);
+  const broken = await vendorQuery(staff, "detail", { id: c.id });
+  assert.deepEqual([broken.bill.issueCount, broken.bill.remaining, broken.payments[0].valid], [1, null, false]);
+  await vendorAction(admin, "record", payment(c.id, 10000, "연결 문제 상태"), 409);
+  const recovered = await vendorAction(admin, "unlink", cLink);
+  assert.deepEqual([recovered.bill.issueCount, recovered.bill.paid, recovered.bill.remaining], [0, 0, 90000]);
+  await expect("push", { ops: [putFin({ ...directB, amount: directB.amount + 1 })] }, staff);
+  const changedPayment = await vendorQuery(staff, "detail", { id: b.id });
+  assert.deepEqual([changedPayment.bill.issueCount, changedPayment.bill.remaining, changedPayment.payments[0].valid], [1, null, false]);
+  await expect("push", { ops: [putFin(directB)] }, staff);
+  const { bills } = await readVendorBills(staff);
+  assert.deepEqual(new Map(bills.map(row => [row.storeId, [row.paid, row.remaining]])), new Map([
+    [STORE_A, [280000, 20000]], [STORE_B, [150000, 0]], [STORE_C, [0, 90000]],
+  ]));
+  console.log("업체 대금 API 검증 통과: 거래·돈 출처, 지점과 권한, 중복 방지, 동시 지급과 연결 복구");
+  return { a: settledA, b, c, spareC };
 }
 
 async function openServer() {
@@ -744,7 +880,9 @@ async function checkReservationBrowser({ admin, mobile, worker, base }) {
   await paymentButton(aRow, true).waitFor();
   await group(admin, STORE_A).getByRole("link", { name: `${a.name} 예약 보기`, exact: true }).click();
   await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_A}/reservations`);
-  await admin.getByRole("button", { name: "수납 수정", exact: true }).click();
+  await admin.getByRole("heading", { name: a.name, exact: true, level: 1 }).waitFor();
+  const storeBooking = admin.locator("#store-page-data [data-booking-id]").filter({ hasText: a.customer });
+  await paymentButton(storeBooking, true).click();
   assert.equal((await receivedDeposit(admin).inputValue()).replaceAll(",", ""), "50000");
   assert.equal((await receivedBalance(admin).inputValue()).replaceAll(",", ""), "10000");
   await dialog(admin).getByRole("button", { name: "닫기", exact: true }).click();
@@ -826,7 +964,7 @@ async function checkLaborBrowser({ admin, staff, mobile, worker, base, labor, ac
   await form.getByLabel("근무 매장", { exact: true }).waitFor({ state: "hidden" });
   const saved = (await readLaborOverview(actors.admin, month)).shifts.find(row => row.staff_id === workerId && row.date === date);
   assert.deepEqual([saved.store_id, saved.t_start, saved.t_end], [STORE_B, "22:00", "26:00"]);
-  await cell.locator('[data-mp="shift"]').click();
+  await admin.locator(`[data-mp="cell"][data-s="${workerId}"][data-d="${date}"] [data-mp="shift"]`).click();
   assert.equal(await form.getByLabel("근무 매장", { exact: true }).inputValue(), STORE_B);
   assert.equal(await form.getByLabel("다음 날 퇴근", { exact: true }).isChecked(), true);
   await form.getByRole("button", { name: "취소", exact: true }).click();
@@ -836,7 +974,79 @@ async function checkLaborBrowser({ admin, staff, mobile, worker, base, labor, ac
   console.log("알바·근무 브라우저 검증: 지점별 근무와 급여, 전체 미지급 합계, 화면 폭 320px, 역할 제한");
 }
 
-async function checkBrowser({ actors, supplies }, labor) {
+async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }) {
+  const title = "전체 매장 업체 대금";
+  const overview = "#/stores/payables";
+  const row = (page, bill) => page.locator(`[data-vendor-bill="${bill.id}"]`);
+  const group = (page, storeId) => page.locator(`[data-vendor-store="${storeId}"]`);
+  const { a, b, c, spareC } = vendor;
+
+  await admin.goto(`${base}/app/#/stores`);
+  await admin.getByRole("button", { name: title, exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === overview);
+  await admin.getByRole("heading", { name: title, exact: true }).waitFor();
+  for (const bill of [a, b, c]) {
+    await row(group(admin, bill.storeId), bill).waitFor();
+  }
+  assert.match(await row(admin, a).innerText(), /280,000\s*원/);
+  assert.match(await row(admin, a).innerText(), /20,000\s*원/);
+  assert.match(await row(admin, b).innerText(), /150,000\s*원/);
+  assert.match(await row(admin, c).innerText(), /90,000\s*원/);
+  assert.match(await admin.locator("#view").innerText(), /430,000\s*원/);
+  assert.match(await admin.locator("#view").innerText(), /110,000\s*원/);
+  assert.equal(await row(admin, a).getByRole("link", { name: a.jobTitle, exact: true }).getAttribute("href"), `#/outsourcing/jobs/${a.jobId}`);
+  await admin.getByRole("button", { name: "지급 남음", exact: true }).click();
+  await row(admin, a).waitFor();
+  assert.equal(await row(admin, b).count(), 0);
+  await admin.getByRole("button", { name: "전체", exact: true }).click();
+  await row(admin, b).waitFor();
+
+  await admin.goto(`${base}/app/#/store/${STORE_B}`);
+  await admin.getByRole("button", { name: "업체 대금", exact: true }).click();
+  await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_B}/payables`);
+  await row(admin, b).waitFor();
+  for (const bill of [a, c]) assert.equal(await row(admin, bill).count(), 0);
+
+  await staff.goto(`${base}/app/${overview}`);
+  await row(staff, a).waitFor();
+  await mobile.goto(`${base}/app/${overview}`);
+  await row(mobile, c).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await worker.goto(`${base}/app/${overview}`);
+  await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+  assert.equal(await worker.getByRole("heading", { name: title, exact: true }).count(), 0);
+  assert.equal(await worker.locator("[data-vendor-bill]").count(), 0);
+
+  await admin.goto(`${base}/app/#/store/${STORE_C}/payables`);
+  const openDetail = () => row(admin, c).getByRole("button", { name: "상세", exact: true }).click();
+  const detail = admin.getByRole("dialog", { name: "업체 대금 상세", exact: true });
+  await openDetail();
+  await detail.getByRole("button", { name: "기존 지출 연결", exact: true }).click();
+  const attach = admin.getByRole("dialog", { name: "기존 지출 연결", exact: true });
+  await attach.getByRole("combobox", { name: "연결할 지출", exact: true }).selectOption(spareC.id);
+  await attach.getByRole("button", { name: "지출 연결", exact: true }).click();
+  await attach.waitFor({ state: "hidden" });
+  await admin.waitForFunction(id => document.querySelector(`[data-vendor-bill="${id}"]`)?.textContent.includes("75,000"), c.id);
+
+  await openDetail();
+  await detail.getByRole("button", { name: "지급 기록", exact: true }).click();
+  const record = admin.getByRole("dialog", { name: "지급 기록", exact: true });
+  await record.getByRole("spinbutton", { name: "실제 지급액(원)", exact: true }).fill("10000");
+  const memo = "C점 브라우저 지급 검증";
+  await record.getByRole("textbox", { name: "메모", exact: true }).fill(memo);
+  await record.getByRole("button", { name: "지급 저장", exact: true }).click();
+  await record.waitFor({ state: "hidden" });
+  await admin.waitForFunction(id => document.querySelector(`[data-vendor-bill="${id}"]`)?.textContent.includes("65,000"), c.id);
+  await openDetail();
+  await detail.getByRole("listitem").filter({ hasText: memo }).getByRole("button", { name: "돈에서 보기", exact: true }).click();
+  await admin.waitForURL(url => url.hash === "#/money");
+  const entries = admin.locator(".fin-row").filter({ hasText: memo });
+  await entries.waitFor();
+  assert.equal(await entries.count(), 1);
+  console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
+}
+
+async function checkBrowser({ actors, supplies }, labor, vendor) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -1076,6 +1286,7 @@ async function checkBrowser({ actors, supplies }, labor) {
     await checkOrderBrowser({ admin, staff, mobile, base, actors, supplies });
     await checkReservationBrowser({ admin, mobile, worker, base });
     await checkLaborBrowser({ admin, staff, mobile, worker, base, labor, actors });
+    await checkVendorBrowser({ admin, staff, mobile, worker, base, vendor });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");
@@ -1098,7 +1309,8 @@ try {
   const reservation = !servePreview || browserTest ? await checkReservationApi(fixture) : null;
   if (reservation) await checkReservationImport(fixture.actors.admin);
   const labor = await checkLaborApi(fixture);
-  if (browserTest) await checkBrowser(fixture, labor);
+  const vendor = !servePreview || browserTest ? await checkVendorApi(fixture) : null;
+  if (browserTest) await checkBrowser(fixture, labor, vendor);
   if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);
