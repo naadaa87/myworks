@@ -103,6 +103,9 @@ a{color:var(--accent-deep)}
 .tb-user .tb-ico.on{background:var(--accent-soft);color:var(--accent-deep)}
 .tb-user .nbadge{position:absolute;top:-5px;right:-5px}
 #top-chat[hidden]{display:none}
+#top-chat[aria-expanded=true]{background:var(--accent-soft);color:#A8320D;border-color:#F2C6B5}
+.app-chat-icon{position:relative;display:grid;place-items:center;width:18px;height:14px;border:1.5px solid currentColor;border-radius:5px;font-size:9px;line-height:1}
+.app-chat-icon::after{content:"";position:absolute;left:3px;bottom:-4px;width:4px;height:4px;border-left:1.5px solid currentColor;transform:skewY(-35deg)}
 .app-account{position:relative}
 .app-account summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;list-style:none;white-space:nowrap;cursor:pointer}
 .app-account summary::-webkit-details-marker{display:none}
@@ -126,7 +129,7 @@ a{color:var(--accent-deep)}
 #main{flex:1;min-width:0;width:100%;padding:24px var(--app-main-gutter) calc(48px + env(safe-area-inset-bottom,0px))}
 #view{max-width:1440px;margin-inline:auto}
 #stage-app:not(.hidden){margin-bottom:12px}
-#workspace-chat-panel{display:none}
+#global-chat-panel[hidden]{display:none}
 #tabbar{display:none}
 
 /* ── 공통 컴포넌트 ──────────────────────────────── */
@@ -658,27 +661,62 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 @media (max-width:1023.98px){
   .app-context-trigger:not([hidden]){display:inline-flex;flex:none;min-height:36px}
   #workspace-nav[data-expanded]:not([hidden]){display:block;position:fixed;z-index:34;top:calc(var(--topbar-end) + 4px);left:calc(var(--rail-width) + 8px);width:min(282px,calc(100vw - var(--rail-width) - 16px));max-height:calc(100dvh - var(--topbar-end) - 78px);padding:12px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 8px 24px #26201424}
+  #app:has(#global-chat-panel:not([hidden])) #workspace-nav[data-expanded]:not([hidden]){z-index:43}
   #workspace-nav .workspace-nav-link{min-height:42px}
 }
-.store-header-actions :is([data-workspace-chat-toggle],[data-workspace-chat-fallback])[hidden]{display:none}
-.store-header-actions [data-workspace-chat-fallback]{text-decoration:none}
-#workspace-chat-panel:not([hidden]){display:flex;flex:0 0 clamp(304px,24vw,380px);flex-direction:column;gap:8px;min-width:0;position:sticky;top:var(--topbar-end);height:calc(100dvh - var(--topbar-end));padding:14px 12px 10px;border-left:1px solid var(--line);background:#FDFCFA}
-.workspace-chat-heading,.workspace-chat-tools,.workspace-chat-topics{display:flex;align-items:center;gap:4px}
-.workspace-chat-heading{justify-content:space-between;gap:8px}
-.workspace-chat-heading h2{font-size:16px;line-height:1.35}
-.workspace-chat-heading p{color:var(--sub);font-size:12px;overflow-wrap:anywhere}
-.workspace-chat-tools{flex:none}
-.workspace-chat-tools .btn{min-height:34px;white-space:nowrap;text-decoration:none}
-.workspace-chat-tools [data-workspace-chat-close]{min-width:34px;font-size:18px}
-.workspace-chat-topics{align-items:stretch;flex-wrap:wrap;padding-bottom:7px;border-bottom:1px solid var(--line)}
-.workspace-chat-topics .btn{min-height:34px}
-.workspace-chat-topics [aria-pressed=true]{background:var(--accent-soft);border-color:#F4C9B6;color:#A8320D}
+#global-chat-panel{position:fixed;inset:var(--topbar-end) 0 0 auto;z-index:42;display:flex;flex-direction:column;gap:10px;width:min(420px,100vw);padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line);background:#FDFCFA;box-shadow:-8px 0 26px #28211518;overscroll-behavior:contain}
+.global-chat-header,.global-chat-modes,.global-chat-store-controls{display:flex;align-items:center;gap:6px}
+.global-chat-header{justify-content:space-between;flex-wrap:wrap}
+.global-chat-header h2{font-size:17px;line-height:1.25}
+.global-chat-header .btn{min-height:36px;white-space:nowrap;text-decoration:none}
+.global-chat-header [data-global-chat-close]{min-width:38px;font-size:19px}
+.global-chat-modes{flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.global-chat-modes .btn,.global-chat-store-controls .btn{min-height:36px}
+#global-chat-panel [aria-pressed=true]{background:var(--accent-soft);border-color:#F4C9B6;color:#A8320D}
+#global-chat-panel [hidden]{display:none}
+#global-chat-panel [data-global-chat-body]{display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain}
+.global-chat-store-controls{flex-wrap:wrap;padding-bottom:8px}
+.global-chat-store-controls label{color:var(--sub);font-size:12px}
+.global-chat-store-controls select{max-width:100%;min-width:0}
+.global-chat-store-controls nav{display:flex;flex-wrap:wrap;gap:5px}
+#global-chat-panel .workspace-chat-page{display:flex;flex:1;flex-direction:column;min-height:0}
+#global-chat-panel .workspace-chat-page>.page-head{display:flex;margin:0 0 8px}
+#global-chat-panel .workspace-chat-page:not([data-workspace-chat=""])>.page-head{display:none}
+#global-chat-panel .workspace-chat-page>.page-head h1{font-size:16px}
+#global-chat-panel .workspace-chat{display:flex;flex:1;flex-direction:column;min-height:0}
+#global-chat-panel .workspace-chat.has-room .workspace-chat-inbox,#global-chat-panel .workspace-chat:not(.has-room) .workspace-chat-conversation{display:none}
+#global-chat-panel .workspace-chat .card{display:flex;flex:1;flex-direction:column;width:100%;min-height:0;padding:8px;border:0;background:none}
+#global-chat-panel .workspace-chat-back{display:inline-flex;align-self:flex-start;margin-bottom:6px}
+#global-chat-panel .workspace-chat-list{max-height:none;overflow:auto}
+#global-chat-panel .workspace-chat-log{flex:1;min-height:96px;max-height:none}
+#global-chat-panel .workspace-chat-conversation .store-chat-composer{margin-top:auto}
 .workspace-docked-room.store-chat{display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;scrollbar-width:thin}
 .workspace-docked-room>.card:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;width:100%;padding:8px;border:0;background:none}
 .workspace-docked-room.thread-open>[data-chat-room-panel].card:not([hidden]){display:none}
 .workspace-docked-room .store-chat-log{flex:1;min-height:96px;max-height:none}
 .workspace-docked-room .store-chat-log :focus-visible{outline-offset:-2px}
 .workspace-docked-room .store-chat-composer{margin-top:auto}
+.file-library .page-head{align-items:center;margin-bottom:14px}
+.file-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:14px}
+.file-filters label{display:grid;gap:3px;min-width:0;color:var(--sub);font-size:12px;font-weight:650}
+.file-filters select,.file-filters input{min-height:38px}
+.file-filters [data-files-target-box][hidden]{display:none}
+.file-filters .file-search{flex:1 1 200px}
+.file-filters .btn,.file-rows .btn{min-height:38px}
+.file-library .card h2{margin-bottom:7px}
+.file-rows{list-style:none}
+.file-rows li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:11px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere}
+.file-row-info{flex:1 1 200px;min-width:0}
+.file-row-info strong{display:block;line-height:1.35}
+.file-row-info .hint{margin-top:3px}
+.file-row-info a{font-weight:600}
+.file-row-actions{display:flex;gap:5px;flex-wrap:wrap}
+.file-row-actions a{text-decoration:none}
+.file-library [data-files-more][hidden]{display:none}
+.file-library [data-files-more]{margin-top:6px}
+.file-upload-meta{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.file-upload-meta [hidden]{display:none}
+.file-upload-limit{margin-top:6px}
 @media (max-width:1060px){
   .stats{grid-template-columns:repeat(2,1fr)}
   .two-col{grid-template-columns:1fr}
@@ -696,6 +734,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint);padding:4px 0;border-radius:8px}
   #tabbar button .n-ico{font-size:17px}
   #tabbar button.on{color:var(--accent-deep)}
+  #global-chat-panel{bottom:calc(59px + env(safe-area-inset-bottom,0px));padding-bottom:10px}
   .task-row{grid-template-columns:96px 1fr;grid-auto-rows:auto;row-gap:6px}
   .task-row .tk-as,.task-row .tk-due{grid-column:span 1}
   .task-row .tk-x{position:absolute;right:0}
@@ -716,7 +755,10 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .app-search-label,.app-account #side-uname-t{display:none}
   .app-account [data-account-icon]{display:block;font-size:15px;line-height:1}
   .app-account summary{padding:0 6px}
-  #top-chat{display:none}
+  #global-chat-panel{width:100%;border-left:0;box-shadow:none}
+}
+@media (max-width:400px){
+  #topbar:has(.app-context-trigger:not([hidden])) .tb-logo-text{display:none}
 }
 .sync-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
 .sync-dot.on{background:#1E7F4D}.sync-dot.warn{background:#E0A800}.sync-dot.off{background:var(--faint)}
@@ -1071,7 +1113,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
 }
 @media print{
   body{background:#fff}
-  #sidebar,#topbar,#workspace-nav,#workspace-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
+  #sidebar,#topbar,#workspace-nav,#global-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
   #app #workspace-frame{display:block;margin:0!important}
   #main{margin:0!important;padding:0!important;max-width:none}
   .bday{break-inside:avoid;border-color:#bbb}
@@ -2361,12 +2403,12 @@ a.linkbtn{display:inline-block;margin-top:6px}
     <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" aria-hidden="true">≡</span><span class="side-nav-label" aria-hidden="true">전체</span></button>
   </aside>
   <header id="topbar">
-    <div class="tb-logo"><span class="bars" aria-hidden="true"></span>마이웍스</div>
+    <div class="tb-logo" aria-label="마이웍스"><span class="bars" aria-hidden="true"></span><span class="tb-logo-text">마이웍스</span></div>
     <span class="app-workspace-name" id="side-ws"></span>
     <button type="button" class="app-context-trigger btn btn-sm" data-g="workspace-nav" aria-controls="workspace-nav" aria-expanded="false" hidden>세부 메뉴</button>
     <button type="button" class="app-search" data-g="cmd" aria-label="빠른 입력과 찾기" title="빠른 입력과 찾기"><span data-app-search-icon aria-hidden="true"></span><span class="app-search-label">빠른 입력과 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
     <div class="tb-user">
-      <button class="tb-ico" type="button" data-nav="chat" aria-label="개인·단체 채팅" title="개인·단체 채팅" id="top-chat" hidden><span aria-hidden="true">···</span></button>
+      <button class="tb-ico" type="button" data-g="global-chat" aria-label="채팅 패널" title="채팅 패널" aria-controls="global-chat-panel" aria-expanded="false" id="top-chat" hidden><span class="app-chat-icon" aria-hidden="true">•••</span></button>
       <button class="tb-ico" type="button" data-g="nt" aria-label="알림" title="알림" id="top-nt"></button>
       <details class="app-account">
         <summary aria-label="계정 메뉴"><span data-account-icon aria-hidden="true">◉</span><span id="side-uname-t"></span><span id="sync-dot" class="sync-dot off"></span></summary>
@@ -2386,8 +2428,8 @@ a.linkbtn{display:inline-block;margin-top:6px}
       <div id="ann-bar" class="hidden" aria-live="polite"></div>
       <div id="view"></div>
     </main>
-    <aside id="workspace-chat-panel" aria-labelledby="workspace-chat-heading" hidden></aside>
   </div>
+  <aside id="global-chat-panel" aria-labelledby="global-chat-heading" hidden></aside>
   <nav id="tabbar" aria-label="휴대폰 주 메뉴"></nav>
 </div>
 
@@ -2470,10 +2512,17 @@ const planLabel=()=>isBeta()?"무료 공개":planName(tier().plan);
 const moreHint=()=>isBeta()?"더 필요하면 ‘문의’로 알려 주세요.":"더 쓰려면 프로로 올려야 합니다.";
 const PLAN_LIMIT_MSG={brands:n=>`${isBeta()?"지금은":"베이직은"} 브랜드를 ${n}개까지 둘 수 있습니다. ${moreHint()}`,members:n=>`${isBeta()?"지금은":"베이직은"} 구성원을 ${n}명까지 둘 수 있습니다. ${moreHint()}`,tokens:n=>`AI 접속 토큰은 ${n}개까지 만들 수 있습니다. 쓰지 않는 토큰을 먼저 회수하세요.`,modules:()=>"확장판은 프로에서 켤 수 있습니다.","write-token":()=>"쓰기 토큰은 프로에서 만들 수 있습니다. 베이직은 읽기 토큰만 지원합니다."};
 const planLimitMsg=d=>{const f=PLAN_LIMIT_MSG[d&&d.what];return f?f(d.limit):"현재 등급에서는 할 수 없는 작업입니다.";};
-async function api(path,body){
+async function api(path,body,{file,download=false}={}){
   if(typeof fetch!=="function")throw new Error("no-fetch");
   const token=TOKEN;
-  const r=await fetch("/api/"+path,{method:body?"POST":"GET",headers:Object.assign({"content-type":"application/json"},token?{authorization:"Bearer "+token}:{}),body:body?JSON.stringify(body):undefined});
+  const headers={"content-type":"application/json"};
+  if(token)headers.authorization="Bearer "+token;
+  if(file){
+    headers["content-type"]=file.type||"application/octet-stream";
+    headers["x-myworks-file-name"]=encodeURIComponent(file.name);
+  }
+  const r=await fetch("/api/"+path,{method:body||file?"POST":"GET",headers,body:file||(body?JSON.stringify(body):undefined),redirect:file||download?"error":"follow"});
+  if(download&&r.ok)return r.blob();
   let j={};try{j=await r.json();}catch(e){}
   if(MODE==="cloud"&&token&&token===TOKEN&&ME&&(r.status===401||(r.status===403&&j.error==="suspended"))){cloudSignOut(r.status===401?"expired":"suspended");throw Object.assign(new Error("unauthorized"),{code:"unauthorized"});}
   if(!r.ok)throw Object.assign(new Error(j.error||("HTTP "+r.status)),{code:j.error,status:r.status,data:j});
@@ -2638,7 +2687,7 @@ function cloudSignOut(reason){
   LAYOUT.clear();
   storeDirectoryScroll=0;storeDirectoryReturn=focusedStoreRecordRoute="";storeOriginalReturn=null;
   WORKSPACE_NAV.reset();
-  STORE_CHAT_DOCK.reset();
+  GLOBAL_CHAT.reset();
   STORE_CHAT.reset();
   WORKSPACE_CHAT.reset();
   if($("#modal-root").classList.contains("show"))closeModal();
@@ -2886,7 +2935,7 @@ function bootRestoreFromText(text){
   showGate("login");
   toast("워크스페이스를 불러왔습니다. 본인 아이디로 로그인하세요.");
 }
-async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}try{await NT.onLogout();}catch(e){}api("logout",{}).catch(()=>{});cloudSignOut();return;}localStorage.removeItem(SKEY);ME=null;WORKSPACE_NAV.reset();STORE_CHAT_DOCK.reset();location.hash="";showGate("login");}
+async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}try{await NT.onLogout();}catch(e){}api("logout",{}).catch(()=>{});cloudSignOut();return;}localStorage.removeItem(SKEY);ME=null;WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();location.hash="";showGate("login");}
 
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
@@ -3084,7 +3133,8 @@ const LAYOUT=(()=>{
     const page=storeLocation(),aggregate=[storeSummaryUrl,"#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat","#/stores/cashflow","#/stores/accounts"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
-    if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
+    const fileNav=STAGING&&(/^#\/files(?:\?|$)/.test(location.hash)||!!projectLocation());
+    if(((inStores||vendorNav||fileNav)&&wasEnabled!==enabled())||(!wasReady&&(fileNav||inStores&&(aggregate||page&&page.page!=="overview")))){
       if(uiSafe())route();else needRender=true;
     }else if(changed){
       const store=currentStore();
@@ -3328,6 +3378,7 @@ function navList(){
   }
   L.splice(5,0,...ins);
   if(WORKSPACE_CHAT.enabled())L.splice(4,0,["chat","채팅","◌"]);
+  if(APP_FILES.enabled())L.splice(L.findIndex(n=>n[0]==="board")+1,0,["files","파일","▱"]);
   if(MODE==="cloud"&&mgr)L.push(["ext","확장판","⊕"]);
   if(MODE==="cloud"&&CLOUD.op)L.push(["admin","총괄관리","⚙","관리"]);
   return L;
@@ -3466,7 +3517,7 @@ function renderNav(){
   const activeKey=document.activeElement?.closest("#nav-side [data-nav]")?.dataset.nav;
   $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${n[2]}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
   if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
-  $("#top-chat").hidden=!L.some(([key])=>key==="chat");
+  GLOBAL_CHAT.sync();
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico">${n[2]}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
   if(L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
   else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡</span>전체</button>`;
@@ -3478,7 +3529,7 @@ function renderNav(){
     const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
     $("#tabbar").innerHTML=main.slice(0,2).map(tb).join("")+`<button data-g="cmd" class="tb-plus" aria-label="빠른 입력과 찾기"><span class="n-ico">＋</span>입력</button>`+main.slice(2).map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;
   }
-  const pg=location.hash.replace(/^#\/?/,"").split("/")[0];
+  const pg=location.hash.replace(/^#\/?/,"").split(/[/?]/)[0];
   setNav(pg==="project"?"projects":pg==="store"?"stores":pg||"dashboard");
   ADM.renderAnn();
 }
@@ -3505,9 +3556,9 @@ function route(){
   if(focusedStoreRecordRoute!==location.hash)focusedStoreRecordRoute="";
   if(ME.role!=="admin")STORE_VAULT.closeDialog();
   if(page!=="store")LAYOUT.visit("");
-  if(page!=="store")STORE_CHAT_DOCK.reset();
-  if(page==="link"){WORKSPACE_NAV.reset();linkPage(arg);return;}
-  if(page==="invite"){WORKSPACE_NAV.reset();PPL.invitePage(arg);return;}
+  if(page==="link"){WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();linkPage(arg);return;}
+  if(page==="invite"){WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();PPL.invitePage(arg);return;}
+  GLOBAL_CHAT.sync();
   if(page==="chat"&&MODE==="cloud"){
     if(WORKSPACE_CHAT.enabled()){setNav("chat");WORKSPACE_CHAT.view(v,arg);return;}
     if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="card" role="status">채팅을 불러오는 중입니다.</div>';return;}
@@ -3522,6 +3573,11 @@ function route(){
     if(chat?.page==="chat"&&chat.channel==="staff"){location.replace(workerChatUrl(chat.id));return;}
   }
   if(isField()&&!MOD_ROUTES.includes(page)){location.hash="#/"+navList()[0][0];return;}
+  if(page==="files"||page.startsWith("files?")){
+    if(APP_FILES.enabled()){setNav("files");APP_FILES.view(v);return;}
+    if(STAGING&&!LAYOUT.ready()){setNav("files");v.innerHTML='<p class="card" role="status">파일을 불러오는 중입니다.</p>';return;}
+    location.replace("#/dashboard");return;
+  }
   if(page==="space"){
     if(ME.role==="partner"){location.hash="#/dashboard";return;}
     const sub=parts[1]||"",key="space"+(sub==="fac"||sub==="clean"?"/"+sub:"");
@@ -3671,11 +3727,10 @@ function route(){
   }
   if(page==="store"){
     const selected=storeLocation(),st=selected&&storeById(selected.id);
-    if(!st||!canSeeStore(st)){STORE_CHAT_DOCK.reset();location.replace("#/stores");return;}
+    if(!st||!canSeeStore(st)){location.replace("#/stores");return;}
     setNav("stores");
     const sub=selected.page,pages=storePages();
     if(sub!=="overview"&&!pages.some(([key])=>key===sub)){
-      STORE_CHAT_DOCK.reset();
       if(!LAYOUT.ready()&&STORE_PAGES.some(([key])=>key===sub)){
         v.innerHTML=vStoreHeader(st,"overview")+ `<div class="card" role="status">매장 페이지를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>`;
       }else location.replace(storeUrl(st.id));
@@ -3685,7 +3740,7 @@ function route(){
     const changed=v.querySelector("[data-store-header]")?.dataset.storeHeader!==st.id;
     v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():sub==="chat"?STORE_CHAT.container():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(changed)window.scrollTo(0,0);
-    STORE_CHAT_DOCK.render();
+    GLOBAL_CHAT.sync();
     if(selectedTabFocus)v.querySelector('.store-page-nav > button[aria-current="page"],.store-page-more > summary[aria-current="page"]')?.focus({preventScroll:true});
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
@@ -4081,6 +4136,7 @@ function vProjectDetail(p,tab="overview"){
       </div>
       <div class="pd-ctl">
         ${workable?`<select data-act="pj-status" data-id="${p.id}" aria-label="프로젝트 상태">${stOpts(PROJ_ST,p.status)}</select>`:pill(p.status)}
+        ${APP_FILES.link("project",p.id)}${workable?APP_FILES.uploadButton("project",p.id):""}
         ${editable?`<button class="btn btn-sm" data-act="edit-project" data-id="${p.id}">수정</button><button class="btn btn-sm btn-danger" data-act="del-project" data-id="${p.id}">삭제</button>`:""}
       </div>
     </div>
@@ -4336,6 +4392,241 @@ function vExt(){
   </div>`;
 }
 
+/* ═══════════ 파일 ═══════════ */
+const APP_FILES=(()=>{
+  const enabled=()=>STAGING&&LAYOUT.enabled();
+  const scopeNames={workspace:"공용",project:"프로젝트",store:"매장"};
+  const fileTypes=/\.(pdf|jpe?g|png|webp|docx|xlsx|pptx)$/i;
+  const maxBytes=1024*1024;
+  const errorText=error=>({
+    "forbidden":"이 위치의 파일에 접근할 권한이 없습니다.",
+    "not-found":"파일 또는 연결된 매장·프로젝트를 찾을 수 없습니다.",
+    "bad-request":"파일 이름과 올릴 위치를 확인해 주세요.",
+    "file-type":"지원하는 파일 형식인지 확인해 주세요.",
+    "file-too-large":"파일 한 개당 최대 1MB까지 올릴 수 있습니다.",
+    "file-quota":"워크스페이스 파일 저장 한도에 도달했습니다."
+  })[error.code]||"파일 요청을 완료하지 못했습니다. 다시 시도해 주세요.";
+  function url(scope="",targetId="",query=""){
+    const params=new URLSearchParams();
+    if(scope)params.set("scope",scope);
+    if(targetId)params.set("targetId",targetId);
+    if(query)params.set("q",query);
+    return "#/files"+(params.size?"?"+params:"");
+  }
+  function targets(scope,write=false){
+    const items=scope==="store"?visibleStores():scope==="project"?visibleProjects().filter(project=>!write||canWorkProject(project)):[];
+    return items.sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+  }
+  const link=(scope,id)=>enabled()?`<a class="btn btn-sm btn-ghost file-context-link" href="${esc(url(scope,id))}">파일</a>`:"";
+  const uploadButton=(scope="",id="")=>enabled()?`<button class="btn btn-sm" type="button" data-g="files-upload" data-files-open-upload data-scope="${esc(scope)}" data-target-id="${esc(id)}">파일 첨부</button>`:"";
+  const sizeLabel=size=>size>=1024?`${(size/1024).toLocaleString("ko-KR",{maximumFractionDigits:1})}KB`:`${size}B`;
+  function targetUrl(scope,id,work=false){
+    if(scope==="store")return storeUrl(id,work?"work":"overview");
+    if(scope==="project")return projectUrl(id,work?"work":"overview");
+    return "";
+  }
+  function targetOptions(select,scope,id,write){
+    const targetList=targets(scope,write);
+    select.innerHTML='<option value="">'+(write?"위치 선택":"전체")+"</option>"+targetList.map(target=>
+      `<option value="${esc(target.id)}" ${target.id===id?"selected":""}>${esc(target.name)}</option>`).join("");
+    const show=scope==="store"||scope==="project";
+    select.parentNode.hidden=!show;
+    select.disabled=!show;
+    if(write)select.required=show;
+  }
+  function documentUrl(value,deliverable){
+    try{
+      const parsed=new URL(value);
+      if(!["http:","https:"].includes(parsed.protocol)||parsed.username||parsed.password)return null;
+      if((parsed.hostname==="myworks.ai.kr"||parsed.hostname.endsWith(".myworks.ai.kr"))&&
+        (parsed.pathname.startsWith("/link/")||parsed.hash.startsWith("#/link/")||parsed.pathname.startsWith("/join/")))return null;
+      const documentHost=parsed.hostname==="drive.google.com"||parsed.hostname==="docs.google.com"||
+        parsed.hostname==="1drv.ms"||parsed.hostname.endsWith(".sharepoint.com")||
+        (parsed.hostname==="www.dropbox.com"&&/^\/(?:s|scl)\//.test(parsed.pathname));
+      return deliverable||documentHost||fileTypes.test(parsed.pathname)?parsed:null;
+    }catch(error){return null;}
+  }
+  function relatedLinks(scope,id,query){
+    if(scope==="workspace")return [];
+    const results=[];
+    const needle=query.toLocaleLowerCase("ko-KR");
+    const add=(items,kind,target,work="")=>{
+      for(const item of Array.isArray(items)?items:[]){
+        const parsed=documentUrl(item?.url,Boolean(work));
+        if(!parsed)continue;
+        const label=item.title||parsed.hostname;
+        if(needle&&!`${label} ${target.name} ${work}`.toLocaleLowerCase("ko-KR").includes(needle))continue;
+        results.push({name:label,url:parsed.href,source:work?`${target.name} · ${work}`:target.name,sourceUrl:targetUrl(kind,target.id,Boolean(work))});
+      }
+    };
+    const stores=new Map((scope==="project"?[]:targets("store")).filter(target=>!id||id===target.id).map(target=>[target.id,target]));
+    const projects=new Map((scope==="store"?[]:targets("project")).filter(target=>!id||id===target.id).map(target=>[target.id,target]));
+    for(const store of stores.values())add(store.links,"store",store);
+    for(const project of projects.values())add(project.links,"project",project);
+    for(const task of visTasks()){
+      const target=task.storeId?stores.get(task.storeId):projects.get(task.projectId);
+      if(target)add(task.deliverables,task.storeId?"store":"project",target,task.title||"업무 납품물");
+    }
+    return results.sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+  }
+  function fileRow(file){
+    const source=targetUrl(file.scope,file.targetId);
+    const meta=`${scopeNames[file.scope]} · ${file.sourceName||"워크스페이스"} · ${sizeLabel(file.size)}`;
+    const date=fmtD(file.uploadedAt?.slice(0,10));
+    return `<li data-file-row="${esc(file.id)}"><div class="file-row-info"><strong>${esc(file.name)}</strong>
+      <p class="hint">${esc(meta)}${date?" · "+date:""}</p></div>
+      <div class="file-row-actions">
+        ${source?`<a class="btn btn-sm btn-ghost" href="${esc(source)}">원본 화면</a>`:""}
+        <button class="btn btn-sm" type="button" data-file-download="${esc(file.id)}" aria-label="${esc(file.name)} 다운로드">다운로드</button>
+        ${file.canDelete?`<button class="btn btn-sm btn-ghost" type="button" data-file-delete="${esc(file.id)}" aria-label="${esc(file.name)} 삭제">삭제</button>`:""}
+      </div></li>`;
+  }
+  async function download(file,token){
+    const blob=await api("files/download?"+new URLSearchParams({id:file.id}),null,{download:true});
+    if(TOKEN!==token||!enabled())return;
+    const objectUrl=URL.createObjectURL(blob);
+    const anchor=document.createElement("a");
+    anchor.href=objectUrl;anchor.download=file.name;
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectUrl),30_000);
+  }
+  function view(root){
+    const params=new URLSearchParams(location.hash.split("?")[1]),requested=params.get("scope");
+    const scope=Object.hasOwn(scopeNames,requested)?requested:"";
+    const targetId=scope==="store"||scope==="project"?params.get("targetId")||"":"";
+    const query=(params.get("q")||"").trim().slice(0,100);
+    const token=TOKEN;
+    const canAttach=!targetId||targets(scope,true).some(target=>target.id===targetId);
+    root.innerHTML=`<section class="file-library" data-files-library>
+      <div class="page-head"><div><h1><span class="bars"></span>파일</h1><p class="desc">매장·프로젝트의 첨부 파일과 자료 링크</p></div>
+      ${canAttach?uploadButton(scope,targetId):""}</div>
+      <form class="file-filters" data-files-filters>
+        <label>구분<select name="scope" data-files-scope><option value="">전체</option>${Object.entries(scopeNames).map(([value,label])=>
+          `<option value="${value}" ${scope===value?"selected":""}>${label}</option>`).join("")}</select></label>
+        <label data-files-target-box>출처<select name="targetId" data-files-target></select></label>
+        <label class="file-search">파일 이름 또는 자료 이름<input name="q" type="search" value="${esc(query)}" maxlength="100" data-files-search></label>
+        <button class="btn btn-sm" type="submit">검색</button>
+      </form>
+      <section class="card" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
+        <ul class="file-rows" data-files-rows></ul><button class="btn btn-sm" type="button" data-files-more hidden>더 보기</button></section>
+      <section class="card" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
+    </section>`;
+    const panel=root.firstElementChild,form=panel.querySelector("[data-files-filters]");
+    const rows=panel.querySelector("[data-files-rows]"),note=panel.querySelector("[data-files-note]"),more=panel.querySelector("[data-files-more]");
+    const live=()=>panel.isConnected&&TOKEN===token&&enabled();
+    const records=new Map();
+    let cursor="",busy=false;
+    targetOptions(form.elements.targetId,scope,targetId,false);
+    form.elements.scope.onchange=()=>go(url(form.elements.scope.value,"",form.elements.q.value.trim()));
+    form.elements.targetId.onchange=()=>go(url(form.elements.scope.value,form.elements.targetId.value,form.elements.q.value.trim()));
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const next=url(form.elements.scope.value,form.elements.targetId.value,form.elements.q.value.trim());
+      if(location.hash===next)view(root);else go(next);
+    };
+    function renderLinks(){
+      const section=panel.querySelector("[data-files-links]");
+      const links=relatedLinks(scope,targetId,query);
+      section.hidden=!links.length;
+      section.querySelector("ul").innerHTML=links.map(item=>`<li data-file-link>
+        <div class="file-row-info"><strong>${esc(item.name)}</strong><p class="hint"><a href="${esc(item.sourceUrl)}">${esc(item.source)}</a></p></div>
+        <a class="btn btn-sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">자료 열기 ↗</a></li>`).join("");
+    }
+    async function load(reset=false){
+      if(busy)return;
+      busy=true;more.disabled=true;
+      try{
+        const request=new URLSearchParams();
+        if(scope)request.set("scope",scope);
+        if(targetId)request.set("targetId",targetId);
+        if(query)request.set("q",query);
+        if(!reset&&cursor)request.set("cursor",cursor);
+        const data=await api("files/list?"+request);
+        if(!live())return;
+        if(reset){records.clear();rows.replaceChildren();}
+        for(const file of data.files){
+          if(records.has(file.id))continue;
+          records.set(file.id,file);rows.insertAdjacentHTML("beforeend",fileRow(file));
+        }
+        cursor=data.nextCursor||"";
+        more.hidden=!cursor;
+        note.textContent=records.size?"":query?"검색 결과가 없습니다.":"첨부된 파일이 없습니다.";
+        if(reset)renderLinks();
+      }catch(error){
+        if(!live())return;
+        note.textContent=errorText(error);
+        if(error.status===403||error.status===404){records.clear();rows.replaceChildren();more.hidden=true;}
+      }finally{busy=false;more.disabled=false;}
+    }
+    more.onclick=()=>load();
+    rows.onclick=async event=>{
+      const button=event.target.closest("[data-file-download],[data-file-delete]");
+      const file=button&&records.get(button.dataset.fileDownload||button.dataset.fileDelete);
+      if(!file||button.disabled)return;
+      const deleting=button.hasAttribute("data-file-delete");
+      if(deleting&&!confirm(`“${file.name}” 파일을 삭제할까요?`))return;
+      button.disabled=true;
+      try{
+        if(deleting){
+          await api("files/delete",{id:file.id});
+          if(live()){toast("파일을 삭제했습니다.");view(root);}
+        }else await download(file,token);
+      }catch(error){if(live())toast(errorText(error));}
+      finally{button.disabled=false;}
+    };
+    load(true);
+  }
+  function upload(trigger){
+    if(!enabled())return;
+    const {scope,targetId}=trigger.dataset;
+    const initial=scopeNames[scope]?scope:"workspace";
+    openModal(`<h2><span class="bars"></span>파일 첨부</h2><form data-files-upload>
+      <div class="file-upload-meta">
+        <label>올릴 위치<select name="scope">${Object.entries(scopeNames).map(([key,label])=>
+          `<option value="${key}" ${key===initial?"selected":""} ${key!=="workspace"&&!targets(key,true).length?"disabled":""}>${label}</option>`).join("")}</select></label>
+        <label>매장 또는 프로젝트<select name="targetId"></select></label>
+      </div>
+      <label>파일<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.pptx" required></label>
+      <p class="hint file-upload-limit">PDF, JPEG, PNG, WebP, 워드, 엑셀, 파워포인트 · 파일당 최대 1MB</p>
+      <p class="hint" role="status" data-files-upload-note></p>
+      <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit">올리기</button></div>
+    </form>`);
+    const modal=$("#m-box [data-files-upload]"),note=modal.querySelector("[data-files-upload-note]");
+    const controls=modal.elements,input=controls.file,submit=modal.querySelector("[type=submit]");
+    const token=TOKEN;
+    let pending=null;
+    targetOptions(controls.targetId,controls.scope.value,targetId,true);
+    controls.scope.onchange=()=>targetOptions(controls.targetId,controls.scope.value,"",true);
+    modal.onsubmit=async event=>{
+      event.preventDefault();
+      if(!enabled()||TOKEN!==token||submit.disabled)return;
+      const file=input.files[0],destination=controls.scope.value,id=controls.targetId.value;
+      if(!file||!file.size||!fileTypes.test(file.name)){note.textContent="지원하는 형식의 파일을 선택해 주세요.";return;}
+      if(file.size>maxBytes){note.textContent="파일 한 개당 최대 1MB까지 올릴 수 있습니다.";return;}
+      if(!pending||pending.file!==file||pending.destination!==destination||pending.id!==id){
+        pending={file,destination,id,requestId:crypto.randomUUID()};
+      }
+      const payload=new URLSearchParams({scope:destination,requestId:pending.requestId});
+      if(id)payload.set("targetId",id);
+      submit.disabled=true;note.textContent="파일을 올리는 중입니다.";
+      try{
+        if(id)await flushPush();
+        if(!enabled()||TOKEN!==token||!modal.isConnected)return;
+        await api("files/upload?"+payload,null,{file});
+        if(TOKEN!==token||!modal.isConnected)return;
+        closeModal();toast("파일을 첨부했습니다.");
+        if($("#view [data-files-library]")){
+          view($("#view"));
+          $("#view [data-files-open-upload]")?.focus({preventScroll:true});
+        }else if(trigger.isConnected)trigger.focus({preventScroll:true});
+      }catch(error){if(modal.isConnected)note.textContent=errorText(error);}
+      finally{submit.disabled=false;}
+    };
+    input.focus();
+  }
+  return {enabled,link,uploadButton,view,upload};
+})();
+
 /* ═══════════ 매장 목록 ═══════════ */
 const storeSearchKey=store=>norm(store.name+(store.region||"")+(store.brand||"")+(store.address||""));
 function vStores(){
@@ -4420,22 +4711,19 @@ function vStoreHeader(st,page){
   const primary=first.map(key=>pages.find(([id])=>id===key)).filter(Boolean);
   const other=pages.filter(([key])=>!first.includes(key));
   const otherLabel=other.find(([key])=>key===page)?.[1]||"";
-  const chatTopic=page==="reservations"?"reservations":page==="staff"?"staff":"orders";
-  const chatActions=page!=="chat"&&pages.some(([key])=>key==="chat")?`
-    <button type="button" class="btn btn-sm" data-g="workspace-chat" data-workspace-chat-toggle aria-controls="workspace-chat-panel" aria-expanded="false" hidden>채팅 패널</button>
-    <a class="btn btn-sm" href="${esc(storeChatUrl(st.id,chatTopic))}" data-workspace-chat-fallback hidden>매장 채팅</a>`:"";
+  const chatAction=pages.some(([key])=>key==="chat")?`<button type="button" class="btn btn-sm" data-g="store-chat-panel" aria-controls="global-chat-panel">매장 채팅</button>`:"";
   const tab=([key,label])=>`<button type="button" data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${label}</button>`;
   const tabs=pages.length?`<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${primary.map(tab).join("")}
     ${other.length?`<details class="store-page-more" data-store-tabs-more><summary class="btn btn-sm" aria-label="${otherLabel?esc(otherLabel+" · 매장 탭 더보기"):"매장 탭 더보기"}" ${otherLabel?'aria-current="page"':""}>${otherLabel||"더보기"}</summary><div class="store-page-more-menu">${other.map(tab).join("")}</div></details>`:""}</nav>`:"";
   return `
   <header class="store-detail-header" data-store-header="${esc(st.id)}">
-    <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${switcher}
+    <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${chatAction}${switcher}
       ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 개요 카드 설정</button>`:""}
     </div>
     <div class="store-heading">
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
-        ${chatActions}
+        ${APP_FILES.link("store",st.id)}
         <details class="store-profile"><summary class="btn btn-sm">매장 정보</summary><div class="store-profile-content">
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(st.brand||"기타")}</span><span class="tag">${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
         <div class="pd-meta">
@@ -4447,6 +4735,7 @@ function vStoreHeader(st,page){
         ${(st.links||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${st.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-deep)">${esc(l.title||l.url)} ↗</a>`).join("")}</div>`:""}
         <div class="store-page-controls">
           ${editable?`<select data-act="store-status" data-id="${esc(st.id)}" aria-label="매장 상태">${stOpts(STORE_ST,st.status)}</select><button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">수정</button>`:""}
+          ${editable?APP_FILES.uploadButton("store",st.id):""}
           ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
           ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">삭제</button>`:""}
         </div></div></details>
@@ -4963,7 +5252,8 @@ const STORE_CHAT=(()=>{
   let workerAccess={token:"",at:0,stores:[]},workerRequest=null;
   let draftToken="";
   const drafts=new Map(),quoteDrafts=new Map(),pendingPosts=new Map();
-  const workerHasStores=()=>workerAccess.token===TOKEN&&workerAccess.stores.length>0;
+  const assignedStores=()=>workerAccess.token===TOKEN?workerAccess.stores:[];
+  const workerHasStores=()=>assignedStores().length>0;
   function reset(){workerAccess={token:"",at:0,stores:[]};workerRequest=null;draftToken="";drafts.clear();quoteDrafts.clear();pendingPosts.clear();}
 
   async function workerStores(force){
@@ -4978,7 +5268,7 @@ const STORE_CHAT=(()=>{
       try{stores=(await request("stores")).stores;if(!Array.isArray(stores))throw new Error("invalid-response");}
       catch(error){if(!denied(error))throw error;stores=[];}
       if(TOKEN!==token||ME?.role!=="worker")return [];
-      const changed=workerHasStores()!==Boolean(stores.length);
+      const changed=JSON.stringify(assignedStores())!==JSON.stringify(stores);
       workerAccess={token,at:Date.now(),stores};
       if(changed)renderNav();
       return stores;
@@ -5067,12 +5357,12 @@ const STORE_CHAT=(()=>{
     more.onclick=load;
     await load();
   }
-  function mount(panel,store,channel,worker,initialMessage="",{docked=false}={}){
+  function mount(panel,store,channel,worker,initialMessage="",{floating=false,allowed=()=>true}={}){
     const topic=STORE_CHAT_TOPICS[channel],token=TOKEN,scope={storeId:store.id,channel};
-    const fieldPrefix=docked?"store-dock-chat":"store-chat";
+    const fieldPrefix=floating?"store-global-chat":"store-chat";
     if(draftToken!==token){drafts.clear();quoteDrafts.clear();pendingPosts.clear();draftToken=token;}
     panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방" data-chat-room-panel>
-      ${worker||docked?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
+      ${worker||floating?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
       <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
       ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
       <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
@@ -5082,12 +5372,7 @@ const STORE_CHAT=(()=>{
     const filter=panel.querySelector("[data-chat-filter]"),threadPanel=panel.querySelector("[data-chat-thread]");
     const messages=new Map(),checking=new Map();
     let cursor=null,expanded=null,loaded=false,paged=false,reading=false,mutation=0;
-    function live(){
-      if(!list.isConnected||TOKEN!==token)return false;
-      if(!docked)return true;
-      const selected=storeLocation();
-      return selected?.id===store.id&&selected.page!=="chat";
-    }
+    const live=()=>list.isConnected&&TOKEN===token&&allowed();
 
     function blocked(error){
       if(!live())return;
@@ -5214,7 +5499,7 @@ const STORE_CHAT=(()=>{
           if(form.isConnected){
             input.value="";input.readOnly=false;editor.replyTo(null);editor.resize();
             const active=document.activeElement;
-            if(!docked||form.contains(active)||(hadFormFocus&&active===document.body&&location.hash===routeAtSubmit))input.focus({preventScroll:true});
+            if(!floating||form.contains(active)||(hadFormFocus&&active===document.body&&location.hash===routeAtSubmit))input.focus({preventScroll:true});
           }
           done(result.message);
         }catch(error){
@@ -5241,7 +5526,7 @@ const STORE_CHAT=(()=>{
         <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${CHAT_UI.composer(fieldPrefix+"-reply","댓글")}`;
       threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
         expanded=null;threadPanel.hidden=true;threadPanel.innerHTML="";panel.classList.remove("thread-open");renderRoom();
-        if(!worker&&!docked&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
+        if(!worker&&!floating&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
         const trigger=[...list.querySelectorAll("[data-chat-replies]")].find(button=>button.dataset.chatReplies===id);
         (trigger||log).focus({preventScroll:true});
       };
@@ -5258,7 +5543,7 @@ const STORE_CHAT=(()=>{
       });
       renderRoom();renderReplies(thread);refreshThread(thread);
       threadPanel.querySelector("[data-chat-close-thread]").focus({preventScroll:true});
-      if(!docked&&matchMedia("(max-width:980px)").matches)threadPanel.scrollIntoView({block:"nearest"});
+      if(!floating&&matchMedia("(max-width:980px)").matches)threadPanel.scrollIntoView({block:"nearest"});
     }
     async function setDone(control){
       const message=messages.get(control.dataset.chatCheck);
@@ -5281,7 +5566,7 @@ const STORE_CHAT=(()=>{
         checking.delete(message.id);
         if(live()){
           const active=document.activeElement;
-          const retainFocus=!docked||active===control||(hadControlFocus&&active===document.body&&location.hash===routeAtCheck);
+          const retainFocus=!floating||active===control||(hadControlFocus&&active===document.body&&location.hash===routeAtCheck);
           renderRoom("",retainFocus?message.id:"");
         }
       }
@@ -5312,102 +5597,7 @@ const STORE_CHAT=(()=>{
     };
     setTimeout(poll,5000);
   }
-  return {container,mount,overview,workerView,workerHasStores,discoverWorker,reset};
-})();
-
-/* ═══════════ 매장 채팅 사이드 패널 ═══════════ */
-const STORE_CHAT_DOCK=(()=>{
-  const desktop=matchMedia("(min-width:1240px)");
-  const pane=()=>$("#workspace-chat-panel");
-  const opener=()=>$("[data-workspace-chat-toggle]");
-  const fallback=()=>$("[data-workspace-chat-fallback]");
-  const topicFor=selected=>({reservations:"reservations",staff:"staff",chat:selected.channel}[selected.page]||"orders");
-  let storeId="",channel="",open=true;
-
-  function hide(panel){
-    panel.hidden=true;
-    panel.replaceChildren();
-    opener()?.setAttribute("aria-expanded","false");
-  }
-  function reset(){
-    storeId=channel="";open=true;
-    const panel=pane();
-    if(panel)hide(panel);
-  }
-  function updateLinks(panel){
-    const url=storeChatUrl(storeId,channel);
-    const full=panel.querySelector("[data-workspace-chat-full]");
-    const narrow=fallback();
-    if(full)full.href=url;
-    if(narrow)narrow.href=url;
-  }
-  function chooseTopic(panel,store,next){
-    channel=next;
-    panel.querySelectorAll("[data-workspace-chat-topic]").forEach(button=>{
-      button.setAttribute("aria-pressed",String(button.dataset.workspaceChatTopic===channel));
-    });
-    updateLinks(panel);
-    const room=panel.querySelector("[data-workspace-chat-room]");
-    room.classList.remove("thread-open");
-    STORE_CHAT.mount(room,store,channel,false,"",{docked:true});
-  }
-  function render(){
-    const panel=pane();
-    if(!panel)return;
-    const selected=ME&&storeLocation(),store=selected&&storeById(selected.id);
-    const pages=storePages();
-    if(!store||!canSeeStore(store)||!pages.some(([key])=>key==="chat")||!pages.some(([key])=>key===selected.page)){
-      reset();return;
-    }
-    if(storeId!==store.id){
-      panel.replaceChildren();
-      storeId=store.id;channel=topicFor(selected);
-    }
-    if(selected.page==="chat")channel=selected.channel;
-    const trigger=opener(),narrow=fallback();
-    if(trigger)trigger.hidden=!desktop.matches;
-    if(narrow)narrow.hidden=desktop.matches;
-    updateLinks(panel);
-    if(!desktop.matches||!open||selected.page==="chat"){hide(panel);return;}
-    panel.hidden=false;
-    trigger?.setAttribute("aria-expanded","true");
-    if(panel.firstElementChild){panel.querySelector("[data-workspace-chat-store]").textContent=store.name;return;}
-    panel.innerHTML=`<header class="workspace-chat-heading">
-      <div><h2 id="workspace-chat-heading">매장 채팅</h2><p data-workspace-chat-store>${esc(store.name)}</p></div>
-      <div class="workspace-chat-tools"><a class="btn btn-sm btn-ghost" href="${esc(storeChatUrl(store.id,channel))}" data-workspace-chat-full>전체 화면</a><button type="button" class="btn btn-sm btn-ghost" data-workspace-chat-close aria-label="매장 채팅 닫기"><span aria-hidden="true">×</span></button></div>
-    </header>
-    <nav class="workspace-chat-topics" aria-label="매장 채팅 주제">${Object.entries(STORE_CHAT_TOPICS).map(([key,label])=>`<button class="btn btn-sm" type="button" data-workspace-chat-topic="${key}">${label}</button>`).join("")}</nav>
-    <div class="store-chat workspace-docked-room" data-workspace-chat-room></div>`;
-    panel.querySelector("[data-workspace-chat-close]").onclick=()=>toggle();
-    panel.querySelectorAll("[data-workspace-chat-topic]").forEach(button=>{
-      button.onclick=()=>{if(button.dataset.workspaceChatTopic!==channel)chooseTopic(panel,store,button.dataset.workspaceChatTopic);};
-    });
-    panel.onkeydown=event=>{
-      if(event.key!=="Escape"||event.defaultPrevented||event.isComposing)return;
-      const reaction=event.target.closest(".chat-reaction-picker[open]");
-      const threadClose=panel.querySelector("[data-chat-close-thread]");
-      if(reaction){reaction.open=false;reaction.querySelector("summary").focus();}
-      else if(threadClose)threadClose.click();
-      else toggle();
-      event.preventDefault();
-    };
-    chooseTopic(panel,store,channel);
-  }
-  function toggle(){
-    const panel=pane();
-    if(!panel||!desktop.matches||!storeId)return;
-    open=panel.hidden;
-    render();
-    (panel.hidden?opener():panel.querySelector("[data-workspace-chat-close]"))?.focus({preventScroll:true});
-  }
-  desktop.addEventListener("change",()=>{
-    const active=document.activeElement;
-    const focusOnDesktop=active===opener()||pane()?.contains(active),focusOnFallback=active===fallback();
-    render();
-    if(focusOnDesktop&&!desktop.matches)fallback()?.focus({preventScroll:true});
-    else if(focusOnFallback&&desktop.matches)opener()?.focus({preventScroll:true});
-  });
-  return {render,reset,toggle};
+  return {container,mount,overview,workerView,workerHasStores,assignedStores,workerStores,discoverWorker,reset};
 })();
 
 /* ═══════════ 개인·단체 채팅 ═══════════ */
@@ -5489,27 +5679,31 @@ const WORKSPACE_CHAT=(()=>{
   function view(viewEl,arg){
     let id="";
     try{id=decodeURIComponent(arg||"");}catch(error){}
-    if(viewEl.querySelector("[data-workspace-chat]")?.dataset.workspaceChat===id)return;
+    render(viewEl,id);
+  }
+  function render(viewEl,id,{select=null,focus=false}={}){
+    const floating=!!select,marker=floating?"data-global-workspace-chat":"data-workspace-chat";
+    if(viewEl.firstElementChild?.getAttribute(marker)===id)return;
     const token=TOKEN;
-    viewEl.innerHTML=`<div class="workspace-chat-page" data-workspace-chat="${esc(id)}">
-      <div class="page-head"><h1><span class="bars"></span>채팅</h1>
-        <div class="store-page-controls"><button class="btn" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>
-      </div>
+    const actions=`<div class="store-page-controls"><button class="btn ${floating?"btn-sm":""}" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri ${floating?"btn-sm":""}" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>`;
+    viewEl.innerHTML=`<div class="workspace-chat-page" ${marker}="${esc(id)}">
+      ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1>${actions}</div>`}
       <div class="workspace-chat ${id?"has-room":""}">
         <section class="card workspace-chat-inbox" aria-label="내 대화">
-          <div class="store-page-head"><h2>내 대화</h2></div>
+          <div class="store-page-head"><h2 ${floating?'tabindex="-1" data-global-chat-focus':""}>내 대화</h2></div>
+          ${floating?actions:""}
           <p class="hint" role="status" data-chat-room-list-note>대화 목록을 불러오는 중입니다.</p>
           <ul class="workspace-chat-list" data-chat-room-list></ul>
         </section>
         <section class="card workspace-chat-conversation" aria-label="${id?"대화방":"대화 선택"}">
           ${id?`<a class="back workspace-chat-back" href="${url()}">← 내 대화</a>
-          <div class="store-page-head"><h2 class="workspace-chat-room-name" data-chat-room-name>대화방</h2>
+          <div class="store-page-head"><h2 class="workspace-chat-room-name" data-chat-room-name ${floating?'tabindex="-1" data-global-chat-focus':""}>대화방</h2>
             <div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-members hidden>구성원</button><button class="btn btn-sm" type="button" data-chat-invite hidden>초대</button></div>
           </div>
           <p class="hint" role="status" data-chat-history-note>메시지를 불러오는 중입니다.</p>
           <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
           <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
-          ${CHAT_UI.composer("workspace-chat-message","메시지","data-chat-send hidden")}`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
+          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden")}`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
         </section>
       </div></div>`;
     const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
@@ -5535,21 +5729,33 @@ const WORKSPACE_CHAT=(()=>{
       }catch(error){if(live()&&(!quiet||roomListKey===null))listNote.textContent=errorText(error);}
       finally{loadingRooms=false;}
     }
-    const openCreated=result=>{if(result.room.id===id)loadRooms();else go(url(result.room.id));};
+    const openCreated=result=>{
+      if(result.room.id===id)loadRooms();
+      else if(floating)select(result.room.id);
+      else go(url(result.room.id));
+    };
     el.querySelector("[data-chat-new-direct]").onclick=()=>choosePeople("direct",live,{done:openCreated});
     el.querySelector("[data-chat-new-group]").onclick=()=>choosePeople("group",live,{done:openCreated});
-    const history=id?mountRoom(el,id,live,loadRooms):null;
-    loadRooms();
+    if(floating){
+      el.onclick=event=>{
+        const link=event.target.closest("a[data-chat-room],a.workspace-chat-back");
+        if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();select(link.dataset.chatRoom||"");
+      };
+      if(focus)el.querySelector(id?".workspace-chat-conversation [data-global-chat-focus]":"[data-global-chat-focus]")?.focus({preventScroll:true});
+    }
+    const history=id?mountRoom(el,id,live,loadRooms,floating):null;
+    if(!floating||!id)loadRooms();
     history?.();
     async function poll(){
       if(!live())return;
-      if(!document.hidden)await Promise.all([loadRooms(true),history?.(true)]);
+      if(!document.hidden)await Promise.all([!floating||!id?loadRooms(true):undefined,history?.(true)]);
       if(live())setTimeout(poll,5000);
     }
     setTimeout(poll,5000);
   }
 
-  function mountRoom(el,id,live,loadRooms){
+  function mountRoom(el,id,live,loadRooms,floating){
     const title=el.querySelector("[data-chat-room-name]"),membersBtn=el.querySelector("[data-chat-members]"),inviteBtn=el.querySelector("[data-chat-invite]");
     const messages=el.querySelector("[data-chat-history]"),log=messages.parentElement,note=el.querySelector("[data-chat-history-note]");
     const olderBtn=el.querySelector("[data-chat-history-older]"),form=el.querySelector("[data-chat-send]");
@@ -5619,7 +5825,7 @@ const WORKSPACE_CHAT=(()=>{
     olderBtn.onclick=()=>{if(cursor)refresh(false,cursor);};
     membersBtn.onclick=()=>openModal(`<h2><span class="bars"></span>대화방 구성원</h2><ul class="workspace-chat-people">${members.map(member=>`<li><strong>${esc(member.name)}</strong><span class="tag">${esc(roles[member.role]||"구성원")}</span></li>`).join("")}</ul><div class="m-foot"><button class="btn" type="button" data-g="modal-close">닫기</button></div>`);
     inviteBtn.onclick=()=>choosePeople("invite",live,{room,members,done:result=>{
-      invitationVersion++;members=result.members;showRoom();loadRooms();toast("구성원을 초대했습니다.");
+      invitationVersion++;members=result.members;showRoom();if(!floating)loadRooms();toast("구성원을 초대했습니다.");
     }});
     const react=CHAT_UI.reactionHandler({path:"chat/react",scope:{roomId:id},live,
       onMessage:message=>{messageVersion++;if(merge([message]))showMessages();},
@@ -5630,6 +5836,7 @@ const WORKSPACE_CHAT=(()=>{
       event.preventDefault();
       const text=input.value.trim();
       if(!text||send.disabled||!room)return;
+      const routeAtSubmit=location.hash,hadFormFocus=form.contains(document.activeElement);
       const quoteId=editor.quoteId();
       let pending=pendingPosts.get(id);
       if(pending?.text!==text||((pending?.quoteId||"")!==quoteId)){
@@ -5649,8 +5856,10 @@ const WORKSPACE_CHAT=(()=>{
         input.value="";
         editor.replyTo(null);editor.resize();
         if(merge([message]))showMessages("end");
-        note.textContent="";loadRooms();
-        input.focus({preventScroll:true});
+        note.textContent="";
+        if(!floating)loadRooms();
+        const active=document.activeElement;
+        if(!floating||form.contains(active)||(hadFormFocus&&active===document.body&&location.hash===routeAtSubmit))input.focus({preventScroll:true});
       }catch(error){
         if(error.status>=400&&error.status<500&&pendingPosts.get(id)===pending)pendingPosts.delete(id);
         if(live()){
@@ -5662,7 +5871,175 @@ const WORKSPACE_CHAT=(()=>{
     };
     return refresh;
   }
-  return {enabled,reset,view};
+  return {enabled,reset,view,render,url};
+})();
+
+/* ═══════════ 전역 채팅 패널 ═══════════ */
+const GLOBAL_CHAT=(()=>{
+  const panel=()=>$("#global-chat-panel");
+  const toolbar=()=>$("#top-chat");
+  const isOpen=()=>panel()?.hidden===false;
+  const fullWidth=matchMedia("(max-width:520px)");
+  const isWorker=()=>ME?.role==="worker";
+  const managerChat=()=>storePages().some(([page])=>page==="chat");
+  const modeOptions=()=>[
+    ...(WORKSPACE_CHAT.enabled()?[["people","개인·단체"]]:[]),
+    ...(managerChat()||(isWorker()&&STORE_CHAT.workerHasStores())?[["stores","매장 채팅"]]:[])
+  ];
+  const available=()=>modeOptions().length>0;
+  function topicFor(selected){
+    if(selected.page==="chat")return selected.channel||"orders";
+    if(selected.page==="reservations")return "reservations";
+    if(selected.page==="staff")return "staff";
+    return "orders";
+  }
+  let mode="",roomId="",storeId="",topic="",origin=null;
+
+  function stores(){
+    if(isWorker())return STORE_CHAT.assignedStores();
+    return managerChat()?visibleStores():[];
+  }
+  function updateButtons(modes){
+    const button=toolbar();
+    if(button){
+      button.hidden=!modes.length;
+      button.setAttribute("aria-expanded",String(isOpen()));
+    }
+    const context=$('[data-g="store-chat-panel"]');
+    if(context)context.setAttribute("aria-expanded",String(isOpen()&&mode==="stores"&&storeId===storeLocation()?.id));
+    $("#workspace-frame").inert=isOpen()&&fullWidth.matches;
+  }
+  function updateFullUrl(){
+    const link=panel()?.querySelector("[data-global-chat-full]");
+    if(!link)return;
+    if(mode==="people")link.href=WORKSPACE_CHAT.url(roomId);
+    else if(isWorker())link.href=workerChatUrl(storeId);
+    else link.href=storeId?storeChatUrl(storeId,topic):storeChatOverviewUrl();
+  }
+
+  function renderStores(body,{focus=""}={}){
+    const allowed=stores().slice().sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+    let selected=allowed.find(store=>store.id===storeId);
+    const current=storeLocation();
+    if(!selected){
+      selected=allowed.find(store=>store.id===current?.id)||allowed[0];
+      storeId=selected?.id||"";
+      topic=selected&&selected.id===current?.id?topicFor(current):"orders";
+    }
+    if(isWorker())topic="staff";
+    const key=JSON.stringify([isWorker(),storeId,topic,allowed.map(({id,name})=>[id,name])]);
+    if(body.dataset.globalChatState!==key){
+      body.dataset.globalChatState=key;
+      body.innerHTML=selected?`<div class="global-chat-store-controls">
+        <label for="global-chat-store">매장</label><select id="global-chat-store" data-global-chat-store>
+          ${allowed.map(store=>`<option value="${esc(store.id)}" ${store.id===storeId?"selected":""}>${esc(store.name)}</option>`).join("")}
+        </select>
+        ${isWorker()?"":`<nav class="workspace-chat-topics" aria-label="매장 채팅 주제">
+          ${Object.entries(STORE_CHAT_TOPICS).map(([key,label])=>`<button class="btn btn-sm" type="button" data-global-chat-topic="${key}" aria-pressed="${key===topic}">${label}</button>`).join("")}
+        </nav>`}
+      </div><div class="store-chat workspace-docked-room" data-global-store-chat-room></div>`:'<p class="hint" role="status">참여할 수 있는 매장 채팅방이 없습니다.</p>';
+      if(selected){
+        body.querySelector("[data-global-chat-store]").onchange=event=>{
+          storeId=event.target.value;sync({storeFocus:"[data-global-chat-store]"});
+        };
+        body.querySelectorAll("[data-global-chat-topic]").forEach(button=>button.onclick=()=>{
+          if(topic===button.dataset.globalChatTopic)return;
+          topic=button.dataset.globalChatTopic;
+          sync({storeFocus:`[data-global-chat-topic="${topic}"]`});
+        });
+        const selectedId=storeId,selectedTopic=topic,worker=isWorker();
+        STORE_CHAT.mount(body.querySelector("[data-global-store-chat-room]"),selected,topic,worker,"",{
+          floating:true,allowed:()=>isOpen()&&mode==="stores"&&isWorker()===worker&&storeId===selectedId&&topic===selectedTopic&&stores().some(store=>store.id===selectedId)
+        });
+      }
+    }
+    if(focus)body.querySelector(focus)?.focus({preventScroll:true});
+  }
+  function refreshWorkerStores(){
+    if(isWorker())STORE_CHAT.workerStores(true).then(()=>sync()).catch(()=>{});
+  }
+  function selectMode(next){
+    if(mode===next)return;
+    mode=next;sync();
+    if(mode==="stores")refreshWorkerStores();
+  }
+  function selectRoom(id){roomId=id;sync({roomFocus:true});}
+  function sync({roomFocus=false,storeFocus=""}={}){
+    const modes=modeOptions(),pane=panel();
+    if(!pane||pane.hidden){updateButtons(modes);return;}
+    if(!modes.length){close();return;}
+    if(!modes.some(([key])=>key===mode))mode=modes[0][0];
+    const nav=pane.querySelector("[data-global-chat-modes]");
+    const navKey=modes.map(([key])=>key).join(",");
+    if(nav.dataset.modes!==navKey){
+      nav.dataset.modes=navKey;
+      nav.innerHTML=modes.map(([key,label])=>`<button class="btn btn-sm" type="button" data-global-chat-mode="${key}">${label}</button>`).join("");
+    }
+    nav.querySelectorAll("[data-global-chat-mode]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.globalChatMode===mode)));
+    const body=pane.querySelector("[data-global-chat-body]");
+    if(body.dataset.mode!==mode){
+      body.dataset.mode=mode;delete body.dataset.globalChatState;body.replaceChildren();
+    }
+    if(mode==="people")WORKSPACE_CHAT.render(body,roomId,{select:selectRoom,focus:roomFocus});
+    else renderStores(body,{focus:storeFocus});
+    updateFullUrl();
+    updateButtons(modes);
+  }
+  function close(restore=false){
+    const pane=panel();
+    if(pane){pane.hidden=true;pane.replaceChildren();}
+    const previous=origin;origin=null;
+    updateButtons(modeOptions());
+    if(restore)(previous?.isConnected&&!previous.hidden?previous:toolbar())?.focus({preventScroll:true});
+  }
+  function open(trigger){
+    const pane=panel();
+    if(!pane||!available())return;
+    origin=trigger;
+    if(pane.hidden){
+      pane.hidden=false;
+      pane.innerHTML=`<header class="global-chat-header">
+        <h2 id="global-chat-heading">채팅</h2>
+        <div class="global-chat-tools"><a class="btn btn-sm btn-ghost" data-global-chat-full>전체 화면</a>
+          <button class="btn btn-sm btn-ghost" type="button" aria-label="채팅 패널 닫기" data-global-chat-close>×</button></div>
+      </header><nav class="global-chat-modes" aria-label="채팅 종류" data-global-chat-modes></nav><div class="global-chat-body" data-global-chat-body></div>`;
+      pane.onclick=event=>{
+        const chosen=event.target.closest("[data-global-chat-mode]");
+        const full=event.target.closest("[data-global-chat-full]");
+        if(chosen)selectMode(chosen.dataset.globalChatMode);
+        else if(event.target.closest("[data-global-chat-close]"))close(true);
+        else if(full&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+          event.preventDefault();const target=full.hash;close(true);go(target);
+        }
+      };
+      pane.onkeydown=event=>{
+        if(event.key!=="Escape"||event.isComposing||event.defaultPrevented)return;
+        const reaction=event.target.closest(".chat-reaction-picker[open]");
+        const thread=pane.querySelector("[data-chat-close-thread]");
+        if(reaction){reaction.open=false;reaction.querySelector("summary").focus();}
+        else if(thread)thread.click();
+        else close(true);
+        event.preventDefault();
+      };
+    }
+    sync();
+    if(mode==="stores")refreshWorkerStores();
+    pane.querySelector("[data-global-chat-close]")?.focus({preventScroll:true});
+  }
+  function toggle(trigger){if(isOpen())close(true);else open(trigger);}
+  function openStore(trigger){
+    const current=storeLocation();
+    if(!current||!managerChat()||!stores().some(store=>store.id===current.id))return;
+    mode="stores";storeId=current.id;topic=topicFor(current);
+    open(trigger);
+  }
+  function reset(){mode=roomId=storeId=topic="";close();}
+  fullWidth.addEventListener("change",()=>{
+    const needsFocus=isOpen()&&fullWidth.matches&&$("#workspace-frame").contains(document.activeElement);
+    updateButtons(modeOptions());
+    if(needsFocus)panel().querySelector("[data-global-chat-close]")?.focus({preventScroll:true});
+  });
+  return {available,isOpen,sync,toggle,openStore,reset};
 })();
 
 /* ═══════════ 매장 계정 보관함 ═══════════ */
@@ -18798,7 +19175,7 @@ document.addEventListener("click",e=>{
     if(action)account.querySelector("summary").focus({preventScroll:true});
   }
   const g=e.target.closest("[data-g]");
-  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu")menuSheet();else if(v==="workspace-nav")WORKSPACE_NAV.toggle(g);else if(v==="workspace-chat")STORE_CHAT_DOCK.toggle(g);else if(v==="modal-close")closeModal();return;}
+  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu")menuSheet();else if(v==="workspace-nav")WORKSPACE_NAV.toggle(g);else if(v==="global-chat")GLOBAL_CHAT.toggle(g);else if(v==="store-chat-panel")GLOBAL_CHAT.openStore(g);else if(v==="files-upload")APP_FILES.upload(g);else if(v==="modal-close")closeModal();return;}
   const nb=e.target.closest("[data-nav]");
   if(nb){if($("#modal-root").classList.contains("show"))closeModal();go("#/"+nb.dataset.nav);return;}
   const b=e.target.closest("[data-act]");

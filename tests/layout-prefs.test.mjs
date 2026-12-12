@@ -20,6 +20,8 @@ const STORE_C_NAME = "배치 C 지점";
 const STORE_C_SUPPLY = "C 세제";
 const PROJECT_SHARED = { id: "p_layout_shared", name: "배치 공동 프로젝트" };
 const PROJECT_PRIVATE = { id: "p_layout_private", name: "배치 관리자 전용 프로젝트" };
+const PROJECT_DOCUMENT = { title: "연결된 프로젝트 자료", url: "https://example.invalid/project-guide.pdf" };
+const STORE_DOCUMENT = { title: "연결된 매장 자료", url: "https://example.invalid/store-guide.pdf" };
 const STORE_PAGE_FIXTURES = [
   { id: STORE_A, name: "배치 A 지점", customer: "A 가상 예약자", supply: "A 원두", task: "A 지점 업무 보존", slot: "day", quantity: 2 },
   { id: STORE_B, name: "배치 B 지점", customer: "B 가상 예약자", supply: "B 종이컵", task: "B 지점 별도 업무", slot: "night", quantity: 8 },
@@ -87,11 +89,11 @@ async function seed() {
       kind: "project", id: project.id, data: {
         ...project, status: "진행중", brand: "테스트", priority: "보통", ownerId: ownerState.me,
         memberIds: project === PROJECT_SHARED ? [ids.staff] : [], startDate: today, dueDate: "",
-        goals: [], links: [], createdAt: now, updatedAt: now,
+        goals: [], links: project === PROJECT_PRIVATE ? [PROJECT_DOCUMENT] : [], createdAt: now, updatedAt: now,
       },
     })),
     { kind: "store", id: STORE_A, data: { id: STORE_A, name: "배치 A 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.partner], status: "운영중", monthlyTarget: 1000000, checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "A 지점 메모" } },
-    { kind: "store", id: STORE_B, data: { id: STORE_B, name: "배치 B 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [], status: "운영중", checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "B 지점 메모" } },
+    { kind: "store", id: STORE_B, data: { id: STORE_B, name: "배치 B 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [], status: "운영중", checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "B 지점 메모", links: [STORE_DOCUMENT] } },
     { kind: "store", id: STORE_C, data: { id: STORE_C, name: STORE_C_NAME, brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "오픈준비", checkCycleDays: 14, createdAt: now, updatedAt: now, checks: [], notes: "C 지점 메모" } },
     { kind: "task", id: "t_layout_a", data: { id: "t_layout_a", storeId: STORE_A, title: STORE_PAGE_FIXTURES[0].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
     { kind: "task", id: "t_layout_b", data: { id: "t_layout_b", storeId: STORE_B, title: STORE_PAGE_FIXTURES[1].task, status: "대기", assigneeId: ids.staff, createdAt: now, updatedAt: now } },
@@ -1945,29 +1947,37 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   console.log(`매장 목록 브라우저 검증 통과: 320px 좌우 여백 ${narrow.left}px·${narrow.right}px, 820→821px에서 ${tabletSizes}, 키보드 이동, 오늘 예약 지점 전환과 뒤로 가기`);
 }
 
-async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, actors }) {
+async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, peopleChat, actors }) {
   const rail = page => page.locator("#nav-side");
   const nav = page => page.locator("#workspace-nav");
   const main = page => page.locator("#view");
   const header = page => main(page).locator("[data-store-header]");
-  const panel = page => page.locator("#workspace-chat-panel");
-  const dockTrigger = page => header(page).locator("[data-workspace-chat-toggle]");
-  const room = page => panel(page).locator("[data-workspace-chat-room]");
+  const panel = page => page.locator("#global-chat-panel");
+  const globalTrigger = page => page.locator("#top-chat");
+  const storeTrigger = page => header(page).locator('[data-g="store-chat-panel"]');
+  const room = page => panel(page).locator("[data-global-store-chat-room]");
+  const storeChoice = page => panel(page).locator("[data-global-chat-store]");
+  const peopleRoom = (page, id) => panel(page).locator(`[data-chat-room="${id}"]`);
+  const peopleHistory = page => panel(page).locator("[data-chat-history]");
+  const close = page => panel(page).locator("[data-global-chat-close]");
   const storeLink = (page, store) => nav(page).getByRole("link", { name: store.name, exact: true });
   const projectLink = (page, project) => nav(page).getByRole("link", { name: project.name, exact: true });
-  const topic = (page, name) => panel(page).locator(`[data-workspace-chat-topic="${name}"]`);
+  const topic = (page, name) => panel(page).locator(`[data-global-chat-topic="${name}"]`);
   const ordersA = `#/store/${storeA.id}/orders`;
+  const reservationsA = `#/store/${storeA.id}/reservations`;
   const desktopLayout = page => page.evaluate(() => {
     const bounds = selector => document.querySelector(selector).getBoundingClientRect();
     const left = bounds("#nav-side");
     const sub = bounds("#workspace-nav");
     const work = bounds("#view");
-    const right = bounds("#workspace-chat-panel");
+    const overlay = document.querySelector("#global-chat-panel");
+    const right = overlay.getBoundingClientRect();
     return {
       railBeforeNav: left.right <= sub.left + 1,
       navBeforeMain: sub.right <= work.left + 1,
-      mainBeforeChat: work.right <= right.left + 1,
-      chatFits: right.right <= innerWidth + 1,
+      mainWidth: work.width,
+      chatFits: right.width > 0 && right.right <= innerWidth + 1,
+      fixed: getComputedStyle(overlay).position === "fixed",
       bodyFits: document.documentElement.scrollWidth <= innerWidth + 1,
     };
   });
@@ -1976,17 +1986,57 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await admin.goto(`${base}/app/#/stores`);
   await main(admin).locator(`[data-store-id="${storeA.id}"] [data-store-shortcut="orders"]`).click();
   await atHash(admin, ordersA);
+  await storeTrigger(admin).waitFor();
+  await panel(admin).waitFor({ state: "hidden" });
+  const closedWidth = (await desktopLayout(admin)).mainWidth;
+  await globalTrigger(admin).press("Enter");
   await panel(admin).waitFor();
-  await room(admin).getByText(chat.root.text, { exact: true }).waitFor();
   assert.deepEqual(await desktopLayout(admin), {
-    railBeforeNav: true, navBeforeMain: true, mainBeforeChat: true, chatFits: true, bodyFits: true,
+    railBeforeNav: true, navBeforeMain: true, mainWidth: closedWidth, chatFits: true, fixed: true, bodyFits: true,
   });
-  assert.equal(await dockTrigger(admin).getAttribute("aria-expanded"), "true");
+  assert.equal(await globalTrigger(admin).getAttribute("aria-expanded"), "true");
   assert.equal(await storeLink(admin, storeA).getAttribute("aria-current"), "page");
   assert.equal(await storeLink(admin, storeB).getAttribute("href"), `#/store/${storeB.id}/orders`);
   await nav(admin).getByRole("link", { name: "전체 매장", exact: true }).waitFor();
   await rail(admin).getByRole("button", { name: "매장", exact: true }).waitFor();
 
+  await panel(admin).locator('[data-global-chat-mode="people"]').click();
+  await peopleRoom(admin, peopleChat.direct.id).click();
+  await peopleHistory(admin).getByText(peopleChat.directText, { exact: true }).waitFor();
+  await atHash(admin, ordersA);
+  const directComposer = panel(admin).locator("#global-workspace-chat-message");
+  const directText = "예약 화면으로 이동한 뒤 이어서 보낸 개인 대화";
+  await directComposer.fill(directText);
+  await header(admin).locator('[data-store-page="reservations"]').click();
+  await atHash(admin, reservationsA);
+  await main(admin).getByText(storeA.customer, { exact: true }).waitFor();
+  assert.equal(await directComposer.inputValue(), directText);
+  await directComposer.press("Escape");
+  await panel(admin).waitFor({ state: "hidden" });
+  await globalTrigger(admin).and(admin.locator(":focus")).waitFor();
+  await globalTrigger(admin).press("Enter");
+  await directComposer.waitFor();
+  assert.equal(await directComposer.inputValue(), directText);
+  await directComposer.press("Enter");
+  await peopleHistory(admin).getByText(directText, { exact: true }).waitFor();
+  const directMessages = await expect(`chat/messages?${new URLSearchParams({ roomId: peopleChat.direct.id })}`, null, actors.admin);
+  assert.ok(directMessages.messages.some(message => message.text === directText));
+  await panel(admin).locator(".workspace-chat-back").click();
+  await peopleRoom(admin, peopleChat.group.id).click();
+  await peopleHistory(admin).getByText(peopleChat.groupText, { exact: true }).waitFor();
+  await rail(admin).getByRole("button", { name: "프로젝트", exact: true }).click();
+  await atHash(admin, "#/projects");
+  await main(admin).getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
+  await peopleHistory(admin).getByText(peopleChat.groupText, { exact: true }).waitFor();
+  await rail(admin).getByRole("button", { name: "매장", exact: true }).click();
+  await main(admin).locator(`[data-store-id="${storeA.id}"] [data-store-shortcut="orders"]`).click();
+  await atHash(admin, ordersA);
+  await peopleHistory(admin).getByText(peopleChat.groupText, { exact: true }).waitFor();
+
+  await close(admin).click();
+  await storeTrigger(admin).click();
+  await room(admin).getByText(chat.root.text, { exact: true }).waitFor();
+  assert.equal(await storeChoice(admin).inputValue(), storeA.id);
   const original = room(admin).locator(`[data-chat-message="${chat.root.id}"]`);
   await original.locator("[data-chat-replies]").click();
   await room(admin).locator("[data-chat-thread]").getByText(chat.reply.text, { exact: true }).waitFor();
@@ -2003,41 +2053,34 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await topic(admin, "staff").click();
   await room(admin).getByText(chat.workerMessage.text, { exact: true }).waitFor();
   await atHash(admin, ordersA);
-  const originalView = header(admin).locator('[data-store-page="reservations"]');
-  await originalView.click();
+  await header(admin).locator('[data-store-page="reservations"]').click();
   await main(admin).getByText(storeA.customer, { exact: true }).waitFor();
   await room(admin).getByText(chat.workerMessage.text, { exact: true }).waitFor();
   assert.equal(await topic(admin, "staff").getAttribute("aria-pressed"), "true");
-  await composer.focus();
-  await admin.setViewportSize({ width: 1239, height: 800 });
-  await panel(admin).waitFor({ state: "hidden" });
-  const desktopFallback = header(admin).locator("[data-workspace-chat-fallback]");
-  await desktopFallback.and(admin.locator(":focus")).waitFor();
-  assert.equal(await desktopFallback.getAttribute("href"), `#/store/${storeA.id}/chat?channel=staff`);
-  await admin.setViewportSize({ width: 1240, height: 800 });
-  await panel(admin).waitFor();
-  await dockTrigger(admin).and(admin.locator(":focus")).waitFor();
-  await admin.setViewportSize({ width: 1280, height: 800 });
   const bookingId = await main(admin).locator("[data-booking-id]").filter({ hasText: storeA.customer }).getAttribute("data-booking-id");
   const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const dayRoute = store => `#/store/${store.id}/reservations?month=${day.slice(0, 7)}&day=${day}`;
   await admin.evaluate(hash => { location.hash = hash; }, `${dayRoute(storeA)}&reservationId=${encodeURIComponent(bookingId)}`);
   await main(admin).locator("[data-store-record-focus]").waitFor();
   assert.equal(await storeLink(admin, storeB).getAttribute("href"), dayRoute(storeB));
-  await panel(admin).locator("[data-workspace-chat-close]").click();
-  await panel(admin).waitFor({ state: "hidden" });
-  await dockTrigger(admin).and(admin.locator(":focus")).waitFor();
-  assert.equal(await dockTrigger(admin).getAttribute("aria-expanded"), "false");
-  await dockTrigger(admin).press("Enter");
-  await panel(admin).waitFor();
   await storeLink(admin, storeB).click();
   await atHash(admin, dayRoute(storeB));
   await main(admin).getByText(storeB.customer, { exact: true }).waitFor();
-  await room(admin).getByRole("textbox", { name: "메시지", exact: true }).waitFor();
+  await room(admin).getByText(chat.workerMessage.text, { exact: true }).waitFor();
+  assert.equal(await storeChoice(admin).inputValue(), storeA.id);
+  assert.equal(await topic(admin, "staff").getAttribute("aria-pressed"), "true");
+  await storeChoice(admin).selectOption(storeB.id);
+  await topic(admin, "reservations").click();
+  await room(admin).getByText(/^B점 예약 샘플/).first().waitFor();
   assert.equal(await topic(admin, "reservations").getAttribute("aria-pressed"), "true");
   assert.equal(await room(admin).getByText(chat.workerMessage.text, { exact: true }).count(), 0);
   assert.equal(await room(admin).getByText(text, { exact: true }).count(), 0);
   assert.equal(await storeLink(admin, storeB).getAttribute("aria-current"), "page");
+  await atHash(admin, dayRoute(storeB));
+  await close(admin).click();
+  await panel(admin).waitFor({ state: "hidden" });
+  await globalTrigger(admin).and(admin.locator(":focus")).waitFor();
+  assert.equal(await globalTrigger(admin).getAttribute("aria-expanded"), "false");
 
   await rail(admin).getByRole("button", { name: "프로젝트", exact: true }).click();
   await projectLink(admin, PROJECT_SHARED).waitFor();
@@ -2045,8 +2088,8 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await panel(admin).waitFor({ state: "hidden" });
   await projectLink(admin, PROJECT_SHARED).click();
   await atHash(admin, `#/project/${PROJECT_SHARED.id}`);
-  await main(admin).getByRole("heading", { name: PROJECT_SHARED.name, exact: true }).waitFor();
-  assert.equal(await projectLink(admin, PROJECT_SHARED).getAttribute("aria-current"), "page");
+  await main(admin).getByRole("heading", { name: PROJECT_SHARED.name, exact: true, level: 1 }).waitFor();
+  await projectLink(admin, PROJECT_SHARED).and(nav(admin).locator('[aria-current="page"]')).waitFor();
   const work = main(admin).locator('.project-page-nav [data-project-tab="work"]');
   const activeWork = work.and(main(admin).locator('[aria-current="page"]'));
   await work.click();
@@ -2079,16 +2122,100 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await storeLink(mobile, storeB).tap();
   await atHash(mobile, `#/store/${storeB.id}/orders`);
   await nav(mobile).waitFor({ state: "hidden" });
-  const fallback = header(mobile).locator("[data-workspace-chat-fallback]");
-  await fallback.tap();
-  await mobile.waitForURL(url => url.hash.startsWith(`#/store/${storeB.id}/chat`));
-  await main(mobile).getByRole("textbox", { name: "메시지", exact: true }).waitFor();
+  await storeTrigger(mobile).tap();
+  await room(mobile).getByRole("textbox", { name: "메시지", exact: true }).waitFor();
+  await atHash(mobile, `#/store/${storeB.id}/orders`);
+  assert.equal(await storeChoice(mobile).inputValue(), storeB.id);
+  assert.ok(await panel(mobile).evaluate(element => element.getBoundingClientRect().right <= innerWidth));
+  await close(mobile).tap();
   await panel(mobile).waitFor({ state: "hidden" });
+  await storeTrigger(mobile).and(mobile.locator(":focus")).waitFor();
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  console.log("작업 화면 브라우저 검증 통과: 큰 메뉴·세부 메뉴·본문·실제 채팅 열, 주제와 지점 격리, 키보드, 모바일 대화");
+  console.log("작업 화면 브라우저 검증 통과: 두 메뉴와 본문, 독립형 개인·단체·매장 채팅, 초안 보존, 모바일과 권한");
 }
 
-async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
+async function checkFilesBrowser({ admin, staff, base, storeB, actors }) {
+  const projectFile = "시험 프로젝트 지침.png", storeFile = "시험 매장 운영표.png";
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+W6fkAAAAASUVORK5CYII=", "base64");
+  const main = page => page.locator("#view");
+  const fileName = (page, name) => main(page).getByText(name, { exact: true });
+  const atHash = (page, hash) => page.waitForURL(url => url.hash === hash);
+  const scopedFiles = (scope, targetId) => `#/files?${new URLSearchParams({ scope, targetId })}`;
+
+  async function upload(trigger, name, scope, targetId) {
+    await trigger.click();
+    const form = admin.locator("#m-box [data-files-upload]");
+    await form.locator('input[type="file"]').setInputFiles({ name, mimeType: "image/png", buffer: bytes });
+    const response = admin.waitForResponse(result => {
+      const url = new URL(result.url());
+      return url.pathname === "/api/files/upload" && url.searchParams.get("scope") === scope && url.searchParams.get("targetId") === targetId;
+    });
+    await form.locator('[type="submit"]').click();
+    const uploaded = await response;
+    assert.equal(uploaded.ok(), true, await uploaded.text());
+    const { file } = await uploaded.json();
+    assert.deepEqual([file.name, file.scope, file.targetId, file.size], [name, scope, targetId, bytes.length]);
+    await form.waitFor({ state: "hidden" });
+    return file;
+  }
+
+  await admin.goto(`${base}/app/#/project/${PROJECT_PRIVATE.id}`);
+  await main(admin).getByRole("heading", { name: PROJECT_PRIVATE.name, exact: true }).waitFor();
+  const project = await upload(main(admin).locator("[data-files-open-upload]"), projectFile, "project", PROJECT_PRIVATE.id);
+  await admin.goto(`${base}/app/#/store/${storeB.id}`);
+  const profile = main(admin).locator(".store-profile");
+  await profile.locator("summary").click();
+  const store = await upload(profile.locator("[data-files-open-upload]"), storeFile, "store", storeB.id);
+
+  const filesNav = admin.locator('#nav-side [data-nav="files"]');
+  await filesNav.click();
+  await atHash(admin, "#/files");
+  await fileName(admin, projectFile).waitFor();
+  await fileName(admin, storeFile).waitFor();
+  assert.equal(await fileName(admin, projectFile).count(), 1);
+  assert.equal(await fileName(admin, storeFile).count(), 1);
+  const linked = page => main(page).locator("[data-file-link]");
+  const linkedProject = linked(admin).filter({ hasText: PROJECT_DOCUMENT.title });
+  await linkedProject.waitFor();
+  assert.equal(await linkedProject.count(), 1);
+  assert.equal(await linkedProject.getByRole("link", { name: PROJECT_PRIVATE.name }).getAttribute("href"), `#/project/${PROJECT_PRIVATE.id}`);
+  assert.equal(await linkedProject.getByRole("link", { name: /자료 열기/ }).getAttribute("href"), PROJECT_DOCUMENT.url);
+  await linked(admin).filter({ hasText: STORE_DOCUMENT.title }).waitFor();
+  const search = main(admin).locator("[data-files-search]");
+  await search.fill("운영표");
+  await search.press("Enter");
+  await fileName(admin, projectFile).waitFor({ state: "hidden" });
+  await fileName(admin, storeFile).waitFor();
+  await search.fill("");
+  await search.press("Enter");
+  await fileName(admin, projectFile).waitFor();
+
+  await main(admin).locator("[data-files-scope]").selectOption("store");
+  await atHash(admin, "#/files?scope=store");
+  await main(admin).locator("[data-files-target]").selectOption(storeB.id);
+  await atHash(admin, scopedFiles("store", storeB.id));
+  await fileName(admin, storeFile).waitFor();
+  assert.equal(await fileName(admin, projectFile).count(), 0);
+  assert.equal(await linkedProject.count(), 0);
+  const storeRow = main(admin).locator(`[data-file-row="${store.id}"]`);
+  const downloading = admin.waitForEvent("download");
+  await storeRow.locator("[data-file-download]").click();
+  const download = await downloading;
+  assert.equal(download.suggestedFilename(), storeFile);
+  assert.deepEqual(await readFile(await download.path()), bytes);
+  await storeRow.getByRole("link", { name: "원본 화면", exact: true }).click();
+  await atHash(admin, `#/store/${storeB.id}`);
+  const files = await expect("files/list", null, actors.admin);
+  assert.deepEqual(new Set(files.files.map(file => file.id)), new Set([project.id, store.id]));
+  await staff.goto(`${base}/app/#/files`);
+  await fileName(staff, storeFile).waitFor();
+  assert.equal(await fileName(staff, projectFile).count(), 0);
+  await linked(staff).filter({ hasText: STORE_DOCUMENT.title }).waitFor();
+  assert.equal(await linked(staff).filter({ hasText: PROJECT_DOCUMENT.title }).count(), 0);
+  console.log("파일 브라우저 검증 통과: 프로젝트·매장 첨부, 실제 다운로드, 기존 자료 링크, 검색과 직원 열람 범위");
+}
+
+async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expiry, chat) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -2260,7 +2387,13 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB });
-    await checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, actors });
+    const direct = (await expect("chat/create", { kind: "direct", memberId: memberIds.staff }, actors.admin)).room;
+    const group = (await expect("chat/create", { kind: "group", name: "가상 점주 단체방", memberIds: [memberIds.staff, memberIds.worker], requestId: crypto.randomUUID() }, actors.admin)).room;
+    const directText = "개인 채팅에서만 볼 수 있는 가상 메시지", groupText = "단체방에서만 볼 수 있는 가상 메시지";
+    await expect("chat/post", { roomId: direct.id, text: directText, requestId: crypto.randomUUID() }, actors.admin);
+    await expect("chat/post", { roomId: group.id, text: groupText, requestId: crypto.randomUUID() }, actors.admin);
+    await checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, peopleChat: { direct, group, directText, groupText }, actors });
+    await checkFilesBrowser({ admin, staff, base, storeB, actors });
     for (const [tab, ownRecord, otherRecord] of [
       ["work", storeA.task, storeB.task],
       ["inventory", storeA.supply, storeB.supply],
@@ -2329,7 +2462,22 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     assert.equal(await storeTab(worker, "reservations").count(), 0);
     assert.equal(await storeRecord(worker, storeA.customer).count(), 0);
     assert.equal(await worker.locator("#workspace-nav a[data-workspace-store]").count(), 0);
-    await worker.locator("#workspace-chat-panel").waitFor({ state: "hidden" });
+    const workerPanel = worker.locator("#global-chat-panel");
+    await workerPanel.waitFor({ state: "hidden" });
+    await worker.locator("#top-chat").tap();
+    await workerPanel.locator('[data-global-chat-mode="people"]').tap();
+    const workerGroup = workerPanel.locator(`[data-chat-room="${group.id}"]`);
+    await workerGroup.waitFor();
+    assert.equal(await workerPanel.locator(`[data-chat-room="${direct.id}"]`).count(), 0);
+    await workerGroup.tap();
+    await workerPanel.locator("[data-chat-history]").getByText(groupText, { exact: true }).waitFor();
+    await workerPanel.locator('[data-global-chat-mode="stores"]').tap();
+    const workerStores = workerPanel.locator("[data-global-chat-store]");
+    await workerStores.waitFor();
+    await workerStores.locator(`option[value="${STORE_A}"]`).waitFor({ state: "attached" });
+    assert.deepEqual((await workerStores.locator("option").evaluateAll(options => options.map(option => option.value))).filter(Boolean), [STORE_A]);
+    assert.equal(await workerPanel.locator('[data-global-chat-topic="orders"]').count(), 0);
+    await workerPanel.locator("[data-global-chat-close]").tap();
     await openAccountSettings(worker);
     await saveSettings(worker).waitFor();
     assert.equal(await menuSettings(worker).count(), 0);

@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "24";
+const SCHEMA = "25";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,24 +216,27 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (v !== SCHEMA) {
+  if (v !== SCHEMA && v !== "24") {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
       catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     }
     await db.exec(CHAT_REACTION_DDL.join("\n"));
+  }
+  if (v !== SCHEMA) {
+    if (isStaging(db.env)) await db.exec(FILES_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -548,7 +551,7 @@ const PUBLIC = {
 };
 
 /* ───────── 개인 화면 설정 ───────── */
-const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat"];
+const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
@@ -563,6 +566,219 @@ function uiPrefsNormalize(raw, forStore) {
   const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
   const hidden = list(p.hidden);
   return forStore ? { order: list(p.order), hidden } : { hidden };
+}
+
+/* ───────── 파일 모아보기 ───────── */
+// Explicit attachments are separate from source imports, generic sync and backup JSON.
+const FILE_SCOPES = new Set(["workspace", "project", "store"]);
+const FILE_MAX_BYTES = 1024 * 1024, FILE_WORKSPACE_BYTES = 32 * FILE_MAX_BYTES, FILE_WORKSPACE_COUNT = 500;
+const FILE_PAGE_SIZE = 40, FILE_ID = /^file_[0-9a-f]{32}$/;
+const FILE_TYPES = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+};
+const FILE_OFFICE_ROOT = { docx: "word/document.xml", xlsx: "xl/workbook.xml", pptx: "ppt/presentation.xml" };
+const FILES_DDL = [
+  `CREATE TABLE IF NOT EXISTS mw_file(
+    ws TEXT NOT NULL,id TEXT NOT NULL,scope TEXT NOT NULL CHECK(scope IN ('workspace','project','store')),
+    target_id TEXT NOT NULL,name TEXT NOT NULL,type TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK(size BETWEEN 1 AND ${FILE_MAX_BYTES}),content BLOB NOT NULL CHECK(length(content)=size),
+    sha256 TEXT NOT NULL,uploaded_at TEXT NOT NULL,uploader_key TEXT NOT NULL,uploader_name TEXT NOT NULL,request_id TEXT NOT NULL,
+    reader_keys TEXT NOT NULL CHECK(json_valid(reader_keys)),
+    CHECK((scope='workspace' AND target_id='') OR (scope!='workspace' AND target_id!='')),
+    PRIMARY KEY(ws,id),UNIQUE(ws,uploader_key,request_id))`.replace(/\s+/g, " "),
+  "CREATE INDEX IF NOT EXISTS idx_mw_file_recent ON mw_file(ws,uploaded_at DESC,id DESC,size)"
+];
+const FILES_METHODS = { "files/list": "GET", "files/upload": "POST", "files/download": "GET", "files/delete": "POST" };
+const FILE_SOURCE_DATA = "CASE WHEN json_valid(source.data) THEN source.data ELSE '{}' END";
+const FILE_SOURCE_JOIN = "LEFT JOIN ent source ON source.ws=f.ws AND source.kind=f.scope AND source.id=f.target_id AND source.deleted=0";
+// Project owners and members can attach files. Staff with an assigned task can read files.
+const fileProjectMember = memberId => `(json_extract(${FILE_SOURCE_DATA},'$.ownerId')=${memberId}
+  OR EXISTS (SELECT 1 FROM json_each(${FILE_SOURCE_DATA},'$.memberIds') AS member WHERE json_type(${FILE_SOURCE_DATA},'$.memberIds')='array' AND member.value=${memberId}))`;
+const fileProjectReader = memberId => `(${fileProjectMember(memberId)}
+  OR EXISTS (SELECT 1 FROM ent task WHERE task.ws=f.ws AND task.kind='task' AND task.deleted=0 AND task.pid=f.target_id AND task.own=${memberId}))`;
+const fileSourceGate = projectGate => `(f.scope='workspace' OR (source.id IS NOT NULL AND (f.scope='store' OR ?2=1 OR ${projectGate})))`;
+const FILE_SOURCE_VISIBLE = fileSourceGate(fileProjectReader("?3")), FILE_SOURCE_WRITABLE = fileSourceGate(fileProjectMember("?3"));
+// A source assignment change can revoke existing reads; it cannot grant previously stored bytes.
+const FILE_READERS = `CASE WHEN f.scope='project' THEN (
+  SELECT json_group_array(a.chat_identity) FROM accounts a
+  WHERE a.ws=f.ws AND a.status='active' AND a.role IN ('admin','staff') AND a.chat_identity IS NOT NULL
+  AND (a.member_id=?3 OR ${fileProjectReader("a.member_id")})
+) ELSE '[]' END`;
+const FILE_ATTACHMENT_VISIBLE = `(${FILE_SOURCE_VISIBLE} AND
+ (f.scope!='project' OR ?2=1 OR EXISTS (SELECT 1 FROM json_each(f.reader_keys) reader WHERE reader.value=?4)))`;
+const FILE_COLUMNS = `f.id,f.scope,f.target_id,f.name,f.type,f.size,f.uploaded_at,f.uploader_key,f.uploader_name,
+ CASE WHEN f.scope='workspace' THEN '' ELSE json_extract(${FILE_SOURCE_DATA},'$.name') END AS source_name`;
+const fileArgs = me => [me.ws, Number(me.role === "admin"), me.id];
+const fileReaderArgs = me => [...fileArgs(me), me.chatIdentity];
+const filesEnabled = (me, env) => isStaging(env) && isMgr(me) && layoutPilotEnabled(me, env);
+const fileMeta = (row, me) => ({
+  id: row.id, name: row.name, type: row.type, size: row.size, scope: row.scope, targetId: row.target_id,
+  sourceName: typeof row.source_name === "string" ? clip(row.source_name, 120) : "",
+  uploadedAt: row.uploaded_at, uploadedBy: row.uploader_name, canDelete: me.role === "admin" || row.uploader_key === me.chatIdentity
+});
+function fileScope(query, required) {
+  const scope = query.get("scope") || "", targetId = query.get("targetId") || "";
+  if ((required || scope) && !FILE_SCOPES.has(scope)) return null;
+  if (targetId.length > 120 || /[\u0000-\u001f\u007f\ufffd]/u.test(targetId)) return null;
+  if (!scope || scope === "workspace") return targetId ? null : { scope, targetId };
+  return !targetId && required ? null : { scope, targetId };
+}
+async function fileSource(db, me, scope, targetId, writable = false) {
+  const gate = writable ? FILE_SOURCE_WRITABLE : FILE_SOURCE_VISIBLE;
+  return db.prepare(`SELECT 1 FROM (SELECT ?1 AS ws,?4 AS scope,?5 AS target_id) AS f ${FILE_SOURCE_JOIN} WHERE ${gate}`)
+    .bind(...fileArgs(me), scope, targetId).first();
+}
+async function fileUploadSourceError(db, me, scope, targetId) {
+  if (await fileSource(db, me, scope, targetId, true)) return null;
+  return await fileSource(db, me, scope, targetId) ? fail("forbidden", 403) : fail("not-found", 404);
+}
+function fileCursor(cursor) {
+  if (!cursor || cursor.length > 100) return null;
+  try {
+    const [date, id, extra] = atob(cursor).split("|");
+    const ms = Date.parse(date);
+    return !extra && Number.isFinite(ms) && new Date(ms).toISOString() === date && FILE_ID.test(id) ? { date, id } : null;
+  } catch (e) { return null; }
+}
+async function filesList(db, me, b, request, url) {
+  const query = url.searchParams, filter = fileScope(query, false), q = (query.get("q") || "").trim().normalize("NFC");
+  const after = query.get("cursor"), cursor = fileCursor(after);
+  if (!filter || q.length > 100 || (after !== null && !cursor)) return fail("bad-request");
+  const { scope, targetId } = filter;
+  if (targetId && !await fileSource(db, me, scope, targetId)) return fail("not-found", 404);
+  const found = await db.prepare(`SELECT ${FILE_COLUMNS} FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND (?5='' OR f.scope=?5) AND (?6='' OR f.target_id=?6)
+    AND instr(lower(f.name),lower(?7))>0
+    AND (?8='' OR f.uploaded_at<?8 OR (f.uploaded_at=?8 AND f.id<?9))
+    ORDER BY f.uploaded_at DESC,f.id DESC LIMIT ${FILE_PAGE_SIZE + 1}`)
+    .bind(...fileReaderArgs(me), scope, targetId, q, cursor?.date || "", cursor?.id || "").all();
+  const page = (found.results || []).slice(0, FILE_PAGE_SIZE), last = page.at(-1);
+  return json({ ok: true, files: page.map(row => fileMeta(row, me)), nextCursor: last && found.results.length > FILE_PAGE_SIZE ? btoa(last.uploaded_at + "|" + last.id) : null });
+}
+function fileName(request, query) {
+  const header = request.headers.get("x-myworks-file-name");
+  if ((header && header.length > 2160) || (!header && (query.get("name") || "").length > 240)) return "";
+  let name;
+  try { name = (header ? decodeURIComponent(header) : query.get("name") || "").normalize("NFC").trim(); }
+  catch (e) { return ""; }
+  if (!name || name.startsWith(".") || enc.encode(name).byteLength > 240 || /[\/\\\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/u.test(name)) return "";
+  return name;
+}
+async function filesReadBody(request, max) {
+  if (Number(request.headers.get("content-length")) > max) return fail("file-too-large", 413, { maxBytes: max });
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader(), chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return fail("file-too-large", 413, { maxBytes: max });
+      }
+      if (value.byteLength) chunks.push(value);
+    }
+  } catch (e) { return fail("bad-request"); }
+  finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+const fileSignature = (bytes, offset, signature) => signature.every((value, i) => bytes[offset + i] === value);
+function officeFile(bytes, root) {
+  if (!fileSignature(bytes, 0, [0x50, 0x4b, 0x03, 0x04])) return false;
+  // Inspect ZIP directory names only. Never inflate application uploads on the server.
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), decoder = new TextDecoder();
+  let end = bytes.length - 22;
+  for (; end >= Math.max(0, bytes.length - 65557); end--) {
+    if (data.getUint32(end, true) === 0x06054b50 && end + 22 + data.getUint16(end + 20, true) === bytes.length) break;
+  }
+  if (end < Math.max(0, bytes.length - 65557) || data.getUint32(end, true) !== 0x06054b50) return false;
+  const entries = data.getUint16(end + 10, true), start = data.getUint32(end + 16, true);
+  if (entries > 4096 || data.getUint32(end + 4, true) !== 0 || data.getUint16(end + 8, true) !== entries || start + data.getUint32(end + 12, true) !== end) return false;
+  let at = start, hasTypes = false, hasRoot = false;
+  for (let i = 0; i < entries; i++) {
+    if (at + 46 > end || data.getUint32(at, true) !== 0x02014b50) return false;
+    const nameEnd = at + 46 + data.getUint16(at + 28, true);
+    const next = nameEnd + data.getUint16(at + 30, true) + data.getUint16(at + 32, true);
+    if (next > end || nameEnd === at + 46 || data.getUint16(at + 8, true) & 1) return false;
+    const name = decoder.decode(bytes.subarray(at + 46, nameEnd));
+    if (/(^|\/)vbaProject\.bin$/i.test(name)) return false;
+    hasTypes ||= name === "[Content_Types].xml";
+    hasRoot ||= name === root;
+    at = next;
+  }
+  return at === end && hasTypes && hasRoot;
+}
+function fileMatches(bytes, ext) {
+  if (ext === "pdf") return fileSignature(bytes, 0, [0x25, 0x50, 0x44, 0x46, 0x2d]);
+  if (ext === "jpg" || ext === "jpeg") return fileSignature(bytes, 0, [0xff, 0xd8, 0xff]);
+  if (ext === "png") return fileSignature(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (ext === "webp") return fileSignature(bytes, 0, [0x52, 0x49, 0x46, 0x46]) && fileSignature(bytes, 8, [0x57, 0x45, 0x42, 0x50]);
+  return officeFile(bytes, FILE_OFFICE_ROOT[ext]);
+}
+async function filesUpload(db, me, b, request, url) {
+  const query = url.searchParams, origin = fileScope(query, true), name = fileName(request, query), requestId = query.get("requestId") || "";
+  if (!origin || !name || !/^[a-zA-Z0-9_-]{8,80}$/.test(requestId)) return fail("bad-request");
+  const { scope, targetId } = origin, ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  const supplied = (request.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (!name.includes(".") || !Object.hasOwn(FILE_TYPES, ext)) return fail("file-type", 415);
+  const type = FILE_TYPES[ext];
+  if (supplied && supplied !== "application/octet-stream" && supplied !== type && !(supplied === "application/zip" && ext in FILE_OFFICE_ROOT)) return fail("file-type", 415);
+  const no = await fileUploadSourceError(db, me, scope, targetId);
+  if (no) return no;
+  const bytes = await filesReadBody(request, FILE_MAX_BYTES);
+  if (bytes instanceof Response) return bytes;
+  if (!fileMatches(bytes, ext)) return fail("file-type", 415);
+  const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  const id = "file_" + rand(16), now = iso();
+  await db.prepare(`INSERT INTO mw_file(ws,id,scope,target_id,name,type,size,content,sha256,uploaded_at,uploader_key,uploader_name,request_id,reader_keys)
+    SELECT ?1,?11,?4,?5,?6,?7,?8,?9,?10,?12,?13,?14,?15,${FILE_READERS}
+    FROM (SELECT ?1 AS ws,?4 AS scope,?5 AS target_id) AS f ${FILE_SOURCE_JOIN}
+    WHERE ${FILE_SOURCE_WRITABLE} AND (
+      SELECT COALESCE(SUM(size),0)+?8<=${FILE_WORKSPACE_BYTES} AND COUNT(*)<${FILE_WORKSPACE_COUNT} FROM mw_file WHERE ws=?1
+    ) ON CONFLICT(ws,uploader_key,request_id) DO NOTHING`)
+    .bind(...fileArgs(me), scope, targetId, name, type, bytes.byteLength, bytes, digest, id, now, me.chatIdentity, clip(me.name, 80), requestId).run();
+  const row = await db.prepare(`SELECT ${FILE_COLUMNS},f.sha256 FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND f.uploader_key=?4 AND f.request_id=?5`)
+    .bind(...fileReaderArgs(me), requestId).first();
+  if (!row) return await fileUploadSourceError(db, me, scope, targetId) || fail("file-quota", 413);
+  if (row.scope !== scope || row.target_id !== targetId || row.name !== name || row.sha256 !== digest) return fail("request-conflict", 409);
+  return json({ ok: true, file: fileMeta(row, me) });
+}
+async function filesDownload(db, me, b, request, url) {
+  const id = url.searchParams.get("id") || "";
+  if (!FILE_ID.test(id)) return fail("not-found", 404);
+  const row = await db.prepare(`SELECT f.name,f.content,f.size FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND f.id=?5`).bind(...fileReaderArgs(me), id).first();
+  if (!row) return fail("not-found", 404);
+  const name = encodeURIComponent(row.name).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  return new Response(new Uint8Array(row.content), { headers: {
+    "content-type": "application/octet-stream", "content-length": String(row.size), "x-content-type-options": "nosniff",
+    "content-disposition": `attachment; filename="myworks-file"; filename*=UTF-8''${name}`,
+    "cache-control": "private, no-store", "content-security-policy": "default-src 'none'; sandbox"
+  } });
+}
+async function filesDelete(db, me, b, request) {
+  const bytes = await filesReadBody(request, 1024);
+  if (bytes instanceof Response) return bytes;
+  let id;
+  try { id = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))?.id; }
+  catch (e) { return fail("bad-request"); }
+  if (typeof id !== "string" || !FILE_ID.test(id)) return fail("not-found", 404);
+  const result = await db.prepare(`DELETE FROM mw_file WHERE ws=?1 AND id=?5 AND (?2=1 OR (uploader_key=?4 AND id IN (
+    SELECT f.id FROM mw_file f ${FILE_SOURCE_JOIN} WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE}
+    AND f.id=?5)))`).bind(...fileReaderArgs(me), id).run();
+  return result.meta?.changes ? json({ ok: true }) : fail("not-found", 404);
 }
 
 /* ───────── 채팅 인용과 리액션 ───────── */
@@ -1074,6 +1290,10 @@ async function storeVaultDelete(db, me, b, req, url, env) {
 
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "files/list": filesList,
+  "files/upload": filesUpload,
+  "files/download": filesDownload,
+  "files/delete": filesDelete,
   "store-vault/list": storeVaultList,
   "store-vault/save": storeVaultSave,
   "store-vault/reveal": storeVaultReveal,
@@ -1538,6 +1758,7 @@ const PRIVATE = {
       ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...(isStaging(db.env) ? [db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(me.ws)] : []),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1614,6 +1835,7 @@ const PRIVATE = {
       await db.batch([
         ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
         ...(isStaging(db.env) ? STORE_VAULT_WORKSPACE_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)) : []),
+        ...(isStaging(db.env) ? [db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(w.id)] : []),
         db.prepare("DELETE FROM ent WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM sess WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM accounts WHERE ws=?1").bind(w.id),
@@ -9196,12 +9418,13 @@ async function route(context, wait) {
   if (!env.DB) return fail("db-not-bound", 503, { hint: "Pages 설정 → Bindings에서 D1 데이터베이스를 변수 이름 DB로 연결하세요." });
   const path = url.pathname.slice(5).replace(/\/+$/, "");
   const vaultPath = path.startsWith("store-vault/");
+  const filesPath = path.startsWith("files/");
   if (staging && (isMcp || path.startsWith("ai/") || (path.startsWith("tx/ht/") && path !== "tx/ht/state") || STAGING_EXTERNAL_ROUTES.has(path)))
     return fail("staging-integration-disabled", 403);
   const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
   let body = {};
-  if (request.method === "POST" && !vaultPath) { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
+  if (request.method === "POST" && !vaultPath && !filesPath) { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
   try {
     await ensure(db);
     if (Object.prototype.hasOwnProperty.call(PUBLIC, path)) return await PUBLIC[path](db, body, request, url, env);
@@ -9232,6 +9455,16 @@ async function route(context, wait) {
     const me = await auth(db, request);
     if (!me) return fail("unauthorized", 401);
     if (me.err) return fail(me.err, 403);
+    if (filesPath) {
+      if (!isMgr(me) || !me.chatIdentity) return fail("forbidden", 403);
+      if (!filesEnabled(me, env)) return fail("feature-disabled", 403);
+      const method = FILES_METHODS[path];
+      if (request.method !== method) {
+        const response = fail("method-not-allowed", 405);
+        response.headers.set("allow", method);
+        return response;
+      }
+    }
     if (vaultPath) {
       const listing = path === "store-vault/list", method = listing ? "GET" : "POST";
       if (request.method !== method) {
@@ -9256,6 +9489,7 @@ async function route(context, wait) {
     return await PRIVATE[path](db, me, body, request, url, env);
   } catch (e) {
     if (vaultPath) return fail("vault-unavailable", 503);
+    if (filesPath) return fail("files-unavailable", 503);
     const msg = String((e && e.message) || e).slice(0, 500);
     try { await db.prepare("INSERT INTO err_log(id,at,path,msg,ws) VALUES(?1,?2,?3,?4,'')").bind(uid("e"), iso(), path.slice(0, 80), msg).run(); } catch (e2) {}
     return fail("server-error", 500, { detail: msg.slice(0, 300) });
