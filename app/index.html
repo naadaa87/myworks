@@ -75,7 +75,7 @@ a{color:var(--accent-deep)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 
 /* ── 앱 레이아웃 ────────────────────────────────── */
-#app{--rail-width:72px;--context-width:clamp(200px,16vw,240px);--topbar-height:56px;--topbar-end:calc(var(--topbar-height) + env(safe-area-inset-top,0px));--app-main-gutter:clamp(16px,2vw,32px);--chat-panel-width:min(420px,100vw);min-height:100dvh}
+#app{--rail-width:72px;--context-width:clamp(200px,16vw,240px);--topbar-height:56px;--topbar-end:calc(var(--topbar-height) + env(safe-area-inset-top,0px));--app-main-gutter:clamp(16px,2vw,32px);--chat-panel-width:min(420px,100vw);min-height:100dvh;background:#FBFBFA}
 #sidebar{width:var(--rail-width);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 7px calc(8px + env(safe-area-inset-bottom,0px));background:#292823;color:#FAF7F1;z-index:20}
 .side-logo{display:grid;place-items:center;min-height:38px}
 .side-logo .bars{border-radius:9px;background:#FFF1E9;width:36px;height:36px}
@@ -822,7 +822,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 
 /* ── 반응형 ─────────────────────────────────────── */
 @media (min-width:1024px){
-  #workspace-nav:not([hidden]){display:block;position:fixed;inset:var(--topbar-end) auto 0 var(--rail-width);z-index:20;width:var(--context-width);padding:18px 10px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:#F5F3EE;scrollbar-width:thin}
+  #workspace-nav:not([hidden]){display:block;position:fixed;inset:var(--topbar-end) auto 0 var(--rail-width);z-index:20;width:var(--context-width);padding:18px 10px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:#F8F8F6;scrollbar-width:thin}
   #app:has(#workspace-nav:not([hidden])) #workspace-frame{margin-left:calc(var(--rail-width) + var(--context-width))}
   #workspace-nav [data-workspace-nav-close]{display:none}
 }
@@ -1280,7 +1280,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
   .sp-stick .sp-sp{display:none}
 }
 @media print{
-  body{background:#fff}
+  body,#app{background:#fff}
   #sidebar,#topbar,#workspace-nav,#global-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
   #app #workspace-frame{display:block;margin:0!important}
   #main{margin:0!important;padding:0!important;max-width:none}
