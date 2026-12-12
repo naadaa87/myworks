@@ -18,6 +18,8 @@ const STORE_B = "s_layout_b";
 const STORE_C = "s_layout_c";
 const STORE_C_NAME = "배치 C 지점";
 const STORE_C_SUPPLY = "C 세제";
+const PROJECT_SHARED = { id: "p_layout_shared", name: "배치 공동 프로젝트" };
+const PROJECT_PRIVATE = { id: "p_layout_private", name: "배치 관리자 전용 프로젝트" };
 const STORE_PAGE_FIXTURES = [
   { id: STORE_A, name: "배치 A 지점", customer: "A 가상 예약자", supply: "A 원두", task: "A 지점 업무 보존", slot: "day", quantity: 2 },
   { id: STORE_B, name: "배치 B 지점", customer: "B 가상 예약자", supply: "B 종이컵", task: "B 지점 별도 업무", slot: "night", quantity: 8 },
@@ -81,6 +83,13 @@ async function seed() {
   const now = new Date().toISOString();
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   await expect("push", { ops: [
+    ...[PROJECT_SHARED, PROJECT_PRIVATE].map(project => ({
+      kind: "project", id: project.id, data: {
+        ...project, status: "진행중", brand: "테스트", priority: "보통", ownerId: ownerState.me,
+        memberIds: project === PROJECT_SHARED ? [ids.staff] : [], startDate: today, dueDate: "",
+        goals: [], links: [], createdAt: now, updatedAt: now,
+      },
+    })),
     { kind: "store", id: STORE_A, data: { id: STORE_A, name: "배치 A 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.partner], status: "운영중", monthlyTarget: 1000000, checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "A 지점 메모" } },
     { kind: "store", id: STORE_B, data: { id: STORE_B, name: "배치 B 지점", brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [], status: "운영중", checkCycleDays: 7, createdAt: now, updatedAt: now, checks: [], notes: "B 지점 메모" } },
     { kind: "store", id: STORE_C, data: { id: STORE_C, name: STORE_C_NAME, brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "오픈준비", checkCycleDays: 14, createdAt: now, updatedAt: now, checks: [], notes: "C 지점 메모" } },
@@ -1936,6 +1945,149 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   console.log(`매장 목록 브라우저 검증 통과: 320px 좌우 여백 ${narrow.left}px·${narrow.right}px, 820→821px에서 ${tabletSizes}, 키보드 이동, 오늘 예약 지점 전환과 뒤로 가기`);
 }
 
+async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, actors }) {
+  const rail = page => page.locator("#nav-side");
+  const nav = page => page.locator("#workspace-nav");
+  const main = page => page.locator("#view");
+  const header = page => main(page).locator("[data-store-header]");
+  const panel = page => page.locator("#workspace-chat-panel");
+  const dockTrigger = page => header(page).locator("[data-workspace-chat-toggle]");
+  const room = page => panel(page).locator("[data-workspace-chat-room]");
+  const storeLink = (page, store) => nav(page).getByRole("link", { name: store.name, exact: true });
+  const projectLink = (page, project) => nav(page).getByRole("link", { name: project.name, exact: true });
+  const topic = (page, name) => panel(page).locator(`[data-workspace-chat-topic="${name}"]`);
+  const ordersA = `#/store/${storeA.id}/orders`;
+  const desktopLayout = page => page.evaluate(() => {
+    const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+    const left = bounds("#nav-side");
+    const sub = bounds("#workspace-nav");
+    const work = bounds("#view");
+    const right = bounds("#workspace-chat-panel");
+    return {
+      railBeforeNav: left.right <= sub.left + 1,
+      navBeforeMain: sub.right <= work.left + 1,
+      mainBeforeChat: work.right <= right.left + 1,
+      chatFits: right.right <= innerWidth + 1,
+      bodyFits: document.documentElement.scrollWidth <= innerWidth + 1,
+    };
+  });
+  const atHash = (page, hash) => page.waitForURL(url => url.hash === hash);
+
+  await admin.goto(`${base}/app/#/stores`);
+  await main(admin).locator(`[data-store-id="${storeA.id}"] [data-store-shortcut="orders"]`).click();
+  await atHash(admin, ordersA);
+  await panel(admin).waitFor();
+  await room(admin).getByText(chat.root.text, { exact: true }).waitFor();
+  assert.deepEqual(await desktopLayout(admin), {
+    railBeforeNav: true, navBeforeMain: true, mainBeforeChat: true, chatFits: true, bodyFits: true,
+  });
+  assert.equal(await dockTrigger(admin).getAttribute("aria-expanded"), "true");
+  assert.equal(await storeLink(admin, storeA).getAttribute("aria-current"), "page");
+  assert.equal(await storeLink(admin, storeB).getAttribute("href"), `#/store/${storeB.id}/orders`);
+  await nav(admin).getByRole("link", { name: "전체 매장", exact: true }).waitFor();
+  await rail(admin).getByRole("button", { name: "매장", exact: true }).waitFor();
+
+  const original = room(admin).locator(`[data-chat-message="${chat.root.id}"]`);
+  await original.locator("[data-chat-replies]").click();
+  await room(admin).locator("[data-chat-thread]").getByText(chat.reply.text, { exact: true }).waitFor();
+  await atHash(admin, ordersA);
+  await room(admin).locator("[data-chat-close-thread]").click();
+  const text = "업무 화면을 유지한 채 오른쪽에서 보낸 발주 메시지";
+  const composer = room(admin).getByRole("textbox", { name: "메시지", exact: true });
+  await composer.fill(text);
+  await composer.press("Enter");
+  await room(admin).getByText(text, { exact: true }).waitFor();
+  assert.ok((await chatQuery(actors.admin, "list", chat.orders)).messages.some(message => message.text === text));
+  await atHash(admin, ordersA);
+
+  await topic(admin, "staff").click();
+  await room(admin).getByText(chat.workerMessage.text, { exact: true }).waitFor();
+  await atHash(admin, ordersA);
+  const originalView = header(admin).locator('[data-store-page="reservations"]');
+  await originalView.click();
+  await main(admin).getByText(storeA.customer, { exact: true }).waitFor();
+  await room(admin).getByText(chat.workerMessage.text, { exact: true }).waitFor();
+  assert.equal(await topic(admin, "staff").getAttribute("aria-pressed"), "true");
+  await composer.focus();
+  await admin.setViewportSize({ width: 1239, height: 800 });
+  await panel(admin).waitFor({ state: "hidden" });
+  const desktopFallback = header(admin).locator("[data-workspace-chat-fallback]");
+  await desktopFallback.and(admin.locator(":focus")).waitFor();
+  assert.equal(await desktopFallback.getAttribute("href"), `#/store/${storeA.id}/chat?channel=staff`);
+  await admin.setViewportSize({ width: 1240, height: 800 });
+  await panel(admin).waitFor();
+  await dockTrigger(admin).and(admin.locator(":focus")).waitFor();
+  await admin.setViewportSize({ width: 1280, height: 800 });
+  const bookingId = await main(admin).locator("[data-booking-id]").filter({ hasText: storeA.customer }).getAttribute("data-booking-id");
+  const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const dayRoute = store => `#/store/${store.id}/reservations?month=${day.slice(0, 7)}&day=${day}`;
+  await admin.evaluate(hash => { location.hash = hash; }, `${dayRoute(storeA)}&reservationId=${encodeURIComponent(bookingId)}`);
+  await main(admin).locator("[data-store-record-focus]").waitFor();
+  assert.equal(await storeLink(admin, storeB).getAttribute("href"), dayRoute(storeB));
+  await panel(admin).locator("[data-workspace-chat-close]").click();
+  await panel(admin).waitFor({ state: "hidden" });
+  await dockTrigger(admin).and(admin.locator(":focus")).waitFor();
+  assert.equal(await dockTrigger(admin).getAttribute("aria-expanded"), "false");
+  await dockTrigger(admin).press("Enter");
+  await panel(admin).waitFor();
+  await storeLink(admin, storeB).click();
+  await atHash(admin, dayRoute(storeB));
+  await main(admin).getByText(storeB.customer, { exact: true }).waitFor();
+  await room(admin).getByRole("textbox", { name: "메시지", exact: true }).waitFor();
+  assert.equal(await topic(admin, "reservations").getAttribute("aria-pressed"), "true");
+  assert.equal(await room(admin).getByText(chat.workerMessage.text, { exact: true }).count(), 0);
+  assert.equal(await room(admin).getByText(text, { exact: true }).count(), 0);
+  assert.equal(await storeLink(admin, storeB).getAttribute("aria-current"), "page");
+
+  await rail(admin).getByRole("button", { name: "프로젝트", exact: true }).click();
+  await projectLink(admin, PROJECT_SHARED).waitFor();
+  await projectLink(admin, PROJECT_PRIVATE).waitFor();
+  await panel(admin).waitFor({ state: "hidden" });
+  await projectLink(admin, PROJECT_SHARED).click();
+  await atHash(admin, `#/project/${PROJECT_SHARED.id}`);
+  await main(admin).getByRole("heading", { name: PROJECT_SHARED.name, exact: true }).waitFor();
+  assert.equal(await projectLink(admin, PROJECT_SHARED).getAttribute("aria-current"), "page");
+  const work = main(admin).locator('.project-page-nav [data-project-tab="work"]');
+  const activeWork = work.and(main(admin).locator('[aria-current="page"]'));
+  await work.click();
+  await atHash(admin, `#/project/${PROJECT_SHARED.id}?tab=work`);
+  await main(admin).getByRole("heading", { name: PROJECT_SHARED.name, exact: true }).waitFor();
+  await activeWork.waitFor();
+  await projectLink(admin, PROJECT_PRIVATE).click();
+  await atHash(admin, `#/project/${PROJECT_PRIVATE.id}?tab=work`);
+  await main(admin).getByRole("heading", { name: PROJECT_PRIVATE.name, exact: true }).waitFor();
+  await activeWork.waitFor();
+  await admin.locator("#topbar").getByRole("button", { name: "빠른 입력과 찾기", exact: true }).waitFor();
+  await staff.goto(`${base}/app/#/projects`);
+  await projectLink(staff, PROJECT_SHARED).waitFor();
+  assert.equal(await projectLink(staff, PROJECT_PRIVATE).count(), 0);
+
+  await staff.setViewportSize({ width: 900, height: 800 });
+  const compact = staff.locator('#topbar [data-g="workspace-nav"]');
+  await compact.press("Enter");
+  await nav(staff).getByRole("link", { name: PROJECT_SHARED.name, exact: true }).waitFor();
+  await staff.keyboard.press("Escape");
+  await nav(staff).waitFor({ state: "hidden" });
+  await compact.and(staff.locator(":focus")).waitFor();
+  await staff.setViewportSize({ width: 1280, height: 800 });
+
+  await mobile.goto(`${base}/app/${ordersA}`);
+  await header(mobile).locator('[data-store-page="orders"]').waitFor();
+  await panel(mobile).waitFor({ state: "hidden" });
+  const mobileNav = mobile.locator('#topbar [data-g="workspace-nav"]');
+  await mobileNav.tap();
+  await storeLink(mobile, storeB).tap();
+  await atHash(mobile, `#/store/${storeB.id}/orders`);
+  await nav(mobile).waitFor({ state: "hidden" });
+  const fallback = header(mobile).locator("[data-workspace-chat-fallback]");
+  await fallback.tap();
+  await mobile.waitForURL(url => url.hash.startsWith(`#/store/${storeB.id}/chat`));
+  await main(mobile).getByRole("textbox", { name: "메시지", exact: true }).waitFor();
+  await panel(mobile).waitFor({ state: "hidden" });
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log("작업 화면 브라우저 검증 통과: 큰 메뉴·세부 메뉴·본문·실제 채팅 열, 주제와 지점 격리, 키보드, 모바일 대화");
+}
+
 async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
@@ -1972,7 +2124,10 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     const row = (page, key) => editor(page).locator(`[data-layout-item="${key}"]`);
     const section = (page, key) => page.locator(`#view [data-store-section="${key}"]`);
     const sectionOrder = page => page.locator("#view [data-store-section]:not(.hidden)").evaluateAll(cards => cards.map(card => card.dataset.storeSection));
-    const sidebarSettings = page => page.locator("#sidebar [data-g='settings']");
+    async function openAccountSettings(page) {
+      await page.locator("#topbar .app-account > summary").click();
+      await page.locator("#topbar [data-g='settings']").click();
+    }
     const menuSettings = page => page.locator("#m-box #set-menu");
     const menuChoice = (page, key) => menuSettings(page).locator(`input[type="checkbox"][data-menu-item="${key}"]`);
     const saveSettings = page => page.locator("#m-box [data-act='set-save']");
@@ -1992,7 +2147,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     await section(admin, "tasks").waitFor();
     await admin.locator("#sta-title").fill("메뉴 설정 중 업무 작성");
     const sidebarKeys = await admin.locator("#nav-side [data-nav]").evaluateAll(items => items.map(item => item.dataset.nav).sort());
-    await sidebarSettings(admin).click();
+    await openAccountSettings(admin);
     await menuSettings(admin).waitFor();
     assert.deepEqual(await menuSettings(admin).locator("[data-menu-item]").evaluateAll(items => items.map(item => item.dataset.menuItem).sort()), sidebarKeys);
     await menuChoice(admin, "projects").uncheck();
@@ -2001,7 +2156,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     await projectsNav.waitFor();
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, []);
 
-    await sidebarSettings(admin).click();
+    await openAccountSettings(admin);
     await menuChoice(admin, "projects").waitFor();
     assert.equal(await menuChoice(admin, "projects").isChecked(), true);
     await menuChoice(admin, "projects").uncheck();
@@ -2013,11 +2168,12 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
     assert.equal(await admin.locator("#sta-title").inputValue(), "메뉴 설정 중 업무 작성");
     await admin.goto(`${base}/app/#/projects`);
-    await admin.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
+    await admin.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
     await admin.reload();
-    await admin.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
+    await admin.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
     await admin.waitForFunction(() => LAYOUT.enabled());
     await projectsNav.waitFor({ state: "hidden" });
+    assert.equal(await admin.locator("#workspace-nav a[data-workspace-project]").count(), 0);
     console.log("배치 브라우저 검증: 설정의 메뉴 목록, 취소와 저장, 매장 화면 유지, 기존 주소와 재접속");
 
     await admin.goto(`${base}/app/#/store/${STORE_A}`);
@@ -2060,7 +2216,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     await section(staff, "checks").waitFor();
     assert.deepEqual(await sectionOrder(staff), defaultOrder);
     assert.equal(await staff.locator("#nav-side [data-nav='projects']").count(), 1);
-    await sidebarSettings(staff).click();
+    await openAccountSettings(staff);
     await menuChoice(staff, "projects").waitFor();
     assert.equal(await menuChoice(staff, "projects").isChecked(), true);
     await cancelSettings(staff).click();
@@ -2094,7 +2250,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     await section(mobile, "checks").waitFor({ state: "hidden" });
     await mobileMenu.tap();
     await mobileProjects.tap();
-    await mobile.getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
+    await mobile.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
     await mobile.goto(`${base}/app/#/store/${STORE_A}`);
     await mobile.locator("[data-act='layout-store']").tap();
     await editor(mobile).locator("[data-layout-reset]").tap();
@@ -2104,6 +2260,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     await checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB });
+    await checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, actors });
     for (const [tab, ownRecord, otherRecord] of [
       ["work", storeA.task, storeB.task],
       ["inventory", storeA.supply, storeB.supply],
@@ -2139,7 +2296,7 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     await admin.getByRole("heading", { name: storeB.name, exact: true }).waitFor();
     await admin.goto(`${base}/app/#/store/s_missing/inventory`);
     await admin.waitForURL(url => url.hash === "#/stores");
-    await admin.getByRole("link", { name: storeA.name, exact: true }).click();
+    await admin.locator("#view").getByRole("link", { name: storeA.name, exact: true }).click();
     await atStorePage(admin, storeA, "overview");
     await storeTab(admin, "overview").waitFor();
 
@@ -2171,7 +2328,9 @@ async function checkBrowser({ actors, supplies }, labor, vendor, expiry, chat) {
     assert.equal(await worker.locator("[data-act='layout-store']").count(), 0);
     assert.equal(await storeTab(worker, "reservations").count(), 0);
     assert.equal(await storeRecord(worker, storeA.customer).count(), 0);
-    await worker.locator("#topbar [data-g='settings']").tap();
+    assert.equal(await worker.locator("#workspace-nav a[data-workspace-store]").count(), 0);
+    await worker.locator("#workspace-chat-panel").waitFor({ state: "hidden" });
+    await openAccountSettings(worker);
     await saveSettings(worker).waitFor();
     assert.equal(await menuSettings(worker).count(), 0);
     await cancelSettings(worker).tap();

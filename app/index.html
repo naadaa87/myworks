@@ -75,25 +75,58 @@ a{color:var(--accent-deep)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 
 /* ── 앱 레이아웃 ────────────────────────────────── */
-#app{--app-sidebar-width:224px;--app-main-gutter:40px;display:flex;min-height:100vh;min-height:100dvh}
-#sidebar{width:var(--app-sidebar-width);flex:none;border-right:1px solid var(--line);background:var(--card);position:fixed;top:0;bottom:0;left:0;display:flex;flex-direction:column;padding:22px 14px calc(16px + env(safe-area-inset-bottom,0px));z-index:20}
-.side-logo{display:flex;align-items:center;gap:9px;padding:2px 10px 20px}
-.side-logo>div{min-width:0}
-.side-logo strong{font-size:18.5px;font-weight:800;letter-spacing:-.02em}
-.side-logo #side-ws{font-family:var(--mono);font-size:10.5px;color:var(--faint);display:block;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav{display:flex;flex-direction:column;gap:2px}
-.nav button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:8px;font-size:14.5px;font-weight:600;color:var(--sub)}
-.nav button:hover{background:var(--paper)}
-.nav button.on{background:var(--accent-soft);color:var(--accent-deep)}
-.nav button .n-ico{width:18px;text-align:center;flex:none;font-size:15px}
-.side-nav-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side-user{margin-top:auto;border-top:1px solid var(--line-soft);padding-top:14px}
-.side-user .u-name{font-weight:700;font-size:14px}
-.side-user .u-role{font-size:12px;color:var(--faint)}
-.side-user .u-acts{display:flex;gap:6px;margin-top:10px}
-.side-compact-menu{display:none}
-#main{flex:1;margin-left:var(--app-sidebar-width);padding:34px var(--app-main-gutter) calc(48px + env(safe-area-inset-bottom,0px));max-width:1160px;width:100%}
-#topbar{display:none}
+#app{--rail-width:72px;--context-width:clamp(200px,16vw,240px);--topbar-height:56px;--topbar-end:calc(var(--topbar-height) + env(safe-area-inset-top,0px));--app-main-gutter:clamp(16px,2vw,32px);min-height:100dvh}
+#sidebar{width:var(--rail-width);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 7px calc(8px + env(safe-area-inset-bottom,0px));background:#292823;color:#FAF7F1;z-index:20}
+.side-logo{display:grid;place-items:center;min-height:38px}
+.side-logo .bars{border-radius:9px;background:#FFF1E9;width:36px;height:36px}
+.side-logo .bars::before,.side-logo .bars::after{left:9px}
+.side-logo .bars::before{top:12px}
+.side-logo .bars::after{bottom:11px}
+#nav-side{display:flex;flex:1;flex-direction:column;gap:3px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#6C685E transparent}
+#nav-side button,.side-compact-menu{display:grid;position:relative;place-items:center;align-content:center;gap:2px;flex:none;min-height:45px;padding:4px 1px;border-radius:8px;color:#E3DFD6;font-weight:650}
+#nav-side button:hover,.side-compact-menu:hover{background:#3C3A32;color:#fff}
+#nav-side button.on{background:#4A352A;color:#FFDAC9}
+#nav-side button.on::before{content:"";position:absolute;inset:9px auto 9px 0;width:2px;border-radius:2px;background:#FF925F}
+#nav-side button:focus-visible,.side-compact-menu:focus-visible{outline-color:#FFB799;outline-offset:-3px}
+#nav-side .n-ico,.side-compact-menu .n-ico{font-size:19px;line-height:1}
+#nav-side .nbadge{position:absolute;top:4px;right:3px;font-size:9px;padding-inline:4px}
+.side-nav-label{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#topbar{display:flex;align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
+.tb-logo{display:none;align-items:center;gap:7px;font-size:15px;font-weight:800;white-space:nowrap}
+.app-context-trigger{display:none}
+.app-workspace-name{max-width:min(30vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px;font-weight:650}
+.app-search{display:flex;align-items:center;gap:7px;min-height:36px;margin-inline:auto;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:13px;white-space:nowrap}
+.app-search svg{width:17px;height:17px;flex:none}
+.app-search kbd{margin-left:8px;font:11px var(--mono);color:var(--sub)}
+.tb-user{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.tb-user .tb-ico{height:36px}
+.tb-user .tb-ico.on{background:var(--accent-soft);color:var(--accent-deep)}
+.tb-user .nbadge{position:absolute;top:-5px;right:-5px}
+#top-chat[hidden]{display:none}
+.app-account{position:relative}
+.app-account summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;list-style:none;white-space:nowrap;cursor:pointer}
+.app-account summary::-webkit-details-marker{display:none}
+.app-account summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app-account [data-account-icon]{display:none}
+.app-account-panel{position:absolute;top:calc(100% + 7px);right:0;width:max-content;min-width:160px;max-width:min(260px,calc(100vw - 32px));padding:6px;border:1px solid var(--line);border-radius:9px;background:var(--card);box-shadow:0 6px 18px #2420171c}
+.app-account-panel .u-role{padding:6px 8px;color:var(--sub);font-size:12px;overflow-wrap:anywhere}
+.app-account-panel button{display:block;width:100%;padding:7px 8px;border-radius:6px;font-size:13px;font-weight:600;text-align:left}
+.app-account-panel button:hover{background:var(--paper)}
+#workspace-nav{display:none}
+.workspace-nav-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 7px 12px}
+.workspace-nav-title{font-size:16px;font-weight:800;overflow-wrap:anywhere}
+.workspace-nav-links{display:grid;gap:14px}
+.workspace-nav-group{min-width:0}
+.workspace-nav-group-title{margin:0 7px 4px;color:var(--sub);font-size:12px;font-weight:700}
+.workspace-nav-empty{padding:5px 7px;color:var(--sub);font-size:13px}
+.workspace-nav-link{display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 8px;border-radius:7px;color:var(--ink);font-size:13.5px;line-height:1.35;text-decoration:none;overflow-wrap:anywhere}
+.workspace-nav-link:hover{background:#EEEAE2;color:var(--ink);text-decoration:none}
+.workspace-nav-link[aria-current=page]{background:var(--accent-soft);color:#A8320D;font-weight:750}
+#workspace-frame{display:flex;align-items:flex-start;min-width:0;min-height:calc(100dvh - var(--topbar-end));margin-left:var(--rail-width)}
+#main{flex:1;min-width:0;width:100%;padding:24px var(--app-main-gutter) calc(48px + env(safe-area-inset-bottom,0px))}
+#view{max-width:1440px;margin-inline:auto}
+#stage-app:not(.hidden){margin-bottom:12px}
+#workspace-chat-panel{display:none}
 #tabbar{display:none}
 
 /* ── 공통 컴포넌트 ──────────────────────────────── */
@@ -178,6 +211,11 @@ a{color:var(--accent-deep)}
 .pd-meta b{color:var(--ink);font-weight:600}
 .pd-ctl{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
 .pd-ctl select{width:auto;padding:7px 10px;font-size:13px}
+.project-page-nav{display:flex;gap:3px 8px;flex-wrap:wrap;margin:8px 0 16px;border-bottom:1px solid var(--line)}
+.project-page-nav a{display:inline-flex;align-items:center;min-height:42px;padding:3px 9px 0;border-bottom:2px solid transparent;color:var(--sub);font-size:14px;font-weight:650;text-decoration:none}
+.project-page-nav a:hover{color:var(--ink);background:var(--card)}
+.project-page-nav a[aria-current=page]{border-bottom-color:var(--accent-deep);color:#A8320D}
+.project-page-nav a:focus-visible{outline-offset:-3px}
 .pd-members{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .goal-li{display:flex;gap:9px;padding:5px 0;font-size:14px;color:var(--sub)}
 .goal-li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;margin-top:9px}
@@ -612,32 +650,35 @@ details.schema pre{margin-top:10px}
 pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:14px 15px;font-family:var(--mono);font-size:12px;line-height:1.65;overflow:auto;color:var(--sub)}
 
 /* ── 반응형 ─────────────────────────────────────── */
-@media (max-width:1258px){
-  /* Use added window width to restore the rail and gutters before widening content. */
-  #app{--app-sidebar-width:clamp(64px,calc(100vw - 1050px + 64px),224px);--app-main-gutter:clamp(16px,calc((100vw - 1210px) / 2 + 16px),40px)}
-  #sidebar .side-user .u-acts{flex-wrap:wrap}
+@media (min-width:1024px){
+  #workspace-nav:not([hidden]){display:block;position:fixed;inset:var(--topbar-end) auto 0 var(--rail-width);z-index:20;width:var(--context-width);padding:18px 10px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:#F5F3EE;scrollbar-width:thin}
+  #app:has(#workspace-nav:not([hidden])) #workspace-frame{margin-left:calc(var(--rail-width) + var(--context-width))}
+  #workspace-nav [data-workspace-nav-close]{display:none}
 }
-@media (max-width:1179px){
-  #sidebar .side-tools{padding-inline:0}
-  #sidebar .side-tools .st-btn{min-width:0;min-height:40px;justify-content:center;padding:5px;font-size:0}
-  #sidebar .side-tool-label,#sidebar .side-user{display:none}
-  #sidebar .side-compact-menu{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;margin-top:auto;border:1px solid var(--line);border-radius:8px;color:var(--sub);font-size:12px}
-  #sidebar .side-compact-menu:hover{background:var(--paper);color:var(--ink)}
-  #sidebar .side-compact-menu>span[aria-hidden=true]{font-size:19px;line-height:1}
-  #nav-side{min-height:0;overflow-y:auto;scrollbar-width:thin}
-  #nav-side button{flex:none;min-height:42px;position:relative}
-  #nav-side button:focus-visible{outline-offset:-3px}
+@media (max-width:1023.98px){
+  .app-context-trigger:not([hidden]){display:inline-flex;flex:none;min-height:36px}
+  #workspace-nav[data-expanded]:not([hidden]){display:block;position:fixed;z-index:34;top:calc(var(--topbar-end) + 4px);left:calc(var(--rail-width) + 8px);width:min(282px,calc(100vw - var(--rail-width) - 16px));max-height:calc(100dvh - var(--topbar-end) - 78px);padding:12px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 8px 24px #26201424}
+  #workspace-nav .workspace-nav-link{min-height:42px}
 }
-@media (max-width:1100px){
-  #sidebar{padding:16px 8px calc(8px + env(safe-area-inset-bottom,0px))}
-  #sidebar .side-logo{justify-content:center;padding:8px 0 16px}
-  #sidebar .side-logo>div,#sidebar .side-nav-label{display:none}
-  #sidebar .side-tools{flex-direction:column;padding:0 0 8px;gap:4px}
-  #nav-side button{justify-content:center;min-height:44px;padding:4px;font-size:0}
-  #nav-side button .n-ico{font-size:18px}
-  #nav-side button .nbadge{position:absolute;top:3px;right:3px;font-size:9px;padding:0 3px;min-width:0}
-  #sidebar .side-compact-menu{margin-top:8px;font-size:11px;gap:3px;padding:4px 0}
-}
+.store-header-actions :is([data-workspace-chat-toggle],[data-workspace-chat-fallback])[hidden]{display:none}
+.store-header-actions [data-workspace-chat-fallback]{text-decoration:none}
+#workspace-chat-panel:not([hidden]){display:flex;flex:0 0 clamp(304px,24vw,380px);flex-direction:column;gap:8px;min-width:0;position:sticky;top:var(--topbar-end);height:calc(100dvh - var(--topbar-end));padding:14px 12px 10px;border-left:1px solid var(--line);background:#FDFCFA}
+.workspace-chat-heading,.workspace-chat-tools,.workspace-chat-topics{display:flex;align-items:center;gap:4px}
+.workspace-chat-heading{justify-content:space-between;gap:8px}
+.workspace-chat-heading h2{font-size:16px;line-height:1.35}
+.workspace-chat-heading p{color:var(--sub);font-size:12px;overflow-wrap:anywhere}
+.workspace-chat-tools{flex:none}
+.workspace-chat-tools .btn{min-height:34px;white-space:nowrap;text-decoration:none}
+.workspace-chat-tools [data-workspace-chat-close]{min-width:34px;font-size:18px}
+.workspace-chat-topics{align-items:stretch;flex-wrap:wrap;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.workspace-chat-topics .btn{min-height:34px}
+.workspace-chat-topics [aria-pressed=true]{background:var(--accent-soft);border-color:#F4C9B6;color:#A8320D}
+.workspace-docked-room.store-chat{display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;scrollbar-width:thin}
+.workspace-docked-room>.card:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;width:100%;padding:8px;border:0;background:none}
+.workspace-docked-room.thread-open>[data-chat-room-panel].card:not([hidden]){display:none}
+.workspace-docked-room .store-chat-log{flex:1;min-height:96px;max-height:none}
+.workspace-docked-room .store-chat-log :focus-visible{outline-offset:-2px}
+.workspace-docked-room .store-chat-composer{margin-top:auto}
 @media (max-width:1060px){
   .stats{grid-template-columns:repeat(2,1fr)}
   .two-col{grid-template-columns:1fr}
@@ -645,11 +686,12 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .flow{grid-template-columns:1fr}
 }
 @media (max-width:820px){
+  #app{--rail-width:0px;--app-main-gutter:16px}
   #sidebar{display:none}
-  #main{margin-left:0;padding:18px 16px calc(86px + env(safe-area-inset-bottom,0px))}
-  #topbar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:env(safe-area-inset-top,0px);background:var(--paper);z-index:20;padding:12px 2px 12px;margin:-18px -2px 14px;border-bottom:1px solid var(--line)}
-  #topbar .tb-logo{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800}
-  #topbar .tb-user{display:flex;align-items:center;gap:6px}
+  #main{padding-top:18px;padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+  .tb-logo{display:flex}
+  .app-workspace-name,.app-search kbd{display:none}
+  .app-search{margin-inline:auto 0}
   #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px))}
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint);padding:4px 0;border-radius:8px}
   #tabbar button .n-ico{font-size:17px}
@@ -666,6 +708,15 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .page-head h1{font-size:20px}
   .hello h1{font-size:21px}
   .m-box{margin-top:6vh}
+}
+@media (max-width:520px){
+  #topbar{gap:6px}
+  .tb-user{gap:4px}
+  .app-search{padding:0 8px}
+  .app-search-label,.app-account #side-uname-t{display:none}
+  .app-account [data-account-icon]{display:block;font-size:15px;line-height:1}
+  .app-account summary{padding:0 6px}
+  #top-chat{display:none}
 }
 .sync-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
 .sync-dot.on{background:#1E7F4D}.sync-dot.warn{background:#E0A800}.sync-dot.off{background:var(--faint)}
@@ -1020,7 +1071,8 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
 }
 @media print{
   body{background:#fff}
-  #sidebar,#topbar,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
+  #sidebar,#topbar,#workspace-nav,#workspace-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
+  #app #workspace-frame{display:block;margin:0!important}
   #main{margin:0!important;padding:0!important;max-width:none}
   .bday{break-inside:avoid;border-color:#bbb}
 }
@@ -1859,10 +1911,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 }
 
 /* ═══ 알림 ═══ */
-.side-tools{display:flex;gap:6px;padding:0 4px 14px}
-.st-btn{flex:1;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:13.5px;font-weight:600;color:var(--sub);background:var(--paper);min-width:0}
-.st-btn:hover{background:var(--card);color:var(--ink)}
-.st-btn .nbadge{margin-left:auto}
 .tb-ico{position:relative;width:36px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);flex:none}
 .tb-ico .tdot{top:5px;right:6px}
 .m-box h2 .cnt{font-family:var(--mono);font-size:12.5px;color:var(--faint);font-weight:500}
@@ -1991,7 +2039,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .ht-act{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
 
 /* ═══ 빠른 입력 · 찾기 / 시작 안내 / 전체 메뉴 ═══ */
-.side-tools .st-btn{flex:1 1 auto;padding:8px 9px;gap:7px;justify-content:flex-start;white-space:nowrap}
 .m-box.m-cmd{padding:0;width:min(600px,calc(100% - 24px));margin-top:9vh;overflow:hidden}
 .cmd-top{display:flex;align-items:center;gap:10px;padding:13px 14px 13px 18px;border-bottom:1px solid var(--line);color:var(--sub)}
 .cmd-top input{border:0;padding:6px 0;font-size:16px;flex:1;min-width:0;background:transparent}
@@ -2308,35 +2355,40 @@ a.linkbtn{display:inline-block;margin-top:6px}
 
 <!-- 앱 -->
 <div id="app" class="hidden">
-  <aside id="sidebar">
-    <div class="side-logo"><span class="bars"></span><div><strong>마이웍스</strong><span id="side-ws"></span></div></div>
-    <div class="side-tools"><button class="st-btn" data-g="nt" id="side-nt" aria-label="알림" title="알림"></button><button class="st-btn" data-g="cmd" id="side-cmd" aria-label="빠른 입력과 찾기" title="빠른 입력과 찾기 (Ctrl+K)"></button></div>
-    <nav class="nav" id="nav-side"></nav>
-    <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span aria-hidden="true">≡</span></button>
-    <div class="side-user">
-      <div class="u-name" id="side-uname" style="display:flex;align-items:center;gap:7px"><span id="side-uname-t"></span><span id="sync-dot" class="sync-dot off"></span></div>
-      <div class="u-role" id="side-urole"></div>
-      <div class="u-acts">
-        <button class="btn btn-sm" data-g="settings">설정</button>
-        <button class="btn btn-sm hidden" data-fb="open">문의</button>
-        <button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button>
-      </div>
-    </div>
+  <aside id="sidebar" aria-label="마이웍스">
+    <div class="side-logo" title="마이웍스"><span class="bars" aria-hidden="true"></span></div>
+    <nav id="nav-side" aria-label="주 메뉴"></nav>
+    <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" aria-hidden="true">≡</span><span class="side-nav-label" aria-hidden="true">전체</span></button>
   </aside>
-  <main id="main">
-    <div id="topbar">
-      <div class="tb-logo"><span class="bars"></span>마이웍스</div>
-      <div class="tb-user">
-        <button class="tb-ico" data-g="nt" aria-label="알림" id="top-nt"></button>
-        <button class="btn btn-sm" data-g="settings">설정</button>
-        <button class="btn btn-sm btn-ghost" data-g="logout">나가기</button>
-      </div>
+  <header id="topbar">
+    <div class="tb-logo"><span class="bars" aria-hidden="true"></span>마이웍스</div>
+    <span class="app-workspace-name" id="side-ws"></span>
+    <button type="button" class="app-context-trigger btn btn-sm" data-g="workspace-nav" aria-controls="workspace-nav" aria-expanded="false" hidden>세부 메뉴</button>
+    <button type="button" class="app-search" data-g="cmd" aria-label="빠른 입력과 찾기" title="빠른 입력과 찾기"><span data-app-search-icon aria-hidden="true"></span><span class="app-search-label">빠른 입력과 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+    <div class="tb-user">
+      <button class="tb-ico" type="button" data-nav="chat" aria-label="개인·단체 채팅" title="개인·단체 채팅" id="top-chat" hidden><span aria-hidden="true">···</span></button>
+      <button class="tb-ico" type="button" data-g="nt" aria-label="알림" title="알림" id="top-nt"></button>
+      <details class="app-account">
+        <summary aria-label="계정 메뉴"><span data-account-icon aria-hidden="true">◉</span><span id="side-uname-t"></span><span id="sync-dot" class="sync-dot off"></span></summary>
+        <div class="app-account-panel">
+          <div class="u-role" id="side-urole"></div>
+          <button type="button" data-g="settings">설정</button>
+          <button type="button" class="hidden" data-fb="open">문의</button>
+          <button type="button" data-g="logout">로그아웃</button>
+        </div>
+      </details>
     </div>
-    <p class="stage-label hidden" id="stage-app">테스트 환경 · 테스트 데이터만 사용하세요</p>
-    <div id="ann-bar" class="hidden" aria-live="polite"></div>
-    <div id="view"></div>
-  </main>
-  <nav id="tabbar"></nav>
+  </header>
+  <aside id="workspace-nav" hidden></aside>
+  <div id="workspace-frame">
+    <main id="main">
+      <p class="stage-label hidden" id="stage-app">테스트 환경 · 테스트 데이터만 사용하세요</p>
+      <div id="ann-bar" class="hidden" aria-live="polite"></div>
+      <div id="view"></div>
+    </main>
+    <aside id="workspace-chat-panel" aria-labelledby="workspace-chat-heading" hidden></aside>
+  </div>
+  <nav id="tabbar" aria-label="휴대폰 주 메뉴"></nav>
 </div>
 
 <div id="modal-root"><div class="m-dim" data-g="modal-close"></div><div class="m-box" id="m-box"></div></div>
@@ -2585,6 +2637,8 @@ function cloudSignOut(reason){
   CLOUD={owner:false,op:"",perms:[],ws:null,badges:{},tier:null};ADMIN=null;REQS=null;ADMIN_AT=0;REQS_AT=0;TOKENS=null;SPACE.reset();OUTS.reset();COMM.reset();TX.reset();MP.reset();MK.reset();CR.reset();ED.reset();ADM.reset();PPL.reset();NT.reset();MSG.reset();
   LAYOUT.clear();
   storeDirectoryScroll=0;storeDirectoryReturn=focusedStoreRecordRoute="";storeOriginalReturn=null;
+  WORKSPACE_NAV.reset();
+  STORE_CHAT_DOCK.reset();
   STORE_CHAT.reset();
   WORKSPACE_CHAT.reset();
   if($("#modal-root").classList.contains("show"))closeModal();
@@ -2810,7 +2864,7 @@ function applyGateText(){
   $("#li-signup").classList.remove("hidden");
   $("#li-foot").textContent="가입 신청이 승인되면 어느 기기에서든 같은 아이디로 로그인할 수 있습니다.";
 }
-function sideUser(){if(!ME)return;$("#side-uname-t").textContent=ME.name;$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$$('#sidebar [data-fb="open"]').forEach(b=>b.classList.toggle("hidden",MODE!=="cloud"));}
+function sideUser(){if(!ME)return;$("#side-uname-t").textContent=ME.name;$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$('#topbar [data-fb="open"]').classList.toggle("hidden",MODE!=="cloud");}
 function bootRestoreFromText(text){
   const r=parseImportText(text);
   if(!r.backup)return toast("전체 백업 파일이 아닙니다. 연동·데이터의 \u201c전체 백업 내려받기\u201d로 받은 .json 파일을 선택하세요.");
@@ -2832,11 +2886,24 @@ function bootRestoreFromText(text){
   showGate("login");
   toast("워크스페이스를 불러왔습니다. 본인 아이디로 로그인하세요.");
 }
-async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}try{await NT.onLogout();}catch(e){}api("logout",{}).catch(()=>{});cloudSignOut();return;}localStorage.removeItem(SKEY);ME=null;location.hash="";showGate("login");}
+async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}try{await NT.onLogout();}catch(e){}api("logout",{}).catch(()=>{});cloudSignOut();return;}localStorage.removeItem(SKEY);ME=null;WORKSPACE_NAV.reset();STORE_CHAT_DOCK.reset();location.hash="";showGate("login");}
 
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
+const PROJECT_PAGES=[["overview","개요"],["work","업무"],["finance","예산·정산",canFinance],["notes","메모·의견"]];
+const projectUrl=(id,tab="overview")=>"#/project/"+encodeURIComponent(id)+(tab==="overview"?"":"?"+new URLSearchParams({tab}));
+function projectLocation(){
+  const hash=location.hash.replace(/^#\/?/,"");
+  if(!hash.startsWith("project/"))return null;
+  const route=hash.slice(8);
+  if(DB&&projectById(route))return {id:route,tab:"overview"};
+  const queryAt=route.indexOf("?");
+  const encoded=queryAt<0?route:route.slice(0,queryAt);
+  const tab=new URLSearchParams(queryAt<0?"":route.slice(queryAt+1)).get("tab");
+  try{return {id:decodeURIComponent(encoded),tab:PROJECT_PAGES.some(([key,,visible])=>key===tab&&(!visible||visible()))?tab:"overview"};}
+  catch(e){return null;}
+}
 const STORE_PAGES=[["overview","개요"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
 const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
 const storeChatUrl=(id,channel,message="")=>storeUrl(id,"chat")+"?"+new URLSearchParams(message?{channel,message}:{channel});
@@ -3211,14 +3278,30 @@ function enterApp(){
   runRoutines();
   $("#side-ws").textContent=DB.meta.workspace;
   sideUser();syncUI();renderNav();
-  const cl=MODE==="cloud";$("#side-nt").innerHTML=NT.BELL+`<span class="side-tool-label">알림</span><b class="nbadge hidden" data-ntb></b>`;$("#top-nt").innerHTML=NT.BELL+`<i class="tdot hidden" data-ntd></i>`;$("#side-cmd").innerHTML=CMD.SEARCH+'<span class="side-tool-label">찾기</span>';$$('[data-g="nt"]').forEach(b=>b.classList.toggle("hidden",!cl));$(".side-tools").classList.toggle("hidden",!cl);
+  $("#top-nt").innerHTML=NT.BELL+'<b class="nbadge hidden" data-ntb></b>';
+  $("#top-nt").classList.toggle("hidden",MODE!=="cloud");
+  $("[data-app-search-icon]").innerHTML=CMD.SEARCH;
   NT.init();
   if(!location.hash||location.hash==="#")location.hash="#/"+(isField()?navList()[0][0]:"dashboard");
   route();
   LAYOUT.refreshMenu();
   STORE_CHAT.discoverWorker();
 }
-function setNav(name){$$("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===name));{const mb=$("#tb-more");if(mb)mb.classList.toggle("on",!$("#tabbar [data-nav].on"));}const tb=$("#tabbar"),t=tb&&tb.querySelector("button.on");if(t&&tb.scrollWidth>tb.clientWidth+2){const l=t.offsetLeft,r=l+t.offsetWidth;if(l<tb.scrollLeft)tb.scrollLeft=Math.max(0,l-8);else if(r>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=r-tb.clientWidth+8;}}
+function setNav(name){
+  $$("[data-nav]").forEach(button=>button.classList.toggle("on",button.dataset.nav===name));
+  $$("#nav-side [data-nav],#tabbar [data-nav]").forEach(button=>{
+    if(button.dataset.nav===name)button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  });
+  const more=$("#tb-more"),tabbar=$("#tabbar"),selected=tabbar.querySelector("button.on");
+  if(more)more.classList.toggle("on",!tabbar.querySelector("[data-nav].on"));
+  if(selected&&tabbar.scrollWidth>tabbar.clientWidth+2){
+    const start=selected.offsetLeft,end=start+selected.offsetWidth;
+    if(start<tabbar.scrollLeft)tabbar.scrollLeft=Math.max(0,start-8);
+    else if(end>tabbar.scrollLeft+tabbar.clientWidth)tabbar.scrollLeft=end-tabbar.clientWidth+8;
+  }
+  WORKSPACE_NAV.render(name);
+}
 function navList(){
   if(ME&&ME.role==="worker"){
     const L=[];
@@ -3250,9 +3333,140 @@ function navList(){
   return L;
 }
 function navBadge(key){if(MODE!=="cloud")return 0;if(key==="admin")return(CLOUD.badges.pendingWs||0)+(CLOUD.badges.fbNew||0);if(key==="members"&&isAdmin())return CLOUD.badges.joinReq||0;return 0;}
+const WORKSPACE_NAV=(()=>{
+  const wide=matchMedia("(min-width: 1024px)");
+  const panel=()=>$("#workspace-nav");
+  let routeHash="",scope="",rendered="",trigger=null;
+
+  function groups(source,has){
+    const path=location.hash.replace(/^#\/?/,"").split("?")[0];
+    const [page,...parts]=path.split("/"),sub=parts.join("/");
+    if(source==="stores"){
+      const current=storeLocation();
+      const stores=visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
+      const links=[["#/stores","전체 매장",page==="stores"&&!sub]];
+      if(LAYOUT.enabled())links.push([storeSummaryUrl,"매장 모아보기",page==="stores"&&sub==="summary"]);
+      return [["",links],["매장 목록",stores.map(store=>[
+        current?.page==="chat"?storeChatUrl(store.id,current.channel):storeUrl(store.id,current?.page||"overview",current?.month,{day:current?.day}),
+        store.name,current?.id===store.id,"store",store.id
+      ]),"표시할 매장이 없습니다."]];
+    }
+    if(source==="projects"){
+      const current=projectLocation();
+      const projects=visibleProjects().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||"")||a.name.localeCompare(b.name,"ko"));
+      return [["",[["#/projects","전체 프로젝트",page==="projects"]]],
+        ["프로젝트 목록",projects.map(project=>[projectUrl(project.id,current?.tab),project.name,current?.id===project.id,"project",project.id]),"표시할 프로젝트가 없습니다."]];
+    }
+    if(source==="chat"||source==="store-chat"){
+      const links=[];
+      if(has("chat"))links.push(["#/chat","개인·단체 채팅",page==="chat"]);
+      if(has("store-chat"))links.push([workerChatUrl(),"내 매장 채팅",page==="store-chat"]);
+      else if(has("stores")&&LAYOUT.enabled())links.push([storeChatOverviewUrl(),"전체 매장 채팅"]);
+      return links.length>1?[["",links]]:[];
+    }
+    if(source==="space"&&canFinance()&&has("stores")){
+      return [["",[["#/space","운영 현황",!sub],["#/stores","전체 매장"],...(LAYOUT.enabled()?[[storeSummaryUrl,"매장 모아보기"]]:[])]]];
+    }
+    if((source==="money"||source==="outsourcing")&&has("stores")&&LAYOUT.enabled()){
+      const links=source==="money"?[["#/money","입출금 기록",true]]:[["#/outsourcing","거래 현황",!sub]];
+      links.push([storeCashflowUrl(),"매장 입출금"]);
+      if(canUseVendorPayables())links.push(["#/stores/payables","매장 업체 대금"]);
+      return [["",links]];
+    }
+    if(source==="members"&&canFinance()&&MODE==="cloud"&&modOn("people")){
+      const links=[["#/members","구성원",page==="members"],["#/people","인력 현황",page==="people"&&!sub],
+        ["#/people/staff","고용·근무자",sub==="staff"],["#/people/sched","근무표",sub==="sched"],["#/people/att","출퇴근",sub==="att"]];
+      if(isAdmin())links.push(["#/people/pay","급여",sub==="pay"]);
+      return [["",links]];
+    }
+    return [];
+  }
+
+  function sync(){
+    const side=panel();
+    if(!side)return;
+    const button=$('[data-g="workspace-nav"]');
+    button.hidden=side.hidden;
+    button.setAttribute("aria-expanded",String(side.hasAttribute("data-expanded")));
+  }
+  function close(restore=false){
+    const side=panel();
+    if(!side?.hasAttribute("data-expanded"))return;
+    side.removeAttribute("data-expanded");
+    sync();
+    if(restore&&trigger?.isConnected)trigger.focus({preventScroll:true});
+    trigger=null;
+  }
+  function render(source){
+    const side=panel();
+    if(!side)return;
+    if(routeHash!==location.hash){close();routeHash=location.hash;}
+    const menu=ME?new Map(LAYOUT.visibleNav().map(([id,label])=>[id,label])):new Map();
+    const label=menu.get(source),sections=label?groups(source,id=>menu.has(id)):[];
+    side.hidden=!sections.length;
+    if(side.hidden)close();
+    const next=side.hidden?"":`<div class="workspace-nav-head">
+      <h2 class="workspace-nav-title" id="workspace-nav-title">${esc(label)}</h2>
+      <button type="button" class="btn btn-sm btn-ghost" data-workspace-nav-close aria-label="세부 메뉴 닫기">닫기</button>
+    </div><nav class="workspace-nav-links" aria-labelledby="workspace-nav-title">${sections.map(([title,links,empty])=>`
+      <div class="workspace-nav-group">${title?`<h3 class="workspace-nav-group-title">${esc(title)}</h3>`:""}
+        ${links.map(([href,name,current,kind,id])=>`<a class="workspace-nav-link" href="${esc(href)}" title="${esc(name)}" ${current?'aria-current="page"':""}${kind?` data-workspace-${kind}="${esc(id)}"`:""}>${esc(name)}</a>`).join("")||`<p class="workspace-nav-empty">${esc(empty)}</p>`}
+      </div>`).join("")}</nav>`;
+    if(rendered!==next){
+      const key=document.activeElement?.closest(".workspace-nav-link")?.getAttribute("href");
+      const scroll=scope===source?side.scrollTop:0;
+      side.innerHTML=next;
+      rendered=next;scope=source;
+      if(!side.hidden){
+        side.scrollTop=scroll;
+        if(key)Array.from(side.querySelectorAll(".workspace-nav-link")).find(link=>link.getAttribute("href")===key)?.focus({preventScroll:true});
+      }
+    }
+    sync();
+  }
+  function toggle(button){
+    const side=panel();
+    if(!side||side.hidden||wide.matches)return;
+    if(side.hasAttribute("data-expanded")){close(true);return;}
+    trigger=button;
+    side.setAttribute("data-expanded","");
+    sync();
+    (side.querySelector('[aria-current="page"]')||side.querySelector("a"))?.focus();
+  }
+  function reset(){
+    close();
+    const side=panel();
+    if(side){side.hidden=true;side.replaceChildren();}
+    routeHash="";scope="";rendered="";
+    sync();
+  }
+  wide.addEventListener("change",()=>close());
+  document.addEventListener("click",event=>{
+    const side=panel();
+    if(!side?.hasAttribute("data-expanded"))return;
+    if(event.target.closest('[data-workspace-nav-close]')){close(true);return;}
+    if(event.target.closest('[data-g="workspace-nav"]'))return;
+    if(!side.contains(event.target)){close();return;}
+    if(event.target.closest(".workspace-nav-link")&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)close(true);
+  });
+  document.addEventListener("focusin",event=>{
+    const side=panel();
+    if(!side?.hasAttribute("data-expanded")||side.contains(event.target)||event.target===trigger)return;
+    close();
+  });
+  document.addEventListener("keydown",event=>{
+    if(event.key!=="Escape"||event.defaultPrevented||!(panel()?.hasAttribute("data-expanded"))||$("#modal-root").classList.contains("show"))return;
+    event.preventDefault();
+    close(true);
+  });
+  return {render,toggle,reset};
+})();
 function renderNav(){
   const L=LAYOUT.visibleNav();
-  $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${n[2]}</span><span class="side-nav-label">${n[1]}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  const activeKey=document.activeElement?.closest("#nav-side [data-nav]")?.dataset.nav;
+  $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${n[2]}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
+  $("#top-chat").hidden=!L.some(([key])=>key==="chat");
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico">${n[2]}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
   if(L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
   else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡</span>전체</button>`;
@@ -3291,8 +3505,9 @@ function route(){
   if(focusedStoreRecordRoute!==location.hash)focusedStoreRecordRoute="";
   if(ME.role!=="admin")STORE_VAULT.closeDialog();
   if(page!=="store")LAYOUT.visit("");
-  if(page==="link"){linkPage(arg);return;}
-  if(page==="invite"){PPL.invitePage(arg);return;}
+  if(page!=="store")STORE_CHAT_DOCK.reset();
+  if(page==="link"){WORKSPACE_NAV.reset();linkPage(arg);return;}
+  if(page==="invite"){WORKSPACE_NAV.reset();PPL.invitePage(arg);return;}
   if(page==="chat"&&MODE==="cloud"){
     if(WORKSPACE_CHAT.enabled()){setNav("chat");WORKSPACE_CHAT.view(v,arg);return;}
     if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="card" role="status">채팅을 불러오는 중입니다.</div>';return;}
@@ -3364,7 +3579,17 @@ function route(){
     MSG.view(arg);
     return;
   }
-  if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="project"&&arg){
+    const selected=projectLocation(),project=selected&&projectById(selected.id);
+    if(!project||!canSeeProject(project)){location.replace("#/projects");return;}
+    const changed=v.querySelector("[data-project-header]")?.dataset.projectHeader!==project.id;
+    setNav("projects");
+    v.innerHTML=vProjectDetail(project,selected.tab);
+    if(changed)window.scrollTo(0,0);
+    if(active?.matches("[data-project-tab]"))v.querySelector(".project-page-nav [aria-current=page]")?.focus({preventScroll:true});
+    if(selected.tab==="overview")PPL.fillProject(project.id);
+    return;
+  }
   if(page==="stores"&&arg==="summary"){
     setNav("stores");
     if(LAYOUT.enabled())v.innerHTML=vStoreSummaries();
@@ -3446,17 +3671,21 @@ function route(){
   }
   if(page==="store"){
     const selected=storeLocation(),st=selected&&storeById(selected.id);
-    if(!st||!canSeeStore(st)){location.replace("#/stores");return;}
+    if(!st||!canSeeStore(st)){STORE_CHAT_DOCK.reset();location.replace("#/stores");return;}
     setNav("stores");
     const sub=selected.page,pages=storePages();
     if(sub!=="overview"&&!pages.some(([key])=>key===sub)){
+      STORE_CHAT_DOCK.reset();
       if(!LAYOUT.ready()&&STORE_PAGES.some(([key])=>key===sub)){
         v.innerHTML=vStoreHeader(st,"overview")+ `<div class="card" role="status">매장 페이지를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>`;
       }else location.replace(storeUrl(st.id));
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
+    const changed=v.querySelector("[data-store-header]")?.dataset.storeHeader!==st.id;
     v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():sub==="chat"?STORE_CHAT.container():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
+    if(changed)window.scrollTo(0,0);
+    STORE_CHAT_DOCK.render();
     if(selectedTabFocus)v.querySelector('.store-page-nav > button[aria-current="page"],.store-page-more > summary[aria-current="page"]')?.focus({preventScroll:true});
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
@@ -3828,14 +4057,15 @@ function vProjects(){
 }
 
 /* ═══════════ 프로젝트 상세 ═══════════ */
-function vProjectDetail(p){
+function vProjectDetail(p,tab="overview"){
   const ts=projectTasks(p.id).sort((a,b)=>TASK_ST.indexOf(a.status)-TASK_ST.indexOf(b.status)||(a.due||"9999").localeCompare(b.due||"9999"));
   const pr=progressOf(p.id);
   const cmts=DB.comments.filter(c=>c.projectId===p.id);
   const editable=canEditProject(p),workable=canWorkProject(p);
+  const overview=tab==="overview";
   return `
   <button class="back" data-act="back-projects">← 프로젝트 목록</button>
-  <div class="card">
+  <div class="card" data-project-header="${esc(p.id)}">
     <div class="pd-head">
       <div style="min-width:0">
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(p.brand||"기타")}</span>${p.priority==="높음"?`<span class="prio-high" style="font-size:12px">우선순위 높음</span>`:""}${p.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
@@ -3856,12 +4086,14 @@ function vProjectDetail(p){
     </div>
     <div class="progress ${pr.pct===100?"p-done":""}" style="margin-top:16px"><i style="width:${pr.pct}%"></i></div>
   </div>
-  ${PPL.projectCard(p)}
-  ${(p.goals||[]).length||(p.links||[]).length?`<div class="card"><h2>목표·링크</h2>
+  <nav class="project-page-nav noprint" aria-label="${esc(p.name)} 메뉴">${PROJECT_PAGES.filter(([, ,visible])=>!visible||visible()).map(([key,label])=>
+    `<a href="${esc(projectUrl(p.id,key))}" data-project-tab="${key}" ${key===tab?'aria-current="page"':""}>${label}</a>`).join("")}</nav>
+  ${overview?PPL.projectCard(p):""}
+  ${overview&&((p.goals||[]).length||(p.links||[]).length)?`<div class="card"><h2>목표·링크</h2>
     ${(p.goals||[]).map(g=>`<div class="goal-li">${esc(g)}</div>`).join("")}
     ${(p.links||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:${(p.goals||[]).length?"10px":"0"}">${p.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-deep)">${esc(l.title||l.url)} ↗</a>`).join("")}</div>`:""}
   </div>`:""}
-  <div class="card">
+  ${overview||tab==="work"?`<div class="card">
     <h2><span class="bars"></span>업무 <span class="cnt">${pr.d}/${pr.n} 완료</span>${workable?`<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-sm btn-ghost" data-act="open-tpl" data-pid="${p.id}">템플릿</button><button class="btn btn-sm btn-ghost" data-act="open-routine" data-pid="${p.id}">반복 업무</button></span>`:""}</h2>
     ${ts.length?ts.map(t=>{const mine=canTouchTask(t,p);return`
       <div class="task-row">
@@ -3877,8 +4109,8 @@ function vProjectDetail(p){
       <input id="ta-due" type="date">
       <button class="btn btn-pri ta-btn" data-act="task-add" data-id="${p.id}">추가</button>
     </div>`:""}
-  </div>
-  ${canFinance()?(()=>{const list=finOf({projectId:p.id}).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const bud=Number(p.budget)||0;const pct=bud?Math.min(999,Math.round(fs.exp/bud*100)):0;return`
+  </div>`:""}
+  ${(overview||tab==="finance")&&canFinance()?(()=>{const list=finOf({projectId:p.id}).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const bud=Number(p.budget)||0;const pct=bud?Math.min(999,Math.round(fs.exp/bud*100)):0;return`
   <div class="card">
     <h2><span class="bars"></span>예산·정산</h2>
     <div class="fin-sum">
@@ -3892,7 +4124,7 @@ function vProjectDetail(p){
     ${finAddForm(`data-pid="${p.id}"`)}
     <div style="font-size:12px;color:var(--faint);margin-top:10px">금액은 관리자·직원에게만 보이며, 공유 파일에는 포함되지 않습니다. 예산은 프로젝트 수정에서 설정합니다.</div>
   </div>`;})():""}
-  <div class="card">
+  ${overview||tab==="notes"?`<div class="card">
     <h2>메모</h2>
     ${workable?`<textarea id="pj-notes" placeholder="결정 사항, 참고 맥락, 회의 내용 등을 남겨 두세요.">${esc(p.notes||"")}</textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" data-act="save-notes" data-id="${p.id}">메모 저장</button></div>`
@@ -3902,7 +4134,7 @@ function vProjectDetail(p){
     <h2>의견 <span class="cnt">${cmts.length}</span></h2>
     ${cmts.map(c=>`<div class="cmt">${av(memberName(c.memberId))}<div style="min-width:0"><div class="c-h"><b>${esc(memberName(c.memberId))}</b>${esc(c.ts)}</div><div class="c-b">${esc(c.text)}</div></div></div>`).join("")||`<div class="empty">첫 의견을 남겨 보세요.</div>`}
     <div class="cmt-add"><input id="cmt-in" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="cmt-add" data-id="${p.id}"><button class="btn" data-act="cmt-add" data-id="${p.id}">등록</button></div>
-  </div>`;
+  </div>`:""}`;
 }
 
 /* ═══════════ 플랜 (일일·주간·월간) ═══════════ */
@@ -4188,17 +4420,22 @@ function vStoreHeader(st,page){
   const primary=first.map(key=>pages.find(([id])=>id===key)).filter(Boolean);
   const other=pages.filter(([key])=>!first.includes(key));
   const otherLabel=other.find(([key])=>key===page)?.[1]||"";
+  const chatTopic=page==="reservations"?"reservations":page==="staff"?"staff":"orders";
+  const chatActions=page!=="chat"&&pages.some(([key])=>key==="chat")?`
+    <button type="button" class="btn btn-sm" data-g="workspace-chat" data-workspace-chat-toggle aria-controls="workspace-chat-panel" aria-expanded="false" hidden>채팅 패널</button>
+    <a class="btn btn-sm" href="${esc(storeChatUrl(st.id,chatTopic))}" data-workspace-chat-fallback hidden>매장 채팅</a>`:"";
   const tab=([key,label])=>`<button type="button" data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${label}</button>`;
   const tabs=pages.length?`<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${primary.map(tab).join("")}
     ${other.length?`<details class="store-page-more" data-store-tabs-more><summary class="btn btn-sm" aria-label="${otherLabel?esc(otherLabel+" · 매장 탭 더보기"):"매장 탭 더보기"}" ${otherLabel?'aria-current="page"':""}>${otherLabel||"더보기"}</summary><div class="store-page-more-menu">${other.map(tab).join("")}</div></details>`:""}</nav>`:"";
   return `
-  <header class="store-detail-header" data-store-header>
+  <header class="store-detail-header" data-store-header="${esc(st.id)}">
     <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${switcher}
       ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 개요 카드 설정</button>`:""}
     </div>
     <div class="store-heading">
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
+        ${chatActions}
         <details class="store-profile"><summary class="btn btn-sm">매장 정보</summary><div class="store-profile-content">
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(st.brand||"기타")}</span><span class="tag">${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
         <div class="pd-meta">
@@ -4830,21 +5067,27 @@ const STORE_CHAT=(()=>{
     more.onclick=load;
     await load();
   }
-  function mount(panel,store,channel,worker,initialMessage=""){
+  function mount(panel,store,channel,worker,initialMessage="",{docked=false}={}){
     const topic=STORE_CHAT_TOPICS[channel],token=TOKEN,scope={storeId:store.id,channel};
+    const fieldPrefix=docked?"store-dock-chat":"store-chat";
     if(draftToken!==token){drafts.clear();quoteDrafts.clear();pendingPosts.clear();draftToken=token;}
     panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방" data-chat-room-panel>
-      ${worker?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
+      ${worker||docked?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
       <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
       ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
       <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
       <div class="store-chat-log" role="log" aria-label="메시지 목록" tabindex="0"><ul class="store-chat-list" data-chat-list></ul></div>
-      ${CHAT_UI.composer("store-chat-message","메시지")}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
+      ${CHAT_UI.composer(fieldPrefix+"-message","메시지")}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
     const list=panel.querySelector("[data-chat-list]"),log=list.parentNode,feedback=panel.querySelector("[data-chat-feedback]"),more=panel.querySelector("[data-chat-older]");
     const filter=panel.querySelector("[data-chat-filter]"),threadPanel=panel.querySelector("[data-chat-thread]");
     const messages=new Map(),checking=new Map();
     let cursor=null,expanded=null,loaded=false,paged=false,reading=false,mutation=0;
-    const live=()=>list.isConnected&&TOKEN===token;
+    function live(){
+      if(!list.isConnected||TOKEN!==token)return false;
+      if(!docked)return true;
+      const selected=storeLocation();
+      return selected?.id===store.id&&selected.page!=="chat";
+    }
 
     function blocked(error){
       if(!live())return;
@@ -4946,6 +5189,7 @@ const STORE_CHAT=(()=>{
       form.onsubmit=async event=>{
         event.preventDefault();
         if(button.disabled||!live())return;
+        const routeAtSubmit=location.hash,hadFormFocus=form.contains(document.activeElement);
         let pending=pendingPosts.get(draftKey);
         if(shownPending&&!pending){
           shownPending=null;input.value=drafts.get(draftKey)||"";input.readOnly=false;notice.textContent="";input.focus();return;
@@ -4967,7 +5211,11 @@ const STORE_CHAT=(()=>{
           if(!live())return;
           shownPending=null;
           mutation++;
-          if(form.isConnected){input.value="";input.readOnly=false;editor.replyTo(null);editor.resize();input.focus({preventScroll:true});}
+          if(form.isConnected){
+            input.value="";input.readOnly=false;editor.replyTo(null);editor.resize();
+            const active=document.activeElement;
+            if(!docked||form.contains(active)||(hadFormFocus&&active===document.body&&location.hash===routeAtSubmit))input.focus({preventScroll:true});
+          }
           done(result.message);
         }catch(error){
           const rejected=error.status>=400&&error.status<500;
@@ -4990,10 +5238,10 @@ const STORE_CHAT=(()=>{
       threadPanel.innerHTML=`<div class="store-page-head"><h2>댓글</h2><button class="btn btn-sm btn-ghost" type="button" data-chat-close-thread>댓글 닫기</button></div>
         <div class="store-chat-thread-context" data-chat-parent>${parent?messageBody(parent):'<p class="hint">원문을 불러오는 중입니다.</p>'}</div>
         <button class="btn btn-sm" type="button" data-chat-older-replies hidden>이전 댓글</button><div class="store-chat-feedback" role="status" data-chat-thread-feedback></div>
-        <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${CHAT_UI.composer("store-chat-reply","댓글")}`;
+        <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${CHAT_UI.composer(fieldPrefix+"-reply","댓글")}`;
       threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
         expanded=null;threadPanel.hidden=true;threadPanel.innerHTML="";panel.classList.remove("thread-open");renderRoom();
-        if(!worker&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
+        if(!worker&&!docked&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
         const trigger=[...list.querySelectorAll("[data-chat-replies]")].find(button=>button.dataset.chatReplies===id);
         (trigger||log).focus({preventScroll:true});
       };
@@ -5010,12 +5258,13 @@ const STORE_CHAT=(()=>{
       });
       renderRoom();renderReplies(thread);refreshThread(thread);
       threadPanel.querySelector("[data-chat-close-thread]").focus({preventScroll:true});
-      if(matchMedia("(max-width:980px)").matches)threadPanel.scrollIntoView({block:"nearest"});
+      if(!docked&&matchMedia("(max-width:980px)").matches)threadPanel.scrollIntoView({block:"nearest"});
     }
     async function setDone(control){
       const message=messages.get(control.dataset.chatCheck);
       if(!message||checking.has(message.id))return;
       const done=control.checked;
+      const routeAtCheck=location.hash,hadControlFocus=document.activeElement===control;
       checking.set(message.id,done);control.disabled=true;feedback.textContent="";
       try{
         const result=await api("store-chat/check",{...scope,id:message.id,done,expectedRevision:message.revision});
@@ -5028,7 +5277,14 @@ const STORE_CHAT=(()=>{
           try{const latest=await request("thread",{...scope,id:message.id});if(live()){mutation++;mergeMessages(messages,[latest.message]);}}catch(refreshError){if(denied(refreshError))blocked(refreshError);}
         }
         feedback.textContent=errorText(error);
-      }finally{checking.delete(message.id);if(live()&&list.isConnected)renderRoom("",message.id);}
+      }finally{
+        checking.delete(message.id);
+        if(live()){
+          const active=document.activeElement;
+          const retainFocus=!docked||active===control||(hadControlFocus&&active===document.body&&location.hash===routeAtCheck);
+          renderRoom("",retainFocus?message.id:"");
+        }
+      }
     }
     list.onclick=event=>{const button=event.target.closest("[data-chat-replies]");if(button)openThread(button.dataset.chatReplies);};
     list.onchange=event=>{if(event.target.matches("[data-chat-check]"))setDone(event.target);};
@@ -5057,6 +5313,101 @@ const STORE_CHAT=(()=>{
     setTimeout(poll,5000);
   }
   return {container,mount,overview,workerView,workerHasStores,discoverWorker,reset};
+})();
+
+/* ═══════════ 매장 채팅 사이드 패널 ═══════════ */
+const STORE_CHAT_DOCK=(()=>{
+  const desktop=matchMedia("(min-width:1240px)");
+  const pane=()=>$("#workspace-chat-panel");
+  const opener=()=>$("[data-workspace-chat-toggle]");
+  const fallback=()=>$("[data-workspace-chat-fallback]");
+  const topicFor=selected=>({reservations:"reservations",staff:"staff",chat:selected.channel}[selected.page]||"orders");
+  let storeId="",channel="",open=true;
+
+  function hide(panel){
+    panel.hidden=true;
+    panel.replaceChildren();
+    opener()?.setAttribute("aria-expanded","false");
+  }
+  function reset(){
+    storeId=channel="";open=true;
+    const panel=pane();
+    if(panel)hide(panel);
+  }
+  function updateLinks(panel){
+    const url=storeChatUrl(storeId,channel);
+    const full=panel.querySelector("[data-workspace-chat-full]");
+    const narrow=fallback();
+    if(full)full.href=url;
+    if(narrow)narrow.href=url;
+  }
+  function chooseTopic(panel,store,next){
+    channel=next;
+    panel.querySelectorAll("[data-workspace-chat-topic]").forEach(button=>{
+      button.setAttribute("aria-pressed",String(button.dataset.workspaceChatTopic===channel));
+    });
+    updateLinks(panel);
+    const room=panel.querySelector("[data-workspace-chat-room]");
+    room.classList.remove("thread-open");
+    STORE_CHAT.mount(room,store,channel,false,"",{docked:true});
+  }
+  function render(){
+    const panel=pane();
+    if(!panel)return;
+    const selected=ME&&storeLocation(),store=selected&&storeById(selected.id);
+    const pages=storePages();
+    if(!store||!canSeeStore(store)||!pages.some(([key])=>key==="chat")||!pages.some(([key])=>key===selected.page)){
+      reset();return;
+    }
+    if(storeId!==store.id){
+      panel.replaceChildren();
+      storeId=store.id;channel=topicFor(selected);
+    }
+    if(selected.page==="chat")channel=selected.channel;
+    const trigger=opener(),narrow=fallback();
+    if(trigger)trigger.hidden=!desktop.matches;
+    if(narrow)narrow.hidden=desktop.matches;
+    updateLinks(panel);
+    if(!desktop.matches||!open||selected.page==="chat"){hide(panel);return;}
+    panel.hidden=false;
+    trigger?.setAttribute("aria-expanded","true");
+    if(panel.firstElementChild){panel.querySelector("[data-workspace-chat-store]").textContent=store.name;return;}
+    panel.innerHTML=`<header class="workspace-chat-heading">
+      <div><h2 id="workspace-chat-heading">매장 채팅</h2><p data-workspace-chat-store>${esc(store.name)}</p></div>
+      <div class="workspace-chat-tools"><a class="btn btn-sm btn-ghost" href="${esc(storeChatUrl(store.id,channel))}" data-workspace-chat-full>전체 화면</a><button type="button" class="btn btn-sm btn-ghost" data-workspace-chat-close aria-label="매장 채팅 닫기"><span aria-hidden="true">×</span></button></div>
+    </header>
+    <nav class="workspace-chat-topics" aria-label="매장 채팅 주제">${Object.entries(STORE_CHAT_TOPICS).map(([key,label])=>`<button class="btn btn-sm" type="button" data-workspace-chat-topic="${key}">${label}</button>`).join("")}</nav>
+    <div class="store-chat workspace-docked-room" data-workspace-chat-room></div>`;
+    panel.querySelector("[data-workspace-chat-close]").onclick=()=>toggle();
+    panel.querySelectorAll("[data-workspace-chat-topic]").forEach(button=>{
+      button.onclick=()=>{if(button.dataset.workspaceChatTopic!==channel)chooseTopic(panel,store,button.dataset.workspaceChatTopic);};
+    });
+    panel.onkeydown=event=>{
+      if(event.key!=="Escape"||event.defaultPrevented||event.isComposing)return;
+      const reaction=event.target.closest(".chat-reaction-picker[open]");
+      const threadClose=panel.querySelector("[data-chat-close-thread]");
+      if(reaction){reaction.open=false;reaction.querySelector("summary").focus();}
+      else if(threadClose)threadClose.click();
+      else toggle();
+      event.preventDefault();
+    };
+    chooseTopic(panel,store,channel);
+  }
+  function toggle(){
+    const panel=pane();
+    if(!panel||!desktop.matches||!storeId)return;
+    open=panel.hidden;
+    render();
+    (panel.hidden?opener():panel.querySelector("[data-workspace-chat-close]"))?.focus({preventScroll:true});
+  }
+  desktop.addEventListener("change",()=>{
+    const active=document.activeElement;
+    const focusOnDesktop=active===opener()||pane()?.contains(active),focusOnFallback=active===fallback();
+    render();
+    if(focusOnDesktop&&!desktop.matches)fallback()?.focus({preventScroll:true});
+    else if(focusOnFallback&&desktop.matches)opener()?.focus({preventScroll:true});
+  });
+  return {render,reset,toggle};
 })();
 
 /* ═══════════ 개인·단체 채팅 ═══════════ */
@@ -18432,9 +18783,22 @@ return{init,reset,open,settings,onBadges,onLogout,plan,touch,planNs,resync,BELL,
 })();
 
 /* ═══════════ 이벤트 위임 ═══════════ */
+$("#topbar .app-account").addEventListener("keydown",event=>{
+  const account=event.currentTarget;
+  if(event.key!=="Escape"||!account.open)return;
+  account.open=false;
+  account.querySelector("summary").focus();
+  event.preventDefault();
+});
 document.addEventListener("click",e=>{
+  const account=$("#topbar .app-account[open]");
+  if(account){
+    const action=e.target.closest(".app-account-panel button");
+    if(action||!account.contains(e.target))account.open=false;
+    if(action)account.querySelector("summary").focus({preventScroll:true});
+  }
   const g=e.target.closest("[data-g]");
-  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu")menuSheet();else if(v==="modal-close")closeModal();return;}
+  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu")menuSheet();else if(v==="workspace-nav")WORKSPACE_NAV.toggle(g);else if(v==="workspace-chat")STORE_CHAT_DOCK.toggle(g);else if(v==="modal-close")closeModal();return;}
   const nb=e.target.closest("[data-nav]");
   if(nb){if($("#modal-root").classList.contains("show"))closeModal();go("#/"+nb.dataset.nav);return;}
   const b=e.target.closest("[data-act]");
