@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "25";
+const SCHEMA = "26";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,18 +216,18 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (v !== SCHEMA && v !== "24") {
+  if (![SCHEMA, "24", "25"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
@@ -236,7 +236,7 @@ async function ensure(db) {
     await db.exec(CHAT_REACTION_DDL.join("\n"));
   }
   if (v !== SCHEMA) {
-    if (isStaging(db.env)) await db.exec(FILES_DDL.join("\n"));
+    await db.exec(FILES_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -555,11 +555,11 @@ const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsou
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
-function layoutPilotEnabled(me, env) {
-  const workspaces = String(env.MW_LAYOUT_WORKSPACES || "").split(",").map(id => id.trim());
-  return workspaces.includes(me.ws);
-}
-const uiPrefsEnabled = (me, env) => isMgr(me) && layoutPilotEnabled(me, env);
+const workspaceListed = (me, value) => !!me.ws && String(value || "").split(",").some(id => id.trim() === me.ws);
+const layoutPilotEnabled = (me, env) => workspaceListed(me, env.MW_LAYOUT_WORKSPACES);
+const collaborationEnabled = (me, env) => isStaging(env) ? layoutPilotEnabled(me, env) : workspaceListed(me, env.MW_COLLAB_WORKSPACES);
+const storeOperationsEnabled = (me, env) => isMgr(me) && layoutPilotEnabled(me, env);
+const uiPrefsEnabled = (me, env) => isMgr(me) && (layoutPilotEnabled(me, env) || collaborationEnabled(me, env));
 function uiPrefsNormalize(raw, forStore) {
   const p = raw && typeof raw === "object" ? raw : {};
   const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
@@ -613,7 +613,7 @@ const FILE_COLUMNS = `f.id,f.scope,f.target_id,f.name,f.type,f.size,f.uploaded_a
  CASE WHEN f.scope='workspace' THEN '' ELSE json_extract(${FILE_SOURCE_DATA},'$.name') END AS source_name`;
 const fileArgs = me => [me.ws, Number(me.role === "admin"), me.id];
 const fileReaderArgs = me => [...fileArgs(me), me.chatIdentity];
-const filesEnabled = (me, env) => isStaging(env) && isMgr(me) && layoutPilotEnabled(me, env);
+const filesEnabled = (me, env) => isMgr(me) && collaborationEnabled(me, env);
 const fileMeta = (row, me) => ({
   id: row.id, name: row.name, type: row.type, size: row.size, scope: row.scope, targetId: row.target_id,
   sourceName: typeof row.source_name === "string" ? clip(row.source_name, 120) : "",
@@ -817,7 +817,7 @@ const WORKSPACE_CHAT_DDL = [
 ];
 const WORKSPACE_CHAT_ROLES = ["admin", "staff", "worker"];
 const WORKSPACE_CHAT_PAGE_SIZE = 40;
-const workspaceChatEnabled = (me, env) => isStaging(env) && layoutPilotEnabled(me, env) && WORKSPACE_CHAT_ROLES.includes(me.role);
+const workspaceChatEnabled = (me, env) => collaborationEnabled(me, env) && WORKSPACE_CHAT_ROLES.includes(me.role);
 const chatActive = alias => `${alias}.status='active' AND ${alias}.role IN ('admin','staff','worker')`;
 const chatPerson = row => ({ id: row.member_id, name: row.name || "구성원", role: row.role });
 const chatRoomArgs = me => [me.ws, me.chatIdentity];
@@ -1325,9 +1325,9 @@ const PRIVATE = {
     const storeId = write ? b.storeId : (url.searchParams.get("storeId") ?? undefined);
     const forStore = storeId !== undefined;
     const defaults = uiPrefsNormalize(null, forStore);
-    if (!uiPrefsEnabled(me, env)) {
-      return write ? fail("feature-disabled", 403) : json({ ok: true, enabled: false, prefs: defaults });
-    }
+    const enabled = uiPrefsEnabled(me, env);
+    const flags = { enabled, operationsEnabled: storeOperationsEnabled(me, env), filesEnabled: filesEnabled(me, env) };
+    if (!enabled) return write ? fail("feature-disabled", 403) : json({ ok: true, ...flags, prefs: defaults });
     if (write && url.searchParams.has("storeId")) return fail("bad-request");
     if (forStore && (typeof storeId !== "string" || !storeId || storeId.length > 120)) return fail("bad-request");
     if (forStore) {
@@ -1337,19 +1337,19 @@ const PRIVATE = {
     const key = uiPrefsPrefix(me.id) + (forStore ? "store:" + JSON.stringify(storeId) : "nav");
     if (!write) {
       const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
-      return json({ ok: true, enabled: true, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
+      return json({ ok: true, ...flags, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
     }
     if (b.reset === true) {
       if (b.prefs !== undefined) return fail("bad-request");
       await db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).run();
-      return json({ ok: true, enabled: true, prefs: defaults });
+      return json({ ok: true, ...flags, prefs: defaults });
     }
     const p = b.prefs;
     const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
     if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
     const prefs = uiPrefsNormalize(p, forStore);
     await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
-    return json({ ok: true, enabled: true, prefs });
+    return json({ ok: true, ...flags, prefs });
   },
 
   async state(db, me) {
@@ -1758,7 +1758,7 @@ const PRIVATE = {
       ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
-      ...(isStaging(db.env) ? [db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(me.ws)] : []),
+      db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(me.ws),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1835,7 +1835,7 @@ const PRIVATE = {
       await db.batch([
         ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
         ...(isStaging(db.env) ? STORE_VAULT_WORKSPACE_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)) : []),
-        ...(isStaging(db.env) ? [db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(w.id)] : []),
+        db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM ent WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM sess WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM accounts WHERE ws=?1").bind(w.id),
@@ -2209,7 +2209,7 @@ function spStorePageGate(req, method, me, env) {
     response.headers.set("allow", method);
     return response;
   }
-  return uiPrefsEnabled(me, env) ? null : fail("feature-disabled", 403);
+  return storeOperationsEnabled(me, env) ? null : fail("feature-disabled", 403);
 }
 function spBumpChanged(db, ws) {
   // This statement follows the write in the same D1 batch; no mutation means no version change.
@@ -2242,7 +2242,7 @@ function spChatGate(req, method, me, env, channel) {
     return response;
   }
   if (!isMgr(me) && me.role !== "worker") return fail("forbidden", 403);
-  if (!layoutPilotEnabled(me, env)) return fail("feature-disabled", 403);
+  if (!layoutPilotEnabled(me, env) && !collaborationEnabled(me, env)) return fail("feature-disabled", 403);
   if (channel !== undefined) {
     if (!SP_CHAT_CHANNELS.has(channel)) return fail("bad-request");
     if (me.role === "worker" && channel !== "staff") return fail("forbidden", 403);

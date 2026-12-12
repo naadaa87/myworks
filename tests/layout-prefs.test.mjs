@@ -1861,14 +1861,14 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
 
 async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB }) {
   const view = page => page.locator("[data-store-directory]");
-  const card = (page, store) => view(page).locator(`[data-store-id="${store.id}"]`);
-  const todayLink = (page, store) => card(page, store).locator('[data-store-shortcut="reservations"]');
+  const row = (page, store) => view(page).locator(`[data-store-id="${store.id}"]`);
+  const todayLink = (page, store) => row(page, store).locator('[data-store-shortcut="reservations"]');
   const customer = (page, store) => page.locator("#store-page-data").getByText(store.customer, { exact: true });
   async function measure(page) {
-    return card(page, storeA).evaluate(element => {
+    return row(page, storeA).evaluate(element => {
       const bounds = element.getBoundingClientRect();
       return {
-        columns: getComputedStyle(element.parentElement).gridTemplateColumns.split(" ").length,
+        stacked: getComputedStyle(element).display === "grid",
         contentWidth: document.querySelector("#view").getBoundingClientRect().width,
         left: bounds.left,
         right: innerWidth - bounds.right,
@@ -1877,16 +1877,25 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
     });
   }
 
+  await mobile.setViewportSize({ width: 390, height: 844 });
+  await mobile.goto(`${base}/app/#/dashboard`);
+  const firstWork = mobile.locator("#dash-today-title");
+  await firstWork.waitFor();
+  const workBounds = await firstWork.boundingBox();
+  assert.ok(workBounds && workBounds.y + workBounds.height <= 844, "390px 홈 첫 화면에서 오늘의 추진을 볼 수 없습니다.");
+  assert.equal(await mobile.locator(".dashboard-home .dash-summary").count(), 1);
+  await mobile.setViewportSize({ width: 320, height: 800 });
+
   await admin.goto(`${base}/app/#/stores`);
-  await card(admin, storeA).waitFor();
+  await row(admin, storeA).waitFor();
   assert.equal(await view(admin).locator('[data-act="open-store-inbound"]').count(), 0);
-  assert.deepEqual(await card(admin, storeA).locator("[data-store-shortcut]").evaluateAll(links => links.map(link => link.dataset.storeShortcut)), ["reservations", "orders", "chat"]);
+  assert.deepEqual(await row(admin, storeA).locator("[data-store-shortcut]").evaluateAll(links => links.map(link => link.dataset.storeShortcut)), ["reservations", "orders", "chat"]);
   const search = view(admin).getByRole("searchbox", { name: "매장 검색", exact: true });
   await search.fill(storeB.name);
-  await card(admin, storeB).waitFor();
-  await card(admin, storeA).waitFor({ state: "hidden" });
+  await row(admin, storeB).waitFor();
+  await row(admin, storeA).waitFor({ state: "hidden" });
   await search.fill("");
-  await card(admin, storeA).waitFor();
+  await row(admin, storeA).waitFor();
 
   await view(admin).getByRole("link", { name: "매장 모아보기", exact: true }).press("Enter");
   await admin.waitForURL(url => url.hash === "#/stores/summary");
@@ -1894,13 +1903,19 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   await admin.getByRole("region", { name: "근무·소통", exact: true }).getByRole("link", { name: "전체 매장 채팅", exact: true }).waitFor();
   await admin.getByRole("region", { name: "정산·관리", exact: true }).getByRole("link", { name: "매장 입출금", exact: true }).waitFor();
   await admin.goBack();
-  await card(admin, storeA).waitFor();
+  await row(admin, storeA).waitFor();
 
-  const title = card(admin, storeA).getByRole("link", { name: storeA.name, exact: true });
+  const title = row(admin, storeA).getByRole("link", { name: storeA.name, exact: true });
   await title.press("Enter");
   await admin.waitForURL(url => url.hash === `#/store/${storeA.id}`);
   const header = admin.locator("[data-store-header]");
   await header.getByRole("heading", { name: storeA.name, exact: true, level: 1 }).waitFor();
+  const details = admin.locator("#view > .store-detail-section[data-store-section]");
+  assert.ok(await details.count() >= 5);
+  const reply = admin.locator("#scmt-in + button");
+  assert.equal(await reply.evaluate(button => getComputedStyle(button).whiteSpace), "nowrap");
+  const metrics = admin.locator('[data-store-section="finance"] .store-detail-metrics');
+  assert.equal(await metrics.locator("dd").count(), 4);
   for (const tab of ["overview", "reservations", "orders", "chat"]) await header.locator(`[data-store-page="${tab}"]`).waitFor();
   await header.locator("[data-store-tabs-more] summary").press("Enter");
   await header.locator('[data-store-page="inventory"]').waitFor();
@@ -1920,10 +1935,15 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
     }
   }
   assert.ok(sizes[821].contentWidth >= sizes[820].contentWidth - 80, JSON.stringify(sizes));
-  assert.ok(sizes[821].columns >= sizes[820].columns, JSON.stringify(sizes));
+  assert.equal(sizes[821].stacked, sizes[820].stacked);
+  assert.equal(sizes[1280].stacked, false);
+  assert.equal(await view(admin).getByRole("columnheader").count(), 6);
+  const statusPositions = await view(admin).locator(".store-list-row .store-list-status").evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().x));
+  assert.ok(statusPositions.length >= 2 && Math.max(...statusPositions) - Math.min(...statusPositions) < 1);
 
   await mobile.goto(`${base}/app/#/stores`);
   const narrow = await measure(mobile);
+  assert.equal(narrow.stacked, true);
   assert.ok(narrow.left >= 15 && narrow.right >= 15 && narrow.overflow <= 0, JSON.stringify(narrow));
 
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -1943,8 +1963,8 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   await admin.goBack();
   await admin.waitForURL(url => url.hash === dayHash(storeA));
   await customer(admin, storeA).waitFor();
-  const tabletSizes = [820, 821].map(width => `${sizes[width].contentWidth}px·${sizes[width].columns}열`).join(" → ");
-  console.log(`매장 목록 브라우저 검증 통과: 320px 좌우 여백 ${narrow.left}px·${narrow.right}px, 820→821px에서 ${tabletSizes}, 키보드 이동, 오늘 예약 지점 전환과 뒤로 가기`);
+  const tabletSizes = [820, 821].map(width => `${sizes[width].contentWidth}px`).join(" → ");
+  console.log(`홈·매장 브라우저 검증 통과: 390px 홈 오늘의 추진, 넓은 화면 표 정렬, 320px 목록 여백 ${narrow.left}px·${narrow.right}px, 820→821px 본문 ${tabletSizes}, 섹션·키보드·예약 이동`);
 }
 
 async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, peopleChat, actors }) {
