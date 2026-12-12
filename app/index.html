@@ -75,7 +75,7 @@ a{color:var(--accent-deep)}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 
 /* ── 앱 레이아웃 ────────────────────────────────── */
-#app{--rail-width:72px;--context-width:clamp(200px,16vw,240px);--topbar-height:56px;--topbar-end:calc(var(--topbar-height) + env(safe-area-inset-top,0px));--app-main-gutter:clamp(16px,2vw,32px);min-height:100dvh}
+#app{--rail-width:72px;--context-width:clamp(200px,16vw,240px);--topbar-height:56px;--topbar-end:calc(var(--topbar-height) + env(safe-area-inset-top,0px));--app-main-gutter:clamp(16px,2vw,32px);--chat-panel-width:min(420px,100vw);min-height:100dvh}
 #sidebar{width:var(--rail-width);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 7px calc(8px + env(safe-area-inset-bottom,0px));background:#292823;color:#FAF7F1;z-index:20}
 .side-logo{display:grid;place-items:center;min-height:38px}
 .side-logo .bars{border-radius:9px;background:#FFF1E9;width:36px;height:36px}
@@ -169,10 +169,69 @@ a{color:var(--accent-deep)}
 .progress.p-done i{background:var(--ok)}
 
 /* ── 대시보드 ───────────────────────────────────── */
-.hello{margin-bottom:22px}
-.hello .h-date{font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-bottom:6px}
-.hello h1{font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.35}
-.hello .h-line{color:var(--sub);font-size:14px;margin-top:6px}
+.hello{margin-bottom:12px}
+.hello .h-date{font-family:var(--mono);font-size:12.5px;color:var(--sub);margin-bottom:4px}
+.hello h1{font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.35;overflow-wrap:anywhere}
+.dash-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;padding:10px 0;margin:0;border-block:1px solid var(--line)}
+.dash-summary dt{color:var(--sub);font-size:12px}
+.dash-summary dd{margin:1px 0 0;font-family:var(--mono);font-size:22px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.dash-summary dd span{margin-left:2px;font-size:12px;font-weight:500}
+.dash-quick{display:flex;flex-wrap:wrap;gap:2px 10px;margin:4px 0 0}
+.dash-quick button{padding:5px 3px;min-height:36px;color:var(--sub);font-size:13px;border-radius:5px}
+.dash-quick button:hover{background:var(--line-soft);color:var(--ink)}
+.dash-quick button b{margin-inline-start:4px;font-family:var(--mono)}
+.dash-quick .dash-review{color:var(--review)}
+.dash-quick .dash-attention{color:var(--late)}
+.dash-section{min-width:0;padding:12px 0 0;border-top:1px solid var(--line)}
+.dash-section h2,.dash-section-head{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin:0 0 5px}
+.dash-section h2{font-size:16px;font-weight:750;letter-spacing:-.02em}
+.dash-section-head h2{margin:0}
+.dash-section-head>.btn,.dash-section-head>.dash-today-filters{margin-inline-start:auto}
+.dash-section h2 .cnt{color:var(--sub);font-size:12px;font-weight:500}
+.dash-today{border-top:0;padding-top:10px}
+.dash-task-list{list-style:none}
+.dash-today-filters{display:flex;gap:3px}
+.dash-today-filters .btn{min-height:32px;padding:3px 8px;color:var(--sub);background:none;border-color:transparent}
+.dash-today-filters .btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-deep)}
+.dash-today .today-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,22%);gap:4px 10px;min-height:41px}
+.dash-today .today-item:first-of-type{border-top:1px solid var(--line-soft)}
+.dash-today .today-item:last-child{border-bottom:1px solid var(--line-soft)}
+.dash-today .today-item .t-title,.dash-today .today-item .t-proj{white-space:normal;overflow-wrap:anywhere}
+.dash-today .today-item .t-title{cursor:pointer}
+.dash-today .today-item .t-proj{color:var(--sub);justify-self:start}
+.dash-today .t-proj:hover{color:var(--ink)}
+.dash-empty{color:var(--sub);font-size:13px;padding:8px 0}
+.dash-empty a{color:var(--ink)}
+.dashboard-home>.decide{margin:16px 0;padding:13px clamp(10px,2vw,18px);scroll-margin-top:calc(var(--topbar-end,56px) + 12px)}
+.dashboard-home>.decide h2{margin-bottom:4px}
+.dash-columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px clamp(16px,4vw,40px);align-items:start;margin-top:20px}
+.dash-columns>div{min-width:0;display:grid;gap:18px}
+.dash-section .pj-line{width:100%;text-align:start;border-radius:4px}
+.dash-section .pj-line:focus-visible{outline-offset:-2px}
+.dash-section .pj-line .pj-nm{white-space:normal;overflow-wrap:anywhere}
+.dash-section .pj-line .progress{width:clamp(42px,15vw,110px)}
+.dash-row-note{color:var(--sub);font-size:12px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dash-section .act-line .a-tx{min-width:0;overflow-wrap:anywhere}
+.dash-money{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:8px 15px;margin:10px 0 6px}
+.dash-money dt{color:var(--sub);font-size:12px}
+.dash-money dd{margin:0;font-family:var(--mono);font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.dash-money .dash-positive{color:var(--ok)}
+.dash-modules{margin-top:18px}
+.dash-modules>div:empty,.dash-modules:not(:has(>div:not(:empty))){display:none}
+.dash-modules>div{padding-block:11px;border-top:1px solid var(--line)}
+.dash-modules>div>.card{padding:0;background:none;border:0;border-radius:0}
+.dash-modules>div>.card h2{margin-bottom:6px}
+@media (max-width:820px){
+  .dash-columns{grid-template-columns:1fr;gap:18px;margin-top:16px}
+}
+@media (max-width:520px){
+  .dash-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 10px}
+  .dash-summary dd{font-size:19px}
+  .dash-today .today-item{grid-template-columns:auto minmax(0,1fr) auto}
+  .dash-today .today-item .t-proj{grid-column:2/-1}
+  .dashboard-home .dec-row{flex-wrap:wrap}
+  .dashboard-home .dec-row .da{margin-inline-start:auto}
+}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
 .stat .s-num{font-family:var(--mono);font-size:27px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
@@ -198,15 +257,40 @@ a{color:var(--accent-deep)}
 .act-line .a-tx b{color:var(--ink);font-weight:600}
 
 /* ── 프로젝트 목록 ──────────────────────────────── */
-.pj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:13px}
-.pj-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 19px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:border-color .12s}
-.pj-card:hover{border-color:var(--ink)}
-.pj-card .pc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pj-card h3{font-size:15.5px;font-weight:700;letter-spacing:-.01em;line-height:1.4}
-.pj-card .pc-sum{font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:0}
-.pj-card .pc-bot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--faint);margin-top:auto}
-.pj-card .pc-bar{display:flex;align-items:center;gap:8px}
-.pj-card .progress{width:90px}
+.project-list{container-type:inline-size;min-width:0}
+.project-list-rows{list-style:none;padding:0;margin:0}
+.project-list-head,.project-list-row{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(72px,.8fr) minmax(0,1fr) minmax(80px,.85fr) minmax(90px,1fr);column-gap:14px;align-items:center;padding:10px 8px}
+.project-list-head{border-bottom:1px solid var(--line);color:var(--sub);font-size:12px;font-weight:650}
+.project-list-row{min-height:57px;border-bottom:1px solid var(--line-soft);font-size:13px;overflow-wrap:anywhere}
+.project-list-row:hover,.project-list-row:focus-within{background:var(--card)}
+.project-list-row h3{font-size:15px;line-height:1.4}
+.project-list-name{display:inline-block;color:var(--ink);text-decoration:none;padding-block:4px}
+.project-list-name:hover{text-decoration:underline}
+.project-list-meta{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;color:var(--sub);font-size:12px}
+.project-list-summary{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--sub);font-size:13px;margin-top:3px}
+.project-list-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0}
+.project-list-row .project-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container (max-width:560px){
+  .project-list-head{display:none}
+  .project-list-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:9px 2px 10px}
+  .project-list-name{display:flex;align-items:center;min-height:42px}
+  .project-list-row .project-field-label{position:static;width:auto;height:auto;clip-path:none;white-space:normal;color:var(--sub);font-size:11px}
+  .project-list-row .project-list-progress{grid-column:1/-1;grid-template-columns:auto minmax(0,92px) auto;justify-content:start}
+}
+.project-detail-page > :is(.project-detail-section,#pj-people),.plan-page > .plan-section,.money-page > .money-section,.file-library > .file-section{padding:14px 0;border-top:1px solid var(--line)}
+.project-detail-page > #pj-people{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+.project-detail-page :is(.project-detail-section,#pj-people) h2,.plan-section h2,.money-section h2,.file-section h2{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;margin-bottom:10px;font-size:16px;line-height:1.4}
+.project-detail-page :is(.project-detail-section,#pj-people) .cnt,.plan-section .cnt,.money-section .cnt{font:12px var(--mono);color:var(--sub)}
+.project-detail-page .project-page-nav{margin-bottom:0;border-bottom:0}
+.project-detail-page .cmt-add input,.plan-page .pl-add input{flex:1 1 auto;min-width:0}
+.project-detail-page .cmt-add .btn,.plan-page .pl-add .btn{flex:none;white-space:nowrap}
+.project-detail-section > .empty,.plan-section > .empty,.money-section > .empty{padding:8px 0;text-align:start;color:var(--sub)}
+.work-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:8px 18px;margin-block:6px 13px;padding-block:10px;border-block:1px solid var(--line-soft)}
+.work-summary .f{background:transparent;border:0;border-radius:0;padding:0;min-width:0}
+.work-summary .v{font-size:clamp(17px,2.1vw,23px);font-weight:700;font-family:var(--mono);line-height:1.35;overflow-wrap:anywhere}
+.work-summary .l,.work-summary .money-summary-note{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.work-summary .plus .v{color:var(--ok)}
+.work-summary .minus .v{color:var(--late)}
 
 /* ── 프로젝트 상세 ──────────────────────────────── */
 .back{color:var(--sub);font-size:13.5px;font-weight:600;margin-bottom:14px;display:inline-flex;align-items:center;gap:5px}
@@ -246,19 +330,21 @@ a{color:var(--accent-deep)}
 
 /* ── 업무보드 (칸반) ────────────────────────────── */
 .kwrap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
-.kcol{background:var(--wait-soft);border-radius:var(--r);padding:11px;min-height:220px}
-.kcol.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
-.kcol-h{display:flex;align-items:center;gap:8px;padding:2px 5px 10px;font-size:13.5px;font-weight:700}
+.kcol{padding:0 4px 6px;min-height:160px}
+.kcol.dragover{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft);border-radius:var(--r)}
+.kcol-h{display:flex;align-items:center;gap:8px;padding:9px 3px;font-size:13.5px;font-weight:700;border-top:1px solid var(--line)}
 .kcol-h .kc{font-family:var(--mono);font-size:12px;color:var(--faint);font-weight:500}
-.kcard{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:12px 13px;margin-bottom:8px;cursor:grab}
-.kcard:active{cursor:grabbing}
+.kcard{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:8px}
+.kcard[draggable=true]{cursor:grab}
+.kcard[draggable=true]:active{cursor:grabbing}
 .kcard .kt{font-weight:600;font-size:13.5px;line-height:1.45;margin-bottom:6px}
 .kcard .km{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:var(--faint)}
 .kcard .km .kp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .kcard .km .kp:hover{color:var(--accent-deep)}
-.kcard .kmv{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--line-soft)}
-.kcard .kmv button{font-size:11.5px;color:var(--faint);padding:2px 6px;border-radius:5px;font-weight:600}
+.kcard .kmv{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;margin-top:5px}
+.kcard .kmv button{min-height:28px;font-size:11.5px;color:var(--sub);padding:2px 6px;border-radius:5px;font-weight:600}
 .kcard .kmv button:hover{background:var(--paper);color:var(--ink)}
+@media (any-pointer:coarse){.kcard .kmv button{min-height:36px}}
 
 /* ── 구성원 ─────────────────────────────────────── */
 .mb-row{display:flex;align-items:center;gap:14px;padding:13px 2px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
@@ -328,8 +414,9 @@ details.schema pre{margin-top:10px}
 .store-pages button{flex:none;min-height:44px;padding:8px 13px;border-bottom:2px solid transparent;color:var(--sub);font-size:14px;font-weight:600;white-space:nowrap}
 .store-pages button[aria-current=page]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-pages button:focus-visible{outline-offset:-3px}
-.store-shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid var(--line-soft)}
-.store-shortcuts .btn{min-height:34px;white-space:nowrap}
+.store-shortcuts{display:flex;gap:2px;flex-wrap:wrap}
+.store-shortcuts .btn{min-height:36px;padding-inline:6px;background:transparent;border-color:transparent;color:var(--accent-deep);white-space:nowrap;text-decoration:none}
+.store-shortcuts .btn:hover{background:var(--accent-soft)}
 .store-page-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .store-page-head h2{margin:0}
 .store-page-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -357,23 +444,53 @@ details.schema pre{margin-top:10px}
 .store-filter-fields label{font-size:12px;color:var(--sub)}
 .store-filter-fields label select{width:100%}
 .store-list-summaries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr));align-items:start;gap:12px}
-.store-list-summaries>.card{min-width:0;margin:0;padding:14px 16px}
-.store-list-summaries h2{margin-bottom:6px}
+.store-summary-group{min-width:0;margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.store-list-summaries h2{margin-bottom:4px;font-size:15px}
 .store-summary-links>.btn{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;width:100%;padding:8px 2px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .store-summary-links>.btn+.btn{border-top:1px solid var(--line-soft)}
 .store-summary-links>.btn:hover{color:var(--accent-deep)}
-.store-list-grid{gap:12px}
-.store-list-card{gap:5px;min-width:0;padding:12px 14px;cursor:default;overflow-wrap:anywhere}
-.store-list-card:hover{border-color:var(--line)}
-.store-list-card:focus-within{border-color:var(--accent)}
-.store-list-card .store-card-title{min-width:0;margin:0}
-.store-card-link{display:block;min-height:32px;padding-block:4px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.store-list-grid{container-type:inline-size}
+.store-list-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.4}
+.store-list-table thead{border-block:1px solid var(--line);color:var(--sub)}
+.store-list-table thead th{padding:10px 6px;font-weight:650}
+.store-list-col-name,.store-list-col-context{width:22%}
+.store-list-col-status{width:11%}
+.store-list-col-work{width:10%}
+.store-list-col-check{width:14%}
+.store-list-col-actions{width:21%}
+.store-list-row{border-bottom:1px solid var(--line)}
+.store-list-row>th,.store-list-row>td{padding:10px 6px;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
+.store-list-row:focus-within{background:var(--line-soft)}
+.store-list-table tr>:first-child{padding-left:0}
+.store-list-table tr>:last-child{padding-right:0}
+.store-list-context span,.store-list-brand{display:block;color:var(--sub);font-size:12px;font-weight:400}
+.store-list-context span+span{margin-top:2px}
+.store-list-work,.store-list-check{font-variant-numeric:tabular-nums}
+.store-list-narrow-label{display:none}
+.store-list-empty{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
+.store-list-empty p{margin-top:4px}
+.store-list-empty .btn{margin-top:8px}
+.store-card-link{display:inline-block;font-size:15px;font-weight:700;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .store-card-link:hover{text-decoration:underline}
-.store-list-card .pc-top,.store-list-card .pc-bot{flex-wrap:wrap}
-.store-list-card .pc-bot,.store-list-card .store-check-caption{color:var(--sub)}
-.store-list-card .store-shortcuts{margin-top:5px;padding-top:5px}
-.store-list-card .store-shortcuts .btn{background:transparent;border-color:transparent;color:var(--sub)}
-.store-list-card .store-shortcuts .btn:hover{background:var(--paper);color:var(--ink)}
+.store-card-link:focus-visible{outline-offset:3px}
+@container (max-width:680px){
+  .store-list-table,.store-list-table tbody{display:block}
+  .store-list-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .store-list-table tbody{border-top:1px solid var(--line)}
+  .store-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name status" "context context" "work check" "actions actions";gap:5px 8px;align-items:center;padding:10px 0}
+  .store-list-row>th,.store-list-row>td{padding:0}
+  .store-list-name{grid-area:name}
+  .store-list-status{grid-area:status;justify-self:end}
+  .store-list-context{grid-area:context;display:flex;gap:2px 8px;flex-wrap:wrap}
+  .store-list-context span+span{margin-top:0}
+  .store-list-work{grid-area:work}
+  .store-list-check{grid-area:check}
+  .store-list-actions{grid-area:actions}
+  .store-list-narrow-label{display:inline;margin-inline-end:4px;color:var(--sub)}
+  .store-card-link{display:inline-flex;align-items:center;min-height:36px}
+  .store-shortcuts{gap:6px;margin-inline-start:-6px}
+  .store-shortcuts .btn{min-height:40px;padding-inline:6px}
+}
 .store-detail-header .store-detail-tools{gap:6px 12px;margin-bottom:8px}
 .store-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin:0 0 4px}
 .store-heading-title{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0}
@@ -394,11 +511,39 @@ details.schema pre{margin-top:10px}
 .store-page-more-menu button,.store-page-more-menu a{min-height:40px;max-width:100%;padding:4px 8px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .store-page-more-menu :is(button,a):hover{background:var(--paper)}
 .store-page-more-menu :is(button,a):focus-visible{outline-offset:-2px}
+.store-detail-section{min-width:0;padding:18px 0;border-bottom:1px solid var(--line)}
+.store-detail-section:empty{display:none}
+.store-section-title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0 0 10px;font-size:16px;font-weight:750;letter-spacing:-.01em}
+.store-section-title .cnt{color:var(--sub);font-size:12px;font-weight:600}
+.store-section-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.store-check-row,.store-check-period{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.store-check-row{gap:6px 14px;font-size:13.5px}
+.store-check-period{color:var(--sub);font-size:13px}
+.store-check-period input{width:68px;padding:6px 8px}
+.store-check-row .store-check-state{color:var(--sub)}
+.store-check-row .store-check-state.due{color:var(--late);background:#FDEBE7;padding:3px 7px;border-radius:6px;font-weight:700}
+.store-check-row .btn{margin-left:auto;min-height:36px}
+.store-check-history{display:flex;gap:5px 12px;flex-wrap:wrap;margin-top:8px;color:var(--sub);font-size:12px;list-style:none}
+.store-detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px;margin:10px 0 12px;padding:10px 0;border-block:1px solid var(--line-soft)}
+.store-detail-metrics dt{color:var(--sub);font-size:12px;font-weight:600}
+.store-detail-metrics dd{font-size:16px;font-weight:750;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.store-detail-metrics .plus dd{color:var(--ok)}
+.store-detail-metrics .minus dd{color:var(--late)}
+.store-detail-metrics .linkbtn{margin-left:4px;font-size:12px}
+.store-finance-trend{margin-top:10px;padding-top:7px;border-top:1px solid var(--line-soft)}
+.store-finance-trend summary{width:fit-content;cursor:pointer;font-size:13px;font-weight:650;color:var(--sub)}
+.store-detail-section .empty{padding:9px 0 12px;text-align:left;color:var(--sub);font-size:13px}
+.store-detail-section .empty b{font-size:13px}
+.store-detail-section .cmt-add>input{width:auto;min-width:0;flex:1}
+.store-detail-section .cmt-add>.btn{flex:none;white-space:nowrap}
+@media (max-width:620px){
+  .store-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .store-section-actions,.store-check-row .btn{margin-left:0}
+}
 .store-record-focus{background:var(--accent-soft);outline:2px solid var(--accent-deep);outline-offset:-2px;border-radius:6px;scroll-margin-block-start:80px}
 @media (max-width:620px){
   .store-list-head .store-page-controls{justify-content:flex-start}
   .store-list-toolbar input[type=search]{flex-basis:100%}
-  .store-list-card .store-shortcuts .btn{min-height:40px;padding-inline:8px}
   .store-detail-header .store-detail-tools{flex-wrap:wrap}
   .store-header-actions:has(.store-profile[open]){flex-basis:100%;margin-left:0}
   .store-profile[open]{width:100%}
@@ -435,6 +580,12 @@ details.schema pre{margin-top:10px}
 .store-summary-metrics dt,.store-booking-amounts dt{color:var(--sub);font-size:12px}
 .store-summary-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
 .store-summary-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.store-report-section{min-width:0;padding:12px 0 16px;border-bottom:1px solid var(--line)}
+.store-report-section h2{font-size:16px;letter-spacing:-.01em}
+.store-report-section>.store-summary-metrics{gap:8px 12px;padding:8px 0 2px}
+.store-report-section>.store-summary-metrics>div{padding:0;border:0;border-radius:0;background:transparent}
+.store-report-section>.store-summary-metrics dd{font-size:clamp(13px,1.8vw,20px)}
+.store-report-section>dl+.store-records{margin-top:9px}
 .store-summary-note{margin:9px 0 0;color:var(--sub);font-size:12px}
 .store-cashflow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 .store-cashflow-metrics dd{font-size:clamp(13px,2.2vw,22px)}
@@ -478,6 +629,14 @@ details.schema pre{margin-top:10px}
 }
 .store-booking-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
+.store-bookings-overview{container-type:inline-size}
+@container (min-width:760px){
+  .store-bookings-overview .store-booking-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,2.4fr) auto;column-gap:16px;align-items:start}
+  .store-bookings-overview .store-booking-identity{grid-column:1;grid-row:1}
+  .store-bookings-overview .store-booking-amounts{grid-column:2;grid-row:1;margin:0}
+  .store-bookings-overview .store-booking-row>.store-page-controls{grid-column:3;grid-row:1;flex-wrap:nowrap;align-self:center}
+  .store-bookings-overview .store-booking-row>.store-summary-note{grid-column:2/-1;margin:0}
+}
 .store-booking-row .btn{min-height:34px}
 .store-booking-identity{flex:1;min-width:0;overflow-wrap:anywhere}
 .store-booking-identity .pill{margin-left:5px}
@@ -560,6 +719,7 @@ details.schema pre{margin-top:10px}
 .store-chat-thread-context .store-chat-body{margin-bottom:0}
 .store-chat-overview-filters{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .store-chat-overview-filters .store-chat-rooms{margin:0}
+.store-chat-overview-filters{padding-bottom:10px;border-bottom:1px solid var(--line)}
 .store-chat-overview-list{padding:0;margin:0;list-style:none}
 .store-chat-overview-list li+li{border-top:1px solid var(--line-soft)}
 .store-chat-overview-row{display:block;padding:12px 5px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
@@ -594,6 +754,11 @@ details.schema pre{margin-top:10px}
 .m-box .workspace-chat-person{display:flex;align-items:center;gap:8px;flex:1;margin:0;color:var(--ink);cursor:pointer}
 .workspace-chat-person input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--accent)}
 .workspace-chat-picker input[type=search]{margin-bottom:6px}
+#view :is(.workspace-chat,#store-chat-content.store-chat)>.card{padding:0;min-width:0;border:0;border-radius:0;background:transparent}
+#view :is(.workspace-chat,#store-chat-content.store-chat)>.card h2{margin-bottom:6px}
+@media (min-width:981px){
+  #view .workspace-chat>.workspace-chat-conversation,#view #store-chat-content.store-chat>[data-chat-thread]{align-self:stretch;border-left:1px solid var(--line);padding-left:14px}
+}
 @media (max-width:980px){
   .workspace-chat{grid-template-columns:minmax(0,1fr)}
   .workspace-chat-page:not([data-workspace-chat=""])>.page-head{display:none}
@@ -667,7 +832,10 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   #app:has(#global-chat-panel:not([hidden])) #workspace-nav[data-expanded]:not([hidden]){z-index:43}
   #workspace-nav .workspace-nav-link{min-height:42px}
 }
-#global-chat-panel{position:fixed;inset:var(--topbar-end) 0 0 auto;z-index:42;display:flex;flex-direction:column;gap:10px;width:min(420px,100vw);padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line);background:#FDFCFA;box-shadow:-8px 0 26px #28211518;overscroll-behavior:contain}
+#global-chat-panel{position:fixed;inset:var(--topbar-end) 0 0 auto;z-index:42;display:flex;flex-direction:column;gap:10px;width:var(--chat-panel-width);padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line);background:#FDFCFA;box-shadow:-8px 0 26px #28211518;overscroll-behavior:contain}
+@media (min-width:820px){
+  #app:has(#global-chat-panel:not([hidden])) .store-directory{padding-inline-end:calc(var(--chat-panel-width) - var(--app-main-gutter) + 12px)}
+}
 .global-chat-header,.global-chat-modes,.global-chat-store-controls{display:flex;align-items:center;gap:6px}
 .global-chat-header{justify-content:space-between;flex-wrap:wrap}
 .global-chat-header h2{font-size:17px;line-height:1.25}
@@ -706,9 +874,11 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .file-filters [data-files-target-box][hidden]{display:none}
 .file-filters .file-search{flex:1 1 200px}
 .file-filters .btn,.file-rows .btn{min-height:38px}
-.file-library .card h2{margin-bottom:7px}
+.file-library > .file-section h2{margin-bottom:7px}
+.file-library [data-files-note]:empty{display:none}
 .file-rows{list-style:none}
 .file-rows li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:11px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere}
+.file-rows li:first-child{border-top:0}
 .file-row-info{flex:1 1 200px;min-width:0}
 .file-row-info strong{display:block;line-height:1.35}
 .file-row-info .hint{margin-top:3px}
@@ -765,11 +935,6 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 }
 .sync-dot{width:9px;height:9px;border-radius:50%;flex:none;display:inline-block}
 .sync-dot.on{background:#1E7F4D}.sync-dot.warn{background:#E0A800}.sync-dot.off{background:var(--faint)}
-.brief{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
-.brief .bchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
-.brief .bchip b{font-family:var(--mono);font-size:14px}
-.brief .warn{border-color:#F3B9AE;color:var(--late)}
-.brief .rev{border-color:#BFD0F2;color:#2456C8}
 .fin-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
 .fin-sum .f{background:var(--paper);border:1px solid var(--line-soft);border-radius:10px;padding:11px 13px}
 .fin-sum .f .v{font-family:var(--mono);font-weight:700;font-size:16.5px;letter-spacing:-.02em}
@@ -1477,8 +1642,27 @@ a.linkbtn{display:inline-block;margin-top:6px}
 /* 돈 */
 .mn-month{display:flex;align-items:center;gap:6px;margin:-4px 0 12px}
 .mn-month b{font-family:var(--mono);font-size:15px;min-width:110px;text-align:center}
-.mn-stats .s-num{font-size:24px;overflow-wrap:anywhere}
-.mn-stats .s-sub{font-size:12px;color:var(--faint);margin-top:2px}
+.money-page{container-name:money;container-type:inline-size}
+.money-ledger-head,.money-rows .fin-row{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2.4fr) minmax(96px,.9fr) 36px;gap:6px 12px;align-items:center;padding-inline:3px}
+.money-ledger-head{padding-block:5px;border-bottom:1px solid var(--line);color:var(--sub);font-size:12px;font-weight:650}
+.money-ledger-head .money-ledger-amount,.money-rows .money-ledger-amount{text-align:right}
+.money-rows{list-style:none;padding:0}
+.money-rows .fin-row{min-height:42px}
+.money-rows .money-ledger-date{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;white-space:nowrap}
+.money-rows .money-ledger-date time{font-size:12px;color:var(--sub)}
+.money-rows .money-ledger-info{min-width:0;overflow-wrap:anywhere}
+.money-rows .money-ledger-info .fc{white-space:normal;font-weight:650;color:var(--ink)}
+.money-rows .money-ledger-info .fm{display:block;margin:0;white-space:normal}
+.money-rows .money-ledger-info .mn-from{margin-left:0}
+.money-rows .money-ledger-amount{overflow-wrap:anywhere;white-space:normal}
+.money-rows .money-ledger-delete{justify-self:end;min-width:32px;min-height:34px}
+.money-analysis>summary{cursor:pointer;font-weight:700;padding-block:4px}
+.money-analysis[open]>summary{margin-bottom:14px}
+@container money (max-width:480px){
+  .money-ledger-head{display:none}
+  .money-rows .fin-row{grid-template-columns:minmax(92px,1fr) minmax(72px,1fr) 34px;gap:4px 8px;padding:7px 0}
+  .money-rows .money-ledger-info{grid-column:1/-1;grid-row:2}
+}
 .mn-chart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:150px;margin-top:4px}
 .mn-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;padding:4px 0 0;border-radius:8px;min-width:0}
 .mn-col:hover{background:var(--paper)}
@@ -1491,7 +1675,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .mn-col.on .mn-k{color:var(--accent-deep);font-weight:700}
 .mn-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .mn-grid>*{min-width:0}
-.mn-grid>.card+.card{margin-top:0}
 .mn-bar{display:grid;grid-template-columns:minmax(70px,130px) 1fr auto;gap:10px;align-items:center;padding:6px 0;font-size:13px}
 .mn-bar .mn-l{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mn-bar .mn-t{height:9px;background:var(--line-soft);border-radius:99px;overflow:hidden}
@@ -1599,7 +1782,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 @media (max-width:560px){
   .mn-chart{gap:2px;height:130px}
   .mn-col:nth-child(even) .mn-k{visibility:hidden}
-  .mn-stats .s-num{font-size:20px}
   .fin-row{flex-wrap:wrap;row-gap:2px}
   .fin-row .fm{flex-basis:100%;order:5;white-space:normal}
 }
@@ -3976,7 +4158,6 @@ function vDashboard(){
   const visStores=visibleStores();
   const chkNeed=visStores.filter(x=>checkOver(x)>0).length;
   const visIds=new Set(vis.map(p=>p.id));
-  const myTasks=DB.tasks.filter(t=>visIds.has(t.projectId)&&(isAdmin()?true:(t.assigneeId===ME.id||t.assigneeId==="")));
   const running=vis.filter(p=>p.status==="진행중").length;
   const scope=isAdmin()?DB.tasks:DB.tasks.filter(t=>t.assigneeId===ME.id);
   const open=scope.filter(t=>t.status!=="완료");
@@ -3992,21 +4173,59 @@ function vDashboard(){
   const d=new Date();
   const dateStr=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+". "+["일","월","화","수","목","금","토"][d.getDay()]+"요일";
   const dec=decisionItems();
+  const plan=DB.plans.filter(p=>p.memberId===ME.id&&p.scope==="d"&&p.key===todayStr()&&p.type==="item");
+  const metrics=[
+    ["오늘 마감",dueToday,"건"],
+    ["지연 업무",late,"건",late>0],
+    ["이번 주 마감",week,"건"],
+    ["진행 중 프로젝트",running,"개"],
+    ["업무 완료율",pct,"%"]
+  ];
+  const finance=canFinance();
+  const modules=[["space","sp"],["outsourcing","os"],["commerce","cm"],["tax","tx"],["people","pp"],["marketing","mk"],["creator","cr"],["edu","ed"]];
   return `
-  <div class="hello">
+  <div class="dashboard-home">
+  <header class="hello">
     <div class="h-date">${dateStr}</div>
-    <h1>${esc(ME.name)} 님, 오늘도 굴러갑니다.</h1>
-    <div class="brief">
-      <span class="bchip ${late?"warn":""}"><b>${late}</b>지연</span>
-      <span class="bchip"><b>${dueToday}</b>오늘 마감</span>
-      <span class="bchip rev" data-act="brief-review" style="cursor:pointer"><b>${revCnt}</b>검토 대기</span>
-      <span class="bchip warn ${dec.count?"":"hidden"}" data-act="brief-dec" style="cursor:pointer"><b>${dec.count}</b>결정할 것</span>
-      ${(()=>{const pl=DB.plans.filter(p=>p.memberId===ME.id&&p.scope==="d"&&p.key===todayStr()&&p.type==="item");return pl.length?`<span class="bchip" data-act="brief-plan" style="cursor:pointer"><b>${pl.filter(p=>p.done).length}/${pl.length}</b>오늘 플랜</span>`:"";})()}
-      ${MODE==="cloud"&&CLOUD.op&&CLOUD.badges.pendingWs?`<span class="bchip warn" data-act="brief-admin"><b>${CLOUD.badges.pendingWs}</b>가입 승인 대기</span>`:""}
-      ${MODE==="cloud"&&isAdmin()&&CLOUD.badges.joinReq?`<span class="bchip warn" data-act="brief-req"><b>${CLOUD.badges.joinReq}</b>합류 요청</span>`:""}
-    </div>
-    <div class="h-line">진행중 프로젝트 ${running}개${visStores.length?` · 운영 매장 ${visStores.filter(x=>x.status==="운영중").length}곳`:""} · 이번 주 마감 ${week}건${late?` · <span class="d-late">지연 ${late}건</span>`:""}${chkNeed?` · <span class="d-late">점검 필요 ${chkNeed}곳</span>`:""}</div>
+    <h1>홈</h1>
+  </header>
+  <dl class="dash-summary" aria-label="업무 요약">
+    ${metrics.map(([label,value,unit,warning])=>`<div><dt>${label}</dt><dd${warning?' class="d-late"':""}>${value}<span>${unit}</span></dd></div>`).join("")}
+  </dl>
+  <div class="dash-quick">
+    <button type="button" class="dash-review" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>
+    <button type="button" class="dash-attention ${dec.count?"":"hidden"}" data-act="brief-dec">결정할 것 <b>${dec.count}</b></button>
+    ${plan.length?`<button type="button" data-act="brief-plan">오늘 플랜 <b>${plan.filter(p=>p.done).length}/${plan.length}</b></button>`:""}
+    ${MODE==="cloud"&&CLOUD.op&&CLOUD.badges.pendingWs?`<button type="button" class="dash-attention" data-act="brief-admin">가입 승인 대기 <b>${CLOUD.badges.pendingWs}</b></button>`:""}
+    ${MODE==="cloud"&&isAdmin()&&CLOUD.badges.joinReq?`<button type="button" class="dash-attention" data-act="brief-req">합류 요청 <b>${CLOUD.badges.joinReq}</b></button>`:""}
   </div>
+  <section class="dash-section dash-today" aria-labelledby="dash-today-title">
+    <div class="dash-section-head">
+      <h2 id="dash-today-title">오늘의 추진 <span class="cnt">${todays.length}건</span></h2>
+      ${finance?`<div class="dash-today-filters" role="group" aria-label="업무 담당 범위">
+        <button type="button" class="btn btn-sm" data-act="dash-mine" data-v="0" aria-pressed="${!F.dashMine}">전체</button>
+        <button type="button" class="btn btn-sm" data-act="dash-mine" data-v="1" aria-pressed="${F.dashMine}">내 담당</button>
+      </div>`:""}
+    </div>
+    ${todays.length?`<ul class="dash-task-list">
+      ${todays.map(t=>{
+        const st=t.storeId?storeById(t.storeId):null,p=projectById(t.projectId);
+        const context=st||p,contextUrl=st?storeUrl(st.id):p?projectUrl(p.id):"";
+        const inputId="dash-task-"+t.id;
+        return `<li class="today-item">
+          <input id="${esc(inputId)}" type="checkbox" data-act="quick-done" data-id="${esc(t.id)}" aria-label="${esc(t.title)} 완료 처리">
+          <label class="t-title" for="${esc(inputId)}">${esc(t.title)}</label>
+          <span>${dueTag(t.due)}</span>
+          ${context?`<a class="t-proj" href="${esc(contextUrl)}">${esc(context.name)}</a>`:""}
+        </li>`;
+      }).join("")}
+    </ul>`:`<p class="dash-empty">오늘 예정된 업무가 없습니다. <a href="#/board">업무보드 열기</a></p>`}
+  </section>
+  ${dec.html?`<div class="card decide" id="decide-card">
+    <h2><span class="bars"></span>오늘 결정할 것 <span class="cnt">${dec.count}건</span></h2>
+    ${dec.html}
+    <div id="dec-os"></div>
+  </div>`:(finance&&modOn("outsourcing")?`<div id="dec-os"></div>`:"")}
   ${PPL.partnerCard()}
   ${START.card()}
   ${MODE!=="cloud"&&isAdmin()&&!DB.projects.length&&!DB.stores.length?`<div class="card welcome">
@@ -4019,73 +4238,57 @@ function vDashboard(){
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-pri" data-act="new-project">첫 프로젝트 만들기</button><button class="btn btn-sm" data-nav="members">${MODE==="cloud"?"팀원 초대하기":"구성원 추가하기"}</button><button class="btn btn-sm btn-ghost" data-act="seed-sample">연습용 샘플 넣기</button></div>
   </div>`:""}
-  ${dec.html?`<div class="card decide" id="decide-card">
-    <h2><span class="bars"></span>오늘 결정할 것 <span class="cnt">${dec.count}건</span></h2>
-    ${dec.html}
-    <div id="dec-os"></div>
-  </div>`:(canFinance()&&modOn("outsourcing")?`<div id="dec-os"></div>`:"")}
-  <div class="stats">
-    <div class="stat"><div class="s-num">${running}<em>개</em></div><div class="s-lb">진행중 프로젝트</div></div>
-    <div class="stat"><div class="s-num">${week}<em>건</em></div><div class="s-lb">이번 주 마감 업무</div></div>
-    <div class="stat ${late?"warn":""}"><div class="s-num">${late}<em>건</em></div><div class="s-lb">지연된 업무</div></div>
-    <div class="stat"><div class="s-num">${pct}<em>%</em></div><div class="s-lb">전체 업무 완료율</div></div>
-  </div>
-  ${modOn("space")&&canFinance()?`<div id="sp-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("outsourcing")&&canFinance()?`<div id="os-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("commerce")&&canFinance()?`<div id="cm-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("tax")&&canFinance()?`<div id="tx-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("people")&&canFinance()?`<div id="pp-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("marketing")&&canFinance()?`<div id="mk-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("creator")&&canFinance()?`<div id="cr-dash-slot" style="margin-bottom:14px"></div>`:""}
-  ${modOn("edu")&&canFinance()?`<div id="ed-dash-slot" style="margin-bottom:14px"></div>`:""}
-  <div class="two-col">
+  <div class="dash-columns">
     <div>
-      <div class="card">
-        <h2><span class="bars"></span>오늘의 추진 <span class="cnt">${todays.length}건</span>${canFinance()?`<span style="margin-left:auto;display:flex;gap:5px"><button class="fchip ${F.dashMine?"":"on"}" data-act="dash-mine" data-v="0" style="font-size:11.5px;padding:4px 10px">전체</button><button class="fchip ${F.dashMine?"on":""}" data-act="dash-mine" data-v="1" style="font-size:11.5px;padding:4px 10px">내 담당</button></span>`:""}</h2>
-        ${todays.length?todays.map(t=>{const p=projectById(t.projectId);const st=t.storeId?storeById(t.storeId):null;return`
-          <div class="today-item">
-            <input type="checkbox" data-act="quick-done" data-id="${t.id}" aria-label="완료 처리">
-            <span class="t-title">${esc(t.title)}</span>
-            ${dueTag(t.due)}
-            ${st?`<span class="t-proj" data-act="open-store" data-id="${st.id}" style="cursor:pointer">▣ ${esc(st.name)}</span>`:`<span class="t-proj" data-act="open-project" data-id="${t.projectId}" style="cursor:pointer">${esc(p?p.name:"")}</span>`}
-          </div>`;}).join(""):`<div class="empty"><b>오늘 예정된 업무가 없습니다</b>업무보드에서 오늘 할 일을 정해 보세요.</div>`}
-      </div>
-      <div class="card">
-        <h2><span class="bars"></span>프로젝트 진행 현황</h2>
+      <section class="dash-section" aria-labelledby="dash-projects-title">
+        <h2 id="dash-projects-title">프로젝트 진행 현황</h2>
         ${actives.length?actives.map(p=>{const pr=progressOf(p.id);return`
-          <div class="pj-line" data-act="open-project" data-id="${p.id}">
+          <button type="button" class="pj-line" data-act="open-project" data-id="${esc(p.id)}">
             <span class="pj-nm">${esc(p.name)}</span>
-            <span class="tag">${esc(p.brand||"기타")}</span>
-            <div class="progress ${pr.pct===100?"p-done":""}"><i style="width:${pr.pct}%"></i></div>
+            <span class="dash-row-note">${esc(p.brand||"기타")}</span>
+            <span class="progress ${pr.pct===100?"p-done":""}" aria-hidden="true"><i style="width:${pr.pct}%"></i></span>
             <span class="pj-fr">${pr.d}/${pr.n}</span>
-          </div>`;}).join(""):`<div class="empty"><b>진행중 프로젝트가 없습니다</b>프로젝트 메뉴에서 새로 시작하세요.</div>`}
-      </div>
-      ${canFinance()?(()=>{const mk=monKey();const mine=DB.finance.filter(f=>monKey(f.date)===mk);const s=finSum(mine);const over=DB.projects.filter(p=>p.budget>0&&projSpend(p.id)>=p.budget*0.8&&canSeeProject(p));return`
-      <div class="card">
-        <h2><span class="bars"></span>이달 손익 <span class="cnt mono">${monLabel(mk)}</span><button class="btn btn-sm btn-ghost" data-nav="money" style="margin-left:auto">돈 열기 →</button></h2>
-        <div class="fin-sum">
-          <div class="f plus"><div class="v">${fmtWon(s.inc)}</div><div class="l">수입</div></div>
-          <div class="f minus"><div class="v">${fmtWon(s.exp)}</div><div class="l">지출</div></div>
-          <div class="f ${s.net>=0?"plus":"minus"}"><div class="v">${(s.net>=0?"+":"")+fmtWon(s.net)}</div><div class="l">손익</div></div>
-        </div>
-        ${over.length?`<div style="font-size:12.5px;color:var(--late);font-weight:600;margin-bottom:2px">예산 주의 — ${over.map(p=>`<span data-act="open-project" data-id="${p.id}" style="cursor:pointer;text-decoration:underline">${esc(p.name)}</span>`).join(", ")}</div>`:`<div style="font-size:12.5px;color:var(--faint)">돈 메뉴와 프로젝트·매장에서 기록한 내역, 확장판 손익이 여기에 합산됩니다.</div>`}
-      </div>`;})():""}
+          </button>`;}).join(""):`<p class="dash-empty">진행 중인 프로젝트가 없습니다. <a href="#/projects">프로젝트 열기</a></p>`}
+      </section>
+      ${finance?(()=>{
+        const mk=monKey(),s=finSum(DB.finance.filter(f=>monKey(f.date)===mk));
+        const over=vis.filter(p=>p.budget>0&&projSpend(p.id)>=p.budget*0.8);
+        return `<section class="dash-section" aria-labelledby="dash-money-title">
+          <div class="dash-section-head">
+            <h2 id="dash-money-title">이달 손익 <span class="cnt mono">${monLabel(mk)}</span></h2>
+            <button type="button" class="btn btn-sm btn-ghost" data-nav="money">돈 열기 →</button>
+          </div>
+          <dl class="dash-money">
+            <div><dt>수입</dt><dd class="dash-positive">${fmtWon(s.inc)}</dd></div>
+            <div><dt>지출</dt><dd class="d-late">${fmtWon(s.exp)}</dd></div>
+            <div><dt>손익</dt><dd class="${s.net>=0?"dash-positive":"d-late"}">${(s.net>=0?"+":"")+fmtWon(s.net)}</dd></div>
+          </dl>
+          ${over.length?`<p class="hint"><b class="d-late">예산 주의</b> ${over.map(p=>`<a href="${esc(projectUrl(p.id))}">${esc(p.name)}</a>`).join(", ")}</p>`:""}
+        </section>`;
+      })():""}
     </div>
-    ${visStores.length?`<div class="card">
-      <h2><span class="bars"></span>매장 한눈에 <span class="cnt">${visStores.length}곳</span></h2>
+    <div>
+    ${visStores.length?`<section class="dash-section" aria-labelledby="dash-stores-title">
+      <div class="dash-section-head">
+        <h2 id="dash-stores-title">매장 한눈에 <span class="cnt">운영 ${visStores.filter(x=>x.status==="운영중").length}곳 / 전체 ${visStores.length}곳</span></h2>
+        <button type="button" class="btn btn-sm btn-ghost" data-act="go-stores">매장 전체 보기 →</button>
+      </div>
+      ${chkNeed?`<p class="hint d-late">점검 필요 ${chkNeed}곳</p>`:""}
       ${visStores.slice().sort((a,b)=>checkOver(b)-checkOver(a)).slice(0,5).map(x=>{const ov=checkOver(x);const oc=storeOpenCnt(x.id);return`
-        <div class="pj-line" data-act="open-store" data-id="${x.id}">
+        <button type="button" class="pj-line" data-act="open-store" data-id="${esc(x.id)}">
           <span class="pj-nm">${esc(x.name)}</span>
-          <span class="tag">${esc(x.region||"미지정")}</span>
+          <span class="dash-row-note">${esc(x.region||"미지정")}</span>
           ${ov?`<span class="d-late" style="font-size:12px;white-space:nowrap">점검 +${ov}일</span>`:pill(x.status)}
           <span class="pj-fr">${oc?oc+"건":""}</span>
-        </div>`;}).join("")}
-      <div style="margin-top:10px;text-align:right"><button class="btn btn-sm btn-ghost" data-act="go-stores">매장 전체 보기 →</button></div>
-    </div>`:""}
-    <div class="card">
-      <h2>최근 활동</h2>
-      ${DB.activity.slice(0,10).map(a=>`<div class="act-line"><span class="a-ts">${esc(a.ts)}</span><span class="a-tx"><b>${esc(a.who)}</b> ${esc(josa(a.text))}</span></div>`).join("")||`<div class="empty">아직 활동 기록이 없습니다.</div>`}
+        </button>`;}).join("")}
+    </section>`:""}
+    <section class="dash-section" aria-labelledby="dash-activity-title">
+      <h2 id="dash-activity-title">최근 활동</h2>
+      ${DB.activity.slice(0,10).map(a=>`<div class="act-line"><span class="a-ts">${esc(a.ts)}</span><span class="a-tx"><b>${esc(a.who)}</b> ${esc(josa(a.text))}</span></div>`).join("")||`<p class="dash-empty">아직 활동 기록이 없습니다.</p>`}
+    </section>
     </div>
+  </div>
+  ${finance?`<div class="dash-modules">${modules.filter(([module])=>modOn(module)).map(([,slot])=>`<div id="${slot}-dash-slot"></div>`).join("")}</div>`:""}
   </div>`;
 }
 
@@ -4099,25 +4302,33 @@ function vProjects(){
   list.sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||""));
   const brands=["전체",...DB.brands];
   const canCreate=ME.role!=="partner";
-  return `
+  return `<section class="project-list" aria-label="프로젝트 목록">
   <div class="page-head">
     <div><h1><span class="bars"></span>프로젝트</h1><div class="desc">전체 ${visibleProjects().length}개 중 ${list.length}개 표시</div></div>
     ${canCreate?`<button class="btn btn-pri" data-act="new-project">＋ 새 프로젝트</button>`:""}
   </div>
   <div class="filters">
     ${["전체",...PROJ_ST].map(s=>`<button class="fchip ${F.pjStatus===s?"on":""}" data-act="f-pj-status" data-v="${s}">${s}</button>`).join("")}
-    <select data-act="f-pj-brand">${brands.map(b=>`<option ${F.pjBrand===b?"selected":""}>${esc(b)}</option>`).join("")}</select>
-    <input type="search" placeholder="프로젝트 검색" value="${esc(F.pjQ)}" data-act="f-pj-q">
+    <select data-act="f-pj-brand" aria-label="프로젝트 브랜드">${brands.map(b=>`<option ${F.pjBrand===b?"selected":""}>${esc(b)}</option>`).join("")}</select>
+    <input type="search" placeholder="프로젝트 검색" aria-label="프로젝트 검색" value="${esc(F.pjQ)}" data-act="f-pj-q">
   </div>
-  ${list.length?`<div class="pj-grid">${list.map(p=>{const pr=progressOf(p.id);const owner=memberById(p.ownerId);return`
-    <div class="pj-card" data-act="open-project" data-id="${p.id}">
-      <div class="pc-top"><span class="tag">${esc(p.brand||"기타")}</span>${pill(p.status)}</div>
-      <h3>${esc(p.name)}</h3>
-      ${p.summary?`<div class="pc-sum">${esc(p.summary)}</div>`:""}
-      <div class="pc-bar"><div class="progress ${pr.pct===100?"p-done":""}" style="flex:1"><i style="width:${pr.pct}%"></i></div><span class="mono" style="font-size:12px;color:var(--faint)">${pr.d}/${pr.n}</span></div>
-      <div class="pc-bot"><span>${esc(owner?owner.name:"")}</span>${p.dueDate?dueTag(p.dueDate,p.status==="완료"):"<span></span>"}</div>
-    </div>`;}).join("")}</div>`
-  :`<div class="card"><div class="empty"><b>표시할 프로젝트가 없습니다</b>${canCreate?"새 프로젝트를 만들거나, 연동·데이터에서 클로드 파일을 가져오세요.":"참여 중인 프로젝트가 생기면 여기에 표시됩니다."}</div></div>`}`;
+  ${list.length?`<div class="project-list-head" aria-hidden="true"><span>프로젝트</span><span>상태</span><span>담당</span><span>마감</span><span>업무 진행</span></div>
+  <ul class="project-list-rows" role="list">${list.map(p=>{
+    const pr=progressOf(p.id);
+    const owner=memberById(p.ownerId);
+    return `<li class="project-list-row">
+      <div><h3><a class="project-list-name" href="${esc(projectUrl(p.id))}">${esc(p.name)}</a></h3>
+        <div class="project-list-meta"><span>${esc(p.brand||"기타")}</span></div>
+        ${p.summary?`<p class="project-list-summary">${esc(p.summary)}</p>`:""}
+      </div>
+      <div><span class="project-field-label">상태 </span>${pill(p.status)}</div>
+      <div><span class="project-field-label">담당 </span>${esc(owner?.name||"미배정")}</div>
+      <div><span class="project-field-label">마감 </span>${p.dueDate?dueTag(p.dueDate,p.status==="완료"):"미정"}</div>
+      <div class="project-list-progress"><span class="project-field-label">업무 진행 </span><div class="progress ${pr.pct===100?"p-done":""}" aria-hidden="true"><i style="width:${pr.pct}%"></i></div><span class="mono">${pr.d}/${pr.n}</span></div>
+    </li>`;
+  }).join("")}</ul>`
+  :`<div class="empty"><b>표시할 프로젝트가 없습니다</b>${canCreate?"새 프로젝트를 만들거나, 연동·데이터에서 클로드 파일을 가져오세요.":"참여 중인 프로젝트가 생기면 여기에 표시됩니다."}</div>`}
+  </section>`;
 }
 
 /* ═══════════ 프로젝트 상세 ═══════════ */
@@ -4127,9 +4338,9 @@ function vProjectDetail(p,tab="overview"){
   const cmts=DB.comments.filter(c=>c.projectId===p.id);
   const editable=canEditProject(p),workable=canWorkProject(p);
   const overview=tab==="overview";
-  return `
+  return `<article class="project-detail-page">
   <button class="back" data-act="back-projects">← 프로젝트 목록</button>
-  <div class="card" data-project-header="${esc(p.id)}">
+  <header data-project-header="${esc(p.id)}">
     <div class="pd-head">
       <div style="min-width:0">
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(p.brand||"기타")}</span>${p.priority==="높음"?`<span class="prio-high" style="font-size:12px">우선순위 높음</span>`:""}${p.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
@@ -4150,15 +4361,15 @@ function vProjectDetail(p,tab="overview"){
       </div>
     </div>
     <div class="progress ${pr.pct===100?"p-done":""}" style="margin-top:16px"><i style="width:${pr.pct}%"></i></div>
-  </div>
+  </header>
   <nav class="project-page-nav noprint" aria-label="${esc(p.name)} 메뉴">${PROJECT_PAGES.filter(([, ,visible])=>!visible||visible()).map(([key,label])=>
     `<a href="${esc(projectUrl(p.id,key))}" data-project-tab="${key}" ${key===tab?'aria-current="page"':""}>${label}</a>`).join("")}</nav>
   ${overview?PPL.projectCard(p):""}
-  ${overview&&((p.goals||[]).length||(p.links||[]).length)?`<div class="card"><h2>목표·링크</h2>
+  ${overview&&((p.goals||[]).length||(p.links||[]).length)?`<section class="project-detail-section"><h2>목표·링크</h2>
     ${(p.goals||[]).map(g=>`<div class="goal-li">${esc(g)}</div>`).join("")}
     ${(p.links||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:${(p.goals||[]).length?"10px":"0"}">${p.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-deep)">${esc(l.title||l.url)} ↗</a>`).join("")}</div>`:""}
-  </div>`:""}
-  ${overview||tab==="work"?`<div class="card">
+  </section>`:""}
+  ${overview||tab==="work"?`<section class="project-detail-section">
     <h2><span class="bars"></span>업무 <span class="cnt">${pr.d}/${pr.n} 완료</span>${workable?`<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-sm btn-ghost" data-act="open-tpl" data-pid="${p.id}">템플릿</button><button class="btn btn-sm btn-ghost" data-act="open-routine" data-pid="${p.id}">반복 업무</button></span>`:""}</h2>
     ${ts.length?ts.map(t=>{const mine=canTouchTask(t,p);return`
       <div class="task-row">
@@ -4174,11 +4385,11 @@ function vProjectDetail(p,tab="overview"){
       <input id="ta-due" type="date">
       <button class="btn btn-pri ta-btn" data-act="task-add" data-id="${p.id}">추가</button>
     </div>`:""}
-  </div>`:""}
+  </section>`:""}
   ${(overview||tab==="finance")&&canFinance()?(()=>{const list=finOf({projectId:p.id}).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const bud=Number(p.budget)||0;const pct=bud?Math.min(999,Math.round(fs.exp/bud*100)):0;return`
-  <div class="card">
+  <section class="project-detail-section">
     <h2><span class="bars"></span>예산·정산</h2>
-    <div class="fin-sum">
+    <div class="work-summary">
       <div class="f"><div class="v">${bud?fmtWon(bud):"—"}</div><div class="l">예산 ${bud?`· 집행 ${pct}%`:""}</div></div>
       <div class="f minus"><div class="v">${fmtWon(fs.exp)}</div><div class="l">지출 합계</div></div>
       <div class="f plus"><div class="v">${fmtWon(fs.inc)}</div><div class="l">수입 합계</div></div>
@@ -4188,18 +4399,18 @@ function vProjectDetail(p,tab="overview"){
     ${finRows(list,true)}
     ${finAddForm(`data-pid="${p.id}"`)}
     <div style="font-size:12px;color:var(--faint);margin-top:10px">금액은 관리자·직원에게만 보이며, 공유 파일에는 포함되지 않습니다. 예산은 프로젝트 수정에서 설정합니다.</div>
-  </div>`;})():""}
-  ${overview||tab==="notes"?`<div class="card">
+  </section>`;})():""}
+  ${overview||tab==="notes"?`<section class="project-detail-section">
     <h2>메모</h2>
     ${workable?`<textarea id="pj-notes" placeholder="결정 사항, 참고 맥락, 회의 내용 등을 남겨 두세요.">${esc(p.notes||"")}</textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" data-act="save-notes" data-id="${p.id}">메모 저장</button></div>`
     :`<div class="notes-view">${esc(p.notes||"메모가 없습니다.")}</div>`}
-  </div>
-  <div class="card">
+  </section>
+  <section class="project-detail-section">
     <h2>의견 <span class="cnt">${cmts.length}</span></h2>
     ${cmts.map(c=>`<div class="cmt">${av(memberName(c.memberId))}<div style="min-width:0"><div class="c-h"><b>${esc(memberName(c.memberId))}</b>${esc(c.ts)}</div><div class="c-b">${esc(c.text)}</div></div></div>`).join("")||`<div class="empty">첫 의견을 남겨 보세요.</div>`}
     <div class="cmt-add"><input id="cmt-in" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="cmt-add" data-id="${p.id}"><button class="btn" data-act="cmt-add" data-id="${p.id}">등록</button></div>
-  </div>`:""}`;
+  </section>`:""}</article>`;
 }
 
 /* ═══════════ 플랜 (일일·주간·월간) ═══════════ */
@@ -4231,30 +4442,30 @@ function vPlan(){
     const carry=DB.plans.filter(p=>p.memberId===ME.id&&p.scope==="d"&&p.type==="item"&&!p.done&&p.key<todayStr());
     auto=`
     ${carry.length&&F.plD===todayStr()?`<div style="display:flex;align-items:center;gap:10px;background:var(--accent-soft);border:1px solid #F6C9B8;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13.5px"><b style="color:var(--accent-deep)">지난 날짜 미완료 ${carry.length}건</b><button class="btn btn-sm" data-act="pl-carry" style="margin-left:auto">오늘로 가져오기</button></div>`:""}
-    <div class="card"><h2>이 날짜 마감 업무 <span class="cnt">${due.length}건</span></h2>
+    <section class="plan-section"><h2>이 날짜 마감 업무 <span class="cnt">${due.length}건</span></h2>
       ${due.length?due.map(t=>`<div class="today-item">${canTouchTask(t,projectById(t.projectId))?`<input type="checkbox" data-act="quick-done" data-id="${t.id}" aria-label="완료 처리">`:`<span style="width:17px"></span>`}<span class="t-title">${esc(t.title)}</span>${taskScopeLabel(t)}</div>`).join(""):`<div class="empty">이 날짜로 마감이 걸린 프로젝트·매장 업무가 없습니다.</div>`}
-    </div>`;
+    </section>`;
   }else if(F.plMode==="w"){
     const e=addDaysStr(F.plW,6);
     const due=visTasks().filter(t=>t.due&&t.due>=F.plW&&t.due<=e&&t.status!=="완료").sort((a,b)=>a.due.localeCompare(b.due));
     const off=Math.round((new Date(mondayOf(todayStr()))-new Date(F.plW))/(7*86400000));
-    auto=`<div class="card"><h2>이 주 마감 업무 <span class="cnt">${due.length}건</span>${off>=0?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" data-act="report-copy" data-off="${off}">이 주 리포트 복사</button>`:""}</h2>
+    auto=`<section class="plan-section"><h2>이 주 마감 업무 <span class="cnt">${due.length}건</span>${off>=0?`<button class="btn btn-sm btn-ghost" style="margin-left:auto" data-act="report-copy" data-off="${off}">이 주 리포트 복사</button>`:""}</h2>
       ${due.length?due.map(t=>`<div class="today-item"><span class="mono" style="font-size:11.5px;color:var(--faint);width:44px;flex:none">${fmtD(t.due)}</span><span class="t-title">${esc(t.title)}</span>${taskScopeLabel(t)}</div>`).join(""):`<div class="empty">이 주에 마감이 걸린 업무가 없습니다.</div>`}
-    </div>`;
+    </section>`;
   }else{
     const inMon=t=>t.due&&monKey(t.due)===F.plM;
     const doneCnt=DB.tasks.filter(t=>t.status==="완료"&&monKey((t.updatedAt||"").slice(0,10)||"0000-00")===F.plM).length;
     const dueCnt=visTasks().filter(t=>inMon(t)&&t.status!=="완료").length;
     const fin=canFinance()?finSum(DB.finance.filter(f=>monKey(f.date)===F.plM)):null;
-    auto=`<div class="card"><h2>이달 요약</h2>
-      <div class="fin-sum">
+    auto=`<section class="plan-section"><h2>이달 요약</h2>
+      <div class="work-summary">
         <div class="f"><div class="v">${doneCnt}건</div><div class="l">완료된 업무</div></div>
         <div class="f"><div class="v">${dueCnt}건</div><div class="l">남은 마감</div></div>
         ${fin?`<div class="f plus"><div class="v">${fmtWon(fin.inc)}</div><div class="l">수입</div></div><div class="f ${fin.net>=0?"plus":"minus"}"><div class="v">${(fin.net>=0?"+":"")+fmtWon(fin.net)}</div><div class="l">손익</div></div>`:""}
       </div>
-    </div>`;
+    </section>`;
   }
-  return `
+  return `<div class="plan-page">
   <div class="page-head">
     <div><h1><span class="bars"></span>플랜</h1><div class="desc">나만 보는 ${modeName} 계획과 기록입니다.</div></div>
   </div>
@@ -4262,16 +4473,17 @@ function vPlan(){
     ${[["d","일일"],["w","주간"],["m","월간"]].map(([k,l])=>`<button class="fchip ${F.plMode===k?"on":""}" data-act="pl-mode" data-v="${k}">${l}</button>`).join("")}
     <span class="mon-nav"><button data-act="pl-nav" data-d="-1">◀</button><b>${plLabel()}</b><button data-act="pl-nav" data-d="1">▶</button><button class="btn btn-sm btn-ghost" data-act="pl-today">오늘</button></span>
   </div>
-  <div class="card">
+  <section class="plan-section">
     <h2><span class="bars"></span>${goalWord} <span class="cnt">${done}/${items.length}</span></h2>
     ${items.length?items.map(i=>`<div class="pl-item ${i.done?"done":""}"><input type="checkbox" ${i.done?"checked":""} data-act="pl-toggle" data-id="${i.id}"><span class="tx">${esc(i.text)}</span><button class="tk-x btn-ghost" data-act="pl-del" data-id="${i.id}" style="color:var(--faint)">✕</button></div>`).join(""):`<div class="empty">${goalWord}을 적어 두세요. 체크로 완료를 관리합니다.</div>`}
     <div class="pl-add"><input id="pl-in" placeholder="${goalWord} 입력 후 Enter" maxlength="120" data-enter="pl-add"><button class="btn btn-pri" data-act="pl-add">추가</button></div>
-  </div>
+  </section>
   ${auto}
-  <div class="card">
+  <section class="plan-section">
     <h2>${modeName} 노트</h2>
     <textarea id="pl-note" placeholder="${F.plMode==="d"?"오늘의 기록, 만난 사람, 결정한 것":F.plMode==="w"?"이번 주 회고, 다음 주로 넘길 것":"이달의 정리, 배운 것, 다음 달 방향"}">${esc(note?note.text:"")}</textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" data-act="pl-note-save">노트 저장</button></div>
+  </section>
   </div>`;
 }
 
@@ -4315,6 +4527,7 @@ function finWhere(f){
 function vMoney(){
   if(!F.mnYm)F.mnYm=monKey();if(!F.mnK)F.mnK="전체";if(F.mnQ===undefined)F.mnQ="";
   const vendorFocus=F.mnVendorFocus;
+  const analysisOpen=$("#view [data-money-analysis]")?.open;
   delete F.mnVendorFocus;
   const ym=F.mnYm,yr=ym.slice(0,4),all=DB.finance;
   const inM=all.filter(f=>monKey(f.date)===ym),s=finSum(inM),ys=finSum(all.filter(f=>(f.date||"").slice(0,4)===yr));
@@ -4328,37 +4541,52 @@ function vMoney(){
   if(F.mnQ){const q=norm(F.mnQ);list=list.filter(f=>norm([f.category,f.memo,...finWhere(f)].join(" ")).includes(q));}
   list.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));
   const bar=(rows,tot)=>rows.length?rows.slice(0,6).map(([k,v])=>`<div class="mn-bar"><span class="mn-l">${esc(k)}</span><span class="mn-t"><i style="width:${Math.max(3,Math.round(v/Math.max(1,tot)*100))}%"></i></span><b class="mono">${fmtWon(v)}</b></div>`).join(""):`<div class="hint" style="padding:6px 0">기록이 없습니다.</div>`;
-  return`
+  return`<div class="money-page">
   <div class="page-head">
     <div><h1><span class="bars"></span>돈</h1><div class="desc">수입·지출과 월별 손익입니다. 직접 기록한 것, 프로젝트·매장에 적은 것, 거래 입금과 확장판 손익이 모두 여기에 모입니다.</div></div>
     <div class="store-page-controls">${LAYOUT.operationsEnabled()?`<a class="btn" href="${esc(storeCashflowUrl({month:ym}))}">매장 입출금</a>`:""}${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">업체 대금</button>':""}<button class="btn" data-act="fin-csv">CSV 내려받기</button></div>
   </div>
   <div class="mn-month"><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="1" aria-label="다음 달">›</button>${ym!==monKey()?`<button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="0">이번 달</button>`:""}</div>
-  <div class="stats mn-stats">
-    <div class="stat"><div class="s-num" style="color:#1E7F4D">${fmtWon(s.inc)}</div><div class="s-lb">수입</div></div>
-    <div class="stat"><div class="s-num">${fmtWon(s.exp)}</div><div class="s-lb">지출</div></div>
-    <div class="stat ${s.net<0?"warn":""}"><div class="s-num">${(s.net>0?"+":"")+fmtWon(s.net)}</div><div class="s-lb">손익</div></div>
-    <div class="stat"><div class="s-num">${(ys.net>0?"+":"")+fmtWon(ys.net)}</div><div class="s-lb">${yr}년 누적 손익</div><div class="s-sub">수입 ${fmtWon(ys.inc)} · 지출 ${fmtWon(ys.exp)}</div></div>
-  </div>
-  <div class="card">
-    <h2><span class="bars"></span>월별 흐름 <span class="cnt">최근 12개월</span></h2>
-    <div class="mn-chart">${months.map(m=>`<button class="mn-col ${m.k===ym?"on":""}" data-act="mn-pick" data-v="${m.k}" title="${monLabel(m.k)} 수입 ${fmtWon(m.inc)} · 지출 ${fmtWon(m.exp)}"><span class="mn-pair"><i class="in" style="height:${Math.round(m.inc/mx*100)}%"></i><i class="out" style="height:${Math.round(m.exp/mx*100)}%"></i></span><span class="mn-k">${Number(m.k.slice(5))}월</span></button>`).join("")}</div>
-    <div class="adm-legend" style="margin:8px 0 0"><span><i style="background:#1E7F4D"></i>수입</span><span><i style="background:var(--ink)"></i>지출</span><span class="hint">막대를 누르면 그 달로 이동합니다</span></div>
-  </div>
-  <div class="mn-grid">
-    <div class="card"><h2>지출 분류</h2>${bar(expCat,s.exp)}${incCat.length?`<h2 style="margin-top:16px">수입 분류</h2>${bar(incCat,s.inc)}`:""}</div>
-    <div class="card"><h2>어디서 생긴 돈인가</h2>${whL.length?whL.slice(0,8).map(([k,v])=>`<div class="mn-src"><span>${esc(k)}</span><b class="mono">${v.inc?`<em class="in">+${fmtWon(v.inc)}</em>`:""}${v.exp?` <em>−${fmtWon(v.exp)}</em>`:""}</b></div>`).join(""):`<div class="hint" style="padding:6px 0">이달 기록이 없습니다.</div>`}
-      <div class="hint" style="margin-top:10px">마이스토어·마이셀러 손익 화면의 ‘돈에 기록’과 거래의 입금 기록이 자동으로 이곳에 들어옵니다.</div></div>
-  </div>
-  <div class="card">
-    <h2><span class="bars"></span>기록하기</h2>
+  <section class="work-summary" aria-label="월간 손익 요약">
+    <div class="f plus"><div class="l">수입</div><div class="v">${fmtWon(s.inc)}</div></div>
+    <div class="f"><div class="l">지출</div><div class="v">${fmtWon(s.exp)}</div></div>
+    <div class="f ${s.net<0?"minus":""}"><div class="l">손익</div><div class="v">${(s.net>0?"+":"")+fmtWon(s.net)}</div></div>
+    <div class="f"><div class="l">${yr}년 누적 손익</div><div class="v">${(ys.net>0?"+":"")+fmtWon(ys.net)}</div><div class="money-summary-note">수입 ${fmtWon(ys.inc)} · 지출 ${fmtWon(ys.exp)}</div></div>
+  </section>
+  <section class="money-section">
+    <h2><span class="bars"></span>${monLabel(ym)} 내역 <span class="cnt">${list.length}건</span></h2>
+    <div class="filters" style="margin:0 0 10px">${["전체","수입","지출"].map(k=>`<button class="fchip ${F.mnK===k?"on":""}" data-act="mn-k" data-v="${k}" aria-pressed="${F.mnK===k}">${k}</button>`).join("")}<input type="search" placeholder="분류·메모·출처 검색" aria-label="분류·메모·출처 검색" value="${esc(F.mnQ)}" data-act="mn-q"></div>
+    ${list.length?`<div class="money-ledger-head" aria-hidden="true"><span>구분·날짜</span><span>내역·출처</span><span class="money-ledger-amount">금액</span><span></span></div>
+    <ul class="money-rows" role="list">${list.map(f=>{
+      const [type,name]=finWhere(f);
+      const income=f.kind==="수입";
+      return `<li class="fin-row${f.id===vendorFocus?" vendor-money-focus":""}">
+        <div class="money-ledger-date"><span class="fk ${income?"in":"out"}">${income?"수입":"지출"}</span><time class="mono" datetime="${esc(f.date)}">${fmtD(f.date)}</time></div>
+        <div class="money-ledger-info"><span class="fc">${esc(f.category)}</span><span class="fm">${f.memo?`${esc(f.memo)} · `:""}<em class="mn-from">${esc(type)}${name?" · "+esc(name):""}</em></span></div>
+        <span class="fa money-ledger-amount" style="color:${income?"var(--ok)":"var(--ink)"}">${income?"+":"−"}${fmtWon(f.amount)}</span>
+        <button class="tk-x btn-ghost money-ledger-delete" data-act="fin-del" data-id="${esc(f.id)}" aria-label="내역 삭제" style="color:var(--sub)">✕</button>
+      </li>`;
+    }).join("")}</ul>`:`<p class="empty">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 아래에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</p>`}
+  </section>
+  <section class="money-section">
+    <h2>기록하기</h2>
     ${finAddForm("")}
     <div class="hint" style="margin-top:6px">특정 프로젝트·매장에 붙는 돈은 그 상세 화면에서 기록하면 함께 묶입니다.</div>
-  </div>
-  <div class="card">
-    <h2><span class="bars"></span>${monLabel(ym)} 내역 <span class="cnt">${list.length}건</span></h2>
-    <div class="filters" style="margin:0 0 10px">${["전체","수입","지출"].map(k=>`<button class="fchip ${F.mnK===k?"on":""}" data-act="mn-k" data-v="${k}">${k}</button>`).join("")}<input type="search" placeholder="분류·메모·출처 검색" value="${esc(F.mnQ)}" data-act="mn-q"></div>
-    ${list.length?list.map(f=>{const [k,n]=finWhere(f);return`<div class="fin-row${f.id===vendorFocus?" vendor-money-focus":""}"><span class="fk ${f.kind==="수입"?"in":"out"}">${f.kind==="수입"?"수입":"지출"}</span><span class="mono" style="font-size:12px;color:var(--faint);white-space:nowrap">${fmtD(f.date)}</span><span class="fc">${esc(f.category)}</span><span class="fm">${esc(f.memo||"")}<em class="mn-from">${esc(k)}${n?" · "+esc(n):""}</em></span><span class="fa" style="color:${f.kind==="수입"?"#1E7F4D":"var(--ink)"}">${f.kind==="수입"?"+":"−"}${fmtWon(f.amount)}</span><button class="tk-x btn-ghost" data-act="fin-del" data-id="${f.id}" aria-label="내역 삭제" style="color:var(--faint)">✕</button></div>`;}).join(""):`<div class="empty" style="padding:18px 6px">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 위에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</div>`}
+  </section>
+  <details class="money-section money-analysis" data-money-analysis ${analysisOpen?"open":""}>
+    <summary>월별 흐름과 분류</summary>
+    <h2>월별 흐름 <span class="cnt">최근 12개월</span></h2>
+    <div class="mn-chart">${months.map(m=>{
+      const label=`${monLabel(m.k)} 수입 ${fmtWon(m.inc)} · 지출 ${fmtWon(m.exp)}`;
+      return `<button class="mn-col ${m.k===ym?"on":""}" data-act="mn-pick" data-v="${m.k}" title="${label}" aria-label="${label}" aria-pressed="${m.k===ym}"><span class="mn-pair"><i class="in" style="height:${Math.round(m.inc/mx*100)}%"></i><i class="out" style="height:${Math.round(m.exp/mx*100)}%"></i></span><span class="mn-k">${Number(m.k.slice(5))}월</span></button>`;
+    }).join("")}</div>
+    <div class="adm-legend" style="margin:8px 0 0"><span><i style="background:#1E7F4D"></i>수입</span><span><i style="background:var(--ink)"></i>지출</span><span class="hint">막대를 누르면 그 달로 이동합니다</span></div>
+    <div class="mn-grid">
+      <section><h2>지출 분류</h2>${bar(expCat,s.exp)}${incCat.length?`<h2 style="margin-top:16px">수입 분류</h2>${bar(incCat,s.inc)}`:""}</section>
+      <section><h2>어디서 생긴 돈인가</h2>${whL.length?whL.slice(0,8).map(([k,v])=>`<div class="mn-src"><span>${esc(k)}</span><b class="mono">${v.inc?`<em class="in">+${fmtWon(v.inc)}</em>`:""}${v.exp?` <em>−${fmtWon(v.exp)}</em>`:""}</b></div>`).join(""):`<div class="hint" style="padding:6px 0">이달 기록이 없습니다.</div>`}
+        <div class="hint" style="margin-top:10px">마이스토어·마이셀러 손익 화면의 ‘돈에 기록’과 거래의 입금 기록이 자동으로 이곳에 들어옵니다.</div></section>
+    </div>
+  </details>
   </div>`;
 }
 
@@ -4516,9 +4744,9 @@ const APP_FILES=(()=>{
         <label class="file-search">파일 이름 또는 자료 이름<input name="q" type="search" value="${esc(query)}" maxlength="100" data-files-search></label>
         <button class="btn btn-sm" type="submit">검색</button>
       </form>
-      <section class="card" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
+      <section class="file-section" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
         <ul class="file-rows" data-files-rows></ul><button class="btn btn-sm" type="button" data-files-more hidden>더 보기</button></section>
-      <section class="card" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
+      <section class="file-section" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
     </section>`;
     const panel=root.firstElementChild,form=panel.querySelector("[data-files-filters]");
     const rows=panel.querySelector("[data-files-rows]"),note=panel.querySelector("[data-files-note]"),more=panel.querySelector("[data-files-more]");
@@ -4675,20 +4903,28 @@ function vStores(){
       </div>
     </details>
   </div>
-  ${list.length?`<div class="pj-grid store-list-grid">${list.map(x=>{const ov=checkOver(x);const oc=storeOpenCnt(x.id);const lc=lastCheckDate(x);return`
-    <article class="pj-card store-list-card" data-store-id="${esc(x.id)}">
-      <a class="store-card-link" href="${esc(storeUrl(x.id))}" aria-labelledby="directory-store-${esc(encodeURIComponent(x.id))}">
-      <div class="pc-top"><span class="tag">${esc(x.brand||"기타")}</span>${pill(x.status)}</div>
-      <h3 class="store-card-title" id="directory-store-${esc(encodeURIComponent(x.id))}">${esc(x.name)}</h3>
-      <div class="pc-sum">${esc(x.region||"지역 미지정")}${x.managerId?` · 담당 ${esc(memberName(x.managerId))}`:""}</div>
-      <div class="pc-bot">
-        <span>${oc?`열린 업무 ${oc}건`:"열린 업무 없음"}</span>
-        ${x.status==="운영중"?(ov?`<span class="d-late" style="font-size:12px">점검 +${ov}일 지남</span>`:`<span class="mono store-check-caption" style="font-size:12px">${lc?"점검 "+fmtD(lc):"점검 기록 없음"}</span>`):"<span></span>"}
-      </div>
-      </a>
-      ${shortcuts.length?`<div class="store-shortcuts">${shortcuts.map(([key,label])=>`<a class="btn btn-sm" href="${esc(storeUrl(x.id,key,"",{day:today}))}" data-store-shortcut="${key}" aria-label="${esc(x.name)} ${label}">${label}</a>`).join("")}</div>`:""}
-    </article>`;}).join("")}</div>`
-  :`<div class="card"><div class="empty"><b>표시할 매장이 없습니다</b>${filtered?'선택한 조건에 해당하는 매장이 없습니다. <button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?"새 매장을 등록하거나, 클로드 파일로 지점 목록을 한 번에 가져오세요.":"배정된 매장이 생기면 여기에 표시됩니다."}</div></div>`}
+  ${list.length?`<div class="store-list-grid"><table class="store-list-table" role="table" aria-label="매장 비교">
+    <thead role="rowgroup"><tr role="row">
+      <th class="store-list-col-name" scope="col" role="columnheader">매장</th>
+      <th class="store-list-col-status" scope="col" role="columnheader">상태</th>
+      <th class="store-list-col-context" scope="col" role="columnheader">지역 및 담당</th>
+      <th class="store-list-col-work" scope="col" role="columnheader">열린 업무</th>
+      <th class="store-list-col-check" scope="col" role="columnheader">점검</th>
+      ${shortcuts.length?'<th class="store-list-col-actions" scope="col" role="columnheader">바로가기</th>':""}
+    </tr></thead>
+    <tbody role="rowgroup">${list.map(store=>{
+      const overdue=checkOver(store),openCount=storeOpenCnt(store.id),lastCheck=lastCheckDate(store);
+      const check=overdue?`<span class="d-late">+${overdue}일 지남</span>`:lastCheck?fmtD(lastCheck):"기록 없음";
+      return `<tr class="store-list-row" role="row" data-store-id="${esc(store.id)}">
+        <th class="store-list-name" scope="row" role="rowheader"><a class="store-card-link" href="${esc(storeUrl(store.id))}">${esc(store.name)}</a><span class="store-list-brand">${esc(store.brand||"기타")}</span></th>
+        <td class="store-list-status" role="cell">${pill(store.status)}</td>
+        <td class="store-list-context" role="cell"><span>${esc(store.region||"지역 미지정")}</span><span>${store.managerId?`담당 ${esc(memberName(store.managerId))}`:"담당 미배정"}</span></td>
+        <td class="store-list-work" role="cell"><span class="store-list-narrow-label" aria-hidden="true">열린 업무</span>${openCount}건</td>
+        <td class="store-list-check" role="cell"><span class="store-list-narrow-label" aria-hidden="true">점검</span>${store.status==="운영중"?check:"해당 없음"}</td>
+        ${shortcuts.length?`<td class="store-list-actions" role="cell"><div class="store-shortcuts">${shortcuts.map(([key,label])=>`<a class="btn btn-sm" href="${esc(storeUrl(store.id,key,"",{day:today}))}" data-store-shortcut="${key}" aria-label="${esc(store.name)} ${label}">${label}</a>`).join("")}</div></td>`:""}
+      </tr>`;
+    }).join("")}</tbody></table></div>`
+  :`<div class="store-list-empty"><b>표시할 매장이 없습니다</b><p>${filtered?"선택한 조건에 해당하는 매장이 없습니다.":canCreate?"새 매장을 등록하거나, 클로드 파일로 지점 목록을 한 번에 가져오세요.":"배정된 매장이 생기면 여기에 표시됩니다."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':""}</div>`}
   </section>`;
 }
 
@@ -4708,7 +4944,7 @@ function vStoreSummaries(){
   ];
   return `<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>매장 모아보기</h1></div>
     <div class="store-list-summaries" data-store-summaries>${groups.filter(([,links])=>links.length).map(([title,links])=>
-      `<section class="card" aria-label="${title}"><h2>${title}</h2><div class="store-summary-links">${links.join("")}</div></section>`).join("")}</div>`;
+      `<section class="store-summary-group" aria-label="${title}"><h2>${title}</h2><div class="store-summary-links">${links.join("")}</div></section>`).join("")}</div>`;
 }
 
 /* ═══════════ 매장 상세 ═══════════ */
@@ -4759,37 +4995,39 @@ function vStoreDetail(st,page){
   const editable=canEditStore(st),workable=canWorkStore(st);
   const ov=checkOver(st),lc=lastCheckDate(st);
   const sections={
-    operations:`<div id="sp-store-slot" data-store-section="operations" data-sid="${esc(st.id)}"></div>`,
-    checks:`<div class="card" data-store-section="checks">
-    <h2><span class="bars"></span>정기 점검 ${st.status==="운영중"?(ov?`<span class="cnt" style="color:var(--late)">주기 +${ov}일 지남</span>`:`<span class="cnt">주기 ${Number(st.checkCycleDays||7)}일</span>`):""}</h2>
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-      <span style="font-size:13.5px;color:var(--sub)">마지막 점검 <b class="mono" style="color:var(--ink)">${lc?fmtD(lc):"기록 없음"}</b></span>
-      ${editable?`<span style="font-size:13px;color:var(--faint)">점검 주기</span><input type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}" data-act="store-cycle" data-id="${st.id}" style="width:64px;padding:6px 8px" aria-label="점검 주기(일)"><span style="font-size:13px;color:var(--faint)">일</span>`:""}
-      ${workable?`<button class="btn btn-pri btn-sm" data-act="check-done" data-id="${st.id}" style="margin-left:auto">오늘 점검 완료</button>`:""}
+    operations:`<section class="store-detail-section" id="sp-store-slot" data-store-section="operations" data-sid="${esc(st.id)}"></section>`,
+    checks:`<section class="store-detail-section" data-store-section="checks" aria-labelledby="store-check-heading">
+    <h2 class="store-section-title" id="store-check-heading">정기 점검</h2>
+    <div class="store-check-row">
+      <span>마지막 점검 <b class="mono">${lc?fmtD(lc):"기록 없음"}</b></span>
+      ${editable?`<label class="store-check-period">주기 <input type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}" data-act="store-cycle" data-id="${esc(st.id)}" aria-label="점검 주기(일)">일</label>`:st.status==="운영중"?`<span class="store-check-state">주기 ${Number(st.checkCycleDays||7)}일</span>`:""}
+      ${st.status==="운영중"&&ov?`<span class="store-check-state due">${ov}일 지남</span>`:""}
+      ${workable?`<button class="btn btn-sm ${ov?"btn-pri":""}" data-act="check-done" data-id="${esc(st.id)}">오늘 점검 완료</button>`:""}
     </div>
-    ${(st.checks||[]).length?`<div style="margin-top:12px;display:flex;gap:7px;flex-wrap:wrap">${st.checks.slice(0,6).map(c=>`<span class="tag">${fmtD(c.date)} · ${esc(memberName(c.byId))}</span>`).join("")}</div>`:""}
-  </div>`,
+    ${(st.checks||[]).length?`<ul class="store-check-history" aria-label="최근 점검 기록">${st.checks.slice(0,6).map(c=>`<li>${fmtD(c.date)} · ${esc(memberName(c.byId))}</li>`).join("")}</ul>`:""}
+  </section>`,
     finance:page==="overview"&&canFinance()?(()=>{const mk=F.stMonth;const list=DB.finance.filter(f=>f.storeId===st.id&&monKey(f.date)===mk).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const tgt=Number(st.monthlyTarget)||0;const rate=tgt?Math.round(fs.inc/tgt*100):0;
   const bars=[];for(let i=5;i>=0;i--){const k=monShift(mk,-i);const v=storeMonth(st.id,k).inc;bars.push({k,v});}const mx=Math.max(1,...bars.map(b=>b.v));return`
-  <div class="card" data-store-section="finance">
-    <h2><span class="bars"></span>매출·비용
-      <span class="mon-nav"><button data-act="st-mon" data-d="-1">◀</button><b>${monLabel(mk)}</b><button data-act="st-mon" data-d="1" ${mk>=monKey()?"disabled":""}>▶</button></span>
+  <section class="store-detail-section" data-store-section="finance" aria-labelledby="store-finance-heading">
+    <h2 class="store-section-title" id="store-finance-heading">매출·비용
+      <span class="mon-nav"><button data-act="st-mon" data-d="-1" aria-label="이전 달">◀</button><b>${monLabel(mk)}</b><button data-act="st-mon" data-d="1" aria-label="다음 달" ${mk>=monKey()?"disabled":""}>▶</button></span>
     </h2>
     ${LAYOUT.operationsEnabled()?`<a class="btn btn-sm" href="${esc(storeCashflowUrl({month:mk,storeId:st.id}))}">이 매장 입출금</a>`:""}
-    <div class="fin-sum">
-      <div class="f plus"><div class="v">${fmtWon(fs.inc)}</div><div class="l">매출·수입${tgt?` · 목표 ${rate}%`:""}</div></div>
-      <div class="f minus"><div class="v">${fmtWon(fs.exp)}</div><div class="l">지출</div></div>
-      <div class="f ${fs.net>=0?"plus":"minus"}"><div class="v">${(fs.net>=0?"+":"")+fmtWon(fs.net)}</div><div class="l">이달 손익</div></div>
-      <div class="f"><div class="v">${tgt?fmtWon(tgt):"—"}</div><div class="l">월 목표 매출${editable?` · <span data-act="edit-store" data-id="${st.id}" style="cursor:pointer;text-decoration:underline">설정</span>`:""}</div></div>
-    </div>
+    <dl class="store-detail-metrics">
+      <div class="plus"><dt>매출·수입${tgt?` · 목표 ${rate}%`:""}</dt><dd>${fmtWon(fs.inc)}</dd></div>
+      <div class="minus"><dt>지출</dt><dd>${fmtWon(fs.exp)}</dd></div>
+      <div class="${fs.net>=0?"plus":"minus"}"><dt>이달 손익</dt><dd>${(fs.net>=0?"+":"")+fmtWon(fs.net)}</dd></div>
+      <div><dt>월 목표 매출${editable?` <button type="button" class="linkbtn" data-act="edit-store" data-id="${esc(st.id)}" aria-label="월 목표 매출 설정">설정</button>`:""}</dt><dd>${tgt?fmtWon(tgt):"—"}</dd></div>
+    </dl>
     ${tgt?`<div class="progress ${rate>=100?"p-done":""}" style="margin-bottom:6px"><i style="width:${Math.min(100,rate)}%"></i></div>`:""}
-    <div class="bar6">${bars.map(b=>`<div class="b ${b.k===mk?"cur":""}"><i style="height:${Math.max(4,Math.round(b.v/mx*70))}px" title="${fmtWon(b.v)}"></i><span>${Number(b.k.slice(5))}월</span></div>`).join("")}</div>
     ${finRows(list,true)}
     ${finAddForm(`data-sid="${st.id}"`)}
-    <div style="font-size:12px;color:var(--faint);margin-top:10px">월별 매출·지출을 기록하면 6개월 추이가 함께 표시됩니다. 금액은 관리자·직원에게만 보입니다.</div>
-  </div>`;})():"",
-    tasks:`<div class="card" data-store-section="tasks">
-    <h2><span class="bars"></span>매장 업무 <span class="cnt">${ts.filter(t=>t.status!=="완료").length}건 진행</span>${workable&&ME.role!=="partner"?`<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-sm btn-ghost" data-act="open-tpl" data-sid="${st.id}">템플릿</button><button class="btn btn-sm btn-ghost" data-act="open-routine" data-sid="${st.id}">반복 업무</button></span>`:""}</h2>
+    <details class="store-finance-trend"><summary>6개월 매출 추이</summary>
+      <div class="bar6">${bars.map(b=>`<div class="b ${b.k===mk?"cur":""}"><i style="height:${Math.max(4,Math.round(b.v/mx*70))}px" title="${fmtWon(b.v)}"></i><span>${Number(b.k.slice(5))}월</span></div>`).join("")}</div>
+    </details>
+  </section>`;})():"",
+    tasks:`<section class="store-detail-section" data-store-section="tasks" aria-labelledby="store-work-heading">
+    <h2 class="store-section-title" id="store-work-heading">매장 업무 <span class="cnt">${ts.filter(t=>t.status!=="완료").length}건 진행</span>${workable&&ME.role!=="partner"?`<span class="store-section-actions"><button class="btn btn-sm btn-ghost" data-act="open-tpl" data-sid="${st.id}">템플릿</button><button class="btn btn-sm btn-ghost" data-act="open-routine" data-sid="${st.id}">반복 업무</button></span>`:""}</h2>
     ${ts.length?ts.map(t=>{const mine=canTouchTask(t,null);return`
       <div class="task-row">
         ${mine?`<select class="tk-st" data-act="task-status" data-id="${t.id}">${stOpts(TASK_ST,t.status)}</select>`:`<span>${pill(t.status)}</span>`}
@@ -4804,18 +5042,18 @@ function vStoreDetail(st,page){
       <input id="sta-due" type="date">
       <button class="btn btn-pri ta-btn" data-act="st-task-add" data-id="${st.id}">추가</button>
     </div>`:""}
-  </div>`,
-    notes:`<div class="card" data-store-section="notes">
-    <h2>메모</h2>
-    ${editable?`<textarea id="st-notes" placeholder="비밀번호 위치, 관리 포인트, 임대 조건 메모 등 이 매장에 대해 남겨 둘 것">${esc(st.notes||"")}</textarea>
+  </section>`,
+    notes:`<section class="store-detail-section" data-store-section="notes" aria-labelledby="store-notes-heading">
+    <h2 class="store-section-title" id="store-notes-heading">메모</h2>
+    ${editable?`<textarea id="st-notes" aria-label="매장 메모" placeholder="매장 운영에 필요한 메모">${esc(st.notes||"")}</textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-sm" data-act="save-store-notes" data-id="${st.id}">메모 저장</button></div>`
     :`<div class="notes-view">${esc(st.notes||"메모가 없습니다.")}</div>`}
-  </div>`,
-    comments:`<div class="card" data-store-section="comments">
-    <h2>의견 <span class="cnt">${cmts.length}</span></h2>
+  </section>`,
+    comments:`<section class="store-detail-section" data-store-section="comments" aria-labelledby="store-comments-heading">
+    <h2 class="store-section-title" id="store-comments-heading">의견 <span class="cnt">${cmts.length}</span></h2>
     ${cmts.map(c=>`<div class="cmt">${av(memberName(c.memberId))}<div style="min-width:0"><div class="c-h"><b>${esc(memberName(c.memberId))}</b>${esc(c.ts)}</div><div class="c-b">${esc(c.text)}</div></div></div>`).join("")||`<div class="empty">현장 특이사항, 고객 문의 등을 남겨 보세요.</div>`}
-    <div class="cmt-add"><input id="scmt-in" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="scmt-add" data-id="${st.id}"><button class="btn" data-act="scmt-add" data-id="${st.id}">등록</button></div>
-  </div>`
+    <div class="cmt-add"><input id="scmt-in" aria-label="의견" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="scmt-add" data-id="${st.id}"><button class="btn" data-act="scmt-add" data-id="${st.id}">등록</button></div>
+  </section>`
   };
   return page==="work"?sections.tasks+sections.checks:LAYOUT.renderSections(sections);
 }
@@ -5324,7 +5562,7 @@ const STORE_CHAT=(()=>{
     const focus=document.activeElement?.dataset.chatOverviewFilter;
     const topics=[["all","전체"],...Object.entries(STORE_CHAT_TOPICS)];
     view.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 채팅</h1></div>
-      <section class="card" aria-label="전체 매장 메시지">
+      <section aria-label="전체 매장 메시지">
         <div class="store-chat-overview-filters">
           <nav class="store-chat-rooms" aria-label="채팅 주제">${topics.map(([id,label])=>`<a href="${storeChatOverviewUrl(id,status)}" class="btn btn-sm" data-chat-overview-filter="${id}" ${channel===id?'aria-current="page"':""}>${label}</a>`).join("")}</nav>
           <label class="store-chat-check"><input type="checkbox" data-chat-overview-filter="open" ${status==="open"?"checked":""}>미처리만 보기</label>
@@ -6449,8 +6687,8 @@ const STORE_CASHFLOW=(()=>{
     const period=step=>esc(storeCashflowUrl({...filters,month:monShift(month,step)}));
     const counts=record=>fields.map(([key])=>`<td class="${amountClass(key,record[key])}">${value(key,record[key])}</td>`).join("");
     panel.innerHTML=`
-      <section class="card" aria-label="전체 매장 합계">
-        <div class="store-page-head"><h2><span class="bars"></span>전체 매장 합계</h2>
+      <section class="store-report-section" aria-label="전체 매장 합계">
+        <div class="store-page-head"><h2>전체 매장 합계</h2>
           <nav class="store-page-controls" aria-label="조회 월">
             <a class="btn btn-sm" href="${period(-1)}" aria-label="이전 달">〈</a>
             <b class="store-month">${monLabel(month)}</b>
@@ -6461,7 +6699,7 @@ const STORE_CASHFLOW=(()=>{
         <dl class="store-summary-metrics store-cashflow-metrics" data-cashflow-totals>${fields.map(([key,label])=>`<div><dt>${label}</dt><dd class="${amountClass(key,totals[key])}" data-cashflow-total="${key}">${value(key,totals[key])}</dd></div>`).join("")}</dl>
         <p class="store-summary-note">입출금은 실제 기록일 기준입니다. 순입출금은 입금에서 출금을 뺀 금액입니다.</p>
       </section>
-      <section class="card" aria-label="매장별 합계">
+      <section class="store-report-section" aria-label="매장별 합계">
         <div class="store-page-head"><h2>매장별 합계</h2><a class="btn btn-sm" href="${esc(pick())}">모든 매장 내역</a></div>
         <table class="store-cashflow-table" aria-label="매장별 입출금 합계">
           <thead><tr><th scope="col">매장</th>${fields.map(([,label])=>`<th scope="col">${label}</th>`).join("")}</tr></thead>
@@ -6471,7 +6709,7 @@ const STORE_CASHFLOW=(()=>{
         ${!stores.length?'<p class="store-summary-note">등록된 매장이 없습니다.</p>':""}
         ${hasUnassigned?'<p class="store-summary-note">전체 매장 합계는 매장이 확인된 기록 기준입니다.</p>':""}
       </section>
-      <section class="card" aria-label="입출금 내역">
+      <section class="store-report-section" aria-label="입출금 내역">
         <div class="store-page-head"><h2>입출금 내역</h2></div>
         <div class="store-cashflow-filters">
           <label>매장 <select data-cashflow-filter="store"><option value="">모든 매장</option>${stores.map(store=>`<option value="${esc(store.id)}" ${store.id===storeId?"selected":""}>${esc(store.name)}</option>`).join("")}${hasUnassigned?`<option value="scope:unassigned" data-unassigned ${scope?"selected":""}>매장 미지정</option>`:""}</select></label>
@@ -6644,7 +6882,8 @@ const STORE_BOOKINGS=(()=>{
     const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")).map(store=>[store.id,[]]));
     rows.forEach((r,index)=>groups.get(r.branch_id)?.push({r,index}));
     const unrecorded=rows.filter(missing).length;
-    panel.innerHTML=`<section class="card">
+    panel.classList.add("store-bookings-overview");
+    panel.innerHTML=`<section class="store-report-section">
       <div class="store-page-head"><h2>${monLabel(month)}</h2>
         <div class="store-page-controls">${monthButton(prev,"이전 달","〈")}${monthButton(next,"다음 달","〉")}${month!==now?monthButton(now,"이번 달","이번 달"):""}</div>
       </div>
@@ -6652,7 +6891,7 @@ const STORE_BOOKINGS=(()=>{
       <p class="store-summary-note">예약 이용일 기준으로 집계합니다.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
     </section>`+[...groups].map(([id,bookings])=>{
       const store=storeById(id);
-      return `<section class="card" data-booking-store="${esc(id)}">
+      return `<section class="store-report-section" data-booking-store="${esc(id)}">
         <div class="store-page-head"><h2>${esc(store.name)}</h2><a class="btn btn-sm" href="${esc(storeUrl(id,"reservations",month))}" aria-label="${esc(store.name)} 예약 보기">예약 보기</a></div>
         ${bookings.length?`${metrics(bookings.map(({r})=>r))}<ol class="store-records">${bookings.map(({r,index})=>{
           const status=r.status||"확정",time=[r.start_t,r.end_t].filter(Boolean).join(" ~ ");
@@ -9898,15 +10137,20 @@ async function fillStore(sid){
   try{await ensure(f<defWin()[0]?f:defWin()[0],t>defWin()[1]?t:defWin()[1]);}catch(e){return;}
   const el2=$("#sp-store-slot");if(!el2||el2.dataset.sid!==sid)return;
   BRC=null;const b=bById(sid);
-  if(!b||!b.on){el2.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이스토어 운영 꺼짐</b> — 켜면 이 매장의 예약·청소 배정·체크리스트·손익을 함께 관리합니다.</span><button class="btn btn-sm" id="sp-st-on">마이스토어 켜기</button></div>`;$("#sp-st-on").onclick=()=>openBranch(sid);return;}
+  if(!b||!b.on){
+    el2.innerHTML=`<h2 class="store-section-title">마이스토어 운영 <span class="pill p-gray">꺼짐</span></h2>
+      <div class="store-check-row"><p class="hint">이 매장의 예약·청소 배정·점검·손익을 관리합니다.</p><button class="btn btn-sm" id="sp-st-on">마이스토어 켜기</button></div>`;
+    $("#sp-st-on").onclick=()=>openBranch(sid);
+    return;
+  }
   const rs=monthRes(ym).filter(r=>r.branch_id===sid),rev=rs.reduce((s,r)=>s+(+r.amount||0),0);
   const today=todayStr(),tt=deriveTasks().filter(x=>x.branch_id===sid&&x.clean_date===today);
   const done=tt.filter(x=>["done","confirmed","skip"].includes(taskStatus(x))).length;
   const iss=SP.iss.filter(i=>i.branch_id===sid&&!["완료","보류"].includes(i.status)).length;
   const p=prof(sid);
-  el2.innerHTML=`<div class="card"><h2><span class="bars"></span>마이스토어 운영 <span class="pill p-green" style="margin-left:4px">운영</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
-    <div class="fin-sum"><div class="f"><div class="v">${rs.length}건</div><div class="l">${+ym.slice(5)}월 예약</div></div><div class="f plus"><div class="v">${fmtWon(rev)}</div><div class="l">${+ym.slice(5)}월 예약 매출</div></div><div class="f"><div class="v">${done}/${tt.length}</div><div class="l">오늘 청소</div></div><div class="f ${iss?"minus":""}"><div class="v">${iss}건</div><div class="l">진행 중 시설 이슈</div></div></div>
-    <div class="hint">기본 담당 ${esc(who(p.worker)||"없음")} · 표준 청소 ${p.std}분 · 입실 전 버퍼 ${p.buffer}분${p.notes?" · 특이규칙 있음":""}</div></div>`;
+  el2.innerHTML=`<h2 class="store-section-title">마이스토어 운영 <span class="pill p-green">운영</span><span class="store-section-actions"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
+    <dl class="store-detail-metrics"><div><dt>${+ym.slice(5)}월 예약</dt><dd>${rs.length}건</dd></div><div class="plus"><dt>${+ym.slice(5)}월 예약 매출</dt><dd>${fmtWon(rev)}</dd></div><div><dt>오늘 청소</dt><dd>${done}/${tt.length}</dd></div><div class="${iss?"minus":""}"><dt>진행 중 시설 이슈</dt><dd>${iss}건</dd></div></dl>
+    <p class="hint">기본 담당 ${esc(who(p.worker)||"없음")} · 표준 청소 ${p.std}분 · 입실 전 버퍼 ${p.buffer}분${p.notes?" · 특이규칙 있음":""}</p>`;
   $("#sp-st-set").onclick=()=>openBranch(sid);
 }
 function onVersion(v){
