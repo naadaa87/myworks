@@ -1,0 +1,17 @@
+{
+  // Copy as wrangler.jsonc into a separate local-only test checkout.
+  // Manage the hosted project separately in Cloudflare.
+  "name": "myworks-staging-local",
+  "pages_build_output_dir": ".",
+  "compatibility_date": "2026-11-25",
+  "vars": {
+    "MW_ENV": "staging"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "myworks-staging-local",
+      "database_id": ""
+    }
+  ]
+}
