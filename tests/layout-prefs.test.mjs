@@ -1217,6 +1217,7 @@ async function openServer() {
     ["/app/sw.js", ["app/sw.js", "application/javascript"]],
     ["/app/badge-96.png", ["app/badge-96.png", "image/png"]],
     ["/app/manifest.webmanifest", ["app/manifest.webmanifest", "application/manifest+json"]],
+    ["/app/fonts/WantedSansVariable-v1.0.3.woff2", ["app/fonts/WantedSansVariable-v1.0.3.woff2", "font/woff2"]],
     ["/site/img/icon-192.png", ["site/img/icon-192.png", "image/png"]],
     ["/site/img/icon-512.png", ["site/img/icon-512.png", "image/png"]],
   ]);
@@ -2004,6 +2005,30 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   const atHash = (page, hash) => page.waitForURL(url => url.hash === hash);
 
   await admin.goto(`${base}/app/#/stores`);
+  const typography = await admin.locator("body").evaluate(async body => {
+    const faces = await document.fonts.load('650 15px "Wanted Sans Variable"', "마이웍스 MyWorks 123");
+    return {
+      family: getComputedStyle(body).fontFamily,
+      loaded: faces.some(face => face.status === "loaded"),
+    };
+  });
+  assert.match(typography.family, /^"?Wanted Sans Variable"?,/);
+  assert.equal(typography.loaded, true, "The local Korean and Latin font should load under staging CSP");
+  const storeRail = rail(admin).getByRole("button", { name: "매장", exact: true });
+  await storeRail.waitFor();
+  assert.equal(await storeRail.getAttribute("aria-current"), "page");
+  const railIcons = await rail(admin).locator("[data-nav]").evaluateAll(buttons => buttons.map(button => {
+    const icon = button.querySelector('svg[aria-hidden="true"][stroke="currentColor"]');
+    return icon?.innerHTML;
+  }));
+  assert.ok(railIcons.every(Boolean), "Each primary menu should use a decorative SVG");
+  assert.equal(new Set(railIcons).size, railIcons.length, "Visible menu items should have distinct icons");
+  const desktopMore = admin.getByRole("button", { name: "전체 메뉴", exact: true });
+  await desktopMore.locator("svg").waitFor();
+  await desktopMore.press("Enter");
+  await admin.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
+  await admin.locator("#modal-root .m-dim").click({ position: { x: 8, y: 8 } });
+  await admin.locator(".menu-grid").waitFor({ state: "hidden" });
   await main(admin).locator(`[data-store-id="${storeA.id}"] [data-store-shortcut="orders"]`).click();
   await atHash(admin, ordersA);
   await storeTrigger(admin).waitFor();
@@ -2137,6 +2162,11 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobile.goto(`${base}/app/${ordersA}`);
   await header(mobile).locator('[data-store-page="orders"]').waitFor();
   await panel(mobile).waitFor({ state: "hidden" });
+  const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "전체", exact: true });
+  await mobileMore.locator("svg").tap();
+  await mobile.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
+  await mobile.locator("#modal-root .m-dim").tap({ position: { x: 8, y: 8 } });
+  await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
   const mobileNav = mobile.locator('#topbar [data-g="workspace-nav"]');
   await mobileNav.tap();
   await storeLink(mobile, storeB).tap();

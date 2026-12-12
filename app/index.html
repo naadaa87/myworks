@@ -12,9 +12,15 @@
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAACjklEQVR42u3dQU4CURBFUdbAptj/imTIjBCk69erOuaOTXx9PiJoe/t73KWvu5lAAAkgASSAJIAEkAASQBJAAkgACSAJIAEkgASQBJAAEkACSABJAAkgASSAJIAEkAASQBJAAkgACSAJIAEkgASQAJIAEkACSABJAAkgASSApJ6AKj8OTjz9a9wB6NS+Cw7JGkD1E284IQABBFDLlccfD4AAAqjr0LPPxnZAV289+GAABBBAveeeeioAAgig9ouPPBIAFY0+7zwABBBAIbsPOwwAAQRQzvSTTgJA1euPOQYAAQRQ2gWYcQa2A/rVpwIIoNJrMOARFKDXcMWXIV0/QAAB9Ovhyq5ENH2A3g0XBKjePUBFgN5fjNwHToA+Gu7S6xGKHiCAALrXXeksmgC1A3TRs+ks7gD1+l4T93gJ0H+HS3mtDyCAAJoIKOXdcoD6Aor4fVOAAAJoLqD+f7EFEEAAjQbU/J4HAAUA6nzXMIAAAmgBoLb33QUIIIB2AHq0/M8VACUBqjEUsQNAAAF0aLg+egACCKB9gK4zFLcDQI3uLxO6A0AAAXRouON6AAIIIIAAAggggDyJBsjrQAABBBBA3soACCCA/DoHQMN/jO8QQAABZDiAAAIIIIAAAgggw9kBIIAAAggggAAynB0AAggggAACCCDD2QEggAACCCCAAAIIIMMBBBBAAAEEEEAAGc4OAAEEEEAAAQSQ4ewAEEAAAQQQQAAZzg4AAQQQQAABBBBAdgAIIIAAAggggAACyHB2AAigPYA0IoAEkAASQAJIAkgACSABJAEkgASQAJIAEkACSABJAAkgASSABJAEkAASQAJIAkgACSABJAEkgASQAJIAEkACSAAJIOnrngnFebkCUOG8AAAAAElFTkSuQmCC">
 <link rel="manifest" href="/app/manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='9' width='24' height='5' fill='%23FF4712'/%3E%3Crect x='4' y='18' width='16' height='5' fill='%23FF4712'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="preload" href="/app/fonts/WantedSansVariable-v1.0.3.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{
+  font-family:"Wanted Sans Variable";
+  font-style:normal;
+  font-weight:400 1000;
+  font-display:swap;
+  src:url("/app/fonts/WantedSansVariable-v1.0.3.woff2") format("woff2");
+}
 :root{
   --paper:#F8F7F4; --card:#FFFFFF; --ink:#1C1B19; --sub:#6E6960; --faint:#9A958B;
   --line:#E7E3DA; --line-soft:#F0EDE6;
@@ -23,8 +29,8 @@
   --review:#2456C8; --review-soft:#EAF0FC;
   --wait:#8A857C; --wait-soft:#F1EFEA;
   --late:#C4231B;
-  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
-  --mono:"IBM Plex Mono","Pretendard Variable",monospace;
+  --sans:"Wanted Sans Variable",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Wanted Sans Variable",monospace;
   --r:10px;
   color-scheme:light;
   box-sizing:border-box;
@@ -89,7 +95,8 @@ a{color:var(--accent-deep)}
 #nav-side button.on{background:#4A352A;color:#FFDAC9}
 #nav-side button.on::before{content:"";position:absolute;inset:9px auto 9px 0;width:2px;border-radius:2px;background:#FF925F}
 #nav-side button:focus-visible,.side-compact-menu:focus-visible{outline-color:#FFB799;outline-offset:-3px}
-#nav-side .n-ico,.side-compact-menu .n-ico{font-size:19px;line-height:1}
+.n-ico{display:flex;align-items:center;justify-content:center;flex:none;line-height:1}
+.n-ico svg{display:block;width:20px;height:20px}
 #nav-side .nbadge{position:absolute;top:4px;right:3px;font-size:9px;padding-inline:4px}
 .side-nav-label{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
@@ -137,7 +144,7 @@ a{color:var(--accent-deep)}
 
 /* ── 공통 컴포넌트 ──────────────────────────────── */
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
-.page-head h1{font-size:23px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:11px}
+.page-head h1{font-size:23px;font-weight:760;letter-spacing:-.025em;display:flex;align-items:center;gap:11px}
 .page-head .desc{color:var(--sub);font-size:13.5px;margin-top:4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px}
 .card + .card{margin-top:14px}
@@ -171,7 +178,7 @@ a{color:var(--accent-deep)}
 /* ── 대시보드 ───────────────────────────────────── */
 .hello{margin-bottom:12px}
 .hello .h-date{font-family:var(--mono);font-size:12.5px;color:var(--sub);margin-bottom:4px}
-.hello h1{font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.35;overflow-wrap:anywhere}
+.hello h1{font-size:25px;font-weight:760;letter-spacing:-.025em;line-height:1.35;overflow-wrap:anywhere}
 .dash-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;padding:10px 0;margin:0;border-block:1px solid var(--line)}
 .dash-summary dt{color:var(--sub);font-size:12px}
 .dash-summary dd{margin:1px 0 0;font-family:var(--mono);font-size:22px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
@@ -904,7 +911,6 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .app-workspace-name,.app-search kbd{display:none}
   #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px))}
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint);padding:4px 0;border-radius:8px}
-  #tabbar button .n-ico{font-size:17px}
   #tabbar button.on{color:var(--accent-deep)}
   #global-chat-panel{bottom:calc(59px + env(safe-area-inset-bottom,0px));padding-bottom:10px}
   .task-row{grid-template-columns:96px 1fr;grid-auto-rows:auto;row-gap:6px}
@@ -2321,11 +2327,10 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .start-foot .linkbtn{color:var(--faint);font-size:12.5px}
 .menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .menu-grid button{display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid var(--line);border-radius:10px;padding:13px 6px;font-size:13px;font-weight:600;color:var(--sub);position:relative}
-.menu-grid button .n-ico{font-size:18px}
 .menu-grid button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
 .menu-grid .nbadge{position:absolute;top:6px;right:6px;margin:0}
 .menu-foot{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-soft)}
-#tabbar .tb-plus .n-ico{width:30px;height:24px;border-radius:8px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;line-height:1}
+#tabbar .tb-plus .n-ico{width:30px;height:24px;border-radius:8px;background:var(--accent);color:#fff}
 #tabbar .tb-plus{color:var(--accent-deep)}
 #tabbar button{position:relative}
 @media (max-width:560px){.start-step{flex-wrap:wrap}.start-step .btn{margin-left:38px}.m-box.m-cmd{margin-top:3vh}}
@@ -2604,7 +2609,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
   <aside id="sidebar" aria-label="마이웍스">
     <div class="side-logo" title="마이웍스"><span class="bars" aria-hidden="true"></span></div>
     <nav id="nav-side" aria-label="주 메뉴"></nav>
-    <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" aria-hidden="true">≡</span><span class="side-nav-label" aria-hidden="true">전체</span></button>
+    <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" id="side-menu-icon" aria-hidden="true"></span><span class="side-nav-label" aria-hidden="true">전체</span></button>
   </aside>
   <header id="topbar">
     <div class="app-toolbar-context">
@@ -3145,6 +3150,37 @@ async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}tr
 
 /* ═══════════ 앱 셸·라우터 ═══════════ */
 const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
+const NAV_ICON_PATHS={
+  dashboard:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7h6v7"/>',
+  plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
+  projects:'<path d="M3 16V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2"/><path d="M6 11a2 2 0 0 1 2-2h3l2 2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/>',
+  stores:'<path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M3 11l2-6h14l2 6m-18 0a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0m-12 10v-5h6v5"/>',
+  board:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M6 8v3m6-3v5m6-5v2"/>',
+  members:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m0-15a3 3 0 0 1 0 6m3 3a4 4 0 0 1 3 4v2"/>',
+  data:'<path d="M9 4v5m6-5v5M6 9h12v2a6 6 0 0 1-12 0zm6 8v4"/>',
+  chat:'<path d="M16 3H6a3 3 0 0 0-3 3v5a3 3 0 0 0 3 3v3l4-3h6a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Zm5 8v5a3 3 0 0 1-3 3h-2v2l-3-2h-2M7 9h8"/>',
+  files:'<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6m-6 4h6"/>',
+  outsourcing:'<path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4"/>',
+  money:'<path d="M20 8V6a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V7"/><path d="M21 12h-5a2 2 0 0 0 0 4h5m-4-2h.01"/>',
+  tax:'<path d="M5 3v18l3-2 4 2 4-2 3 2V3l-3 2-4-2-4 2zM9 9h6m-6 5h6"/>',
+  marketing:'<path d="M3 10a2 2 0 0 1 2-2h5l9-4v16l-9-4H5a2 2 0 0 1-2-2zm7-2v8m-4 0 2 5h3l-1-5m11-5v2"/>',
+  creator:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+  edu:'<path d="m12 3 10 5-10 5L2 8zm-6 7v6c3 3 9 3 12 0v-6m4-2v7"/>',
+  space:'<path d="M4 21h16m-14 0V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16m-8 0v-5h4v5M9 7h.01m6 0h.01M9 11h.01m6 0h.01"/>',
+  "space/fac":'<path d="m13.5 6.5 3.5-3.5a5.5 5.5 0 0 0-6.7 6.7l-6.6 6.7a2.4 2.4 0 0 0 3.4 3.4l6.7-6.6A5.5 5.5 0 0 0 20.5 6L17 9.5z"/>',
+  "space/clean":'<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2m-6 8 2 2 4-4"/>',
+  commerce:'<path d="M4 7 12 3l8 4v10l-8 4-8-4zm0 0 8 4 8-4m-8 4v10M8 5l8 4"/>',
+  "people/me":'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  "store-chat":'<path d="M18 4H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h1v4l5-4h6a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3Zm-10 6 1-2h6l1 2v4H8zm0 0h8m-5 4v-2"/>',
+  ext:'<path d="M3 8a2 2 0 0 1 2-2h3V4a2 2 0 1 1 4 0v2h3a2 2 0 0 1 2 2v3h2a2 2 0 1 1 0 4h-2v3a2 2 0 0 1-2 2h-3v-2a2 2 0 1 0-4 0v2H5a2 2 0 0 1-2-2z"/>',
+  admin:'<path d="M12 3c2 2 5 3 8 3v5c0 5-3 8-8 11-5-3-8-6-8-11V6c3 0 6-1 8-3Zm-3 9 2 2 4-4"/>',
+  menu:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
+  add:'<path d="M12 5v14M5 12h14"/>'
+};
+function navIcon(key){
+  const paths=Object.hasOwn(NAV_ICON_PATHS,key)?NAV_ICON_PATHS[key]:NAV_ICON_PATHS.menu;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
+}
 const MOD_ROUTES=["space","outsourcing","commerce","tax","people","marketing","creator","edu"];
 const PROJECT_PAGES=[["overview","개요"],["work","업무"],["finance","예산·정산",canFinance],["notes","메모·의견"]];
 const projectUrl=(id,tab="overview")=>"#/project/"+encodeURIComponent(id)+(tab==="overview"?"":"?"+new URLSearchParams({tab}));
@@ -3725,19 +3761,22 @@ const WORKSPACE_NAV=(()=>{
 function renderNav(){
   const L=LAYOUT.visibleNav();
   const activeKey=document.activeElement?.closest("#nav-side [data-nav]")?.dataset.nav;
-  $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${n[2]}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  const menuIcon=$("#side-menu-icon");
+  if(!menuIcon.firstElementChild)menuIcon.innerHTML=navIcon("menu");
+  $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
   if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
   GLOBAL_CHAT.sync();
-  const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico">${n[2]}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
+  const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
+  const tabMenu=(dot=false)=>`<button data-g="menu" id="tb-more"><span class="n-ico" aria-hidden="true">${navIcon("menu")}${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;
   if(L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
-  else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡</span>전체</button>`;
+  else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+tabMenu();
   else{   // 메뉴가 많으면 자주 쓰는 넷만 두고 나머지는 ‘전체’에 모읍니다
     const pick=k=>L.find(n=>n[0]===k),main=[pick("dashboard"),pick("board"),pick("money")||pick("outsourcing")||pick("projects")].filter(Boolean);
     const workerChat=ME?.role==="worker"?pick("chat"):null;
     if(workerChat)main.push(workerChat,...L.filter(n=>n!==workerChat).slice(0,1));
     if(LAYOUT.enabled())main.push(...L.filter(n=>!main.includes(n)).slice(0,3-main.length));
     const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
-    $("#tabbar").innerHTML=main.slice(0,2).map(tb).join("")+`<button data-g="cmd" class="tb-plus" aria-label="빠른 입력과 찾기"><span class="n-ico">＋</span>입력</button>`+main.slice(2).map(tb).join("")+`<button data-g="menu" id="tb-more"><span class="n-ico">≡${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;
+    $("#tabbar").innerHTML=main.slice(0,2).map(tb).join("")+`<button data-g="cmd" class="tb-plus" aria-label="빠른 입력과 찾기"><span class="n-ico" aria-hidden="true">${navIcon("add")}</span>입력</button>`+main.slice(2).map(tb).join("")+tabMenu(dot);
   }
   const pg=location.hash.replace(/^#\/?/,"").split(/[/?]/)[0];
   setNav(pg==="project"?"projects":pg==="store"?"stores":pg||"dashboard");
@@ -3747,7 +3786,7 @@ function go(h){location.hash=h;}
 function menuSheet(){   // 휴대폰 ‘전체’ — 모든 메뉴를 한 장에
   const L=LAYOUT.visibleNav(),cur=(location.hash.replace(/^#\/?/,"").split("/")[0])||"dashboard";
   openModal(`<h2><span class="bars"></span>전체 메뉴</h2>
-  <div class="menu-grid">${L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico">${n[2]}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>
+  <div class="menu-grid">${L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>
   <div class="menu-foot">${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`);
 }
 function route(){
