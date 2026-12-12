@@ -387,28 +387,55 @@ details.schema pre{margin-top:10px}
 .store-stock-lots{grid-column:1/-1;list-style:none;padding:0;margin:2px 0 0;display:flex;gap:6px;flex-wrap:wrap}
 .store-stock-lots li{padding:3px 7px;border:1px solid var(--line-soft);border-radius:6px;color:var(--sub);font-size:12px}
 .store-stock-lots li .pill{margin-right:4px}
-.store-chat{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.store-chat.thread-open{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
-.store-chat .card{margin:0;min-width:0}
-.store-chat-rooms{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.store-chat{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.store-chat.thread-open{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.store-chat .card,.workspace-chat .card{margin:0;min-width:0;padding:clamp(12px,2vw,20px)}
+.store-chat-page-head{margin-bottom:6px}
+.store-chat-page-tabs{margin:6px 0 10px}
+.store-chat-rooms{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px}
 .store-chat-rooms a{min-height:36px}
 .store-chat-rooms a[aria-current=page]{background:var(--ink);border-color:var(--ink);color:#fff;text-decoration:none}
-.store-chat-log{min-height:140px;max-height:420px;overflow:auto;overscroll-behavior:contain;margin:9px 0 11px}
+.store-chat-log{min-height:112px;max-height:clamp(128px,calc(100dvh - 355px),470px);overflow:auto;overscroll-behavior:contain;margin:7px 0 9px;scroll-padding-block:8px}
 .store-chat-list{margin:0;padding:0;list-style:none}
-.store-chat-message{padding:11px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
+.store-chat-message{padding:8px 0;border-bottom:1px solid var(--line-soft);overflow-wrap:anywhere}
 .store-chat-list li:last-child{border-bottom:0}
 [data-chat-older][hidden],[data-chat-older-replies][hidden],[data-chat-thread][hidden]{display:none}
 .store-chat-meta,.store-chat-actions{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
 .store-chat-meta time,.store-chat-done{font-size:12px;color:var(--sub)}
-.store-chat-body{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.store-chat-body{margin:3px 0 5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .store-chat-check{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--ink);cursor:pointer}
 .store-chat-check input{margin:0;width:16px;height:16px;accent-color:var(--ok)}
-.store-chat-composer label{display:block;margin-bottom:4px;font-size:13px;font-weight:600}
-.store-chat-composer textarea{width:100%;min-height:68px;resize:vertical}
-.store-chat-composer-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}
-.store-chat-composer-footer .btn{flex:none}
+.store-chat-composer{border-top:1px solid var(--line-soft);padding-top:8px}
+.store-chat-composer[hidden],.chat-compose-quote[hidden]{display:none}
+.chat-compose-field{position:relative;display:flex;align-items:flex-end;gap:6px}
+.chat-compose-field textarea{flex:1;min-width:0;min-height:40px;max-height:120px;width:100%;padding:9px 10px;resize:none;font:inherit;line-height:1.45}
+.chat-compose-label,.chat-send-icon:not(:focus-visible){position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.btn.chat-send-icon{min-width:40px;min-height:40px;padding:5px 7px}
+.chat-send-icon:focus-visible{position:absolute;inset:auto 3px 3px auto}
+.chat-send-icon svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2}
+.store-chat-composer-footer{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:11px;color:var(--sub)}
+.chat-compose-quote,.chat-quote{border-left:2px solid var(--accent);background:var(--paper);border-radius:0 6px 6px 0;padding:5px 8px;min-width:0;font-size:12px;color:var(--sub)}
+.chat-quote{margin:3px 0 4px;max-width:100%;overflow-wrap:anywhere}
+.chat-quote span,.chat-compose-quote [data-compose-quote-text]{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-compose-quote{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.chat-compose-quote>div{min-width:0}
+.chat-message-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:3px}
+.chat-action{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:30px;padding:3px 7px;border:1px solid transparent;border-radius:6px;color:var(--sub);font-size:12px;white-space:nowrap}
+.chat-action:hover,.chat-action:focus-visible,.chat-reaction-picker[open]>summary{background:var(--paper);color:var(--ink)}
+.chat-reaction-chip{border-color:var(--line)}
+.chat-action[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.chat-reaction-picker>summary{cursor:pointer;list-style:none;font-size:15px}
+.chat-reaction-picker>summary::-webkit-details-marker{display:none}
+.chat-reaction-picker:not([open]) .chat-reaction-options{display:none}
+.chat-reaction-options{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line-soft);background:var(--card);border-radius:7px}
+.chat-reaction-options .chat-action{font-size:15px}
+.chat-message-actions>details{max-width:100%}
+.chat-message-actions>details[open]{flex-basis:100%}
+.chat-message-controls{margin-top:2px}
+.chat-compose-cancel{flex:none}
 .store-chat-feedback{color:var(--late);font-size:12px}
-.store-chat-thread-context{background:var(--paper);border-radius:8px;padding:9px 10px;margin-top:9px;max-height:155px;overflow:auto}
+.store-chat-feedback:empty{display:none}
+.store-chat-thread-context{background:var(--paper);border-radius:8px;padding:7px 9px;margin-top:7px;max-height:112px;overflow:auto}
 .store-chat-thread-context .store-chat-body{margin-bottom:0}
 .store-chat-overview-filters{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .store-chat-overview-filters .store-chat-rooms{margin:0}
@@ -422,10 +449,10 @@ details.schema pre{margin-top:10px}
 .store-chat-overview-status:not(:empty){margin-top:10px}
 .store-chat-overview-more:not([hidden]){margin-top:10px}
 .store-chat-overview-more[hidden]{display:none}
-.workspace-chat{display:grid;grid-template-columns:minmax(195px,260px) minmax(0,1fr);align-items:start;gap:12px}
-.workspace-chat .card{min-width:0;margin:0}
+.workspace-chat{display:grid;grid-template-columns:minmax(175px,230px) minmax(0,1fr);align-items:start;gap:12px}
+.workspace-chat-page>.page-head{margin-bottom:14px}
 .workspace-chat-list,.workspace-chat-people{list-style:none;margin:0;padding:0}
-.workspace-chat-list{max-height:540px;overflow:auto}
+.workspace-chat-list{max-height:min(66dvh,550px);overflow:auto}
 .workspace-chat-list li+li,.workspace-chat-people li+li{border-top:1px solid var(--line-soft)}
 .workspace-chat-room-link{display:block;padding:10px 8px;text-decoration:none;color:var(--ink);border-radius:7px}
 .workspace-chat-room-link:hover,.workspace-chat-room-link[aria-current=page]{background:var(--paper);text-decoration:none}
@@ -433,11 +460,12 @@ details.schema pre{margin-top:10px}
 .workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
 .workspace-chat-room-preview{display:block;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .workspace-chat-kind{font-size:11px;color:var(--sub);font-weight:500}
-.workspace-chat-log{min-height:200px;max-height:min(54vh,560px)}
-.workspace-chat-message{text-align:start;padding:9px 0}
-.workspace-chat-message[data-mine] .store-chat-meta{justify-content:flex-end}
-.workspace-chat-message .store-chat-body{width:fit-content;max-width:86%;background:var(--paper);padding:7px 10px;border-radius:9px;margin:4px 0 0}
-.workspace-chat-message[data-mine] .store-chat-body{margin-left:auto;background:var(--accent-soft)}
+.workspace-chat-log{min-height:120px;max-height:clamp(140px,calc(100dvh - 350px),520px)}
+.workspace-chat-message{text-align:start;padding:6px 0}
+.workspace-chat-message[data-mine] .store-chat-meta,.workspace-chat-message[data-mine] .chat-message-actions{justify-content:flex-end}
+.workspace-chat-bubble{width:fit-content;max-width:min(88%,58ch);background:var(--paper);padding:6px 9px;border-radius:9px;margin:3px 0 0}
+.workspace-chat-bubble .store-chat-body{margin:0}
+.workspace-chat-message[data-mine] .workspace-chat-bubble{margin-left:auto;background:var(--accent-soft)}
 .workspace-chat-back{display:none}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
@@ -445,13 +473,24 @@ details.schema pre{margin-top:10px}
 .m-box .workspace-chat-person{display:flex;align-items:center;gap:8px;flex:1;margin:0;color:var(--ink);cursor:pointer}
 .workspace-chat-person input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--accent)}
 .workspace-chat-picker input[type=search]{margin-bottom:6px}
-@media (max-width:720px){
+@media (max-width:980px){
   .workspace-chat{grid-template-columns:minmax(0,1fr)}
+  .workspace-chat-page:not([data-workspace-chat=""])>.page-head{display:none}
   .workspace-chat.has-room .workspace-chat-inbox,.workspace-chat:not(.has-room) .workspace-chat-conversation{display:none}
   .workspace-chat-back{display:inline-flex}
   .workspace-chat-list{max-height:none}
+  .store-chat.thread-open{grid-template-columns:minmax(0,1fr)}
+  .store-chat.thread-open>[data-chat-room-panel]{display:none}
 }
-@media (max-width:720px){.store-chat.thread-open{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){
+  .store-chat-log{max-height:clamp(120px,calc(100dvh - 445px - env(safe-area-inset-bottom,0px)),420px)}
+  .workspace-chat-log{max-height:clamp(120px,calc(100dvh - 397px - env(safe-area-inset-bottom,0px)),460px)}
+}
+@media (any-pointer:coarse){
+  .chat-compose-field .chat-send-icon{position:static;width:44px;height:44px;padding:5px 7px;overflow:visible;clip-path:none}
+  .chat-compose-shortcuts{display:none}
+  .chat-action{min-height:38px;min-width:34px}
+}
 @media (max-width:480px){
   .store-detail-tools{gap:7px;flex-wrap:wrap}
   .store-switch{max-width:55%}
@@ -3929,10 +3968,14 @@ function vStores(){
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
   const back='<button class="back" data-act="back-stores">← 매장 목록</button>';
+  const switcher=pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:"";
+  const tabs=pages.length?`<nav class="store-pages${page==="chat"?" store-chat-page-tabs":""}" aria-label="${esc(st.name)} 메뉴">${pages.map(([key,label])=>`<button data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${label}</button>`).join("")}</nav>`:"";
+  if(page==="chat")return `<div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${switcher}</div>
+    <div class="page-head store-chat-page-head"><h1><span class="bars"></span>${esc(st.name)}</h1></div>${tabs}`;
   return `
   <div class="store-detail-tools" data-sid="${esc(st.id)}">
     ${back}
-    ${pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:""}
+    ${switcher}
     ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
     ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 개요 카드 설정</button>`:""}
   </div>
@@ -3956,7 +3999,7 @@ function vStoreHeader(st,page){
       </div>
     </div>
   </div>
-  ${pages.length?`<nav class="store-pages" aria-label="${esc(st.name)} 메뉴">${pages.map(([key,label])=>`<button data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${label}</button>`).join("")}</nav>`:""}`;
+  ${tabs}`;
 }
 function vStoreDetail(st,page){
   const ts=storeTasks(st.id).sort((a,b)=>TASK_ST.indexOf(a.status)-TASK_ST.indexOf(b.status)||(a.due||"9999").localeCompare(b.due||"9999"));
@@ -4326,6 +4369,124 @@ const STORE_STOCK=(()=>{
   return {loading,fill,open,expiryBadge};
 })();
 
+/* ═══════════ 공통 채팅 조작 ═══════════ */
+const CHAT_UI=(()=>{
+  const palette=[["👍","좋아요"],["❤️","하트"],["😂","웃겨요"],["😮","놀랐어요"],["😢","슬퍼요"],["🙏","감사해요"]];
+  const emojiLabels=new Map(palette);
+  const excerpt=text=>String(text||"").replace(/\s+/g," ").trim();
+  function quoteMarkup(message){
+    if(!message.quoted&&!message.quote)return "";
+    const quote=message.quote;
+    return quote?`<blockquote class="chat-quote" aria-label="인용한 메시지"><b>${esc(quote.authorName||"구성원")}</b><span>${esc(excerpt(quote.text))}</span></blockquote>`
+      :'<blockquote class="chat-quote">볼 수 없는 메시지</blockquote>';
+  }
+  function composer(field,label,attrs=""){
+    const sendLabel=label==="댓글"?"댓글 등록":"보내기";
+    return `<form class="store-chat-composer" ${attrs}><label class="chat-compose-label" for="${field}">${label}</label>
+      <div class="chat-compose-quote" data-compose-quote hidden><div><b data-compose-quote-author></b><span data-compose-quote-text></span></div><button class="chat-action chat-compose-cancel" type="button" data-compose-clear>답장 취소</button></div>
+      <div class="chat-compose-field"><textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
+        <button class="btn btn-pri chat-send-icon" type="submit" aria-label="${sendLabel}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="store-chat-composer-footer"><span class="chat-compose-shortcuts">Enter 전송 · Shift+Enter 줄바꿈</span><span class="store-chat-feedback" role="status"></span></div></form>`;
+  }
+  function bindComposer(form,onQuote){
+    const input=form.querySelector("textarea"),send=form.querySelector("[type=submit]"),notice=form.querySelector("[role=status]");
+    const header=form.querySelector("[data-compose-quote]"),cancel=form.querySelector("[data-compose-clear]");
+    const touchKeyboard=matchMedia("(pointer:coarse) and (hover:none)").matches;
+    if(touchKeyboard)input.enterKeyHint="enter";
+    let quote=null,composing=false;
+    function resize(){
+      if(!input.getClientRects().length)return;
+      input.style.height="auto";
+      input.style.height=Math.min(120,input.scrollHeight+2)+"px";
+    }
+    function replyTo(message,focus=false){
+      if(focus&&input.readOnly)return;
+      quote=message?{id:message.id,authorName:message.authorName,text:message.text}:null;
+      header.hidden=!quote;
+      header.querySelector("[data-compose-quote-author]").textContent=quote?(quote.authorName||"구성원")+" 님에게 답장":"";
+      header.querySelector("[data-compose-quote-text]").textContent=excerpt(quote?.text);
+      onQuote(quote);
+      if(focus){
+        input.focus({preventScroll:true});
+        input.scrollIntoView({block:"nearest"});
+      }
+    }
+    cancel.onclick=()=>replyTo(null,true);
+    input.addEventListener("compositionstart",()=>{composing=true;});
+    input.addEventListener("compositionend",()=>{composing=false;});
+    input.addEventListener("input",resize);
+    input.addEventListener("keydown",event=>{
+      if(event.key!=="Enter"||event.shiftKey||event.altKey||event.ctrlKey||event.metaKey||event.isComposing||composing||event.keyCode===229||(touchKeyboard&&!event.code))return;
+      event.preventDefault();
+      if(!event.repeat&&!send.disabled&&input.value.trim())form.requestSubmit(send);
+    });
+    return {input,send,notice,replyTo,quoteId:()=>quote?.id||"",resize};
+  }
+  function reactButton(emoji,count,mine,option=false){
+    const label=emojiLabels.get(emoji)||emoji;
+    return `<button class="chat-action ${option?"":"chat-reaction-chip"}" type="button" data-chat-reaction="${esc(emoji)}" ${option?"data-chat-reaction-choice":""}
+      aria-label="${esc(label+(option?"":" "+count+"개"))}" aria-pressed="${Boolean(mine)}"><span aria-hidden="true">${esc(emoji)}</span>${option?"":`<span aria-hidden="true">${count}</span>`}</button>`;
+  }
+  function actions(message){
+    const reactions=message.reactions||[];
+    return `<div class="chat-message-actions">
+      ${reactions.filter(item=>emojiLabels.has(item.emoji)).map(item=>reactButton(item.emoji,item.count,item.mine)).join("")}
+      <button class="chat-action" type="button" data-chat-quote-action>답장</button>
+      <details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu>☺</summary>
+        <div class="chat-reaction-options" role="group" aria-label="이모지 반응 선택">${palette.map(([emoji])=>reactButton(emoji,0,reactions.some(item=>item.emoji===emoji&&item.mine),true)).join("")}</div>
+      </details>
+    </div>`;
+  }
+  function preserveActions(list){
+    const items=[...list.children],active=document.activeElement;
+    const id=list.contains(active)?active.closest("[data-chat-item]")?.dataset.chatItem:undefined;
+    const open=new Set(items.filter(item=>item.querySelector(".chat-reaction-picker[open]")).map(item=>item.dataset.chatItem));
+    return ()=>{
+      for(const item of list.children){
+        const details=item.querySelector(".chat-reaction-picker");
+        if(details&&open.has(item.dataset.chatItem))details.open=true;
+        if(!id||item.dataset.chatItem!==id)continue;
+        let next;
+        if(active.hasAttribute("data-chat-reaction")){
+          next=[...item.querySelectorAll("[data-chat-reaction]")].find(button=>button.dataset.chatReaction===active.dataset.chatReaction&&
+            button.hasAttribute("data-chat-reaction-choice")===active.hasAttribute("data-chat-reaction-choice")&&
+            (!button.hasAttribute("data-chat-reaction-choice")||details.open));
+          next||=details?.querySelector("summary");
+        }else{
+          const selector=["data-chat-quote-action","data-chat-reaction-menu","data-chat-replies","data-chat-check"].find(attribute=>active.hasAttribute(attribute));
+          if(selector)next=item.querySelector(`[${selector}]`);
+        }
+        next?.focus({preventScroll:true});
+      }
+    };
+  }
+  function bindActions(list,{lookup,reply,react}){
+    list.addEventListener("click",event=>{
+      const button=event.target.closest("[data-chat-quote-action],[data-chat-reaction]");
+      if(!button)return;
+      const message=lookup(button.closest("[data-chat-item]")?.dataset.chatItem);
+      if(!message)return;
+      if(button.hasAttribute("data-chat-quote-action"))reply(message);
+      else react(message,button.dataset.chatReaction,button);
+    });
+  }
+  function reactionHandler({path,scope,live,onMessage,onError}){
+    const pending=new Set();
+    return async (message,emoji,button)=>{
+      if(pending.has(message.id)||!live())return;
+      pending.add(message.id);button.disabled=true;
+      const active=!message.reactions?.some(item=>item.emoji===emoji&&item.mine);
+      try{
+        const result=await api(path,{...scope,id:message.id,emoji,active});
+        if(!result.ok||!result.message)throw new Error("invalid-response");
+        if(live()){const menu=button.closest("details");if(menu)menu.open=false;onMessage(result.message);}
+      }catch(error){if(live())onError(error);}
+      finally{pending.delete(message.id);button.disabled=false;}
+    };
+  }
+  return {quoteMarkup,composer,bindComposer,actions,preserveActions,bindActions,reactionHandler};
+})();
+
 /* ═══════════ 매장 채팅 ═══════════ */
 const STORE_CHAT=(()=>{
   const fmtTime=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
@@ -4344,9 +4505,9 @@ const STORE_CHAT=(()=>{
   const denied=error=>[401,403,404].includes(error.status);
   let workerAccess={token:"",at:0,stores:[]},workerRequest=null;
   let draftToken="";
-  const drafts=new Map(),pendingPosts=new Map();
+  const drafts=new Map(),quoteDrafts=new Map(),pendingPosts=new Map();
   const workerHasStores=()=>workerAccess.token===TOKEN&&workerAccess.stores.length>0;
-  function reset(){workerAccess={token:"",at:0,stores:[]};workerRequest=null;draftToken="";drafts.clear();pendingPosts.clear();}
+  function reset(){workerAccess={token:"",at:0,stores:[]};workerRequest=null;draftToken="";drafts.clear();quoteDrafts.clear();pendingPosts.clear();}
 
   async function workerStores(force){
     const token=TOKEN;
@@ -4399,7 +4560,7 @@ const STORE_CHAT=(()=>{
   }
   function messageBody(message){
     return `<div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-      <p class="store-chat-body">${esc(message.text)}</p>`;
+      ${CHAT_UI.quoteMarkup(message)}<p class="store-chat-body">${esc(message.text)}</p>`;
   }
   async function overview(view,params){
     const requested=params.get("channel"),channel=Object.hasOwn(STORE_CHAT_TOPICS,requested)?requested:"all";
@@ -4449,21 +4610,16 @@ const STORE_CHAT=(()=>{
     more.onclick=load;
     await load();
   }
-  function composer(parentId){
-    const field=parentId?"store-chat-reply":"store-chat-message",label=parentId?"댓글":"메시지";
-    return `<form class="store-chat-composer"><label for="${field}">${label}</label><textarea id="${field}" maxlength="2000" required placeholder="${parentId?"댓글을 입력하세요":"메시지를 입력하세요"}"></textarea>
-      <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">${parentId?"댓글 등록":"보내기"}</button></div></form>`;
-  }
   function mount(panel,store,channel,worker,initialMessage=""){
     const topic=STORE_CHAT_TOPICS[channel],token=TOKEN,scope={storeId:store.id,channel};
-    if(draftToken!==token){drafts.clear();pendingPosts.clear();draftToken=token;}
-    panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방">
+    if(draftToken!==token){drafts.clear();quoteDrafts.clear();pendingPosts.clear();draftToken=token;}
+    panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방" data-chat-room-panel>
       ${worker?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
       <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
       ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
       <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
       <div class="store-chat-log" role="log" aria-label="메시지 목록" tabindex="0"><ul class="store-chat-list" data-chat-list></ul></div>
-      ${composer(null)}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
+      ${CHAT_UI.composer("store-chat-message","메시지")}</section><section class="card" aria-label="메시지 댓글" data-chat-thread hidden></section>`;
     const list=panel.querySelector("[data-chat-list]"),log=list.parentNode,feedback=panel.querySelector("[data-chat-feedback]"),more=panel.querySelector("[data-chat-older]");
     const filter=panel.querySelector("[data-chat-filter]"),threadPanel=panel.querySelector("[data-chat-thread]");
     const messages=new Map(),checking=new Map();
@@ -4478,14 +4634,16 @@ const STORE_CHAT=(()=>{
     function renderRoom(pin="",focusId=""){
       const priorTop=log.scrollTop,priorHeight=log.scrollHeight;
       const atEnd=priorHeight-priorTop-log.clientHeight<=36;
+      const restoreActions=CHAT_UI.preserveActions(list);
       const shown=sortMessages(messages).filter(message=>filter.value==="all"||Boolean(message.doneAt)===(filter.value==="done"));
-      list.innerHTML=shown.length?shown.map(message=>`<li class="store-chat-message" data-chat-message="${esc(message.id)}">
-        ${messageBody(message)}<div class="store-chat-actions">
+      list.innerHTML=shown.length?shown.map(message=>`<li class="store-chat-message" data-chat-item="${esc(message.id)}" data-chat-message="${esc(message.id)}">
+        ${messageBody(message)}${CHAT_UI.actions(message)}<div class="store-chat-actions chat-message-controls">
           <button type="button" class="btn btn-sm btn-ghost" data-chat-replies="${esc(message.id)}" aria-expanded="${expanded?.id===message.id}">${message.replyCount?`댓글 ${message.replyCount}개`:"댓글"}</button>
           <label class="store-chat-check"><input type="checkbox" data-chat-check="${esc(message.id)}" ${(checking.get(message.id)??Boolean(message.doneAt))?"checked":""} ${checking.has(message.id)?"disabled":""}>처리 완료</label>
           ${message.doneAt?`<span class="store-chat-done">${esc(message.doneByName||"")} · ${time(message.doneAt)}</span>`:""}</div></li>`).join(""):
         `<li class="store-summary-note">${!loaded?"메시지를 불러오는 중입니다.":filter.value==="all"?"아직 메시지가 없습니다.":"이 상태의 메시지가 없습니다."}</li>`;
       more.hidden=!cursor;
+      restoreActions();
       if(pin==="older")log.scrollTop=priorTop+log.scrollHeight-priorHeight;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
       if(focusId)[...list.querySelectorAll("[data-chat-check]")].find(input=>input.dataset.chatCheck===focusId)?.focus({preventScroll:true});
@@ -4513,9 +4671,11 @@ const STORE_CHAT=(()=>{
     function renderReplies(thread,older=false){
       const replyList=threadPanel.querySelector("[data-chat-reply-list]"),replyLog=replyList.parentNode;
       const top=replyLog.scrollTop,height=replyLog.scrollHeight,atEnd=height-top-replyLog.clientHeight<=36;
-      replyList.innerHTML=thread.replies.size?sortMessages(thread.replies).map(reply=>`<li class="store-chat-message" data-chat-reply="${esc(reply.id)}">${messageBody(reply)}</li>`).join(""):
+      const restoreActions=CHAT_UI.preserveActions(replyList);
+      replyList.innerHTML=thread.replies.size?sortMessages(thread.replies).map(reply=>`<li class="store-chat-message" data-chat-item="${esc(reply.id)}" data-chat-reply="${esc(reply.id)}">${messageBody(reply)}${CHAT_UI.actions(reply)}</li>`).join(""):
         `<li class="store-summary-note">${thread.loaded?"아직 댓글이 없습니다.":"댓글을 불러오는 중입니다."}</li>`;
       threadPanel.querySelector("[data-chat-older-replies]").hidden=!thread.cursor;
+      restoreActions();
       if(older)replyLog.scrollTop=top+replyLog.scrollHeight-height;
       else if(atEnd)replyLog.scrollTop=replyLog.scrollHeight;
     }
@@ -4532,6 +4692,7 @@ const STORE_CHAT=(()=>{
           thread.hasParent=true;
           threadPanel.querySelector("[data-chat-parent]").innerHTML=messageBody(result.message);
           threadPanel.querySelector("form").hidden=false;
+          thread.composer.resize();
         }
         if(!thread.paged||before)thread.cursor=result.nextCursor;
         if(before)thread.paged=true;
@@ -4551,12 +4712,15 @@ const STORE_CHAT=(()=>{
       }finally{thread.reading=false;}
     }
     function bindComposer(form,parentId,done){
-      const draftKey=JSON.stringify([store.id,channel,parentId]),input=form.querySelector("textarea"),button=form.querySelector("button"),notice=form.querySelector('[role="status"]');
+      const draftKey=JSON.stringify([store.id,channel,parentId]);
+      const editor=CHAT_UI.bindComposer(form,quote=>{if(quote)quoteDrafts.set(draftKey,quote);else quoteDrafts.delete(draftKey);});
+      const {input,send:button,notice}=editor;
       if(drafts.has(draftKey))input.value=drafts.get(draftKey);
+      editor.replyTo(quoteDrafts.get(draftKey));editor.resize();
       let shownPending=pendingPosts.get(draftKey);
       if(shownPending){
-        input.disabled=true;
-        notice.textContent="이전 전송 결과를 확인하려면 전송 버튼을 다시 누르세요.";
+        input.readOnly=true;
+        notice.textContent="이전 전송 결과를 확인하려면 다시 보내세요.";
       }
       input.oninput=()=>{if(input.value)drafts.set(draftKey,input.value);else drafts.delete(draftKey);};
       form.onsubmit=async event=>{
@@ -4564,31 +4728,38 @@ const STORE_CHAT=(()=>{
         if(button.disabled||!live())return;
         let pending=pendingPosts.get(draftKey);
         if(shownPending&&!pending){
-          shownPending=null;input.value=drafts.get(draftKey)||"";input.disabled=false;notice.textContent="";input.focus();return;
+          shownPending=null;input.value=drafts.get(draftKey)||"";input.readOnly=false;notice.textContent="";input.focus();return;
         }
         if(!pending){
           const text=input.value.trim();if(!text){notice.textContent="내용을 입력하세요.";return;}
-          pending={...scope,parentId,text,requestId:key()};pendingPosts.set(draftKey,pending);
+          const quoteId=editor.quoteId();
+          pending={...scope,parentId,text,requestId:key(),...(quoteId?{quoteId}:{})};pendingPosts.set(draftKey,pending);
         }
-        button.disabled=input.disabled=true;notice.textContent="";
+        button.disabled=input.readOnly=true;notice.textContent="";
         try{
           const result=await api("store-chat/post",pending);
           if(!result.ok||!result.message)throw new Error("invalid-response");
-          if(pendingPosts.get(draftKey)===pending){pendingPosts.delete(draftKey);if((drafts.get(draftKey)||"").trim()===pending.text)drafts.delete(draftKey);}
+          if(pendingPosts.get(draftKey)===pending){
+            pendingPosts.delete(draftKey);
+            if((drafts.get(draftKey)||"").trim()===pending.text)drafts.delete(draftKey);
+            if(quoteDrafts.get(draftKey)?.id===pending.quoteId)quoteDrafts.delete(draftKey);
+          }
           if(!live())return;
           shownPending=null;
           mutation++;
-          if(form.isConnected){input.value="";input.disabled=false;input.focus();}
+          if(form.isConnected){input.value="";input.readOnly=false;editor.replyTo(null);editor.resize();input.focus({preventScroll:true});}
           done(result.message);
         }catch(error){
           const rejected=error.status>=400&&error.status<500;
           if(rejected&&pendingPosts.get(draftKey)===pending)pendingPosts.delete(draftKey);
           if(!live()||!form.isConnected)return;
           if(denied(error)&&error.status!==404){blocked(error);return;}
-          if(rejected){shownPending=null;input.disabled=false;}
-          notice.textContent=errorText(error);
+          if(rejected){shownPending=null;input.readOnly=false;}
+          if(error.status===404&&pending.quoteId){editor.replyTo(null);notice.textContent="인용한 메시지를 볼 수 없습니다. 다시 보내면 인용 없이 전송합니다.";}
+          else notice.textContent=errorText(error);
         }finally{button.disabled=false;}
       };
+      return editor;
     }
     function openThread(id){
       if(expanded?.id===id){threadPanel.querySelector("[data-chat-close-thread]").focus();return;}
@@ -4599,7 +4770,7 @@ const STORE_CHAT=(()=>{
       threadPanel.innerHTML=`<div class="store-page-head"><h2>댓글</h2><button class="btn btn-sm btn-ghost" type="button" data-chat-close-thread>댓글 닫기</button></div>
         <div class="store-chat-thread-context" data-chat-parent>${parent?messageBody(parent):'<p class="hint">원문을 불러오는 중입니다.</p>'}</div>
         <button class="btn btn-sm" type="button" data-chat-older-replies hidden>이전 댓글</button><div class="store-chat-feedback" role="status" data-chat-thread-feedback></div>
-        <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${composer(id)}`;
+        <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${CHAT_UI.composer("store-chat-reply","댓글")}`;
       threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
         expanded=null;threadPanel.hidden=true;threadPanel.innerHTML="";panel.classList.remove("thread-open");renderRoom();
         if(!worker&&storeLocation()?.message===id)history.replaceState(history.state,"",storeChatUrl(store.id,channel));
@@ -4609,14 +4780,17 @@ const STORE_CHAT=(()=>{
       threadPanel.querySelector("[data-chat-older-replies]").onclick=()=>{if(thread.cursor)refreshThread(thread,thread.cursor);};
       const form=threadPanel.querySelector("form");
       form.hidden=!parent;
-      bindComposer(form,id,message=>{
+      thread.composer=bindComposer(form,id,message=>{
         if(expanded!==thread){refreshRoom();return;}
         if(mergeMessages(thread.replies,[message]))renderReplies(thread);
         refreshRoom();refreshThread(thread);
       });
+      CHAT_UI.bindActions(threadPanel.querySelector("[data-chat-reply-list]"),{
+        lookup:replyId=>thread.replies.get(replyId),reply:message=>thread.composer.replyTo(message,true),react
+      });
       renderRoom();renderReplies(thread);refreshThread(thread);
       threadPanel.querySelector("[data-chat-close-thread]").focus({preventScroll:true});
-      if(matchMedia("(max-width:720px)").matches)threadPanel.scrollIntoView({block:"nearest"});
+      if(matchMedia("(max-width:980px)").matches)threadPanel.scrollIntoView({block:"nearest"});
     }
     async function setDone(control){
       const message=messages.get(control.dataset.chatCheck);
@@ -4639,7 +4813,19 @@ const STORE_CHAT=(()=>{
     list.onclick=event=>{const button=event.target.closest("[data-chat-replies]");if(button)openThread(button.dataset.chatReplies);};
     list.onchange=event=>{if(event.target.matches("[data-chat-check]"))setDone(event.target);};
     filter.onchange=()=>renderRoom();more.onclick=()=>{if(cursor)refreshRoom(cursor);};
-    bindComposer(panel.querySelector("form"),null,message=>{mergeMessages(messages,[message]);renderRoom("end");refreshRoom();});
+    const react=CHAT_UI.reactionHandler({path:"store-chat/react",scope,live,
+      onMessage:message=>{
+        mutation++;
+        if(!message.parentId){mergeMessages(messages,[message]);renderRoom();}
+        else if(expanded?.id===message.parentId){mergeMessages(expanded.replies,[message]);renderReplies(expanded);}
+      },
+      onError:error=>{
+        if(denied(error)&&error.status!==404)blocked(error);
+        else feedback.textContent=errorText(error);
+      }
+    });
+    const roomComposer=bindComposer(panel.querySelector("form"),null,message=>{mergeMessages(messages,[message]);renderRoom("end");refreshRoom();});
+    CHAT_UI.bindActions(list,{lookup:id=>messages.get(id),reply:message=>roomComposer.replyTo(message,true),react});
     if(initialMessage)openThread(initialMessage);
     else renderRoom();
     refreshRoom();
@@ -4655,9 +4841,9 @@ const STORE_CHAT=(()=>{
 
 /* ═══════════ 개인·단체 채팅 ═══════════ */
 const WORKSPACE_CHAT=(()=>{
-  const drafts=new Map(),pendingPosts=new Map();
+  const drafts=new Map(),quoteDrafts=new Map(),pendingPosts=new Map();
   const enabled=()=>MODE==="cloud"&&!!ME&&!!CLOUD.chatEnabled;
-  const reset=()=>{drafts.clear();pendingPosts.clear();};
+  const reset=()=>{drafts.clear();quoteDrafts.clear();pendingPosts.clear();};
   const url=(id="")=>"#/chat"+(id?"/"+encodeURIComponent(id):"");
   const read=(path,params)=>api("chat/"+path+(params?"?"+new URLSearchParams(params):""));
   const requestKey=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("chat");
@@ -4734,7 +4920,7 @@ const WORKSPACE_CHAT=(()=>{
     try{id=decodeURIComponent(arg||"");}catch(error){}
     if(viewEl.querySelector("[data-workspace-chat]")?.dataset.workspaceChat===id)return;
     const token=TOKEN;
-    viewEl.innerHTML=`<div data-workspace-chat="${esc(id)}">
+    viewEl.innerHTML=`<div class="workspace-chat-page" data-workspace-chat="${esc(id)}">
       <div class="page-head"><h1><span class="bars"></span>채팅</h1>
         <div class="store-page-controls"><button class="btn" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>
       </div>
@@ -4752,10 +4938,7 @@ const WORKSPACE_CHAT=(()=>{
           <p class="hint" role="status" data-chat-history-note>메시지를 불러오는 중입니다.</p>
           <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
           <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
-          <form class="store-chat-composer" data-chat-send hidden>
-            <label for="workspace-chat-message">메시지</label><textarea id="workspace-chat-message" maxlength="2000" required placeholder="메시지를 입력하세요"></textarea>
-            <div class="store-chat-composer-footer"><span class="store-chat-feedback" role="status"></span><button class="btn btn-sm btn-pri" type="submit">보내기</button></div>
-          </form>`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
+          ${CHAT_UI.composer("workspace-chat-message","메시지","data-chat-send hidden")}`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
         </section>
       </div></div>`;
     const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
@@ -4799,10 +4982,12 @@ const WORKSPACE_CHAT=(()=>{
     const title=el.querySelector("[data-chat-room-name]"),membersBtn=el.querySelector("[data-chat-members]"),inviteBtn=el.querySelector("[data-chat-invite]");
     const messages=el.querySelector("[data-chat-history]"),log=messages.parentElement,note=el.querySelector("[data-chat-history-note]");
     const olderBtn=el.querySelector("[data-chat-history-older]"),form=el.querySelector("[data-chat-send]");
-    const input=form.querySelector("textarea"),send=form.querySelector("button"),feedback=form.querySelector("[role=status]");
+    const editor=CHAT_UI.bindComposer(form,quote=>{if(quote)quoteDrafts.set(id,quote);else quoteDrafts.delete(id);});
+    const {input,send,notice:feedback}=editor;
     const entries=new Map();
-    let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,reading=false;
+    let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,messageVersion=0,reading=false;
     input.value=drafts.get(id)||"";
+    editor.replyTo(quoteDrafts.get(id));
     input.oninput=()=>{if(input.value)drafts.set(id,input.value);else drafts.delete(id);};
     function showRoom(){
       title.textContent=room.name;
@@ -4811,16 +4996,19 @@ const WORKSPACE_CHAT=(()=>{
     }
     function showMessages(pin){
       const top=log.scrollTop,height=log.scrollHeight,atEnd=height-top-log.clientHeight<40;
-      messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" ${message.mine?"data-mine":""}>
+      const restoreActions=CHAT_UI.preserveActions(messages);
+      messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
         <div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-        <p class="store-chat-body">${esc(message.text)}</p></li>`).join("");
+        <div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}<p class="store-chat-body">${esc(message.text)}</p></div>
+        ${CHAT_UI.actions(message)}</li>`).join("");
+      restoreActions();
       if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
     }
     function merge(items){
       let changed=false;
       for(const message of items){
-        if(entries.has(message.id))continue;
+        if(JSON.stringify(entries.get(message.id))===JSON.stringify(message))continue;
         entries.set(message.id,message);changed=true;
       }
       return changed;
@@ -4829,9 +5017,10 @@ const WORKSPACE_CHAT=(()=>{
       if(reading)return;
       reading=true;olderBtn.disabled=true;
       const version=invitationVersion;
+      const versionOfMessages=messageVersion;
       try{
         const result=await read("messages",before?{roomId:id,before}:{roomId:id});
-        if(!live())return;
+        if(!live()||versionOfMessages!==messageVersion)return;
         const initial=!room;
         room=result.room;
         if(version===invitationVersion)members=result.members;
@@ -4844,6 +5033,7 @@ const WORKSPACE_CHAT=(()=>{
         if(!before)lastReadSequence=newPage.at(-1)?.sequence||0;
         const changed=merge(newPage);
         log.hidden=false;form.hidden=false;olderBtn.hidden=!cursor;
+        if(initial)editor.resize();
         if(changed||initial)showMessages(before?"older":(initial||gap)?"end":"");
         note.textContent=entries.size?"":"아직 메시지가 없습니다.";
       }catch(error){
@@ -4860,24 +5050,43 @@ const WORKSPACE_CHAT=(()=>{
     inviteBtn.onclick=()=>choosePeople("invite",live,{room,members,done:result=>{
       invitationVersion++;members=result.members;showRoom();loadRooms();toast("구성원을 초대했습니다.");
     }});
+    const react=CHAT_UI.reactionHandler({path:"chat/react",scope:{roomId:id},live,
+      onMessage:message=>{messageVersion++;if(merge([message]))showMessages();},
+      onError:error=>{feedback.textContent=errorText(error);if(error.status===403||error.status===404)refresh();}
+    });
+    CHAT_UI.bindActions(messages,{lookup:messageId=>entries.get(messageId),reply:message=>editor.replyTo(message,true),react});
     form.onsubmit=async event=>{
       event.preventDefault();
       const text=input.value.trim();
       if(!text||send.disabled||!room)return;
+      const quoteId=editor.quoteId();
       let pending=pendingPosts.get(id);
-      if(pending?.text!==text){pending={text,requestId:requestKey()};pendingPosts.set(id,pending);}
+      if(pending?.text!==text||((pending?.quoteId||"")!==quoteId)){
+        pending={text,requestId:requestKey(),...(quoteId?{quoteId}:{})};
+        pendingPosts.set(id,pending);
+      }
       send.disabled=true;input.readOnly=true;feedback.textContent="";
       try{
         const {message}=await api("chat/post",{roomId:id,...pending});
-        if(pendingPosts.get(id)===pending){pendingPosts.delete(id);if(drafts.get(id)?.trim()===text)drafts.delete(id);}
+        if(pendingPosts.get(id)===pending){
+          pendingPosts.delete(id);
+          if(drafts.get(id)?.trim()===text)drafts.delete(id);
+          if(quoteDrafts.get(id)?.id===pending.quoteId)quoteDrafts.delete(id);
+        }
         if(!live())return;
+        messageVersion++;
         input.value="";
+        editor.replyTo(null);editor.resize();
         if(merge([message]))showMessages("end");
         note.textContent="";loadRooms();
         input.focus({preventScroll:true});
       }catch(error){
         if(error.status>=400&&error.status<500&&pendingPosts.get(id)===pending)pendingPosts.delete(id);
-        if(live()){feedback.textContent=errorText(error);if(error.status===403||error.status===404)refresh();}
+        if(live()){
+          if(error.status===404&&quoteId){editor.replyTo(null);feedback.textContent="인용한 메시지를 볼 수 없습니다. 다시 보내면 인용 없이 전송합니다.";}
+          else feedback.textContent=errorText(error);
+          if(error.status===403||error.status===404)refresh();
+        }
       }finally{send.disabled=false;input.readOnly=false;}
     };
     return refresh;

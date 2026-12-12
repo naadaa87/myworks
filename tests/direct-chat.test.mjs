@@ -80,8 +80,11 @@ test("standalone chat follows the staging gate and room membership", async t => 
     actor, query: { roomId, ...(before ? { before } : {}) }, ...options
   });
   const direct = (actor, memberId, status) => chat("create", { actor, body: { kind: "direct", memberId }, status });
-  const post = (actor, roomId, text, { requestId = crypto.randomUUID(), status } = {}) => chat("post", {
-    actor, body: { roomId, text, requestId }, status
+  const post = (actor, roomId, text, { requestId = crypto.randomUUID(), quoteId, status } = {}) => chat("post", {
+    actor, body: { roomId, text, requestId, quoteId }, status
+  });
+  const react = (actor, roomId, id, emoji, active, status) => chat("react", {
+    actor, body: { roomId, id, emoji, active }, status
   });
   const invite = (actor, roomId, memberIds, status) => chat("invite", { actor, body: { roomId, memberIds }, status });
 
@@ -147,6 +150,43 @@ test("standalone chat follows the staging gate and room membership", async t => 
       const independentData = await request(path, { actor: admin });
       assert.equal(JSON.stringify(independentData).includes(text), false);
     }
+
+    const id = sent.message.id;
+    assert.deepEqual(sent.message.reactions, []);
+    assert.deepEqual([sent.message.quoted, sent.message.quote], [false, null]);
+    assert.equal((await chat("react", { actor: owner, body: { roomId: room.id, id, emoji: "👍", active: true }, status: 403, live: true })).error,
+      "feature-disabled");
+    await react(undefined, room.id, id, "👍", true, 401);
+    await react(partner, room.id, id, "👍", true, 403);
+    for (const actor of [admin, otherWorker, outside]) await react(actor, room.id, id, "👍", true, 404);
+    await chat("react", { actor: owner, query: { roomId: room.id, id }, status: 405 });
+    await react(owner, room.id, id, "👎", true, 400);
+    await react(owner, room.id, id, "👍", "true", 400);
+    const added = await Promise.all([react(owner, room.id, id, "👍", true), react(owner, room.id, id, "👍", true)]);
+    for (const result of added) assert.deepEqual(result.message.reactions, [{ emoji: "👍", count: 1, mine: true }]);
+    assert.deepEqual((await react(worker, room.id, id, "👍", true)).message.reactions, [{ emoji: "👍", count: 2, mine: true }]);
+    await react(owner, room.id, id, "❤️", true);
+    const reactions = (await messages(worker, room.id)).messages.find(message => message.id === id).reactions;
+    assert.deepEqual(new Map(reactions.map(({ emoji, ...state }) => [emoji, state])), new Map([
+      ["👍", { count: 2, mine: true }], ["❤️", { count: 1, mine: false }]
+    ]));
+    assert.deepEqual((await rooms(worker)).rooms.find(item => item.id === room.id).lastMessage.reactions, reactions);
+    for (let index = 0; index < 2; index++) await react(worker, room.id, id, "👍", false);
+    assert.deepEqual((await messages(owner, room.id)).messages.find(message => message.id === id).reactions.find(item => item.emoji === "👍"),
+      { emoji: "👍", count: 1, mine: true });
+    await react(owner, room.id, id, "👍", false);
+    assert.deepEqual((await messages(worker, room.id)).messages.find(message => message.id === id).reactions,
+      [{ emoji: "❤️", count: 1, mine: false }]);
+
+    await post(owner, room.id, "존재하지 않는 인용", { quoteId: crypto.randomUUID(), status: 404 });
+    await post(owner, room.id, "잘못된 인용 값", { quoteId: { id }, status: 400 });
+    const quoteRequest = { requestId: crypto.randomUUID(), quoteId: id };
+    const quoted = (await post(owner, room.id, "이 메시지를 인용합니다", quoteRequest)).message;
+    assert.equal(quoted.quoted, true);
+    assert.deepEqual(quoted.quote, { id, authorName: sent.message.authorName, text });
+    assert.equal((await post(owner, room.id, quoted.text, quoteRequest)).message.id, quoted.id);
+    assert.equal((await post(owner, room.id, quoted.text, { ...quoteRequest, quoteId: undefined, status: 409 })).error, "request-conflict");
+    assert.deepEqual((await messages(worker, room.id)).room.lastMessage.quote, quoted.quote);
   });
 
   await t.test("group creator invites admins and workers without leaking pre-invite history", async () => {
@@ -176,17 +216,33 @@ test("standalone chat follows the staging gate and room membership", async t => 
     assert.deepEqual((await messages(otherWorker, room.id)).messages, []);
     assert.equal((await messages(otherWorker, room.id, { before: privateMessage.id, status: 404 })).error, "not-found");
     assert.equal((await messages(worker, room.id)).messages[0].id, privateMessage.id);
+    await react(otherWorker, room.id, privateMessage.id, "👍", true, 404);
+    await post(otherWorker, room.id, "초대 전 메시지 인용 금지", { quoteId: privateMessage.id, status: 404 });
 
     const after = [];
     for (let index = 0; index < 43; index++) {
       const actor = index % 2 === 0 ? otherWorker : admin;
-      after.push((await post(actor, room.id, `공유 메시지 ${index + 1}`)).message);
+      const quoteId = index === 1 ? privateMessage.id : index === 2 ? after[0].id : undefined;
+      after.push((await post(actor, room.id, `공유 메시지 ${index + 1}`, { quoteId })).message);
+      if (index === 1) {
+        const preview = (await rooms(otherWorker)).rooms.find(item => item.id === room.id).lastMessage;
+        assert.equal(preview.quoted, true);
+        assert.equal(preview.quote, null);
+        assert.equal(JSON.stringify(preview).includes(privateMessage.id), false);
+        assert.equal(JSON.stringify(preview).includes(privateMessage.text), false);
+        const reaction = await react(otherWorker, room.id, after[1].id, "😮", true);
+        assert.equal(reaction.message.quoted, true);
+        assert.equal(reaction.message.quote, null);
+        assert.deepEqual(reaction.message.reactions, [{ emoji: "😮", count: 1, mine: true }]);
+        await react(otherWorker, room.id, after[1].id, "😮", false);
+      }
     }
     await invite(owner, room.id, [otherWorker.id]);
     const latest = await messages(otherWorker, room.id);
     const older = await messages(otherWorker, room.id, { before: latest.nextCursor });
     const visible = after.map((message, index) => ({
-      ...message, sequence: index + 1, mine: message.authorId === otherWorker.id
+      ...message, sequence: index + 1, mine: message.authorId === otherWorker.id,
+      ...(index === 1 ? { quote: null } : {})
     }));
     assert.equal(latest.room.lastMessage.id, after.at(-1).id);
     assert.equal(latest.room.lastMessage.sequence, after.length);
@@ -196,10 +252,16 @@ test("standalone chat follows the staging gate and room membership", async t => 
     const ownerPage = await messages(owner, room.id);
     assert.equal(ownerPage.room.lastMessage.sequence, after.length + 1);
     assert.deepEqual(ownerPage.messages.map(message => message.sequence), latest.messages.map(message => message.sequence + 1));
+    const ownerOlder = await messages(owner, room.id, { before: ownerPage.nextCursor });
+    assert.deepEqual(ownerOlder.messages.find(message => message.id === after[1].id).quote,
+      { id: privateMessage.id, authorName: privateMessage.authorName, text: privateMessage.text });
+    assert.deepEqual(older.messages[2].quote, { id: after[0].id, authorName: after[0].authorName, text: after[0].text });
 
     const dm = (await rooms(worker)).rooms.find(item => item.kind === "direct");
     const { messages: privateChat } = await messages(worker, dm.id);
     assert.equal((await messages(worker, room.id, { before: privateChat[0].id, status: 404 })).error, "not-found");
+    await react(worker, room.id, privateChat[0].id, "👍", true, 404);
+    await post(worker, room.id, "다른 방 메시지 인용 금지", { quoteId: privateChat[0].id, status: 404 });
     await messages(outside, room.id, { status: 404 });
 
     const { backup } = await request("backup", { actor: owner });

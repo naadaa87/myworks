@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "23";
+const SCHEMA = "24";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,19 +216,24 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22"].includes(v)) {
+  if (![SCHEMA, "22", "23"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
   if (v !== SCHEMA) {
-    if (isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
+    if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
+    for (const table of ["sp_store_chat", "wc_message"]) {
+      try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
+      catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
+    await db.exec(CHAT_REACTION_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -560,10 +565,29 @@ function uiPrefsNormalize(raw, forStore) {
   return forStore ? { order: list(p.order), hidden } : { hidden };
 }
 
+/* ───────── 채팅 인용과 리액션 ───────── */
+const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const CHAT_EMOJI_CHECK = `CHECK(emoji IN (${CHAT_EMOJIS.map(emoji => "'" + emoji + "'").join(",")}))`;
+const CHAT_REACTION_DDL = [
+  `CREATE TABLE IF NOT EXISTS wc_reaction(ws TEXT NOT NULL,room_id TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,room_id,message_id,reactor_key,emoji),FOREIGN KEY(ws,room_id,message_id) REFERENCES wc_message(ws,room_id,id) ON DELETE CASCADE)`,
+  `CREATE TABLE IF NOT EXISTS sp_store_chat_reaction(ws TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,message_id,reactor_key,emoji),FOREIGN KEY(ws,message_id) REFERENCES sp_store_chat(ws,id) ON DELETE CASCADE)`
+];
+const chatReactionSQL = (table, scope, viewerKey) => `(SELECT json_group_array(json_object('emoji',emoji,'count',total,'mine',mine)) FROM (
+  SELECT r.emoji,count(*) AS total,MAX(CASE WHEN r.reactor_key=${viewerKey} THEN 1 ELSE 0 END) AS mine
+  FROM ${table} r WHERE ${scope} GROUP BY r.emoji))`;
+function chatExtras(row) {
+  const reactions = new Map((parse(row.reactions_json) || []).map(reaction => [reaction.emoji, reaction]));
+  return {
+    reactions: CHAT_EMOJIS.filter(emoji => reactions.has(emoji)).map(emoji => ({ ...reactions.get(emoji), mine: Boolean(reactions.get(emoji).mine) })),
+    quoted: Boolean(row.quote_id),
+    quote: row.quoted_id ? { id: row.quoted_id, authorName: row.quoted_author, text: row.quoted_text } : null
+  };
+}
+
 /* ───────── 워크스페이스 채팅 ───────── */
 // Account identity survives a renamed account or a restored public member ID. Private
 // conversations stay outside the workspace export so admins cannot export other rooms.
-const WORKSPACE_CHAT_TABLES = ["wc_message", "wc_member", "wc_room"];
+const WORKSPACE_CHAT_TABLES = ["wc_reaction", "wc_message", "wc_member", "wc_room"];
 const WORKSPACE_CHAT_IDENTITY_TRIGGER = `CREATE TRIGGER IF NOT EXISTS account_chat_identity AFTER INSERT ON accounts
   WHEN NEW.chat_identity IS NULL BEGIN
     UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE login_id=NEW.login_id;
@@ -596,12 +620,17 @@ function workspaceChatGate(req, method, me, env, discover = false) {
 
 const CHAT_SELF = `FROM wc_member self JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key
   WHERE self.ws=?1 AND self.account_key=?2 AND self.room_id=?3 AND ${chatActive("viewer")}`;
+const CHAT_VISIBLE_AFTER = `(SELECT self.visible_after ${CHAT_SELF})`;
+const CHAT_REACTIONS = chatReactionSQL("wc_reaction", "r.ws=msg.ws AND r.room_id=msg.room_id AND r.message_id=msg.id", "?2");
+const CHAT_QUOTE_JOIN = "LEFT JOIN wc_message q ON q.ws=msg.ws AND q.room_id=msg.room_id AND q.id=msg.quote_id";
 const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
   CASE WHEN r.kind='direct' THEN COALESCE(NULLIF(peer.name,''), peer_member.joined_name, '구성원') ELSE r.name END AS room_name,
   (SELECT count(*) FROM wc_member m JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
     WHERE m.ws=r.ws AND m.room_id=r.id AND ${chatActive("p")}) AS member_count,
   msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
-  msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id
+  msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id,
+  msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,
+  ${CHAT_REACTIONS} AS last_reactions_json
   FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
   JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
   LEFT JOIN accounts owner ON owner.ws=r.ws AND owner.chat_identity=r.creator_key AND ${chatActive("owner")}
@@ -611,22 +640,27 @@ const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
   LEFT JOIN wc_message msg ON msg.ws=r.ws AND msg.room_id=r.id AND msg.sequence=(SELECT max(sequence) FROM wc_message
     WHERE ws=r.ws AND room_id=r.id AND sequence>self.visible_after)
   LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
+  ${CHAT_QUOTE_JOIN} AND q.sequence>self.visible_after
   WHERE self.ws=?1 AND self.account_key=?2`;
 const CHAT_MEMBER_LIST = `SELECT p.member_id,p.name,p.role FROM wc_member m
   JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
   WHERE m.ws=?1 AND m.room_id=?3 AND ${chatActive("p")} AND EXISTS(SELECT 1 ${CHAT_SELF})
   ORDER BY p.name COLLATE NOCASE,p.member_id`;
-const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-(SELECT self.visible_after ${CHAT_SELF}) AS visible_sequence,
-  author.member_id AS author_id FROM wc_message msg
-  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}`;
+const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-${CHAT_VISIBLE_AFTER} AS visible_sequence,
+  author.member_id AS author_id,q.id AS quoted_id,q.author_name AS quoted_author,q.body AS quoted_text,
+  ${CHAT_REACTIONS} AS reactions_json FROM wc_message msg
+  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
+  ${CHAT_QUOTE_JOIN} AND q.sequence>${CHAT_VISIBLE_AFTER}`;
 
 function chatMessage(row, me) {
   return { id: row.id, sequence: row.visible_sequence, text: row.body, authorId: row.author_id || "", authorName: row.author_name,
-    createdAt: row.created_at, mine: row.author_key === me.chatIdentity };
+    createdAt: row.created_at, mine: row.author_key === me.chatIdentity, ...chatExtras(row) };
 }
 function chatRoom(row, me) {
   const lastMessage = row.last_id ? chatMessage({ id: row.last_id, visible_sequence: row.last_sequence, body: row.last_body,
-    author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at }, me) : null;
+    author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at,
+    quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text,
+    reactions_json: row.last_reactions_json }, me) : null;
   return { id: row.id, kind: row.kind, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
     createdAt: row.created_at, lastMessage, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
 }
@@ -692,10 +726,9 @@ async function workspaceChatMessages(db, me, b, req, url, env) {
   const roomId = url.searchParams.get("roomId"), before = url.searchParams.get("before");
   if (!spStoreRecordId(roomId) || before !== null && !spStoreRecordId(before)) return fail("bad-request");
   const args = [...chatRoomArgs(me), roomId];
-  const cursor = `SELECT sequence FROM wc_message WHERE ws=?1 AND room_id=?3 AND id=?4
-    AND sequence>(SELECT self.visible_after ${CHAT_SELF})`;
+  const cursor = `SELECT sequence FROM wc_message WHERE ws=?1 AND room_id=?3 AND id=?4 AND sequence>${CHAT_VISIBLE_AFTER}`;
   const queries = [db.prepare(CHAT_ROOM_SELECT + " AND r.id=?3").bind(...args), db.prepare(CHAT_MEMBER_LIST).bind(...args),
-    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.sequence>(SELECT self.visible_after ${CHAT_SELF})
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.sequence>${CHAT_VISIBLE_AFTER}
       AND (?4 IS NULL OR msg.sequence<(${cursor})) ORDER BY msg.sequence DESC LIMIT ${WORKSPACE_CHAT_PAGE_SIZE + 1}`)
       .bind(...args, before)];
   if (before !== null) queries.push(db.prepare(cursor).bind(...args, before));
@@ -708,22 +741,40 @@ async function workspaceChatMessages(db, me, b, req, url, env) {
 
 async function workspaceChatPost(db, me, b, req, url, env) {
   const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
-  const { roomId, requestId } = b, text = typeof b.text === "string" ? b.text.trim() : "";
-  if (!spStoreRecordId(roomId) || !spStoreRecordId(requestId) || !text || text.length > 2000) return fail("bad-request");
+  const { roomId, requestId } = b, quoteId = b.quoteId ?? null, text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(requestId) || !text || text.length > 2000 || quoteId !== null && !spStoreRecordId(quoteId))
+    return fail("bad-request");
   const args = [...chatRoomArgs(me), roomId];
   const [, membership, repeated] = await db.batch([
-    db.prepare(`INSERT INTO wc_message(ws,room_id,id,sequence,body,author_key,author_name,created_at,request_id)
+    db.prepare(`INSERT INTO wc_message(ws,room_id,id,sequence,body,author_key,author_name,created_at,request_id,quote_id)
       SELECT ?1,?3,?4,COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)+1,
-        ?5,?2,COALESCE(NULLIF(viewer.name,''),'구성원'),?6,?7 ${CHAT_SELF}
-      ON CONFLICT(ws,author_key,request_id) DO NOTHING`).bind(...args, crypto.randomUUID(), text, iso(), requestId),
+        ?5,?2,COALESCE(NULLIF(viewer.name,''),'구성원'),?6,?7,?8 ${CHAT_SELF}
+      AND (?8 IS NULL OR EXISTS(SELECT 1 FROM wc_message q WHERE q.ws=?1 AND q.room_id=?3 AND q.id=?8 AND q.sequence>self.visible_after))
+      ON CONFLICT(ws,author_key,request_id) DO NOTHING`).bind(...args, crypto.randomUUID(), text, iso(), requestId, quoteId),
     db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args),
     db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.author_key=?2 AND msg.request_id=?4 AND EXISTS(SELECT 1 ${CHAT_SELF})`)
       .bind(...args, requestId)
   ]);
   const message = spFirst(repeated);
   if (!spFirst(membership) || !message) return fail("not-found", 404);
-  if (message.room_id !== roomId || message.body !== text) return fail("request-conflict", 409);
+  if (message.room_id !== roomId || message.body !== text || message.quote_id !== quoteId) return fail("request-conflict", 409);
   return json({ ok: true, message: chatMessage(message, me) });
+}
+
+async function workspaceChatReact(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const { roomId, id, emoji, active } = b;
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId, id];
+  const visible = `EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.sequence>${CHAT_VISIBLE_AFTER})`;
+  const write = active ? `INSERT INTO wc_reaction(ws,room_id,message_id,reactor_key,emoji) SELECT ?1,?3,?4,?2,?5 WHERE ${visible}
+    ON CONFLICT(ws,room_id,message_id,reactor_key,emoji) DO NOTHING` :
+    `DELETE FROM wc_reaction WHERE ws=?1 AND room_id=?3 AND message_id=?4 AND reactor_key=?2 AND emoji=?5 AND ${visible}`;
+  const [, result] = await db.batch([db.prepare(write).bind(...args, emoji),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.id=?4 AND msg.sequence>${CHAT_VISIBLE_AFTER}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  return message ? json({ ok: true, message: chatMessage(message, me) }) : fail("not-found", 404);
 }
 
 async function workspaceChatInvite(db, me, b, req, url, env) {
@@ -1035,12 +1086,14 @@ const PRIVATE = {
   "chat/create": workspaceChatCreate,
   "chat/messages": workspaceChatMessages,
   "chat/post": workspaceChatPost,
+  "chat/react": workspaceChatReact,
   "chat/invite": workspaceChatInvite,
   "store-chat/stores": spChatStores,
   "store-chat/overview": spChatOverview,
   "store-chat/list": spChatList,
   "store-chat/thread": spChatThread,
   "store-chat/post": spChatPost,
+  "store-chat/react": spChatReact,
   "store-chat/check": spChatCheck,
   async "ui/prefs"(db, me, b, req, url, env) {
     const write = req.method === "POST";
@@ -1484,7 +1537,7 @@ const PRIVATE = {
       ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
-      db.prepare("DELETE FROM sp_store_chat WHERE ws=?1").bind(me.ws),
+      ...SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -1649,14 +1702,16 @@ const SP_STORE_CHAT_DDL = [
   "CREATE TABLE IF NOT EXISTS sp_store_chat(ws TEXT NOT NULL,id TEXT NOT NULL,store_id TEXT NOT NULL,channel TEXT NOT NULL CHECK(channel IN ('orders','reservations','staff')),parent_id TEXT,body TEXT NOT NULL,author_id TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,done_at TEXT,done_by_id TEXT,done_by_name TEXT,revision TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,id),UNIQUE(ws,author_id,request_id))",
   "CREATE INDEX IF NOT EXISTS idx_sp_store_chat_room ON sp_store_chat(ws,store_id,channel,parent_id,created_at,id)"
 ];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES, "sp_store_chat"];
+const SP_STORE_CHAT_TABLES = ["sp_store_chat", "sp_store_chat_reaction"];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES, ...SP_STORE_CHAT_TABLES];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
   sp_chk: ["id", "scope", "branch_id", "category", "label", "sort", "active", "list"],
   sp_res: ["id", "branch_id", "res_date", "slot", "resno", "customer", "phone", "amount", "status", "issue", "memo", "start_t", "end_t", "source", "created_at", "channel", "staff", "service"],
   sp_res_payment: ["reservation_id", "deposit", "balance", "revision", "updated_at", "updated_by"],
-  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id"],
+  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id", "quote_id"],
+  sp_store_chat_reaction: ["message_id", "reactor_key", "emoji"],
   sp_cln: ["id", "task_key", "branch_id", "clean_date", "kind", "assignee", "status", "checks", "note", "submitted_by", "submitted_name", "submitted_at", "review_by", "review_name", "review_at", "feedback", "manual", "window_label", "created_at"],
   sp_iss: ["id", "branch_id", "category", "equip", "title", "detail", "priority", "status", "reporter", "reporter_name", "assignee", "cost", "comments", "created_at", "resolved_at"],
   sp_chn: ["id", "branch_id", "channel", "url", "status", "owner", "last_check", "memo", "sort"],
@@ -1793,7 +1848,8 @@ const rawArr = r => "[" + ((r && r.results) || []).map(x => x.j).join(",") + "]"
 const rowsOf = r => ((r && r.results) || []).map(x => parse(x.j)).filter(Boolean);
 function spIns(t, conflict) {
   const cols = SPC[t];
-  return `INSERT ${conflict === "ignore" ? "OR IGNORE " : ""}INTO ${t}(ws,${cols.join(",")}) SELECT ?1,${cols.map(c => `json_extract(value,'$.${c}')`).join(",")} FROM json_each(?2) WHERE true` + (conflict && conflict !== "ignore" ? " " + conflict : "");
+  const exists = t === "sp_store_chat_reaction" ? "EXISTS(SELECT 1 FROM sp_store_chat WHERE ws=?1 AND id=json_extract(value,'$.message_id'))" : "true";
+  return `INSERT ${conflict === "ignore" ? "OR IGNORE " : ""}INTO ${t}(ws,${cols.join(",")}) SELECT ?1,${cols.map(c => `json_extract(value,'$.${c}')`).join(",")} FROM json_each(?2) WHERE ${exists}` + (conflict && conflict !== "ignore" ? " " + conflict : "");
 }
 function spBulk(db, t, ws, rows, conflict) {
   const out = [], sql = spIns(t, conflict); let chunk = [], size = 2;
@@ -1950,7 +2006,12 @@ const SP_CHAT_STORE_QUERY = `SELECT 1 FROM ent e WHERE e.ws=?1 AND e.id=?2 AND ?
 const SP_CHAT_STORE_EXISTS = `EXISTS (${SP_CHAT_STORE_QUERY})`;
 const SP_CHAT_ROOM = "c.ws=?1 AND c.store_id=?2 AND c.channel=?3";
 const SP_CHAT_REPLY_COUNT = "(SELECT count(*) FROM sp_store_chat r WHERE r.ws=c.ws AND r.store_id=c.store_id AND r.channel=c.channel AND r.parent_id=c.id) AS reply_count";
-const SP_CHAT_SELECT = `SELECT c.*, ${SP_CHAT_REPLY_COUNT} FROM sp_store_chat c`;
+const SP_CHAT_QUOTE_JOIN = "LEFT JOIN sp_store_chat q ON q.ws=c.ws AND q.store_id=c.store_id AND q.channel=c.channel AND q.id=c.quote_id";
+const spChatReactions = member => chatReactionSQL("sp_store_chat_reaction", "r.ws=c.ws AND r.message_id=c.id",
+  `(SELECT a.chat_identity FROM accounts a WHERE a.ws=c.ws AND a.member_id=${member})`);
+const spChatSelectFields = member => `c.*,${SP_CHAT_REPLY_COUNT},q.id AS quoted_id,q.author_name AS quoted_author,
+  q.body AS quoted_text,${spChatReactions(member)} AS reactions_json`;
+const SP_CHAT_SELECT = `SELECT ${spChatSelectFields("?5")} FROM sp_store_chat c ${SP_CHAT_QUOTE_JOIN}`;
 
 function spChatGate(req, method, me, env, channel) {
   if (req.method !== method) {
@@ -1970,7 +2031,7 @@ const spChatRoomArgs = (me, storeId, channel) => [me.ws, storeId, channel, Numbe
 function spChatMessage(row) {
   return { id: row.id, parentId: row.parent_id, text: row.body, authorId: row.author_id,
     authorName: row.author_name, createdAt: row.created_at, doneAt: row.done_at,
-    doneByName: row.done_by_name, revision: row.revision, replyCount: row.reply_count };
+    doneByName: row.done_by_name, revision: row.revision, replyCount: row.reply_count, ...chatExtras(row) };
 }
 function spChatPage(rows) {
   const entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
@@ -2008,11 +2069,11 @@ async function spChatOverview(db, me, b, req, url, env) {
   const cursor = `SELECT c.created_at,c.id ${scope} AND c.id=?5`;
   const args = [me.ws, Number(isMgr(me)), me.id, channel === "all" ? null : channel, before];
   // A visible cursor remains usable if its processing status changes between pages.
-  const page = db.prepare(`SELECT c.*, ${SP_CHAT_REPLY_COUNT} FROM (
+  const page = db.prepare(`SELECT ${spChatSelectFields("?3")} FROM (
     SELECT c.*, CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS store_name
     ${scope} AND (?5 IS NULL OR (c.created_at,c.id)<(${cursor})) AND (?6=0 OR c.done_at IS NULL)
     ORDER BY c.created_at DESC,c.id DESC LIMIT ${SP_CHAT_PAGE_SIZE + 1}
-  ) c ORDER BY c.created_at DESC,c.id DESC`).bind(...args, Number(status === "open"));
+  ) c ${SP_CHAT_QUOTE_JOIN} ORDER BY c.created_at DESC,c.id DESC`).bind(...args, Number(status === "open"));
   const queries = before === null ? [page] : [page, db.prepare(cursor).bind(...args)];
   const [result, anchor] = await db.batch(queries);
   if (anchor && !spFirst(anchor)) return fail("not-found", 404);
@@ -2047,25 +2108,42 @@ async function spChatThread(db, me, b, req, url, env) {
   return json({ ok: true, message: spChatMessage(message), replies: messages, nextCursor });
 }
 async function spChatPost(db, me, b, req, url, env) {
-  const { storeId, channel, requestId } = b, parentId = b.parentId ?? null;
+  const { storeId, channel, requestId } = b, parentId = b.parentId ?? null, quoteId = b.quoteId ?? null;
   const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
   const text = typeof b.text === "string" ? b.text.trim() : "";
-  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || (parentId !== null && !spStoreRecordId(parentId)) || !text || text.length > 2000)
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || parentId !== null && !spStoreRecordId(parentId) ||
+      quoteId !== null && !spStoreRecordId(quoteId) || !text || text.length > 2000)
     return fail("bad-request");
   const room = spChatRoomArgs(me, storeId, channel), id = crypto.randomUUID(), revision = crypto.randomUUID();
   const [, result] = await db.batch([
-    db.prepare(`INSERT INTO sp_store_chat(ws,id,store_id,channel,parent_id,body,author_id,author_name,created_at,revision,request_id)
-      SELECT ?1,?6,?2,?3,?7,?8,?5,?9,?10,?11,?12 WHERE ${SP_CHAT_STORE_EXISTS} AND (?7 IS NULL OR EXISTS (
+    db.prepare(`INSERT INTO sp_store_chat(ws,id,store_id,channel,parent_id,body,author_id,author_name,created_at,revision,request_id,quote_id)
+      SELECT ?1,?6,?2,?3,?7,?8,?5,?9,?10,?11,?12,?13 WHERE ${SP_CHAT_STORE_EXISTS}
+        AND (?13 IS NULL OR EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?13)) AND (?7 IS NULL OR EXISTS (
         SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?7 AND c.parent_id IS NULL))
-      ON CONFLICT(ws,author_id,request_id) DO NOTHING`).bind(...room, id, parentId, text, clip(me.name, 100), iso(), revision, requestId),
+      ON CONFLICT(ws,author_id,request_id) DO NOTHING`).bind(...room, id, parentId, text, clip(me.name, 100), iso(), revision, requestId, quoteId),
     db.prepare(`${SP_CHAT_SELECT} WHERE c.ws=?1 AND c.author_id=?5 AND c.request_id=?6 AND ${SP_CHAT_STORE_EXISTS}`)
       .bind(...room, requestId)
   ]);
   const message = spFirst(result);
   if (!message) return fail("not-found", 404);
-  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || message.body !== text)
+  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || message.body !== text || message.quote_id !== quoteId)
     return fail("request-conflict", 409);
   return json({ ok: true, message: spChatMessage(message) });
+}
+async function spChatReact(db, me, b, req, url, env) {
+  const { storeId, channel, id, emoji, active } = b;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
+  const args = [...spChatRoomArgs(me, storeId, channel), id];
+  const visible = `${SP_CHAT_STORE_EXISTS} AND EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?6)`;
+  const write = active ? `INSERT INTO sp_store_chat_reaction(ws,message_id,reactor_key,emoji) SELECT ?1,?6,?8,?7 WHERE ${visible}
+    ON CONFLICT(ws,message_id,reactor_key,emoji) DO NOTHING` :
+    `DELETE FROM sp_store_chat_reaction WHERE ws=?1 AND message_id=?6 AND reactor_key=?8 AND emoji=?7 AND ${visible}`;
+  const [, result] = await db.batch([db.prepare(write).bind(...args, emoji, me.chatIdentity),
+    db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND ${SP_CHAT_STORE_EXISTS}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  return message ? json({ ok: true, message: spChatMessage(message) }) : fail("not-found", 404);
 }
 async function spChatCheck(db, me, b, req, url, env) {
   const { storeId, channel, id, done, expectedRevision } = b;
@@ -3275,10 +3353,10 @@ async function spBackupRaw(db, ws) {
 // 복원: 지울 표는 exec 한 번으로(쿼리 수 절약), 넣기는 batch 안에서
 const wsLit = ws => "'" + String(ws).replace(/[^a-z0-9_]/gi, "") + "'";
 function spRestoreStmts(db, ws, sp) {
-  const dels = [], stmts = [db.prepare("DELETE FROM sp_store_chat WHERE ws=?1").bind(ws)];
+  const dels = [], stmts = SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
   if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels, stmts };
   for (const t of SP_TABLES) {
-    if (t === "sp_store_chat") {
+    if (SP_STORE_CHAT_TABLES.includes(t)) {
       if (!Array.isArray(sp[t])) continue;
     } else if (SP_ORDER_STOCK_TABLES.includes(t)) {
       // Stock and its order history are restored together, including older backups without orders.

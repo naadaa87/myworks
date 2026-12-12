@@ -567,6 +567,76 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
   return { orders, root, reply, shifts, workerMessage, cRoot, oldReservation, oldReply };
 }
 
+async function checkStoreChatEnhancementApi({ actors, workspace, otherWorkspace }, { orders, root, reply, shifts, workerMessage, cRoot }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const react = (token, room, id, emoji, active, status) => chatAction(token, "react", { ...room, id, emoji, active }, status);
+  const post = (token, room, extra, status) => chatAction(token, "post", { ...room, text: "인용 검증", requestId: crypto.randomUUID(), ...extra }, status);
+  const thread = token => chatQuery(token, "thread", { ...orders, id: root.id });
+  const otherStore = { ...orders, storeId: STORE_B };
+  const otherRoom = { ...orders, channel: "reservations" };
+  const initial = (await thread(admin)).message;
+  assert.deepEqual(initial.reactions, []);
+
+  await react(undefined, orders, root.id, "👍", true, 401);
+  await chatQuery(admin, "react", { ...orders, id: root.id }, 405);
+  for (const token of [worker, facility, partner]) await react(token, orders, root.id, "👍", true, 403);
+  await react(admin, orders, root.id, "🛠️", true, 400);
+  await react(admin, orders, root.id, "👍", 1, 400);
+  await react(admin, orders, crypto.randomUUID(), "👍", true, 404);
+  for (const room of [otherStore, otherRoom]) {
+    await react(admin, room, root.id, "👍", true, 404);
+    await post(admin, room, { quoteId: root.id }, 404);
+  }
+
+  const duplicate = await Promise.all([react(admin, orders, root.id, "👍", true), react(admin, orders, root.id, "👍", true)]);
+  for (const result of duplicate) {
+    assert.deepEqual(result.message.reactions, [{ emoji: "👍", count: 1, mine: true }]);
+    assert.equal(result.message.doneAt, initial.doneAt);
+  }
+  await react(staff, orders, root.id, "👍", true);
+  assert.deepEqual((await thread(admin)).message.reactions, [{ emoji: "👍", count: 2, mine: true }]);
+  for (let index = 0; index < 2; index++) await react(admin, orders, root.id, "👍", false);
+  const forStaff = (await chatQuery(staff, "list", orders)).messages.find(message => message.id === root.id);
+  assert.deepEqual(forStaff.reactions, [{ emoji: "👍", count: 1, mine: true }]);
+  const forAdmin = (await chatQuery(admin, "overview", { channel: "orders" })).messages.find(message => message.id === root.id);
+  assert.deepEqual(forAdmin.reactions, [{ emoji: "👍", count: 1, mine: false }]);
+  await react(admin, orders, reply.id, "😂", true);
+  assert.deepEqual((await thread(admin)).replies.find(message => message.id === reply.id).reactions,
+    [{ emoji: "😂", count: 1, mine: true }]);
+  assert.deepEqual((await thread(staff)).replies.find(message => message.id === reply.id).reactions,
+    [{ emoji: "😂", count: 1, mine: false }]);
+
+  const badQuoteId = crypto.randomUUID();
+  await post(admin, orders, { quoteId: badQuoteId }, 404);
+  await post(admin, orders, { quoteId: [root.id] }, 400);
+  const quoteInput = { parentId: root.id, quoteId: reply.id, requestId: crypto.randomUUID() };
+  const quotedReply = (await post(staff, orders, quoteInput)).message;
+  const replyQuote = { id: reply.id, authorName: reply.authorName, text: reply.text };
+  assert.deepEqual([quotedReply.parentId, quotedReply.quoted, quotedReply.quote], [root.id, true, replyQuote]);
+  assert.equal((await post(staff, orders, quoteInput)).message.id, quotedReply.id);
+  assert.equal((await post(staff, orders, { ...quoteInput, quoteId: root.id }, 409)).error, "request-conflict");
+  assert.deepEqual((await thread(admin)).replies.find(message => message.id === quotedReply.id).quote, replyQuote);
+  const inline = (await post(admin, orders, { quoteId: quotedReply.id, text: "발주 방에서 댓글을 인용" })).message;
+  assert.equal(inline.parentId, null);
+  assert.deepEqual((await chatQuery(staff, "overview", { channel: "orders" })).messages.find(message => message.id === inline.id).quote,
+    { id: quotedReply.id, authorName: quotedReply.authorName, text: quotedReply.text });
+
+  assert.deepEqual((await react(worker, shifts, workerMessage.id, "🙏", true)).message.reactions,
+    [{ emoji: "🙏", count: 1, mine: true }]);
+  await post(worker, shifts, { quoteId: root.id }, 404);
+  await react(worker, { ...shifts, storeId: STORE_C }, cRoot.id, "🙏", true, 404);
+  await post(worker, { ...shifts, storeId: STORE_C }, { quoteId: cRoot.id }, 404);
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    await react(outside, orders, root.id, "👍", true, 404);
+    await post(outside, orders, { quoteId: root.id }, 404);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+  console.log("매장 채팅 반응·인용 API 검증 통과: 재시도, 댓글, 원문 범위, 역할과 워크스페이스 격리");
+}
+
 async function checkReservationApi({ actors, workspace, otherWorkspace }) {
   const { admin, staff, worker, facility, partner, outside } = actors;
   const month = "2025-01";
@@ -660,6 +730,7 @@ async function checkReservationBackup(admin, { month, booking, payment }, expiry
   const thread = await chatQuery(admin, "thread", chatTarget);
   assert.ok(backup.space.sp_stock_lot.length >= stockState.lots.length);
   assert.ok(backup.space.sp_store_chat.length >= thread.replies.length + 1);
+  assert.ok(backup.space.sp_store_chat_reaction.some(row => row.message_id === chat.root.id));
   assert.equal(backup.mods.os_vendor_bill.length, bills.length);
   assert.ok(backup.mods.os_vendor_payment.length > 0);
   const updated = await saveReservationPayment(admin, { storeId: booking.branch_id, id: booking.id, deposit: 1, balance: 1, revision: payment.revision });
@@ -677,6 +748,7 @@ async function checkReservationBackup(admin, { month, booking, payment }, expiry
   delete oldBackup.mods.os_vendor_payment;
   delete oldBackup.space.sp_stock_lot;
   delete oldBackup.space.sp_store_chat;
+  delete oldBackup.space.sp_store_chat_reaction;
   await expect("restore", { data: oldBackup }, admin);
   assert.deepEqual((await readVendorBills(admin)).bills, []);
   assert.deepEqual((await chatQuery(admin, "list", chat.orders)).messages, []);
@@ -694,6 +766,7 @@ async function checkReservationBackup(admin, { month, booking, payment }, expiry
   assert.deepEqual((await readStockAlerts(admin, 7)).items, []);
   assert.deepEqual(wiped.space.sp_stock_lot, []);
   assert.deepEqual(wiped.space.sp_store_chat, []);
+  assert.deepEqual(wiped.space.sp_store_chat_reaction, []);
   for (const table of ["os_vendor_bill", "os_vendor_payment"]) assert.deepEqual(wiped.mods[table], []);
   for (const [table, rows] of Object.entries(wiped.space)) {
     if (table.startsWith("sp_res") && Array.isArray(rows)) assert.deepEqual(rows, []);
@@ -1610,7 +1683,6 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
     await thread.getByText(reply.text, { exact: true }).waitFor();
   };
   const composer = page => main(page).getByRole("textbox", { name: "메시지", exact: true });
-  const send = page => main(page).getByRole("button", { name: "보내기", exact: true });
   const replyBox = page => main(page).getByRole("textbox", { name: "댓글", exact: true });
   const text = "브라우저 발주 수량 확인 <em>텍스트</em>";
 
@@ -1618,7 +1690,11 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   await main(admin).locator(`[data-store-id="${STORE_A}"] [data-store-shortcut="chat"]`).click();
   await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_A}/chat`);
   await composer(admin).fill(text);
-  await send(admin).click();
+  await composer(admin).press("End");
+  await composer(admin).press("Shift+Enter");
+  assert.equal(await composer(admin).inputValue(), `${text}\n`);
+  assert.equal(await card(admin, text).count(), 0);
+  await composer(admin).press("Enter");
   await card(admin, text).getByText(text, { exact: true }).waitFor();
   assert.equal(await card(admin, text).locator("em").count(), 0);
   assert.equal(await main(admin).getByRole("button", { name: "이전 메시지", exact: true }).count(), 0);
@@ -1626,7 +1702,7 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   await staff.goto(chatPage(STORE_A, "orders"));
   await card(staff, text).getByRole("button", { name: "댓글", exact: true }).click();
   await replyBox(staff).fill("브라우저 댓글로 발주 확인");
-  await main(staff).getByRole("button", { name: "댓글 등록", exact: true }).click();
+  await replyBox(staff).press("Enter");
   await main(staff).getByText("브라우저 댓글로 발주 확인", { exact: true }).waitFor();
   assert.equal(await main(staff).getByRole("button", { name: "이전 댓글", exact: true }).count(), 0);
   const done = card(staff, text).getByRole("checkbox", { name: "처리 완료", exact: true });
@@ -1647,16 +1723,17 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   };
   await admin.route(postUrl, lostResponse, { times: 1 });
   await composer(admin).fill(retryText);
-  await send(admin).click();
+  await composer(admin).press("Enter");
   await main(admin).getByText("연결 상태를 확인한 뒤 다시 시도하세요.", { exact: true }).waitFor();
   await admin.goto(chatPage(STORE_A, "reservations"));
   await main(admin).getByRole("heading", { name: "예약 채팅방", exact: true }).waitFor();
   await admin.goto(chatPage(STORE_A, "orders"));
   await main(admin).getByRole("heading", { name: "발주 채팅방", exact: true }).waitFor();
-  assert.equal(await composer(admin).isDisabled(), true);
-  await send(admin).click();
+  assert.equal(await composer(admin).evaluate(input => input.readOnly), true);
+  assert.equal(await composer(admin).isDisabled(), false);
+  await composer(admin).press("Enter");
   await composer(admin).waitFor();
-  await admin.waitForFunction(() => !document.querySelector("#store-chat-message").disabled);
+  await admin.waitForFunction(() => !document.querySelector("#store-chat-message").readOnly);
   await card(admin, retryText).waitFor();
   assert.equal(await card(admin, retryText).count(), 1);
 
@@ -1990,6 +2067,7 @@ try {
   const chat = !servePreview || browserTest ? await checkStoreChatApi(fixture) : null;
   if (browserTest) await checkBrowser(fixture, labor, vendor, expiry, chat);
   if (!servePreview || browserTest) await checkCashflowApi(fixture);
+  if (chat) await checkStoreChatEnhancementApi(fixture, chat);
   if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation, expiry, chat);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);
