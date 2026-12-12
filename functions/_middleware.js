@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "15";
+const SCHEMA = "26";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (v !== SCHEMA) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -205,6 +205,38 @@ async function ensure(db) {
     await migrateLegacy(db);
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
+  }
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25"].includes(v)) {
+    if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
+    if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
+    if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
+    if (v !== "19") {
+      await db.exec(SP_STOCK_DDL.join("\n"));
+      await db.prepare(SP_STOCK_FEFO_TRIGGER).run();
+    }
+    await db.exec(SP_STORE_CHAT_DDL.join("\n"));
+  }
+  if (![SCHEMA, "21", "22", "23", "24", "25"].includes(v)) {
+    try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
+    await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
+    await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
+  }
+  if (![SCHEMA, "22", "23", "24", "25"].includes(v)) {
+    try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+  }
+  if (![SCHEMA, "24", "25"].includes(v)) {
+    if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
+    for (const table of ["sp_store_chat", "wc_message"]) {
+      try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
+      catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
+    await db.exec(CHAT_REACTION_DDL.join("\n"));
+  }
+  if (v !== SCHEMA) {
+    await db.exec(FILES_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -259,7 +291,7 @@ async function migrateLegacy(db) {
 /* ───────── 인증 ───────── */
 async function auth(db, req) {
   const t = bearer(req); if (!t) return null;
-  const r = await db.prepare("SELECT s.ws, s.member_id, s.seen, s.adm_ok, s.adm_fail, a.login_id, a.status AS ast, a.role, a.is_owner, a.op_role, a.name, w.status AS wst, w.name AS wname, w.invite, w.sp_ver, w.plan, w.modules, w.limits, w.plan_until FROM sess s JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id JOIN workspaces w ON w.id=s.ws WHERE s.token=?1").bind(t).first();
+  const r = await db.prepare("SELECT s.ws, s.member_id, s.seen, s.adm_ok, s.adm_fail, a.login_id, a.status AS ast, a.role, a.is_owner, a.op_role, a.name, a.chat_identity, w.status AS wst, w.name AS wname, w.invite, w.sp_ver, w.plan, w.modules, w.limits, w.plan_until FROM sess s JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id JOIN workspaces w ON w.id=s.ws WHERE s.token=?1").bind(t).first();
   if (!r) return null;
   const now = Date.now();
   if (now - Number(r.seen) > SESSION_MS) { await db.prepare("DELETE FROM sess WHERE token=?1").bind(t).run(); return null; }
@@ -267,7 +299,7 @@ async function auth(db, req) {
   if (r.wst === "suspended") return { err: "suspended" };
   if (r.wst !== "active") return null;
   if (now - Number(r.seen) > TOUCH_MS) await db.prepare("UPDATE sess SET seen=?1 WHERE token=?2").bind(now, t).run();
-  return meFrom(r, { token: t });
+  return meFrom(r, { token: t, chatIdentity: r.chat_identity });
 }
 function meFrom(r, extra) {
   const tier = tierOf(r);
@@ -375,7 +407,7 @@ const PUBLIC = {
   async status(db) {
     const r = await db.prepare("SELECT (SELECT v FROM mw_meta WHERE k='owner') AS o, (SELECT v FROM mw_meta WHERE k='platform') AS plat").first();
     const pl = platformOf(r && r.plat);
-    return json({ ok: true, v: 2, initialized: !!(r && r.o), signup: pl.signup, contact: pl.contact });
+    return json({ ok: true, v: 2, initialized: !!(r && r.o), signup: pl.signup, contact: pl.contact, ...(isStaging(db.env) ? { staging: true } : {}) });
   },
 
   // 플랫폼 최초 설정 — 운영자 계정 + 운영자 워크스페이스
@@ -518,8 +550,808 @@ const PUBLIC = {
   }
 };
 
+/* ───────── 개인 화면 설정 ───────── */
+const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
+const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
+const UI_PREF_LIST_MAX = 64;
+const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
+const workspaceListed = (me, value) => !!me.ws && String(value || "").split(",").some(id => id.trim() === me.ws);
+const layoutPilotEnabled = (me, env) => workspaceListed(me, env.MW_LAYOUT_WORKSPACES);
+const collaborationEnabled = (me, env) => isStaging(env) ? layoutPilotEnabled(me, env) : workspaceListed(me, env.MW_COLLAB_WORKSPACES);
+const storeOperationsEnabled = (me, env) => isMgr(me) && layoutPilotEnabled(me, env);
+const uiPrefsEnabled = (me, env) => isMgr(me) && (layoutPilotEnabled(me, env) || collaborationEnabled(me, env));
+function uiPrefsNormalize(raw, forStore) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
+  const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
+  const hidden = list(p.hidden);
+  return forStore ? { order: list(p.order), hidden } : { hidden };
+}
+
+/* ───────── 파일 모아보기 ───────── */
+// Explicit attachments are separate from source imports, generic sync and backup JSON.
+const FILE_SCOPES = new Set(["workspace", "project", "store"]);
+const FILE_MAX_BYTES = 1024 * 1024, FILE_WORKSPACE_BYTES = 32 * FILE_MAX_BYTES, FILE_WORKSPACE_COUNT = 500;
+const FILE_PAGE_SIZE = 40, FILE_ID = /^file_[0-9a-f]{32}$/;
+const FILE_TYPES = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+};
+const FILE_OFFICE_ROOT = { docx: "word/document.xml", xlsx: "xl/workbook.xml", pptx: "ppt/presentation.xml" };
+const FILES_DDL = [
+  `CREATE TABLE IF NOT EXISTS mw_file(
+    ws TEXT NOT NULL,id TEXT NOT NULL,scope TEXT NOT NULL CHECK(scope IN ('workspace','project','store')),
+    target_id TEXT NOT NULL,name TEXT NOT NULL,type TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK(size BETWEEN 1 AND ${FILE_MAX_BYTES}),content BLOB NOT NULL CHECK(length(content)=size),
+    sha256 TEXT NOT NULL,uploaded_at TEXT NOT NULL,uploader_key TEXT NOT NULL,uploader_name TEXT NOT NULL,request_id TEXT NOT NULL,
+    reader_keys TEXT NOT NULL CHECK(json_valid(reader_keys)),
+    CHECK((scope='workspace' AND target_id='') OR (scope!='workspace' AND target_id!='')),
+    PRIMARY KEY(ws,id),UNIQUE(ws,uploader_key,request_id))`.replace(/\s+/g, " "),
+  "CREATE INDEX IF NOT EXISTS idx_mw_file_recent ON mw_file(ws,uploaded_at DESC,id DESC,size)"
+];
+const FILES_METHODS = { "files/list": "GET", "files/upload": "POST", "files/download": "GET", "files/delete": "POST" };
+const FILE_SOURCE_DATA = "CASE WHEN json_valid(source.data) THEN source.data ELSE '{}' END";
+const FILE_SOURCE_JOIN = "LEFT JOIN ent source ON source.ws=f.ws AND source.kind=f.scope AND source.id=f.target_id AND source.deleted=0";
+// Project owners and members can attach files. Staff with an assigned task can read files.
+const fileProjectMember = memberId => `(json_extract(${FILE_SOURCE_DATA},'$.ownerId')=${memberId}
+  OR EXISTS (SELECT 1 FROM json_each(${FILE_SOURCE_DATA},'$.memberIds') AS member WHERE json_type(${FILE_SOURCE_DATA},'$.memberIds')='array' AND member.value=${memberId}))`;
+const fileProjectReader = memberId => `(${fileProjectMember(memberId)}
+  OR EXISTS (SELECT 1 FROM ent task WHERE task.ws=f.ws AND task.kind='task' AND task.deleted=0 AND task.pid=f.target_id AND task.own=${memberId}))`;
+const fileSourceGate = projectGate => `(f.scope='workspace' OR (source.id IS NOT NULL AND (f.scope='store' OR ?2=1 OR ${projectGate})))`;
+const FILE_SOURCE_VISIBLE = fileSourceGate(fileProjectReader("?3")), FILE_SOURCE_WRITABLE = fileSourceGate(fileProjectMember("?3"));
+// A source assignment change can revoke existing reads; it cannot grant previously stored bytes.
+const FILE_READERS = `CASE WHEN f.scope='project' THEN (
+  SELECT json_group_array(a.chat_identity) FROM accounts a
+  WHERE a.ws=f.ws AND a.status='active' AND a.role IN ('admin','staff') AND a.chat_identity IS NOT NULL
+  AND (a.member_id=?3 OR ${fileProjectReader("a.member_id")})
+) ELSE '[]' END`;
+const FILE_ATTACHMENT_VISIBLE = `(${FILE_SOURCE_VISIBLE} AND
+ (f.scope!='project' OR ?2=1 OR EXISTS (SELECT 1 FROM json_each(f.reader_keys) reader WHERE reader.value=?4)))`;
+const FILE_COLUMNS = `f.id,f.scope,f.target_id,f.name,f.type,f.size,f.uploaded_at,f.uploader_key,f.uploader_name,
+ CASE WHEN f.scope='workspace' THEN '' ELSE json_extract(${FILE_SOURCE_DATA},'$.name') END AS source_name`;
+const fileArgs = me => [me.ws, Number(me.role === "admin"), me.id];
+const fileReaderArgs = me => [...fileArgs(me), me.chatIdentity];
+const filesEnabled = (me, env) => isMgr(me) && collaborationEnabled(me, env);
+const fileMeta = (row, me) => ({
+  id: row.id, name: row.name, type: row.type, size: row.size, scope: row.scope, targetId: row.target_id,
+  sourceName: typeof row.source_name === "string" ? clip(row.source_name, 120) : "",
+  uploadedAt: row.uploaded_at, uploadedBy: row.uploader_name, canDelete: me.role === "admin" || row.uploader_key === me.chatIdentity
+});
+function fileScope(query, required) {
+  const scope = query.get("scope") || "", targetId = query.get("targetId") || "";
+  if ((required || scope) && !FILE_SCOPES.has(scope)) return null;
+  if (targetId.length > 120 || /[\u0000-\u001f\u007f\ufffd]/u.test(targetId)) return null;
+  if (!scope || scope === "workspace") return targetId ? null : { scope, targetId };
+  return !targetId && required ? null : { scope, targetId };
+}
+async function fileSource(db, me, scope, targetId, writable = false) {
+  const gate = writable ? FILE_SOURCE_WRITABLE : FILE_SOURCE_VISIBLE;
+  return db.prepare(`SELECT 1 FROM (SELECT ?1 AS ws,?4 AS scope,?5 AS target_id) AS f ${FILE_SOURCE_JOIN} WHERE ${gate}`)
+    .bind(...fileArgs(me), scope, targetId).first();
+}
+async function fileUploadSourceError(db, me, scope, targetId) {
+  if (await fileSource(db, me, scope, targetId, true)) return null;
+  return await fileSource(db, me, scope, targetId) ? fail("forbidden", 403) : fail("not-found", 404);
+}
+function fileCursor(cursor) {
+  if (!cursor || cursor.length > 100) return null;
+  try {
+    const [date, id, extra] = atob(cursor).split("|");
+    const ms = Date.parse(date);
+    return !extra && Number.isFinite(ms) && new Date(ms).toISOString() === date && FILE_ID.test(id) ? { date, id } : null;
+  } catch (e) { return null; }
+}
+async function filesList(db, me, b, request, url) {
+  const query = url.searchParams, filter = fileScope(query, false), q = (query.get("q") || "").trim().normalize("NFC");
+  const after = query.get("cursor"), cursor = fileCursor(after);
+  if (!filter || q.length > 100 || (after !== null && !cursor)) return fail("bad-request");
+  const { scope, targetId } = filter;
+  if (targetId && !await fileSource(db, me, scope, targetId)) return fail("not-found", 404);
+  const found = await db.prepare(`SELECT ${FILE_COLUMNS} FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND (?5='' OR f.scope=?5) AND (?6='' OR f.target_id=?6)
+    AND instr(lower(f.name),lower(?7))>0
+    AND (?8='' OR f.uploaded_at<?8 OR (f.uploaded_at=?8 AND f.id<?9))
+    ORDER BY f.uploaded_at DESC,f.id DESC LIMIT ${FILE_PAGE_SIZE + 1}`)
+    .bind(...fileReaderArgs(me), scope, targetId, q, cursor?.date || "", cursor?.id || "").all();
+  const page = (found.results || []).slice(0, FILE_PAGE_SIZE), last = page.at(-1);
+  return json({ ok: true, files: page.map(row => fileMeta(row, me)), nextCursor: last && found.results.length > FILE_PAGE_SIZE ? btoa(last.uploaded_at + "|" + last.id) : null });
+}
+function fileName(request, query) {
+  const header = request.headers.get("x-myworks-file-name");
+  if ((header && header.length > 2160) || (!header && (query.get("name") || "").length > 240)) return "";
+  let name;
+  try { name = (header ? decodeURIComponent(header) : query.get("name") || "").normalize("NFC").trim(); }
+  catch (e) { return ""; }
+  if (!name || name.startsWith(".") || enc.encode(name).byteLength > 240 || /[\/\\\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/u.test(name)) return "";
+  return name;
+}
+async function filesReadBody(request, max) {
+  if (Number(request.headers.get("content-length")) > max) return fail("file-too-large", 413, { maxBytes: max });
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader(), chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return fail("file-too-large", 413, { maxBytes: max });
+      }
+      if (value.byteLength) chunks.push(value);
+    }
+  } catch (e) { return fail("bad-request"); }
+  finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+const fileSignature = (bytes, offset, signature) => signature.every((value, i) => bytes[offset + i] === value);
+function officeFile(bytes, root) {
+  if (!fileSignature(bytes, 0, [0x50, 0x4b, 0x03, 0x04])) return false;
+  // Inspect ZIP directory names only. Never inflate application uploads on the server.
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), decoder = new TextDecoder();
+  let end = bytes.length - 22;
+  for (; end >= Math.max(0, bytes.length - 65557); end--) {
+    if (data.getUint32(end, true) === 0x06054b50 && end + 22 + data.getUint16(end + 20, true) === bytes.length) break;
+  }
+  if (end < Math.max(0, bytes.length - 65557) || data.getUint32(end, true) !== 0x06054b50) return false;
+  const entries = data.getUint16(end + 10, true), start = data.getUint32(end + 16, true);
+  if (entries > 4096 || data.getUint32(end + 4, true) !== 0 || data.getUint16(end + 8, true) !== entries || start + data.getUint32(end + 12, true) !== end) return false;
+  let at = start, hasTypes = false, hasRoot = false;
+  for (let i = 0; i < entries; i++) {
+    if (at + 46 > end || data.getUint32(at, true) !== 0x02014b50) return false;
+    const nameEnd = at + 46 + data.getUint16(at + 28, true);
+    const next = nameEnd + data.getUint16(at + 30, true) + data.getUint16(at + 32, true);
+    if (next > end || nameEnd === at + 46 || data.getUint16(at + 8, true) & 1) return false;
+    const name = decoder.decode(bytes.subarray(at + 46, nameEnd));
+    if (/(^|\/)vbaProject\.bin$/i.test(name)) return false;
+    hasTypes ||= name === "[Content_Types].xml";
+    hasRoot ||= name === root;
+    at = next;
+  }
+  return at === end && hasTypes && hasRoot;
+}
+function fileMatches(bytes, ext) {
+  if (ext === "pdf") return fileSignature(bytes, 0, [0x25, 0x50, 0x44, 0x46, 0x2d]);
+  if (ext === "jpg" || ext === "jpeg") return fileSignature(bytes, 0, [0xff, 0xd8, 0xff]);
+  if (ext === "png") return fileSignature(bytes, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (ext === "webp") return fileSignature(bytes, 0, [0x52, 0x49, 0x46, 0x46]) && fileSignature(bytes, 8, [0x57, 0x45, 0x42, 0x50]);
+  return officeFile(bytes, FILE_OFFICE_ROOT[ext]);
+}
+async function filesUpload(db, me, b, request, url) {
+  const query = url.searchParams, origin = fileScope(query, true), name = fileName(request, query), requestId = query.get("requestId") || "";
+  if (!origin || !name || !/^[a-zA-Z0-9_-]{8,80}$/.test(requestId)) return fail("bad-request");
+  const { scope, targetId } = origin, ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  const supplied = (request.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (!name.includes(".") || !Object.hasOwn(FILE_TYPES, ext)) return fail("file-type", 415);
+  const type = FILE_TYPES[ext];
+  if (supplied && supplied !== "application/octet-stream" && supplied !== type && !(supplied === "application/zip" && ext in FILE_OFFICE_ROOT)) return fail("file-type", 415);
+  const no = await fileUploadSourceError(db, me, scope, targetId);
+  if (no) return no;
+  const bytes = await filesReadBody(request, FILE_MAX_BYTES);
+  if (bytes instanceof Response) return bytes;
+  if (!fileMatches(bytes, ext)) return fail("file-type", 415);
+  const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  const id = "file_" + rand(16), now = iso();
+  await db.prepare(`INSERT INTO mw_file(ws,id,scope,target_id,name,type,size,content,sha256,uploaded_at,uploader_key,uploader_name,request_id,reader_keys)
+    SELECT ?1,?11,?4,?5,?6,?7,?8,?9,?10,?12,?13,?14,?15,${FILE_READERS}
+    FROM (SELECT ?1 AS ws,?4 AS scope,?5 AS target_id) AS f ${FILE_SOURCE_JOIN}
+    WHERE ${FILE_SOURCE_WRITABLE} AND (
+      SELECT COALESCE(SUM(size),0)+?8<=${FILE_WORKSPACE_BYTES} AND COUNT(*)<${FILE_WORKSPACE_COUNT} FROM mw_file WHERE ws=?1
+    ) ON CONFLICT(ws,uploader_key,request_id) DO NOTHING`)
+    .bind(...fileArgs(me), scope, targetId, name, type, bytes.byteLength, bytes, digest, id, now, me.chatIdentity, clip(me.name, 80), requestId).run();
+  const row = await db.prepare(`SELECT ${FILE_COLUMNS},f.sha256 FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND f.uploader_key=?4 AND f.request_id=?5`)
+    .bind(...fileReaderArgs(me), requestId).first();
+  if (!row) return await fileUploadSourceError(db, me, scope, targetId) || fail("file-quota", 413);
+  if (row.scope !== scope || row.target_id !== targetId || row.name !== name || row.sha256 !== digest) return fail("request-conflict", 409);
+  return json({ ok: true, file: fileMeta(row, me) });
+}
+async function filesDownload(db, me, b, request, url) {
+  const id = url.searchParams.get("id") || "";
+  if (!FILE_ID.test(id)) return fail("not-found", 404);
+  const row = await db.prepare(`SELECT f.name,f.content,f.size FROM mw_file f ${FILE_SOURCE_JOIN}
+    WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE} AND f.id=?5`).bind(...fileReaderArgs(me), id).first();
+  if (!row) return fail("not-found", 404);
+  const name = encodeURIComponent(row.name).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  return new Response(new Uint8Array(row.content), { headers: {
+    "content-type": "application/octet-stream", "content-length": String(row.size), "x-content-type-options": "nosniff",
+    "content-disposition": `attachment; filename="myworks-file"; filename*=UTF-8''${name}`,
+    "cache-control": "private, no-store", "content-security-policy": "default-src 'none'; sandbox"
+  } });
+}
+async function filesDelete(db, me, b, request) {
+  const bytes = await filesReadBody(request, 1024);
+  if (bytes instanceof Response) return bytes;
+  let id;
+  try { id = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))?.id; }
+  catch (e) { return fail("bad-request"); }
+  if (typeof id !== "string" || !FILE_ID.test(id)) return fail("not-found", 404);
+  const result = await db.prepare(`DELETE FROM mw_file WHERE ws=?1 AND id=?5 AND (?2=1 OR (uploader_key=?4 AND id IN (
+    SELECT f.id FROM mw_file f ${FILE_SOURCE_JOIN} WHERE f.ws=?1 AND ${FILE_ATTACHMENT_VISIBLE}
+    AND f.id=?5)))`).bind(...fileReaderArgs(me), id).run();
+  return result.meta?.changes ? json({ ok: true }) : fail("not-found", 404);
+}
+
+/* ───────── 채팅 인용과 리액션 ───────── */
+const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const CHAT_EMOJI_CHECK = `CHECK(emoji IN (${CHAT_EMOJIS.map(emoji => "'" + emoji + "'").join(",")}))`;
+const CHAT_REACTION_DDL = [
+  `CREATE TABLE IF NOT EXISTS wc_reaction(ws TEXT NOT NULL,room_id TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,room_id,message_id,reactor_key,emoji),FOREIGN KEY(ws,room_id,message_id) REFERENCES wc_message(ws,room_id,id) ON DELETE CASCADE)`,
+  `CREATE TABLE IF NOT EXISTS sp_store_chat_reaction(ws TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,message_id,reactor_key,emoji),FOREIGN KEY(ws,message_id) REFERENCES sp_store_chat(ws,id) ON DELETE CASCADE)`
+];
+const chatReactionSQL = (table, scope, viewerKey) => `(SELECT json_group_array(json_object('emoji',emoji,'count',total,'mine',mine)) FROM (
+  SELECT r.emoji,count(*) AS total,MAX(CASE WHEN r.reactor_key=${viewerKey} THEN 1 ELSE 0 END) AS mine
+  FROM ${table} r WHERE ${scope} GROUP BY r.emoji))`;
+function chatExtras(row) {
+  const reactions = new Map((parse(row.reactions_json) || []).map(reaction => [reaction.emoji, reaction]));
+  return {
+    reactions: CHAT_EMOJIS.filter(emoji => reactions.has(emoji)).map(emoji => ({ ...reactions.get(emoji), mine: Boolean(reactions.get(emoji).mine) })),
+    quoted: Boolean(row.quote_id),
+    quote: row.quoted_id ? { id: row.quoted_id, authorName: row.quoted_author, text: row.quoted_text } : null
+  };
+}
+
+/* ───────── 워크스페이스 채팅 ───────── */
+// Account identity survives a renamed account or a restored public member ID. Private
+// conversations stay outside the workspace export so admins cannot export other rooms.
+const WORKSPACE_CHAT_TABLES = ["wc_reaction", "wc_message", "wc_member", "wc_room"];
+const WORKSPACE_CHAT_IDENTITY_TRIGGER = `CREATE TRIGGER IF NOT EXISTS account_chat_identity AFTER INSERT ON accounts
+  WHEN NEW.chat_identity IS NULL BEGIN
+    UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE login_id=NEW.login_id;
+  END`;
+const WORKSPACE_CHAT_DDL = [
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_accounts_chat_identity ON accounts(ws,chat_identity)",
+  "CREATE TABLE IF NOT EXISTS wc_room(ws TEXT NOT NULL,id TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('direct','group')),name TEXT NOT NULL,creator_key TEXT NOT NULL,created_at TEXT NOT NULL,first_key TEXT,second_key TEXT,request_id TEXT,request_spec TEXT,PRIMARY KEY(ws,id),UNIQUE(ws,first_key,second_key),UNIQUE(ws,creator_key,request_id))",
+  "CREATE TABLE IF NOT EXISTS wc_member(ws TEXT NOT NULL,room_id TEXT NOT NULL,account_key TEXT NOT NULL,joined_name TEXT NOT NULL,visible_after INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(ws,room_id,account_key))",
+  "CREATE INDEX IF NOT EXISTS idx_wc_member_rooms ON wc_member(ws,account_key,room_id)",
+  "CREATE TABLE IF NOT EXISTS wc_message(ws TEXT NOT NULL,room_id TEXT NOT NULL,id TEXT NOT NULL,sequence INTEGER NOT NULL,body TEXT NOT NULL,author_key TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,room_id,sequence),UNIQUE(ws,room_id,id),UNIQUE(ws,author_key,request_id))"
+];
+const WORKSPACE_CHAT_ROLES = ["admin", "staff", "worker"];
+const WORKSPACE_CHAT_PAGE_SIZE = 40;
+const workspaceChatEnabled = (me, env) => collaborationEnabled(me, env) && WORKSPACE_CHAT_ROLES.includes(me.role);
+const chatActive = alias => `${alias}.status='active' AND ${alias}.role IN ('admin','staff','worker')`;
+const chatPerson = row => ({ id: row.member_id, name: row.name || "구성원", role: row.role });
+const chatRoomArgs = me => [me.ws, me.chatIdentity];
+const chatSelectedIds = ids => Array.isArray(ids) && ids.length >= 1 && ids.length <= 100 && ids.every(spStoreRecordId) ? [...new Set(ids)].sort() : null;
+
+function workspaceChatGate(req, method, me, env, discover = false) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  if (workspaceChatEnabled(me, env)) return null;
+  if (discover) return json({ ok: true, enabled: false, rooms: [] });
+  return fail(WORKSPACE_CHAT_ROLES.includes(me.role) ? "feature-disabled" : "forbidden", 403);
+}
+
+const CHAT_SELF = `FROM wc_member self JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key
+  WHERE self.ws=?1 AND self.account_key=?2 AND self.room_id=?3 AND ${chatActive("viewer")}`;
+const CHAT_VISIBLE_AFTER = `(SELECT self.visible_after ${CHAT_SELF})`;
+const CHAT_REACTIONS = chatReactionSQL("wc_reaction", "r.ws=msg.ws AND r.room_id=msg.room_id AND r.message_id=msg.id", "?2");
+const CHAT_QUOTE_JOIN = "LEFT JOIN wc_message q ON q.ws=msg.ws AND q.room_id=msg.room_id AND q.id=msg.quote_id";
+const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
+  CASE WHEN r.kind='direct' THEN COALESCE(NULLIF(peer.name,''), peer_member.joined_name, '구성원') ELSE r.name END AS room_name,
+  (SELECT count(*) FROM wc_member m JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
+    WHERE m.ws=r.ws AND m.room_id=r.id AND ${chatActive("p")}) AS member_count,
+  msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
+  msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id,
+  msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,
+  ${CHAT_REACTIONS} AS last_reactions_json
+  FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
+  JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
+  LEFT JOIN accounts owner ON owner.ws=r.ws AND owner.chat_identity=r.creator_key AND ${chatActive("owner")}
+  LEFT JOIN wc_member peer_member ON peer_member.ws=r.ws AND peer_member.room_id=r.id
+    AND peer_member.account_key=CASE WHEN r.first_key=?2 THEN r.second_key ELSE r.first_key END
+  LEFT JOIN accounts peer ON peer.ws=peer_member.ws AND peer.chat_identity=peer_member.account_key
+  LEFT JOIN wc_message msg ON msg.ws=r.ws AND msg.room_id=r.id AND msg.sequence=(SELECT max(sequence) FROM wc_message
+    WHERE ws=r.ws AND room_id=r.id AND sequence>self.visible_after)
+  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
+  ${CHAT_QUOTE_JOIN} AND q.sequence>self.visible_after
+  WHERE self.ws=?1 AND self.account_key=?2`;
+const CHAT_MEMBER_LIST = `SELECT p.member_id,p.name,p.role FROM wc_member m
+  JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
+  WHERE m.ws=?1 AND m.room_id=?3 AND ${chatActive("p")} AND EXISTS(SELECT 1 ${CHAT_SELF})
+  ORDER BY p.name COLLATE NOCASE,p.member_id`;
+const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-${CHAT_VISIBLE_AFTER} AS visible_sequence,
+  author.member_id AS author_id,q.id AS quoted_id,q.author_name AS quoted_author,q.body AS quoted_text,
+  ${CHAT_REACTIONS} AS reactions_json FROM wc_message msg
+  LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
+  ${CHAT_QUOTE_JOIN} AND q.sequence>${CHAT_VISIBLE_AFTER}`;
+
+function chatMessage(row, me) {
+  return { id: row.id, sequence: row.visible_sequence, text: row.body, authorId: row.author_id || "", authorName: row.author_name,
+    createdAt: row.created_at, mine: row.author_key === me.chatIdentity, ...chatExtras(row) };
+}
+function chatRoom(row, me) {
+  const lastMessage = row.last_id ? chatMessage({ id: row.last_id, visible_sequence: row.last_sequence, body: row.last_body,
+    author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at,
+    quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text,
+    reactions_json: row.last_reactions_json }, me) : null;
+  return { id: row.id, kind: row.kind, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
+    createdAt: row.created_at, lastMessage, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
+}
+
+async function workspaceChatRooms(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env, true); if (denied) return denied;
+  const { results } = await db.prepare(CHAT_ROOM_SELECT + " ORDER BY COALESCE(msg.created_at,r.created_at) DESC,r.id DESC").bind(...chatRoomArgs(me)).all();
+  return json({ ok: true, enabled: true, rooms: results.map(row => chatRoom(row, me)) });
+}
+async function workspaceChatPeople(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
+  const { results } = await db.prepare(`SELECT a.member_id,a.name,a.role FROM accounts a
+    WHERE a.ws=?1 AND a.chat_identity<>?2 AND ${chatActive("a")} ORDER BY a.name COLLATE NOCASE,a.member_id`).bind(...chatRoomArgs(me)).all();
+  return json({ ok: true, people: results.map(chatPerson) });
+}
+
+async function chatTargetKeys(db, me, memberIds) {
+  const { results } = await db.prepare(`SELECT a.chat_identity FROM accounts a
+    WHERE a.ws=?1 AND a.chat_identity<>?2 AND ${chatActive("a")} AND a.member_id IN (SELECT value FROM json_each(?3))`)
+    .bind(...chatRoomArgs(me), JSON.stringify(memberIds)).all();
+  return results.length === memberIds.length ? results.map(row => row.chat_identity) : null;
+}
+// The identity selection is rechecked in the transaction in case a selected account is disabled during creation or invitation.
+const chatAccountsStillActive = (keys, count) => `(SELECT count(*) FROM accounts a WHERE a.ws=?1 AND ${chatActive("a")}
+  AND a.chat_identity IN (SELECT value FROM json_each(${keys})))=${count}`;
+
+async function workspaceChatCreate(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const direct = b.kind === "direct", group = b.kind === "group";
+  const name = group && typeof b.name === "string" ? b.name.trim() : "";
+  if (!direct && !group || direct && !spStoreRecordId(b.memberId) || group && (!name || name.length > 80 || !spStoreRecordId(b.requestId))) return fail("bad-request");
+  const ids = direct ? [b.memberId] : chatSelectedIds(b.memberIds);
+  if (!ids) return fail("bad-member");
+  const requestSpec = group ? JSON.stringify([name, ids]) : null;
+  const groupRoom = () => db.prepare(CHAT_ROOM_SELECT + " AND r.creator_key=?2 AND r.request_id=?3").bind(...chatRoomArgs(me), b.requestId).first();
+  const result = row => row.request_spec === requestSpec ? json({ ok: true, room: chatRoom(row, me) }) : fail("request-conflict", 409);
+  if (group) {
+    const existing = await groupRoom();
+    if (existing) return result(existing);
+  }
+  const selected = await chatTargetKeys(db, me, ids);
+  if (!selected) return fail("bad-member");
+  const keys = [me.chatIdentity, ...selected].sort();
+  const [first, second] = direct ? keys : [null, null];
+  const roomId = crypto.randomUUID();
+  const keyList = JSON.stringify(keys);
+  await db.batch([
+    db.prepare(`INSERT INTO wc_room(ws,id,kind,name,creator_key,created_at,first_key,second_key,request_id,request_spec)
+      SELECT ?1,?3,?4,?5,?2,?6,?7,?8,?9,?10 WHERE ${chatAccountsStillActive("?11", "?12")}
+      ON CONFLICT DO NOTHING`).bind(...chatRoomArgs(me), roomId, b.kind, name, iso(), first, second, group ? b.requestId : null, requestSpec, keyList, keys.length),
+    db.prepare(`INSERT INTO wc_member(ws,room_id,account_key,joined_name)
+      SELECT a.ws,?2,a.chat_identity,COALESCE(NULLIF(a.name,''),'구성원') FROM accounts a
+      WHERE a.ws=?1 AND a.chat_identity IN (SELECT value FROM json_each(?3))
+        AND EXISTS(SELECT 1 FROM wc_room WHERE ws=?1 AND id=?2)`).bind(me.ws, roomId, keyList)
+  ]);
+  const room = group ? await groupRoom() : await db.prepare(CHAT_ROOM_SELECT + " AND r.first_key=?3 AND r.second_key=?4")
+    .bind(...chatRoomArgs(me), first, second).first();
+  return room ? result(room) : fail("bad-member");
+}
+
+async function workspaceChatMessages(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
+  const roomId = url.searchParams.get("roomId"), before = url.searchParams.get("before");
+  if (!spStoreRecordId(roomId) || before !== null && !spStoreRecordId(before)) return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId];
+  const cursor = `SELECT sequence FROM wc_message WHERE ws=?1 AND room_id=?3 AND id=?4 AND sequence>${CHAT_VISIBLE_AFTER}`;
+  const queries = [db.prepare(CHAT_ROOM_SELECT + " AND r.id=?3").bind(...args), db.prepare(CHAT_MEMBER_LIST).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.sequence>${CHAT_VISIBLE_AFTER}
+      AND (?4 IS NULL OR msg.sequence<(${cursor})) ORDER BY msg.sequence DESC LIMIT ${WORKSPACE_CHAT_PAGE_SIZE + 1}`)
+      .bind(...args, before)];
+  if (before !== null) queries.push(db.prepare(cursor).bind(...args, before));
+  const [room, members, page, anchor] = await db.batch(queries);
+  if (!spFirst(room) || anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const messages = page.results.slice(0, WORKSPACE_CHAT_PAGE_SIZE).reverse().map(row => chatMessage(row, me));
+  return json({ ok: true, room: chatRoom(spFirst(room), me), members: members.results.map(chatPerson), messages,
+    nextCursor: page.results.length > WORKSPACE_CHAT_PAGE_SIZE ? messages[0].id : null });
+}
+
+async function workspaceChatPost(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const { roomId, requestId } = b, quoteId = b.quoteId ?? null, text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(requestId) || !text || text.length > 2000 || quoteId !== null && !spStoreRecordId(quoteId))
+    return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId];
+  const [, membership, repeated] = await db.batch([
+    db.prepare(`INSERT INTO wc_message(ws,room_id,id,sequence,body,author_key,author_name,created_at,request_id,quote_id)
+      SELECT ?1,?3,?4,COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)+1,
+        ?5,?2,COALESCE(NULLIF(viewer.name,''),'구성원'),?6,?7,?8 ${CHAT_SELF}
+      AND (?8 IS NULL OR EXISTS(SELECT 1 FROM wc_message q WHERE q.ws=?1 AND q.room_id=?3 AND q.id=?8 AND q.sequence>self.visible_after))
+      ON CONFLICT(ws,author_key,request_id) DO NOTHING`).bind(...args, crypto.randomUUID(), text, iso(), requestId, quoteId),
+    db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.author_key=?2 AND msg.request_id=?4 AND EXISTS(SELECT 1 ${CHAT_SELF})`)
+      .bind(...args, requestId)
+  ]);
+  const message = spFirst(repeated);
+  if (!spFirst(membership) || !message) return fail("not-found", 404);
+  if (message.room_id !== roomId || message.body !== text || message.quote_id !== quoteId) return fail("request-conflict", 409);
+  return json({ ok: true, message: chatMessage(message, me) });
+}
+
+async function workspaceChatReact(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const { roomId, id, emoji, active } = b;
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId, id];
+  const visible = `EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.sequence>${CHAT_VISIBLE_AFTER})`;
+  const write = active ? `INSERT INTO wc_reaction(ws,room_id,message_id,reactor_key,emoji) SELECT ?1,?3,?4,?2,?5 WHERE ${visible}
+    ON CONFLICT(ws,room_id,message_id,reactor_key,emoji) DO NOTHING` :
+    `DELETE FROM wc_reaction WHERE ws=?1 AND room_id=?3 AND message_id=?4 AND reactor_key=?2 AND emoji=?5 AND ${visible}`;
+  const [, result] = await db.batch([db.prepare(write).bind(...args, emoji),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.id=?4 AND msg.sequence>${CHAT_VISIBLE_AFTER}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  return message ? json({ ok: true, message: chatMessage(message, me) }) : fail("not-found", 404);
+}
+
+async function workspaceChatInvite(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  if (!spStoreRecordId(b.roomId)) return fail("bad-request");
+  const args = [...chatRoomArgs(me), b.roomId];
+  const room = await db.prepare(CHAT_ROOM_SELECT + " AND r.id=?3").bind(...args).first();
+  if (!room) return fail("not-found", 404);
+  if (room.kind !== "group" || room.creator_key !== me.chatIdentity) return fail("forbidden", 403);
+  const ids = chatSelectedIds(b.memberIds), selected = ids && await chatTargetKeys(db, me, ids);
+  if (!selected) return fail("bad-member");
+  const jsonKeys = JSON.stringify(selected), active = chatAccountsStillActive("?4", "?5");
+  const [, stillActive, membership, members] = await db.batch([
+    db.prepare(`INSERT INTO wc_member(ws,room_id,account_key,joined_name,visible_after)
+      SELECT ?1,?3,a.chat_identity,COALESCE(NULLIF(a.name,''),'구성원'),
+        COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)
+      FROM accounts a WHERE a.ws=?1 AND a.chat_identity IN (SELECT value FROM json_each(?4)) AND ${active}
+        AND EXISTS(SELECT 1 ${CHAT_SELF}) AND EXISTS(SELECT 1 FROM wc_room WHERE ws=?1 AND id=?3 AND creator_key=?2 AND kind='group')
+      ON CONFLICT(ws,room_id,account_key) DO NOTHING`).bind(...args, jsonKeys, selected.length),
+    db.prepare(`SELECT ${active} AS eligible WHERE EXISTS(SELECT 1 ${CHAT_SELF})`).bind(...args, jsonKeys, selected.length),
+    db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args), db.prepare(CHAT_MEMBER_LIST).bind(...args)
+  ]);
+  if (!spFirst(membership)) return fail("not-found", 404);
+  if (!spFirst(stillActive)?.eligible) return fail("bad-member");
+  return json({ ok: true, members: members.results.map(chatPerson) });
+}
+
+/* ───────── 매장 계정 금고 (스테이징) ───────── */
+// Keep credentials out of ent, sync, backup and all operator exports.
+const STORE_VAULT_WORKSPACE_TABLES = ["store_vault_entry", "store_vault_operation", "store_vault_guard"];
+const STORE_VAULT_DDL = [
+  "CREATE TABLE IF NOT EXISTS store_vault_entry(ws TEXT NOT NULL,store_id TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,revision TEXT NOT NULL,metadata_iv TEXT NOT NULL,metadata_cipher TEXT NOT NULL,secret_revision TEXT NOT NULL,secret_iv TEXT NOT NULL,secret_cipher TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(ws,store_id,id))",
+  "CREATE TABLE IF NOT EXISTS store_vault_operation(ws TEXT NOT NULL,store_id TEXT NOT NULL,account_key TEXT NOT NULL,request_id TEXT NOT NULL,action TEXT NOT NULL,marker TEXT NOT NULL,fingerprint TEXT NOT NULL,entry_id TEXT,row_count INTEGER NOT NULL,PRIMARY KEY(ws,store_id,account_key,request_id))",
+  "CREATE TABLE IF NOT EXISTS store_vault_guard(ws TEXT NOT NULL,account_key TEXT NOT NULL,started INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(ws,account_key))",
+  "CREATE TABLE IF NOT EXISTS store_vault_keycheck(id INTEGER PRIMARY KEY CHECK(id=1),iv TEXT NOT NULL,cipher TEXT NOT NULL)"
+];
+const STORE_VAULT_MAX_BODY = 512 * 1024;
+const STORE_VAULT_MAX_IMPORT = 100;
+const STORE_VAULT_RATE_ATTEMPTS = 5;
+const STORE_VAULT_RATE_WINDOW = 10 * 60 * 1000;
+const STORE_VAULT_KEYCHECK_AAD = ["myworks-store-vault", 1, "key-check"];
+const STORE_VAULT_KEYCHECK_VALUE = "myworks-store-vault-key-v1";
+const vaultB64 = bytes => btoa(String.fromCharCode(...bytes));
+const vaultUnB64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0));
+const vaultActorArgs = me => [me.ws, me.chatIdentity, me.token];
+const STORE_VAULT_SESSION = `SELECT a.pw FROM accounts a JOIN sess v ON v.ws=a.ws AND v.member_id=a.member_id
+  WHERE a.ws=?1 AND a.chat_identity=?2 AND v.token=?3 AND a.status='active'`;
+const STORE_VAULT_ADMIN = `EXISTS(${STORE_VAULT_SESSION} AND a.role='admin')`;
+const STORE_VAULT_MANAGER = `EXISTS(${STORE_VAULT_SESSION} AND a.role IN ('admin','staff'))`;
+const STORE_VAULT_LIVE = `EXISTS(SELECT 1 FROM ent s WHERE s.ws=?1 AND s.kind='store' AND s.id=?4 AND s.deleted=0)`;
+const STORE_VAULT_SCOPE = `ws=?1 AND store_id=?4 AND id=?5 AND ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}`;
+const STORE_VAULT_OP = "ws=?1 AND store_id=?4 AND account_key=?2 AND request_id=?5";
+const STORE_VAULT_ENTRY_META = "id,store_id,name,revision,metadata_iv,metadata_cipher,created_at,updated_at";
+
+function storeVaultPermission(me, env, listing) {
+  if (!isStaging(env) || !layoutPilotEnabled(me, env)) return fail("feature-disabled", 403);
+  if (listing ? !isMgr(me) : me.role !== "admin") return fail("forbidden", 403);
+  return null;
+}
+async function storeVaultBody(request) {
+  if (Number(request.headers.get("content-length")) > STORE_VAULT_MAX_BODY) return fail("too-large", 413);
+  if (!request.body) return fail("bad-request");
+  const reader = request.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "", size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > STORE_VAULT_MAX_BODY) { await reader.cancel(); return fail("too-large", 413); }
+      text += decoder.decode(value, { stream: true });
+    }
+    const body = JSON.parse(text + decoder.decode());
+    return body && typeof body === "object" && !Array.isArray(body) ? body : fail("bad-request");
+  } catch (error) { return fail("bad-request"); }
+  finally { reader.releaseLock(); }
+}
+
+async function vaultSeal(key, aad, value) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(JSON.stringify(aad)) }, key, enc.encode(JSON.stringify(value)));
+  return { iv: vaultB64(iv), cipher: vaultB64(new Uint8Array(cipher)) };
+}
+async function vaultOpen(key, aad, iv, cipher) {
+  const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: vaultUnB64(iv), additionalData: enc.encode(JSON.stringify(aad)) }, key, vaultUnB64(cipher));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(clear));
+}
+async function storeVaultKey(db, env, fingerprint = false) {
+  const encoded = env.MW_STORE_VAULT_KEY;
+  if (typeof encoded !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) return fail("vault-unavailable", 503);
+  const bytes = vaultUnB64(encoded);
+  if (bytes.length !== 32 || vaultB64(bytes) !== encoded) return fail("vault-unavailable", 503);
+  const key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const check = "SELECT iv,cipher FROM store_vault_keycheck WHERE id=1";
+  let marker = await db.prepare(check).first();
+  if (!marker) {
+    const sealed = await vaultSeal(key, STORE_VAULT_KEYCHECK_AAD, STORE_VAULT_KEYCHECK_VALUE);
+    const [, selected] = await db.batch([db.prepare(`INSERT INTO store_vault_keycheck(id,iv,cipher) SELECT 1,?1,?2
+      WHERE NOT EXISTS (SELECT 1 FROM store_vault_entry) AND NOT EXISTS (SELECT 1 FROM store_vault_operation)
+      ON CONFLICT(id) DO NOTHING`).bind(sealed.iv, sealed.cipher), db.prepare(check)]);
+    marker = spFirst(selected);
+  }
+  if (!marker || await vaultOpen(key, STORE_VAULT_KEYCHECK_AAD, marker.iv, marker.cipher) !== STORE_VAULT_KEYCHECK_VALUE)
+    return fail("vault-unavailable", 503);
+  if (!fingerprint) return { key };
+  const master = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
+  const operationKey = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("myworks-store-vault-v1"),
+    info: enc.encode("operation-fingerprint") }, master, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+  return { key, operationKey };
+}
+const vaultAad = (kind, ws, storeId, id, revision) => ["myworks-store-vault", 1, kind, ws, storeId, id, revision];
+const vaultFingerprint = async (key, me, storeId, requestId, action, body) =>
+  vaultB64(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(JSON.stringify([me.ws, storeId, me.chatIdentity, requestId, action, body])))));
+const STORE_VAULT_AUTH_URL_KEYS = new Set(["accesstoken", "authtoken", "bearer", "apikey", "authorization", "clientsecret", "code", "credential", "idtoken", "key", "pass", "password", "passwd", "pwd", "refreshtoken", "secret", "session", "sessionid", "sig", "signature", "token", "username", "userid"]);
+function vaultUrl(value) {
+  if (!value.trim()) return "";
+  const text = value.trim();
+  if (!/^https?:\/\//i.test(text) || /[\u0000-\u0020\u007f\\]/.test(text)) return null;
+  try {
+    const url = new URL(text);
+    if (!url.hostname || url.username || url.password) return null;
+    const fragment = url.hash.slice(1).replace(/^.*?\?/, "");
+    for (const params of [url.searchParams, new URLSearchParams(fragment)]) {
+      for (const name of params.keys()) if (STORE_VAULT_AUTH_URL_KEYS.has(name.toLowerCase().replace(/[^a-z0-9]/g, ""))) return null;
+    }
+    return url.href;
+  } catch (error) { return null; }
+}
+function vaultInput(input, editing = false) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const { login = "", url = "", note = "", password } = input;
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (!name || name.length > 120 || typeof login !== "string" || login.length > 200 || typeof url !== "string" || url.length > 1000 ||
+    typeof note !== "string" || note.length > 500 || (password === undefined ? !editing || input.note !== undefined : typeof password !== "string" || !password.length || password.length > 512)) return null;
+  const link = vaultUrl(url);
+  if (link === null || link.length > 1000) return null;
+  return { name, login, url: link, ...(password === undefined ? {} : { password, note }) };
+}
+async function vaultRecord(key, ws, storeId, id, data) {
+  const revision = crypto.randomUUID();
+  const aad = vaultAad("metadata", ws, storeId, id, revision).concat(data.name);
+  const metadata = await vaultSeal(key, aad, { login: data.login, url: data.url });
+  const secret = data.password === undefined ? null : await vaultSeal(key, vaultAad("secret", ws, storeId, id, revision), { password: data.password, note: data.note });
+  return { id, name: data.name, revision, metadata_iv: metadata.iv, metadata_cipher: metadata.cipher, secret_revision: secret && revision,
+    secret_iv: secret?.iv ?? null, secret_cipher: secret?.cipher ?? null };
+}
+async function vaultMetadata(key, ws, row) {
+  const aad = vaultAad("metadata", ws, row.store_id, row.id, row.revision).concat(row.name);
+  return vaultOpen(key, aad, row.metadata_iv, row.metadata_cipher);
+}
+async function vaultEntryView(key, ws, row) {
+  const { login, url } = await vaultMetadata(key, ws, row);
+  return { id: row.id, storeId: row.store_id, name: row.name, login, url, revision: row.revision,
+    createdAt: row.created_at, updatedAt: row.updated_at };
+}
+
+async function storeVaultList(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId");
+  if (storeId !== null && !spStoreRecordId(storeId)) return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId];
+  const [live, rows] = await db.batch([
+    db.prepare(`SELECT id,CASE WHEN json_valid(data) THEN json_extract(data,'$.name') END AS name
+      FROM ent WHERE ws=?1 AND kind='store' AND deleted=0 AND ${STORE_VAULT_MANAGER}`).bind(...vaultActorArgs(me)),
+    db.prepare(`SELECT ${STORE_VAULT_ENTRY_META} FROM store_vault_entry e WHERE e.ws=?1
+      AND (?4 IS NULL OR e.store_id=?4) AND ${STORE_VAULT_MANAGER}
+      AND EXISTS(SELECT 1 FROM ent s WHERE s.ws=e.ws AND s.kind='store' AND s.id=e.store_id AND s.deleted=0)
+      ORDER BY e.updated_at DESC,e.id`).bind(...args)
+  ]);
+  if (storeId !== null && !live.results.some(row => row.id === storeId)) return fail("not-found", 404);
+  const stores = live.results.map(row => ({ id: row.id, name: clip(row.name, 120) || "매장" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id));
+  const entries = await Promise.all(rows.results.map(row => vaultEntryView(access.key, me.ws, row)));
+  return json({ ok: true, stores, entries, canEdit: me.role === "admin" });
+}
+
+function vaultOperationInsert(db, args, action, marker, fingerprint, entryId, count, condition = "", extra = []) {
+  return db.prepare(`INSERT INTO store_vault_operation(ws,store_id,account_key,request_id,action,marker,fingerprint,entry_id,row_count)
+    SELECT ?1,?4,?2,?5,?6,?7,?8,?9,?10 WHERE ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}${condition}
+    ON CONFLICT(ws,store_id,account_key,request_id) DO NOTHING`).bind(...args, action, marker, fingerprint, entryId, count, ...extra);
+}
+const vaultOperation = (db, args) => db.prepare(`SELECT action,fingerprint,entry_id,row_count FROM store_vault_operation WHERE ${STORE_VAULT_OP}
+  AND ${STORE_VAULT_ADMIN} AND ${STORE_VAULT_LIVE}`).bind(...args);
+const vaultOperationApplied = param => `EXISTS(SELECT 1 FROM store_vault_operation WHERE ${STORE_VAULT_OP} AND marker=${param})`;
+const STORE_VAULT_REC_FIELDS = ["id", "name", "revision", "metadata_iv", "metadata_cipher", "secret_revision", "secret_iv", "secret_cipher"];
+
+async function storeVaultSave(db, me, b, req, url, env) {
+  const { storeId, requestId, id, revision } = b, editing = id !== undefined;
+  const data = vaultInput(b, editing);
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || !data ||
+    (editing ? !spStoreRecordId(id) || !spStoreRecordId(revision) : revision !== undefined)) return fail("bad-request");
+  const access = await storeVaultKey(db, env, true); if (access instanceof Response) return access;
+  const entryId = editing ? id : crypto.randomUUID(), marker = crypto.randomUUID(), now = iso();
+  const [proof, row] = await Promise.all([
+    vaultFingerprint(access.operationKey, me, storeId, requestId, "save", [id ?? null, revision ?? null, data]),
+    vaultRecord(access.key, me.ws, storeId, entryId, data)
+  ]);
+  const args = [...vaultActorArgs(me), storeId, requestId];
+  const candidate = editing ? ` AND EXISTS(SELECT 1 FROM store_vault_entry WHERE ws=?1 AND store_id=?4 AND id=?9 AND revision=?11)` : "";
+  const op = vaultOperationInsert(db, args, "save", marker, proof, entryId, 1, candidate, editing ? [revision] : []);
+  const fields = STORE_VAULT_REC_FIELDS.slice(1).map(field => row[field]);
+  const write = editing ? db.prepare(`UPDATE store_vault_entry SET name=?8,revision=?9,metadata_iv=?10,metadata_cipher=?11,
+    secret_revision=COALESCE(?12,secret_revision),secret_iv=COALESCE(?13,secret_iv),secret_cipher=COALESCE(?14,secret_cipher),updated_at=?15
+    WHERE ws=?1 AND store_id=?4 AND id=?7 AND ${vaultOperationApplied("?6")}`).bind(...args, marker, entryId, ...fields, now)
+    : db.prepare(`INSERT INTO store_vault_entry(ws,store_id,${STORE_VAULT_REC_FIELDS.join(",")},created_at,updated_at)
+      SELECT ?1,?4,?7,?8,?9,?10,?11,?12,?13,?14,?15,?15 WHERE ${vaultOperationApplied("?6")}`).bind(...args, marker, entryId, ...fields, now);
+  const [,, operated, saved, wanted] = await db.batch([op, write, vaultOperation(db, args),
+    db.prepare(`SELECT ${STORE_VAULT_ENTRY_META} FROM store_vault_entry WHERE ws=?1 AND store_id=?4
+      AND id=(SELECT entry_id FROM store_vault_operation WHERE ${STORE_VAULT_OP}) AND ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}`).bind(...args),
+    db.prepare(`SELECT revision FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...vaultActorArgs(me), storeId, entryId)
+  ]);
+  const request = spFirst(operated);
+  if (request && (request.action !== "save" || !same(request.fingerprint, proof))) return fail("request-conflict", 409);
+  const result = spFirst(saved);
+  if (result) return json({ ok: true, entry: await vaultEntryView(access.key, me.ws, result) });
+  return editing && spFirst(wanted) ? fail("stale-entry", 409) : fail("not-found", 404);
+}
+
+async function storeVaultImport(db, me, b, req, url, env) {
+  const { storeId, requestId, entries } = b;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || !Array.isArray(entries) || entries.length < 1 || entries.length > STORE_VAULT_MAX_IMPORT)
+    return fail("bad-request");
+  const data = entries.map(row => vaultInput(row));
+  const bad = data.indexOf(null);
+  if (bad !== -1) return fail("bad-request", 400, { row: bad + 1 });
+  const access = await storeVaultKey(db, env, true); if (access instanceof Response) return access;
+  const marker = crypto.randomUUID(), now = iso(), args = [...vaultActorArgs(me), storeId, requestId];
+  const [proof, rows] = await Promise.all([
+    vaultFingerprint(access.operationKey, me, storeId, requestId, "import", data),
+    Promise.all(data.map(row => vaultRecord(access.key, me.ws, storeId, crypto.randomUUID(), row)))
+  ]);
+  const extract = STORE_VAULT_REC_FIELDS.map(field => `json_extract(value,'$.${field}')`).join(",");
+  const [, , operated] = await db.batch([
+    vaultOperationInsert(db, args, "import", marker, proof, null, rows.length),
+    db.prepare(`INSERT INTO store_vault_entry(ws,store_id,${STORE_VAULT_REC_FIELDS.join(",")},created_at,updated_at)
+      SELECT ?1,?4,${extract},?8,?8 FROM json_each(?7) WHERE ${vaultOperationApplied("?6")}`).bind(...args, marker, JSON.stringify(rows), now),
+    vaultOperation(db, args)
+  ]);
+  const request = spFirst(operated);
+  if (!request) return fail("not-found", 404);
+  if (request.action !== "import" || !same(request.fingerprint, proof)) return fail("request-conflict", 409);
+  return json({ ok: true, imported: request.row_count });
+}
+
+async function storeVaultReveal(db, me, b, req, url, env) {
+  const { storeId, id, accountPassword } = b;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || typeof accountPassword !== "string" || !accountPassword.length || accountPassword.length > 128)
+    return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId, id], now = Date.now(), cutoff = now - STORE_VAULT_RATE_WINDOW;
+  const [account, current, reserve, rate] = await db.batch([
+    db.prepare(`${STORE_VAULT_SESSION} AND a.role='admin'`).bind(...vaultActorArgs(me)),
+    db.prepare(`SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...args),
+    db.prepare(`INSERT INTO store_vault_guard(ws,account_key,started,attempts) SELECT ?1,?2,?6,1
+      WHERE EXISTS(SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE})
+      ON CONFLICT(ws,account_key) DO UPDATE SET started=CASE WHEN started<=?7 THEN ?6 ELSE started END,
+      attempts=CASE WHEN started<=?7 THEN 1 ELSE attempts+1 END WHERE started<=?7 OR attempts<${STORE_VAULT_RATE_ATTEMPTS}
+      RETURNING started,attempts`).bind(...args, now, cutoff),
+    db.prepare("SELECT started FROM store_vault_guard WHERE ws=?1 AND account_key=?2").bind(me.ws, me.chatIdentity)
+  ]);
+  const hash = spFirst(account)?.pw;
+  if (!hash) return fail("forbidden", 403);
+  if (!spFirst(current)) return fail("not-found", 404);
+  const ticket = spFirst(reserve);
+  if (!ticket) {
+    const retryAfter = Math.max(1, Math.ceil(((spFirst(rate)?.started ?? now) + STORE_VAULT_RATE_WINDOW - now) / 1000));
+    const response = fail("vault-locked", 429, { retryAfter });
+    response.headers.set("retry-after", String(retryAfter));
+    return response;
+  }
+  if (!await checkPw(hash, accountPassword)) return fail("invalid-password", 403);
+  const [entry] = await db.batch([
+    db.prepare(`SELECT * FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}
+      AND EXISTS(${STORE_VAULT_SESSION} AND a.role='admin' AND a.pw=?6)`).bind(...args, hash),
+    db.prepare("DELETE FROM store_vault_guard WHERE ws=?1 AND account_key=?2 AND started=?3 AND attempts=?4")
+      .bind(me.ws, me.chatIdentity, ticket.started, ticket.attempts)
+  ]);
+  const row = spFirst(entry);
+  if (!row) return fail("not-found", 404);
+  const [metadata, secret] = await Promise.all([vaultMetadata(access.key, me.ws, row),
+    vaultOpen(access.key, vaultAad("secret", me.ws, storeId, id, row.secret_revision), row.secret_iv, row.secret_cipher)]);
+  return json({ ok: true, secret: { login: metadata.login, url: metadata.url, password: secret.password, note: secret.note } });
+}
+
+async function storeVaultDelete(db, me, b, req, url, env) {
+  const { storeId, id, revision } = b;
+  if (![storeId, id, revision].every(spStoreRecordId)) return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId, id];
+  const [deleted, current] = await db.batch([
+    db.prepare(`DELETE FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE} AND revision=?6 RETURNING id`).bind(...args, revision),
+    db.prepare(`SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...args)
+  ]);
+  if (spFirst(deleted)) return json({ ok: true });
+  return spFirst(current) ? fail("stale-entry", 409) : fail("not-found", 404);
+}
+
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "files/list": filesList,
+  "files/upload": filesUpload,
+  "files/download": filesDownload,
+  "files/delete": filesDelete,
+  "store-vault/list": storeVaultList,
+  "store-vault/save": storeVaultSave,
+  "store-vault/reveal": storeVaultReveal,
+  "store-vault/import": storeVaultImport,
+  "store-vault/delete": storeVaultDelete,
+  "store-cashflow/overview": storeCashflowOverview,
+  "store-cashflow/assign": storeCashflowAssign,
+  "chat/rooms": workspaceChatRooms,
+  "chat/people": workspaceChatPeople,
+  "chat/create": workspaceChatCreate,
+  "chat/messages": workspaceChatMessages,
+  "chat/post": workspaceChatPost,
+  "chat/react": workspaceChatReact,
+  "chat/invite": workspaceChatInvite,
+  "store-chat/stores": spChatStores,
+  "store-chat/overview": spChatOverview,
+  "store-chat/list": spChatList,
+  "store-chat/thread": spChatThread,
+  "store-chat/post": spChatPost,
+  "store-chat/react": spChatReact,
+  "store-chat/check": spChatCheck,
+  async "ui/prefs"(db, me, b, req, url, env) {
+    const write = req.method === "POST";
+    if (!write && req.method !== "GET") {
+      const response = fail("method-not-allowed", 405);
+      response.headers.set("allow", "GET, POST");
+      return response;
+    }
+    const storeId = write ? b.storeId : (url.searchParams.get("storeId") ?? undefined);
+    const forStore = storeId !== undefined;
+    const defaults = uiPrefsNormalize(null, forStore);
+    const enabled = uiPrefsEnabled(me, env);
+    const flags = { enabled, operationsEnabled: storeOperationsEnabled(me, env), filesEnabled: filesEnabled(me, env) };
+    if (!enabled) return write ? fail("feature-disabled", 403) : json({ ok: true, ...flags, prefs: defaults });
+    if (write && url.searchParams.has("storeId")) return fail("bad-request");
+    if (forStore && (typeof storeId !== "string" || !storeId || storeId.length > 120)) return fail("bad-request");
+    if (forStore) {
+      const store = await db.prepare("SELECT data FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0").bind(me.ws, storeId).first();
+      if (!store || !rawOk(store.data)) return fail("not-found", 404);
+    }
+    const key = uiPrefsPrefix(me.id) + (forStore ? "store:" + JSON.stringify(storeId) : "nav");
+    if (!write) {
+      const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
+      return json({ ok: true, ...flags, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
+    }
+    if (b.reset === true) {
+      if (b.prefs !== undefined) return fail("bad-request");
+      await db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).run();
+      return json({ ok: true, ...flags, prefs: defaults });
+    }
+    const p = b.prefs;
+    const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
+    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
+    const prefs = uiPrefsNormalize(p, forStore);
+    await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
+    return json({ ok: true, ...flags, prefs });
+  },
+
   async state(db, me) {
     const start = Date.now();
     const all = (await db.prepare("SELECT kind,id,data,own,pid,sid FROM ent WHERE ws=?1 AND deleted=0").bind(me.ws).all()).results || [];
@@ -544,7 +1376,7 @@ const PRIVATE = {
     }
     const name = meta.workspace || me.wname;
     const entities = Object.entries(parts).map(([k, list]) => JSON.stringify(k) + ":[" + list.join(",") + "]").join(",");
-    return rawJson({ ok: true, me: me.id, role: me.role, owner: me.owner, op: me.op || "", perms: me.op ? OP_ROLES[me.op].perms : [], ws: { id: me.ws, name, invite: me.role === "admin" ? me.invite : undefined }, workspace: name, meta, badges: await badgesFor(db, me), spv: me.spv, tier: tierInfo(me), now: ts(start - MARGIN) }, ',"entities":{' + entities + "}");
+    return rawJson({ ok: true, me: me.id, role: me.role, owner: me.owner, op: me.op || "", perms: me.op ? OP_ROLES[me.op].perms : [], ws: { id: me.ws, name, invite: me.role === "admin" ? me.invite : undefined }, workspace: name, meta, badges: await badgesFor(db, me), spv: me.spv, tier: tierInfo(me), chatEnabled: workspaceChatEnabled(me, db.env), now: ts(start - MARGIN) }, ',"entities":{' + entities + "}");
   },
 
   async sync(db, me, b, req, url) {
@@ -564,7 +1396,7 @@ const PRIVATE = {
       if (!v) continue;
       out.push('{"kind":' + JSON.stringify(v.kind) + ',"id":' + JSON.stringify(v.id) + (v.deleted ? ',"deleted":1,"data":null}' : ',"deleted":0,"data":' + v.data + "}"));
     }
-    return rawJson({ ok: true, badges: await badgesFor(db, me), inv: me.role === "admin" ? me.invite : undefined, spv: me.spv, tier: tierInfo(me), now: ts(start - MARGIN) }, ',"rows":[' + out.join(",") + "]");
+    return rawJson({ ok: true, badges: await badgesFor(db, me), inv: me.role === "admin" ? me.invite : undefined, spv: me.spv, tier: tierInfo(me), chatEnabled: workspaceChatEnabled(me, db.env), now: ts(start - MARGIN) }, ',"rows":[' + out.join(",") + "]");
   },
 
   async push(db, me, b) {
@@ -733,6 +1565,7 @@ const PRIVATE = {
       db.prepare("UPDATE api_tokens SET revoked=1, hash=hash||'~'||?3 WHERE ws=?1 AND member_id=?2 AND revoked=0").bind(me.ws, id, rand(4)),
       ...NT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1 AND member_id=?2`).bind(me.ws, id)),   // 알림함·푸시 기기·예약 알림
       db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, "nt:" + id),
+      db.prepare("DELETE FROM ws_set WHERE ws=?1 AND instr(k,?2)=1").bind(me.ws, uiPrefsPrefix(id)),
       ...upserts(db, me.ws, [{ kind: "member", id, deleted: 1 }], ts())
     ]);
     return json({ ok: true });
@@ -918,9 +1751,14 @@ const PRIVATE = {
   async wipe(db, me) {
     if (me.role !== "admin") return fail("forbidden", 403);
     const now = ts(), tpl = defaultTemplate();
-    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 스페이스·안건·주문 기록은 지우고, 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
+    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.filter(t => !OS_VENDOR_TABLES.includes(t)).concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
     await db.batch([
       db.prepare("UPDATE ent SET deleted=1, data=NULL, ua=?1 WHERE ws=?2 AND kind NOT IN ('member','meta') AND deleted=0").bind(now, me.ws),
+      ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...SP_RES_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      ...SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
+      db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(me.ws),
       ...upserts(db, me.ws, [{ kind: "template", id: tpl.id, data: tpl }], ts(Date.now() + 1)),
       db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)
     ]);
@@ -995,6 +1833,9 @@ const PRIVATE = {
       await htForget(db, w.id);   // 수집 서비스에 등록해 둔 홈택스 조회 아이디부터 지웁니다
       await db.batch(SP_TABLES.concat(OS_TABLES, CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES, NT_TABLES, MSG_TABLES, HT_TABLES, ["ws_set", "api_tokens", "links", "mod_set", "invites"]).map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)));   // 한 묶음으로 — 중간에 끊겨 반만 지워지는 일이 없습니다
       await db.batch([
+        ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
+        ...(isStaging(db.env) ? STORE_VAULT_WORKSPACE_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)) : []),
+        db.prepare("DELETE FROM mw_file WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM ent WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM sess WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM accounts WHERE ws=?1").bind(w.id),
@@ -1049,12 +1890,50 @@ const SP_DDL = [
   "CREATE TABLE IF NOT EXISTS sp_sup(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT, name TEXT NOT NULL, unit TEXT, qty INTEGER NOT NULL DEFAULT 0, min_qty INTEGER NOT NULL DEFAULT 0, vendor TEXT, memo TEXT, sort INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_name TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS sp_rev(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT, channel TEXT, kind TEXT NOT NULL DEFAULT 'review', rating INTEGER, author TEXT, body TEXT NOT NULL, date TEXT, status TEXT NOT NULL DEFAULT 'todo', reply TEXT, replied_at TEXT, replied_name TEXT, created_at TEXT, PRIMARY KEY(ws,id))"
 ];
-const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", "sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_sup", "sp_rev"];
+const SP_ORDER_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_purchase_order(ws TEXT NOT NULL, id TEXT NOT NULL, branch_id TEXT NOT NULL, supply_id TEXT NOT NULL, item_name TEXT NOT NULL, unit TEXT, requested_qty INTEGER NOT NULL CHECK(requested_qty BETWEEN 1 AND 1000000), received_qty INTEGER NOT NULL DEFAULT 0 CHECK(received_qty BETWEEN 0 AND requested_qty), status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','ordered','partial','received')), note TEXT NOT NULL DEFAULT '', requested_at TEXT NOT NULL, requested_by TEXT NOT NULL, requested_member_id TEXT NOT NULL, ordered_at TEXT, ordered_by TEXT, completed_at TEXT, request_id TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_branch ON sp_purchase_order(ws,branch_id,requested_at)",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_stock ON sp_purchase_order(ws,supply_id,status)",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_status ON sp_purchase_order(ws,status,requested_at)",
+  "CREATE TABLE IF NOT EXISTS sp_purchase_receipt(ws TEXT NOT NULL, id TEXT NOT NULL, order_id TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 1000000), at TEXT NOT NULL, by_name TEXT NOT NULL, member_id TEXT NOT NULL, request_id TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_purchase_receipt_order ON sp_purchase_receipt(ws,order_id,at)"
+];
+const SP_ORDER_TABLES = ["sp_purchase_order", "sp_purchase_receipt"];
+const SP_STOCK_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_stock_lot(ws TEXT NOT NULL, id TEXT NOT NULL, store_id TEXT NOT NULL, supply_id TEXT NOT NULL, receipt_id TEXT, qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 1000000), remaining_qty INTEGER NOT NULL CHECK(remaining_qty BETWEEN 0 AND qty), expires_on TEXT NOT NULL, original_expires_on TEXT NOT NULL, received_at TEXT NOT NULL, member_id TEXT NOT NULL, request_id TEXT, PRIMARY KEY(ws,id), UNIQUE(ws,receipt_id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_stock_lot_active ON sp_stock_lot(ws,supply_id,expires_on,received_at,id) WHERE remaining_qty>0"
+];
+// All stock decreases use first-expiring lots first, including existing worker and absolute-adjustment flows.
+const SP_STOCK_FEFO_TRIGGER = `CREATE TRIGGER IF NOT EXISTS sp_sup_consume_lots
+  AFTER UPDATE OF qty ON sp_sup WHEN OLD.qty>NEW.qty BEGIN
+    UPDATE sp_stock_lot SET remaining_qty=balances.qty
+    FROM (SELECT id, MAX(0,remaining_qty-MAX(0,OLD.qty-NEW.qty-COALESCE(
+      SUM(remaining_qty) OVER (ORDER BY expires_on,received_at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0))) AS qty
+      FROM sp_stock_lot WHERE ws=OLD.ws AND supply_id=OLD.id AND remaining_qty>0) balances
+    WHERE sp_stock_lot.ws=OLD.ws AND sp_stock_lot.id=balances.id AND sp_stock_lot.remaining_qty<>balances.qty;
+  END`;
+const SP_ORDER_STOCK_TABLES = ["sp_sup", ...SP_ORDER_TABLES, "sp_stock_lot"];
+const SP_RES_PAYMENT_DDL = `CREATE TABLE IF NOT EXISTS sp_res_payment(
+  ws TEXT NOT NULL, reservation_id TEXT NOT NULL,
+  deposit INTEGER CHECK(deposit BETWEEN 0 AND 1000000000), balance INTEGER CHECK(balance BETWEEN 0 AND 1000000000),
+  revision TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
+  PRIMARY KEY(ws,reservation_id)
+)`;
+const SP_RES_TABLES = ["sp_res", "sp_res_payment"];
+const SP_STORE_CHAT_DDL = [
+  "CREATE TABLE IF NOT EXISTS sp_store_chat(ws TEXT NOT NULL,id TEXT NOT NULL,store_id TEXT NOT NULL,channel TEXT NOT NULL CHECK(channel IN ('orders','reservations','staff')),parent_id TEXT,body TEXT NOT NULL,author_id TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,done_at TEXT,done_by_id TEXT,done_by_name TEXT,revision TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,id),UNIQUE(ws,author_id,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_sp_store_chat_room ON sp_store_chat(ws,store_id,channel,parent_id,created_at,id)"
+];
+const SP_STORE_CHAT_TABLES = ["sp_store_chat", "sp_store_chat_reaction"];
+const SP_TABLES = ["sp_prof", "sp_set", "sp_chk", ...SP_RES_TABLES, "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_day", "sp_rev", ...SP_ORDER_STOCK_TABLES, ...SP_STORE_CHAT_TABLES];
 const SPC = {
   sp_prof: ["sid", "d", "ua"],
   sp_set: ["k", "v"],
   sp_chk: ["id", "scope", "branch_id", "category", "label", "sort", "active", "list"],
   sp_res: ["id", "branch_id", "res_date", "slot", "resno", "customer", "phone", "amount", "status", "issue", "memo", "start_t", "end_t", "source", "created_at", "channel", "staff", "service"],
+  sp_res_payment: ["reservation_id", "deposit", "balance", "revision", "updated_at", "updated_by"],
+  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id", "quote_id"],
+  sp_store_chat_reaction: ["message_id", "reactor_key", "emoji"],
   sp_cln: ["id", "task_key", "branch_id", "clean_date", "kind", "assignee", "status", "checks", "note", "submitted_by", "submitted_name", "submitted_at", "review_by", "review_name", "review_at", "feedback", "manual", "window_label", "created_at"],
   sp_iss: ["id", "branch_id", "category", "equip", "title", "detail", "priority", "status", "reporter", "reporter_name", "assignee", "cost", "comments", "created_at", "resolved_at"],
   sp_chn: ["id", "branch_id", "channel", "url", "status", "owner", "last_check", "memo", "sort"],
@@ -1065,6 +1944,9 @@ const SPC = {
   sp_log: ["ran_at", "by_name", "ok", "added", "updated", "removed", "skipped", "message"],
   sp_day: ["branch_id", "date", "sales", "guests", "cash_open", "cash_out", "cash_close", "note", "status", "closed_by", "closed_name", "closed_at", "check_by", "check_name", "check_at"],
   sp_sup: ["id", "branch_id", "name", "unit", "qty", "min_qty", "vendor", "memo", "sort", "updated_at", "updated_name"],
+  sp_purchase_order: ["id", "branch_id", "supply_id", "item_name", "unit", "requested_qty", "received_qty", "status", "note", "requested_at", "requested_by", "requested_member_id", "ordered_at", "ordered_by", "completed_at", "request_id"],
+  sp_purchase_receipt: ["id", "order_id", "qty", "at", "by_name", "member_id", "request_id"],
+  sp_stock_lot: ["id", "store_id", "supply_id", "receipt_id", "qty", "remaining_qty", "expires_on", "original_expires_on", "received_at", "member_id", "request_id"],
   sp_rev: ["id", "branch_id", "channel", "kind", "rating", "author", "body", "date", "status", "reply", "replied_at", "replied_name", "created_at"]
 };
 const SPJ = { sp_cln: { checks: "{}" }, sp_iss: { comments: "[]" }, sp_prof: { d: "{}" }, sp_set: { v: "null" }, sp_day: { sales: "{}" } };   // JSON으로 저장하는 칸
@@ -1188,7 +2070,8 @@ const rawArr = r => "[" + ((r && r.results) || []).map(x => x.j).join(",") + "]"
 const rowsOf = r => ((r && r.results) || []).map(x => parse(x.j)).filter(Boolean);
 function spIns(t, conflict) {
   const cols = SPC[t];
-  return `INSERT ${conflict === "ignore" ? "OR IGNORE " : ""}INTO ${t}(ws,${cols.join(",")}) SELECT ?1,${cols.map(c => `json_extract(value,'$.${c}')`).join(",")} FROM json_each(?2) WHERE true` + (conflict && conflict !== "ignore" ? " " + conflict : "");
+  const exists = t === "sp_store_chat_reaction" ? "EXISTS(SELECT 1 FROM sp_store_chat WHERE ws=?1 AND id=json_extract(value,'$.message_id'))" : "true";
+  return `INSERT ${conflict === "ignore" ? "OR IGNORE " : ""}INTO ${t}(ws,${cols.join(",")}) SELECT ?1,${cols.map(c => `json_extract(value,'$.${c}')`).join(",")} FROM json_each(?2) WHERE ${exists}` + (conflict && conflict !== "ignore" ? " " + conflict : "");
 }
 function spBulk(db, t, ws, rows, conflict) {
   const out = [], sql = spIns(t, conflict); let chunk = [], size = 2;
@@ -1295,7 +2178,520 @@ function spChecks(c) {
 }
 const setCols = (o, from) => Object.keys(o).map((k, i) => `${k}=?${i + from}`).join(",");
 
+const SP_STOCK_MAX = 1000000;
+const spStockQty = qty => Number.isInteger(qty) && qty >= 0 && qty <= SP_STOCK_MAX;
+const spStoreRecordId = id => typeof id === "string" && id.trim() && id.length <= 120;
+const SP_ORDER_SELECT = `SELECT o.*, w.sp_ver AS v, e.id AS live_store,
+  CASE WHEN json_valid(e.data) THEN CAST(json_extract(e.data,'$.name') AS TEXT) END AS store_name,
+  s.qty AS stock_qty
+  FROM sp_purchase_order o JOIN workspaces w ON w.id=o.ws
+  LEFT JOIN ent e ON e.ws=o.ws AND e.kind='store' AND e.id=o.branch_id AND e.deleted=0
+  LEFT JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id`;
+const SP_ORDER_PENDING_STOCK = "EXISTS (SELECT 1 FROM sp_purchase_order o WHERE o.ws=sp_sup.ws AND o.supply_id=sp_sup.id AND o.status IN ('requested','ordered','partial'))";
+const SP_ORDER_LIVE_STORE = "EXISTS (SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0)";
+const SP_TRACKED_STOCK = "EXISTS (SELECT 1 FROM sp_stock_lot l WHERE l.ws=sp_sup.ws AND l.supply_id=sp_sup.id AND l.remaining_qty>0)";
+const SP_STOCK_STORE_JOIN = "JOIN ent e ON e.ws=s.ws AND e.kind='store' AND e.id=s.branch_id AND e.deleted=0";
+const SP_STOCK_LOT_COLS = "ws,id,store_id,supply_id,receipt_id,qty,remaining_qty,expires_on,original_expires_on,received_at,member_id,request_id";
+const spFirst = result => result.results?.[0];
+const spOrderRead = (db, ws, storeId, id) => db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3").bind(ws, storeId, id);
+function spOrderView(row) {
+  return {
+    id: row.id, storeId: row.branch_id, storeName: row.store_name || "", supplyId: row.supply_id,
+    itemName: row.item_name, unit: row.unit || "", requestedQty: row.requested_qty, receivedQty: row.received_qty,
+    status: row.status, note: row.note, requestedAt: row.requested_at, requestedBy: row.requested_by,
+    orderedAt: row.ordered_at, orderedBy: row.ordered_by, completedAt: row.completed_at
+  };
+}
+const spOrderResult = row => json({ ok: true, v: Number(row.v), order: spOrderView(row) });
+function spStorePageGate(req, method, me, env) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  return storeOperationsEnabled(me, env) ? null : fail("feature-disabled", 403);
+}
+function spBumpChanged(db, ws) {
+  // This statement follows the write in the same D1 batch; no mutation means no version change.
+  return db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 AND changes()>0").bind(ws);
+}
+const spVersion = (db, ws) => db.prepare("SELECT sp_ver AS v FROM workspaces WHERE id=?1").bind(ws);
+
+/* 매장 채팅 — 내부 구성원과 해당 매장에 직접 배정된 현장 근무자만 */
+const SP_CHAT_CHANNELS = new Set(["orders", "reservations", "staff"]);
+const SP_CHAT_PAGE_SIZE = 40;
+const spChatStoreScope = (manager, member) => `e.kind='store' AND e.deleted=0 AND (${manager}=1 OR CASE WHEN json_valid(e.data) THEN (
+  json_extract(e.data,'$.managerId')=${member} OR (json_type(e.data,'$.memberIds')='array' AND
+  EXISTS (SELECT 1 FROM json_each(e.data,'$.memberIds') m WHERE m.type='text' AND m.value=${member}))
+) ELSE 0 END)`;
+const SP_CHAT_STORE_QUERY = `SELECT 1 FROM ent e WHERE e.ws=?1 AND e.id=?2 AND ?3 IN ('orders','reservations','staff') AND ${spChatStoreScope("?4", "?5")}`;
+const SP_CHAT_STORE_EXISTS = `EXISTS (${SP_CHAT_STORE_QUERY})`;
+const SP_CHAT_ROOM = "c.ws=?1 AND c.store_id=?2 AND c.channel=?3";
+const SP_CHAT_REPLY_COUNT = "(SELECT count(*) FROM sp_store_chat r WHERE r.ws=c.ws AND r.store_id=c.store_id AND r.channel=c.channel AND r.parent_id=c.id) AS reply_count";
+const SP_CHAT_QUOTE_JOIN = "LEFT JOIN sp_store_chat q ON q.ws=c.ws AND q.store_id=c.store_id AND q.channel=c.channel AND q.id=c.quote_id";
+const spChatReactions = member => chatReactionSQL("sp_store_chat_reaction", "r.ws=c.ws AND r.message_id=c.id",
+  `(SELECT a.chat_identity FROM accounts a WHERE a.ws=c.ws AND a.member_id=${member})`);
+const spChatSelectFields = member => `c.*,${SP_CHAT_REPLY_COUNT},q.id AS quoted_id,q.author_name AS quoted_author,
+  q.body AS quoted_text,${spChatReactions(member)} AS reactions_json`;
+const SP_CHAT_SELECT = `SELECT ${spChatSelectFields("?5")} FROM sp_store_chat c ${SP_CHAT_QUOTE_JOIN}`;
+
+function spChatGate(req, method, me, env, channel) {
+  if (req.method !== method) {
+    const response = fail("method-not-allowed", 405);
+    response.headers.set("allow", method);
+    return response;
+  }
+  if (!isMgr(me) && me.role !== "worker") return fail("forbidden", 403);
+  if (!layoutPilotEnabled(me, env) && !collaborationEnabled(me, env)) return fail("feature-disabled", 403);
+  if (channel !== undefined) {
+    if (!SP_CHAT_CHANNELS.has(channel)) return fail("bad-request");
+    if (me.role === "worker" && channel !== "staff") return fail("forbidden", 403);
+  }
+  return null;
+}
+const spChatRoomArgs = (me, storeId, channel) => [me.ws, storeId, channel, Number(isMgr(me)), me.id];
+function spChatMessage(row) {
+  return { id: row.id, parentId: row.parent_id, text: row.body, authorId: row.author_id,
+    authorName: row.author_name, createdAt: row.created_at, doneAt: row.done_at,
+    doneByName: row.done_by_name, revision: row.revision, replyCount: row.reply_count, ...chatExtras(row) };
+}
+function spChatPage(rows) {
+  const entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
+  return { messages: entries.reverse().map(spChatMessage),
+    nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[0].id : null };
+}
+function spChatReadPage(db, room, parentId, before) {
+  return db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.parent_id IS ?6 AND ${SP_CHAT_STORE_EXISTS}
+    AND (?7 IS NULL OR (c.created_at,c.id)<(SELECT created_at,id FROM sp_store_chat
+      WHERE ws=?1 AND store_id=?2 AND channel=?3 AND parent_id IS ?6 AND id=?7))
+    ORDER BY c.created_at DESC,c.id DESC LIMIT ${SP_CHAT_PAGE_SIZE + 1}`).bind(...room, parentId, before);
+}
+function spChatReadCursor(db, room, parentId, before) {
+  return db.prepare(`SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.parent_id IS ?6 AND c.id=?7 AND ${SP_CHAT_STORE_EXISTS}`)
+    .bind(...room, parentId, before);
+}
+function spChatRoot(db, room, id) {
+  return db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.parent_id IS NULL AND ${SP_CHAT_STORE_EXISTS}`)
+    .bind(...room, id);
+}
+async function spChatStores(db, me, b, req, url, env) {
+  const denied = spChatGate(req, "GET", me, env); if (denied) return denied;
+  const rows = (await db.prepare(`SELECT e.id,CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS name
+    FROM ent e WHERE e.ws=?1 AND ${spChatStoreScope("?2", "?3")} ORDER BY name,e.id`).bind(me.ws, Number(isMgr(me)), me.id).all()).results || [];
+  return json({ ok: true, stores: rows.map(row => ({ id: row.id, name: clip(row.name, 120) || "매장" })) });
+}
+async function spChatOverview(db, me, b, req, url, env) {
+  const channel = url.searchParams.get("channel") ?? "all", status = url.searchParams.get("status") ?? "all";
+  const before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel === "all" ? undefined : channel); if (denied) return denied;
+  if ((status !== "all" && status !== "open") || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const scope = `FROM sp_store_chat c JOIN ent e ON e.ws=c.ws AND e.id=c.store_id
+    WHERE c.ws=?1 AND c.parent_id IS NULL AND ${spChatStoreScope("?2", "?3")}
+    AND (?2=1 OR c.channel='staff') AND (?4 IS NULL OR c.channel=?4)`;
+  const cursor = `SELECT c.created_at,c.id ${scope} AND c.id=?5`;
+  const args = [me.ws, Number(isMgr(me)), me.id, channel === "all" ? null : channel, before];
+  // A visible cursor remains usable if its processing status changes between pages.
+  const page = db.prepare(`SELECT ${spChatSelectFields("?3")} FROM (
+    SELECT c.*, CASE WHEN json_valid(e.data) THEN json_extract(e.data,'$.name') END AS store_name
+    ${scope} AND (?5 IS NULL OR (c.created_at,c.id)<(${cursor})) AND (?6=0 OR c.done_at IS NULL)
+    ORDER BY c.created_at DESC,c.id DESC LIMIT ${SP_CHAT_PAGE_SIZE + 1}
+  ) c ${SP_CHAT_QUOTE_JOIN} ORDER BY c.created_at DESC,c.id DESC`).bind(...args, Number(status === "open"));
+  const queries = before === null ? [page] : [page, db.prepare(cursor).bind(...args)];
+  const [result, anchor] = await db.batch(queries);
+  if (anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const rows = result.results || [], entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
+  return json({ ok: true,
+    messages: entries.map(row => ({ ...spChatMessage(row), storeId: row.store_id, storeName: clip(row.store_name, 120) || "매장", channel: row.channel })),
+    nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[entries.length - 1].id : null });
+}
+async function spChatList(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel"), before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const queries = [db.prepare(SP_CHAT_STORE_QUERY).bind(...room), spChatReadPage(db, room, null, before)];
+  if (before !== null) queries.push(spChatReadCursor(db, room, null, before));
+  const [store, page, cursor] = await db.batch(queries);
+  if (!spFirst(store) || (cursor && !spFirst(cursor))) return fail("not-found", 404);
+  return json({ ok: true, ...spChatPage(page.results || []) });
+}
+async function spChatThread(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel");
+  const id = url.searchParams.get("id"), before = url.searchParams.get("before");
+  const denied = spChatGate(req, "GET", me, env, channel); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || (before !== null && !spStoreRecordId(before))) return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const queries = [spChatRoot(db, room, id), spChatReadPage(db, room, id, before)];
+  if (before !== null) queries.push(spChatReadCursor(db, room, id, before));
+  const [root, page, cursor] = await db.batch(queries);
+  const message = spFirst(root);
+  if (!message || (cursor && !spFirst(cursor))) return fail("not-found", 404);
+  const { messages, nextCursor } = spChatPage(page.results || []);
+  return json({ ok: true, message: spChatMessage(message), replies: messages, nextCursor });
+}
+async function spChatPost(db, me, b, req, url, env) {
+  const { storeId, channel, requestId } = b, parentId = b.parentId ?? null, quoteId = b.quoteId ?? null;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  const text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || parentId !== null && !spStoreRecordId(parentId) ||
+      quoteId !== null && !spStoreRecordId(quoteId) || !text || text.length > 2000)
+    return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel), id = crypto.randomUUID(), revision = crypto.randomUUID();
+  const [, result] = await db.batch([
+    db.prepare(`INSERT INTO sp_store_chat(ws,id,store_id,channel,parent_id,body,author_id,author_name,created_at,revision,request_id,quote_id)
+      SELECT ?1,?6,?2,?3,?7,?8,?5,?9,?10,?11,?12,?13 WHERE ${SP_CHAT_STORE_EXISTS}
+        AND (?13 IS NULL OR EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?13)) AND (?7 IS NULL OR EXISTS (
+        SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?7 AND c.parent_id IS NULL))
+      ON CONFLICT(ws,author_id,request_id) DO NOTHING`).bind(...room, id, parentId, text, clip(me.name, 100), iso(), revision, requestId, quoteId),
+    db.prepare(`${SP_CHAT_SELECT} WHERE c.ws=?1 AND c.author_id=?5 AND c.request_id=?6 AND ${SP_CHAT_STORE_EXISTS}`)
+      .bind(...room, requestId)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || message.body !== text || message.quote_id !== quoteId)
+    return fail("request-conflict", 409);
+  return json({ ok: true, message: spChatMessage(message) });
+}
+async function spChatReact(db, me, b, req, url, env) {
+  const { storeId, channel, id, emoji, active } = b;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
+  const args = [...spChatRoomArgs(me, storeId, channel), id];
+  const visible = `${SP_CHAT_STORE_EXISTS} AND EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?6)`;
+  const write = active ? `INSERT INTO sp_store_chat_reaction(ws,message_id,reactor_key,emoji) SELECT ?1,?6,?8,?7 WHERE ${visible}
+    ON CONFLICT(ws,message_id,reactor_key,emoji) DO NOTHING` :
+    `DELETE FROM sp_store_chat_reaction WHERE ws=?1 AND message_id=?6 AND reactor_key=?8 AND emoji=?7 AND ${visible}`;
+  const [, result] = await db.batch([db.prepare(write).bind(...args, emoji, me.chatIdentity),
+    db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND ${SP_CHAT_STORE_EXISTS}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  return message ? json({ ok: true, message: spChatMessage(message) }) : fail("not-found", 404);
+}
+async function spChatCheck(db, me, b, req, url, env) {
+  const { storeId, channel, id, done, expectedRevision } = b;
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(expectedRevision) || typeof done !== "boolean") return fail("bad-request");
+  const room = spChatRoomArgs(me, storeId, channel);
+  const [, result] = await db.batch([
+    db.prepare(`UPDATE sp_store_chat AS c SET done_at=?8,done_by_id=?9,done_by_name=?10,revision=?11
+      WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.parent_id IS NULL AND c.revision=?7 AND (c.done_at IS NULL)<>(?8 IS NULL) AND ${SP_CHAT_STORE_EXISTS}`)
+      .bind(...room, id, expectedRevision, done ? iso() : null, done ? me.id : null, done ? clip(me.name, 100) : null, crypto.randomUUID()),
+    spChatRoot(db, room, id)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (Boolean(message.done_at) !== done) return fail("stale-message", 409);
+  return json({ ok: true, message: spChatMessage(message) });
+}
+
+function spExpiryDate(value) {
+  if (typeof value !== "string" || !dOk(value)) return false;
+  const ms = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+function spStockSummary(where) {
+  return `SELECT s.id,s.branch_id,s.name,s.unit,s.qty,s.min_qty,s.vendor,s.memo,s.sort,s.updated_at,s.updated_name,
+    MAX(0,s.qty-COALESCE(SUM(CASE WHEN l.expires_on<?2 THEN l.remaining_qty END),0)) AS usable_qty,
+    MAX(0,s.qty-COALESCE(SUM(l.remaining_qty),0)) AS undated_qty, MIN(l.expires_on) AS expiry_on
+    FROM sp_sup s ${SP_STOCK_STORE_JOIN}
+    LEFT JOIN sp_stock_lot l ON l.ws=s.ws AND l.supply_id=s.id AND l.remaining_qty>0
+    WHERE ${where} GROUP BY s.ws,s.id`;
+}
+function spStockView(s) {
+  return { storeId: s.branch_id, supplyId: s.id, name: s.name, unit: s.unit || "", qty: s.qty, minQty: s.min_qty,
+    usableQty: s.usable_qty, undatedQty: s.undated_qty };
+}
+function spStockLotView(lot) {
+  return { id: lot.id, remainingQty: lot.remaining_qty, expiresOn: lot.expires_on, receivedAt: lot.received_at, receiptId: lot.receipt_id };
+}
+const SP_RES_OVERVIEW_COLUMNS = "r.id, r.branch_id, r.res_date, r.start_t, r.end_t, r.slot, r.customer, r.service, r.status, r.source, r.amount";
+const SP_RES_PAYMENT_COLUMNS = "p.deposit, p.balance, p.revision, p.updated_at, p.updated_by";
+const SP_RES_PAYMENT_JOIN = "LEFT JOIN sp_res_payment p ON p.ws=r.ws AND p.reservation_id=r.id";
+const SP_RES_STORE_JOIN = "JOIN ent e ON e.ws=r.ws AND e.kind='store' AND e.id=r.branch_id AND e.deleted=0";
+const SP_RES_HAS_PAYMENT = "EXISTS (SELECT 1 FROM sp_res_payment p WHERE p.ws=sp_res.ws AND p.reservation_id=sp_res.id)";
+const SP_RES_CANCELLED = "취소";
+const spExcelKey = r => JSON.stringify([r.branch_id, r.res_date, r.resno]);
+const spPaymentAmount = amount => amount === null || (Number.isInteger(amount) && amount >= 0 && amount <= 1000000000);
+function spPaymentView(row) {
+  return row.revision ? { deposit: row.deposit, balance: row.balance, revision: row.revision, updatedAt: row.updated_at, updatedBy: row.updated_by } : null;
+}
+function spReservationView(row) {
+  const { deposit, balance, revision, updated_at, updated_by, ...reservation } = row;
+  return { ...reservation, payment: spPaymentView(row) };
+}
+
 const SPACE = {
+  async orders(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), scope = url.searchParams.get("scope");
+    const inbound = scope === "inbound" && storeId === null;
+    if (!inbound && (scope !== null || !spStoreRecordId(storeId))) return fail("bad-request");
+    if (!inbound && !await storeOk(db, me, storeId)) return fail("not-found", 404);
+
+    const from = SP_ORDER_SELECT + " WHERE o.ws=?1 AND e.id IS NOT NULL AND ";
+    const sort = " ORDER BY o.requested_at DESC, o.id DESC";
+    const orders = inbound
+      ? db.prepare(from + "o.status IN ('ordered','partial')" + sort).bind(me.ws)
+      : db.prepare(from + "o.branch_id=?2" + sort).bind(me.ws, storeId);
+    const [version, result] = await db.batch([spVersion(db, me.ws), orders]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), orders: (result.results || []).map(spOrderView) });
+  },
+
+  async "order/detail"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), id = url.searchParams.get("id");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
+    const [result, history] = await db.batch([
+      spOrderRead(db, me.ws, storeId, id),
+      db.prepare(`SELECT r.id,r.qty,r.at,r.by_name AS 'by',l.expires_on AS expiresOn FROM sp_purchase_receipt r
+        LEFT JOIN sp_stock_lot l ON l.ws=r.ws AND l.receipt_id=r.id WHERE r.ws=?1 AND r.order_id=?2 ORDER BY r.at,r.id`).bind(me.ws, id)
+    ]);
+    const order = spFirst(result);
+    if (!order?.live_store) return fail("not-found", 404);
+    return json({ ok: true, order: spOrderView(order), receipts: history.results || [] });
+  },
+
+  async "order/request"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, supplyId, qty, requestId } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0 ||
+        (b.note !== undefined && (typeof b.note !== "string" || b.note.length > 500))) return fail("bad-request");
+    if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
+    const note = (b.note || "").trim(), now = iso(), id = crypto.randomUUID();
+    const [, , result] = await db.batch([
+      db.prepare(`INSERT INTO sp_purchase_order(ws,id,branch_id,supply_id,item_name,unit,requested_qty,note,requested_at,requested_by,requested_member_id,request_id)
+        SELECT s.ws,?4,s.branch_id,s.id,s.name,s.unit,?5,?6,?7,?8,?9,?10 FROM sp_sup s
+        WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3 AND ${SP_ORDER_LIVE_STORE}
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, supplyId, id, qty, note, now, me.name || "", me.id, requestId),
+      spBumpChanged(db, me.ws),
+      db.prepare(SP_ORDER_SELECT + " WHERE o.ws=?1 AND o.request_id=?2").bind(me.ws, requestId)
+    ]);
+    const order = spFirst(result);
+    if (!order) return fail("not-found", 404);
+    if (order.branch_id !== storeId || order.supply_id !== supplyId || order.requested_qty !== qty || order.note !== note || order.requested_member_id !== me.id)
+      return fail("request-conflict", 409);
+    return order.live_store ? spOrderResult(order) : fail("not-found", 404);
+  },
+
+  async "order/confirm"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
+    const [, , result] = await db.batch([
+      db.prepare(`UPDATE sp_purchase_order SET status='ordered', ordered_at=?4, ordered_by=?5
+        WHERE ws=?1 AND branch_id=?2 AND id=?3 AND status='requested' AND ${SP_ORDER_LIVE_STORE}
+        AND EXISTS (SELECT 1 FROM sp_sup s WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=sp_purchase_order.supply_id)`).bind(me.ws, storeId, id, iso(), me.name || ""),
+      spBumpChanged(db, me.ws),
+      spOrderRead(db, me.ws, storeId, id)
+    ]);
+    const order = spFirst(result);
+    if (!order?.live_store) return fail("not-found", 404);
+    if (order.status === "requested") return fail("stock-unavailable", 409);
+    return spOrderResult(order);
+  },
+
+  async "order/receive"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id, qty, requestId } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
+    const expiresOn = b.expiresOn == null || b.expiresOn === "" ? null : b.expiresOn;
+    if (expiresOn !== null && !spExpiryDate(expiresOn)) return fail("bad-expiry");
+    const receiptId = crypto.randomUUID(), now = iso(), actor = me.name || "";
+    // A fresh receipt authorizes the two dependent writes within this transaction.
+    // A retry with the same client key never acquires a fresh receipt ID.
+    const freshReceipt = "EXISTS (SELECT 1 FROM sp_purchase_receipt WHERE ws=?1 AND id=?4)";
+    const [, , , , , result, saved] = await db.batch([
+      db.prepare(`INSERT INTO sp_purchase_receipt(ws,id,order_id,qty,at,by_name,member_id,request_id)
+        SELECT o.ws,?4,o.id,?5,?6,?7,?8,?9 FROM sp_purchase_order o
+        JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id
+        WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3 AND o.status IN ('ordered','partial')
+        AND ?5<=o.requested_qty-o.received_qty AND s.qty+?5<=${SP_STOCK_MAX} AND ${SP_ORDER_LIVE_STORE}
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, id, receiptId, qty, now, actor, me.id, requestId),
+      db.prepare(`UPDATE sp_sup SET qty=qty+?5, updated_at=?6, updated_name=?7
+        WHERE ws=?1 AND branch_id=?2 AND id=(SELECT supply_id FROM sp_purchase_order WHERE ws=?1 AND id=?3)
+        AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now, actor),
+      db.prepare(`INSERT INTO sp_stock_lot(${SP_STOCK_LOT_COLS})
+        SELECT r.ws,r.id,o.branch_id,o.supply_id,r.id,r.qty,r.qty,?3,?3,r.at,r.member_id,NULL FROM sp_purchase_receipt r
+        JOIN sp_purchase_order o ON o.ws=r.ws AND o.id=r.order_id WHERE r.ws=?1 AND r.id=?2 AND ?3 IS NOT NULL`).bind(me.ws, receiptId, expiresOn),
+      db.prepare(`UPDATE sp_purchase_order SET received_qty=received_qty+?5,
+        status=CASE WHEN received_qty+?5=requested_qty THEN 'received' ELSE 'partial' END,
+        completed_at=CASE WHEN received_qty+?5=requested_qty THEN ?6 END
+        WHERE ws=?1 AND branch_id=?2 AND id=?3 AND ${freshReceipt}`).bind(me.ws, storeId, id, receiptId, qty, now),
+      spBumpChanged(db, me.ws),
+      spOrderRead(db, me.ws, storeId, id),
+      db.prepare(`SELECT r.order_id,r.qty,r.member_id,l.original_expires_on FROM sp_purchase_receipt r
+        LEFT JOIN sp_stock_lot l ON l.ws=r.ws AND l.receipt_id=r.id WHERE r.ws=?1 AND r.request_id=?2`).bind(me.ws, requestId)
+    ]);
+    const order = spFirst(result), receipt = spFirst(saved);
+    if (!order?.live_store) return fail("not-found", 404);
+    if (receipt) {
+      if (receipt.order_id !== id || receipt.qty !== qty || receipt.member_id !== me.id || receipt.original_expires_on !== expiresOn) return fail("request-conflict", 409);
+      return spOrderResult(order);
+    }
+    if (order.status === "requested") return fail("bad-state", 409);
+    if (qty > order.requested_qty - order.received_qty) return fail("over-receipt", 409);
+    if (order.stock_qty === null) return fail("stock-unavailable", 409);
+    if (order.stock_qty + qty > SP_STOCK_MAX) return fail("stock-limit", 409);
+    return fail("bad-state", 409);
+  },
+
+  async "stock/alerts"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const range = url.searchParams.get("days");
+    if (range !== null && (!/^\d{1,2}$/.test(range) || Number(range) > 90)) return fail("bad-request");
+    const days = range === null ? 7 : Number(range), today = kstToday(), through = addDaysS(today, days);
+    const [version, stock, active] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(spStockSummary("s.ws=?1") + " HAVING (usable_qty<=s.min_qty OR expiry_on<=?3) ORDER BY s.branch_id,s.sort,s.name,s.id").bind(me.ws, today, through),
+      db.prepare(`SELECT l.id,l.supply_id,l.remaining_qty,l.expires_on,l.received_at,l.receipt_id FROM sp_stock_lot l
+        JOIN sp_sup s ON s.ws=l.ws AND s.id=l.supply_id ${SP_STOCK_STORE_JOIN}
+        WHERE l.ws=?1 AND l.remaining_qty>0 AND l.expires_on<=?2 ORDER BY l.expires_on,l.received_at,l.id`).bind(me.ws, through)
+    ]);
+    const lots = new Map();
+    for (const row of active.results || []) {
+      if (!lots.has(row.supply_id)) lots.set(row.supply_id, []);
+      lots.get(row.supply_id).push(spStockLotView(row));
+    }
+    const items = (stock.results || []).map(row => {
+      const { undatedQty, ...item } = spStockView(row);
+      return { ...item, low: row.usable_qty <= row.min_qty, lots: lots.get(row.id) || [] };
+    });
+    return json({ ok: true, v: Number(spFirst(version)?.v), today, days, items });
+  },
+
+  async "stock/lots"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const storeId = url.searchParams.get("storeId"), supplyId = url.searchParams.get("supplyId");
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId)) return fail("bad-request");
+    const today = kstToday();
+    const [version, stock, active] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(spStockSummary("s.ws=?1 AND s.branch_id=?3 AND s.id=?4")).bind(me.ws, today, storeId, supplyId),
+      db.prepare(`SELECT id,remaining_qty,expires_on,received_at,receipt_id FROM sp_stock_lot
+        WHERE ws=?1 AND supply_id=?2 AND remaining_qty>0 ORDER BY expires_on,received_at,id`).bind(me.ws, supplyId)
+    ]);
+    const item = spFirst(stock);
+    if (!item) return fail("not-found", 404);
+    return json({ ok: true, v: Number(spFirst(version)?.v), today, item: spStockView(item), lots: (active.results || []).map(spStockLotView) });
+  },
+
+  async "stock/lot/save"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, storeId, supplyId, expiresOn, expectedExpiresOn, requestId, qty } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId) ||
+        (id == null ? !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0 || expectedExpiresOn !== undefined : !spStoreRecordId(id) || qty !== undefined)) return fail("bad-request");
+    if (!spExpiryDate(expiresOn) || (expectedExpiresOn !== undefined && !spExpiryDate(expectedExpiresOn))) return fail("bad-expiry");
+    const stockExists = `SELECT 1 FROM sp_sup s ${SP_STOCK_STORE_JOIN} WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3`;
+    if (id != null) {
+      const [, , version, found] = await db.batch([
+        db.prepare(`UPDATE sp_stock_lot SET expires_on=?5 WHERE ws=?1 AND supply_id=?3 AND id=?4 AND remaining_qty>0
+          AND expires_on<>?5 AND (?6 IS NULL OR expires_on=?6) AND EXISTS(${stockExists})`).bind(me.ws, storeId, supplyId, id, expiresOn, expectedExpiresOn ?? null),
+        spBumpChanged(db, me.ws), spVersion(db, me.ws),
+        db.prepare(`SELECT * FROM sp_stock_lot WHERE ws=?1 AND supply_id=?3 AND id=?4 AND remaining_qty>0 AND EXISTS(${stockExists})`).bind(me.ws, storeId, supplyId, id)
+      ]);
+      const lot = spFirst(found);
+      if (!lot) return fail("not-found", 404);
+      if (lot.expires_on !== expiresOn) return fail("stale-expiry", 409);
+      return json({ ok: true, v: Number(spFirst(version)?.v), lot: spStockLotView(lot) });
+    }
+    const [, , version, result, found] = await db.batch([
+      db.prepare(`INSERT INTO sp_stock_lot(${SP_STOCK_LOT_COLS})
+        SELECT s.ws,?4,s.branch_id,s.id,NULL,?5,?5,?6,?6,?7,?8,?9 FROM sp_sup s ${SP_STOCK_STORE_JOIN}
+        WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3 AND ?5<=s.qty-COALESCE((SELECT SUM(remaining_qty)
+          FROM sp_stock_lot WHERE ws=s.ws AND supply_id=s.id AND remaining_qty>0),0)
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, storeId, supplyId, crypto.randomUUID(), qty, expiresOn, iso(), me.id, requestId),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws),
+      db.prepare("SELECT * FROM sp_stock_lot WHERE ws=?1 AND request_id=?2").bind(me.ws, requestId),
+      db.prepare(stockExists).bind(me.ws, storeId, supplyId)
+    ]);
+    if (!spFirst(found)) return fail("not-found", 404);
+    const lot = spFirst(result);
+    if (!lot) return fail("untracked-stock", 409);
+    if (lot.store_id !== storeId || lot.supply_id !== supplyId || lot.qty !== qty || lot.original_expires_on !== expiresOn || lot.member_id !== me.id) return fail("request-conflict", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v), lot: spStockLotView(lot) });
+  },
+
+  /* 매장 상세의 지점별 예약·소모품 목록 */
+  async "store-page"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+
+    const storeId = url.searchParams.get("storeId"), page = url.searchParams.get("page");
+    if (!storeId || storeId.length > 120 || (page !== "reservations" && page !== "inventory")) return fail("bad-request");
+    if (!await storeOk(db, me, storeId)) return fail("not-found", 404);
+
+    if (page === "inventory") {
+      const today = kstToday();
+      const [version, result] = await db.batch([
+        spVersion(db, me.ws),
+        db.prepare(spStockSummary("s.ws=?1 AND s.branch_id=?3") + " ORDER BY s.sort,s.name,s.id").bind(me.ws, today, storeId)
+      ]);
+      return json({ ok: true, v: Number(spFirst(version)?.v), today, items: result.results || [] });
+    }
+
+    let from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    if (from === null && to === null) {
+      const today = kstToday();
+      from = addDaysS(today, -7);
+      to = addDaysS(today, 27);
+    }
+    const timestamp = date => {
+      if (!dOk(date)) return NaN;
+      const ms = Date.parse(date + "T00:00:00Z");
+      return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date ? ms : NaN;
+    };
+    const span = timestamp(to) - timestamp(from);
+    if (!Number.isFinite(span) || span < 0 || span > 400 * 864e5) return fail("bad-date");
+    const [result, profile] = await db.batch([
+      db.prepare(`SELECT ${SP_RES_OVERVIEW_COLUMNS}, r.resno, r.phone, r.issue, r.memo, r.channel, r.staff, ${SP_RES_PAYMENT_COLUMNS}
+        FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.res_date>=?3 AND r.res_date<=?4 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, storeId, from, to),
+      db.prepare("SELECT d FROM sp_prof WHERE ws=?1 AND sid=?2").bind(me.ws, storeId)
+    ]);
+    const settings = parse(profile.results?.[0]?.d) || {};
+    const booking = { enabled: !!settings.on, kind: SP_TYPES.includes(settings.type) ? settings.type : "" };
+    return json({ ok: true, v: me.spv, reservations: (result.results || []).map(spReservationView), booking });
+  },
+
+  async "res/overview"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const month = url.searchParams.get("month");
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month || "")) return fail("bad-date");
+    const last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    const [version, result] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(`SELECT ${SP_RES_OVERVIEW_COLUMNS}, ${SP_RES_PAYMENT_COLUMNS} FROM sp_res r
+        ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.res_date>=?2 AND r.res_date<=?3 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, month + "-01", last)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), reservations: (result.results || []).map(spReservationView) });
+  },
+
+  async "res/payment"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id, deposit, balance, revision } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spPaymentAmount(deposit) || !spPaymentAmount(balance) ||
+        (revision !== null && !spStoreRecordId(revision))) return fail("bad-request");
+
+    // A revision comparison and the write share a statement. Replays of the same amounts need no write.
+    const [, , version, result] = await db.batch([
+      db.prepare(`INSERT INTO sp_res_payment(ws,reservation_id,deposit,balance,revision,updated_at,updated_by)
+        SELECT r.ws,r.id,?4,?5,?7,?8,?9 FROM sp_res r ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.id=?3 AND p.revision IS ?6
+          AND (p.deposit IS NOT ?4 OR p.balance IS NOT ?5)
+        ON CONFLICT(ws,reservation_id) DO UPDATE SET
+          deposit=excluded.deposit,balance=excluded.balance,revision=excluded.revision,
+          updated_at=excluded.updated_at,updated_by=excluded.updated_by`).bind(me.ws, storeId, id, deposit, balance, revision, crypto.randomUUID(), iso(), me.name || ""),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws),
+      db.prepare(`SELECT ${SP_RES_PAYMENT_COLUMNS} FROM sp_res r ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
+        WHERE r.ws=?1 AND r.branch_id=?2 AND r.id=?3`).bind(me.ws, storeId, id)
+    ]);
+    const row = spFirst(result);
+    if (!row) return fail("not-found", 404);
+    if (row.deposit !== deposit || row.balance !== balance) return fail("stale-payment", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v), payment: spPaymentView(row) });
+  },
+
   /* 화면에 필요한 스페이스 데이터 한 번에 — 기간(from~to) 기준 */
   async data(db, me, b, req, url, env) {
     const today = kstToday();
@@ -1440,8 +2836,19 @@ const SPACE = {
   },
   async "res/del"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
-    const { v } = await spRun(db, me, [db.prepare("DELETE FROM sp_res WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
-    return json({ ok: true, v });
+    const id = clip(b.id, 60);
+    const [, , , version, remaining] = await db.batch([
+      db.prepare(`DELETE FROM sp_res WHERE ws=?1 AND id=?2 AND NOT EXISTS (
+        SELECT 1 FROM sp_res_payment WHERE ws=?1 AND reservation_id=?2 AND (deposit>0 OR balance>0)
+      )`).bind(me.ws, id),
+      spBumpChanged(db, me.ws),
+      db.prepare(`DELETE FROM sp_res_payment WHERE ws=?1 AND reservation_id=?2 AND (deposit IS NULL OR deposit=0)
+        AND (balance IS NULL OR balance=0) AND NOT EXISTS (SELECT 1 FROM sp_res WHERE ws=?1 AND id=?2)`).bind(me.ws, id),
+      spVersion(db, me.ws),
+      db.prepare("SELECT 1 FROM sp_res WHERE ws=?1 AND id=?2").bind(me.ws, id)
+    ]);
+    if (spFirst(remaining)) return fail("booking-has-payments", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
   // "확인 후 진행" 표시 — 엑셀·동기화 예약은 내용 대신 이 표시만 바꿉니다
   async "res/issue"(db, me, b) {
@@ -1471,14 +2878,45 @@ const SPACE = {
     if (mode === "replace") {
       const months = new Set(clean.map(r => r.res_date.slice(0, 7)));
       if (Array.isArray(b.months)) b.months.slice(0, 60).forEach(m => { if (ymOk(m)) months.add(m); });
-      stmts.push(db.prepare("DELETE FROM sp_res WHERE ws=?1 AND source='excel' AND substr(res_date,1,7) IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify([...months])));
+      const selected = "ws=?1 AND source='excel' AND substr(res_date,1,7) IN (SELECT value FROM json_each(?2))";
+      const selectedMonths = JSON.stringify([...months]);
+      stmts.push(
+        db.prepare(`DELETE FROM sp_res WHERE ${selected} AND NOT ${SP_RES_HAS_PAYMENT}`).bind(me.ws, selectedMonths),
+        db.prepare(`UPDATE sp_res SET status=?3 WHERE ${selected} AND ${SP_RES_HAS_PAYMENT}`).bind(me.ws, selectedMonths, SP_RES_CANCELLED)
+      );
     } else if (mode === "merge") {
       const nos = [...new Set(clean.map(r => r.resno).filter(Boolean))];
       const have = nos.length ? new Set(((await db.prepare("SELECT resno FROM sp_res WHERE ws=?1 AND resno IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(nos)).all()).results || []).map(r => r.resno)) : new Set();
       const seen = new Set(); list = [];
       for (const r of clean) { if (r.resno) { if (have.has(r.resno) || seen.has(r.resno)) continue; seen.add(r.resno); } list.push(r); }
     }
-    stmts.push(...spBulk(db, "sp_res", me.ws, list));
+    if (mode === "replace" || mode === "append") {
+      // A re-import may update the original booking, but only with a unique, unchanged source identity.
+      const counts = new Map();
+      const nos = new Set();
+      for (const r of list) {
+        if (!r.resno) continue;
+        const key = spExcelKey(r);
+        counts.set(key, (counts.get(key) || 0) + 1);
+        nos.add(r.resno);
+      }
+      if (nos.size) {
+        const retained = await db.prepare(`SELECT r.branch_id, r.res_date, r.resno,
+          MAX(CASE WHEN p.reservation_id IS NOT NULL AND (?3='replace' OR r.status=?4) THEN r.id END) AS tracked_id
+          FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+          WHERE r.ws=?1 AND r.source='excel' AND r.resno IN (SELECT value FROM json_each(?2))
+          GROUP BY r.branch_id,r.res_date,r.resno HAVING COUNT(*)=1 AND tracked_id IS NOT NULL`).bind(me.ws, JSON.stringify([...nos]), mode, SP_RES_CANCELLED).all();
+        const tracked = new Map((retained.results || []).map(r => [spExcelKey(r), r.tracked_id]));
+        for (const r of list) {
+          const key = spExcelKey(r);
+          if (counts.get(key) === 1 && tracked.has(key)) r.id = tracked.get(key);
+        }
+      }
+      const fields = SPC.sp_res.filter(c => !["id", "branch_id", "res_date", "resno", "source", "created_at"].includes(c));
+      const update = "ON CONFLICT(ws,id) DO UPDATE SET " + fields.map(c => `${c}=excluded.${c}`).join(",") +
+        " WHERE sp_res.source='excel' AND sp_res.branch_id=excluded.branch_id AND sp_res.res_date=excluded.res_date AND sp_res.resno=excluded.resno";
+      stmts.push(...spBulk(db, "sp_res", me.ws, list, update));
+    } else stmts.push(...spBulk(db, "sp_res", me.ws, list));
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, added: list.length, skipped: rows.length - list.length });
   },
@@ -1593,26 +3031,54 @@ const SPACE = {
     const id = clip(b.id, 60), mgr = isMgr(me);
     const ex = id ? await spOne(db, "sp_sup", me.ws, id) : null;
     if (id && !ex) return fail("not-found", 404);
-    const q = v => clampInt(v, 0, 1000000, 0);
-    if (!mgr) {
-      if (!ex || !("qty" in b)) return fail("forbidden", 403);
-      if (ex.branch_id) { const sc = await spScope(db, me); if (!sc.vis.has(ex.branch_id)) return fail("forbidden", 403); }
-      const { v } = await spRun(db, me, [db.prepare("UPDATE sp_sup SET qty=?3, updated_at=?4, updated_name=?5 WHERE ws=?1 AND id=?2").bind(me.ws, id, q(b.qty), iso(), me.name)]);
-      return json({ ok: true, v, supply: await spOne(db, "sp_sup", me.ws, id) });
-    }
+    const q = v => clampInt(v, 0, SP_STOCK_MAX, 0);
+    const delta = b.qtyDelta, expected = b.expectedQty;
+    if (delta !== undefined && (!ex || (delta !== -1 && delta !== 1) || "qty" in b)) return fail("bad-request");
+    if (expected !== undefined && (!ex || !("qty" in b) || !spStockQty(expected))) return fail("bad-request");
     const o = {};
-    if ("branch_id" in b) { o.branch_id = clip(b.branch_id, 60) || null; if (o.branch_id && !await storeOk(db, me, o.branch_id)) return fail("bad-branch"); }
-    if ("name" in b) { o.name = clip(b.name, 80); if (!o.name) return fail("bad-request"); }
-    if ("unit" in b) o.unit = clip(b.unit, 20);
+    if (!mgr) {
+      if (!ex || (!("qty" in b) && delta === undefined)) return fail("forbidden", 403);
+      if (ex.branch_id) { const sc = await spScope(db, me); if (!sc.vis.has(ex.branch_id)) return fail("forbidden", 403); }
+    } else {
+      if ("branch_id" in b) { o.branch_id = clip(b.branch_id, 60) || null; if (o.branch_id && !await storeOk(db, me, o.branch_id)) return fail("bad-branch"); }
+      if ("name" in b) { o.name = clip(b.name, 80); if (!o.name) return fail("bad-request"); }
+      if ("unit" in b) o.unit = clip(b.unit, 20);
+      if ("min_qty" in b) o.min_qty = q(b.min_qty);
+      if ("vendor" in b) o.vendor = clip(b.vendor, 300);
+      if ("memo" in b) o.memo = clip(b.memo, 300);
+      if ("sort" in b) o.sort = intOr(b.sort, 0);
+    }
     if ("qty" in b) o.qty = q(b.qty);
-    if ("min_qty" in b) o.min_qty = q(b.min_qty);
-    if ("vendor" in b) o.vendor = clip(b.vendor, 300);
-    if ("memo" in b) o.memo = clip(b.memo, 300);
-    if ("sort" in b) o.sort = intOr(b.sort, 0);
     o.updated_at = iso(); o.updated_name = me.name;
     if (ex) {
-      const { v } = await spRun(db, me, [db.prepare(`UPDATE sp_sup SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
-      return json({ ok: true, v, supply: await spOne(db, "sp_sup", me.ws, id) });
+      const args = [me.ws, id, ...Object.values(o)];
+      const param = value => `?${args.push(value)}`;
+      const adjust = delta === undefined ? "" : `,qty=MIN(${SP_STOCK_MAX},MAX(0,qty+${param(delta)}))`;
+      const guard = [];
+      if (!mgr) guard.push(`branch_id IS ${param(ex.branch_id)}`);
+      if (expected !== undefined) guard.push(`qty=${param(expected)}`);
+      const sameOrderStock = [];
+      if ("branch_id" in o) sameOrderStock.push(`branch_id IS ${param(o.branch_id)}`);
+      if ("unit" in o) sameOrderStock.push(`COALESCE(unit,'')=${param(o.unit)}`);
+      if (sameOrderStock.length) guard.push(`((${sameOrderStock.join(" AND ")}) OR (NOT ${SP_ORDER_PENDING_STOCK} AND NOT ${SP_TRACKED_STOCK}))`);
+      const where = ["ws=?1", "id=?2", ...guard].join(" AND ");
+      const [write, , version, result, flags] = await db.batch([
+        db.prepare(`UPDATE sp_sup SET ${setCols(o, 3)}${adjust} WHERE ${where}`).bind(...args),
+        spBumpChanged(db, me.ws),
+        spVersion(db, me.ws),
+        db.prepare(spSel("sp_sup", "ws=?1 AND id=?2")).bind(me.ws, id),
+        ...(sameOrderStock.length ? [db.prepare(`SELECT ${SP_ORDER_PENDING_STOCK} AS pending,${SP_TRACKED_STOCK} AS tracked
+          FROM sp_sup WHERE ws=?1 AND id=?2`).bind(me.ws, id)] : [])
+      ]);
+      const supply = parse(spFirst(result)?.j);
+      if (!supply) return fail("not-found", 404);
+      if (!write.meta.changes) {
+        if (!mgr && supply.branch_id !== ex.branch_id) return fail("forbidden", 403);
+        if (expected !== undefined && expected !== supply.qty) return fail("stale-stock", 409);
+        if (flags && !spFirst(flags)?.pending && spFirst(flags)?.tracked) return fail("tracked-stock", 409);
+        return fail("outstanding-orders", 409);
+      }
+      return json({ ok: true, v: Number(spFirst(version)?.v), supply });
     }
     if (!o.name) return fail("bad-request");
     const row = Object.assign({ id: uid("su"), branch_id: null, name: "", unit: "개", qty: 0, min_qty: 0, vendor: "", memo: "", sort: 99 }, o);
@@ -1621,8 +3087,16 @@ const SPACE = {
   },
   async "sup/del"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
-    const { v } = await spRun(db, me, [db.prepare("DELETE FROM sp_sup WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
-    return json({ ok: true, v });
+    const id = clip(b.id, 60);
+    const [, , version, remaining] = await db.batch([
+      db.prepare(`DELETE FROM sp_sup WHERE ws=?1 AND id=?2 AND NOT ${SP_ORDER_PENDING_STOCK} AND NOT ${SP_TRACKED_STOCK}`).bind(me.ws, id),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws),
+      db.prepare(`SELECT ${SP_ORDER_PENDING_STOCK} AS pending FROM sp_sup WHERE ws=?1 AND id=?2`).bind(me.ws, id)
+    ]);
+    const row = spFirst(remaining);
+    if (row) return fail(row.pending ? "outstanding-orders" : "tracked-stock", 409);
+    return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
 
   /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리합니다 (관리자·직원) */
@@ -1916,22 +3390,34 @@ async function spHostSync(H, db, me) {
       status: "확정", start_t: start || null, end_t: tOk(col.end ? hr[col.end] : null) || null, memo: col.memo ? clip(hr[col.memo], 500) : ""
     });
   }
-  const ex = (await db.prepare("SELECT id, resno, branch_id, res_date, slot, customer, phone, amount, start_t, end_t, memo, issue FROM sp_res WHERE ws=?1 AND source='sync' AND ((res_date>=?2 AND res_date<=?3) OR resno IN (SELECT value FROM json_each(?4)))").bind(me.ws, f, t, JSON.stringify([...act.keys()])).all()).results || [];
-  // 같은 예약번호가 두 줄 이상이면 하나만 남깁니다 (확인 메모가 있는 줄 우선)
+  const ex = (await db.prepare(`SELECT r.id, r.resno, r.branch_id, r.res_date, r.slot, r.customer, r.phone, r.amount,
+    r.start_t, r.end_t, r.memo, r.issue, r.status, p.reservation_id IS NOT NULL AS has_payment FROM sp_res r ${SP_RES_PAYMENT_JOIN}
+    WHERE r.ws=?1 AND r.source='sync' AND ((r.res_date>=?2 AND r.res_date<=?3) OR r.resno IN (SELECT value FROM json_each(?4)))`).bind(me.ws, f, t, JSON.stringify([...act.keys()])).all()).results || [];
+  // 중복 예약은 진행 중인 예약, 수납 기록, 확인 메모가 있는 순으로 우선합니다.
   const exBy = new Map(), dels = [];
-  for (const e of ex.slice().sort((x, y) => (y.issue ? 1 : 0) - (x.issue ? 1 : 0))) { if (exBy.has(e.resno)) dels.push(e.id); else exBy.set(e.resno, e); }
+  const rank = e => (e.status === SP_RES_CANCELLED ? 0 : 4) + (e.has_payment ? 2 : 0) + (e.issue ? 1 : 0);
+  for (const e of ex.sort((x, y) => rank(y) - rank(x))) {
+    if (!exBy.has(e.resno)) exBy.set(e.resno, e);
+    else if (e.status !== SP_RES_CANCELLED || !e.has_payment) dels.push(e.id);
+  }
   const ups = [], now = iso();
   let added = 0, updated = 0;
   for (const r of act.values()) {
     const e = exBy.get(r.resno);
     if (!e) { ups.push({ id: bulkId("r"), ...r, issue: "", source: "sync", created_at: now }); added++; continue; }
-    if (["branch_id", "res_date", "slot", "customer", "phone", "amount", "start_t", "end_t", "memo"].some(k => String(e[k] ?? "") !== String(r[k] ?? ""))) { ups.push({ id: e.id, ...r, issue: "", source: "sync", created_at: now }); updated++; }
+    if (e.status === SP_RES_CANCELLED || ["branch_id", "res_date", "slot", "customer", "phone", "amount", "start_t", "end_t", "memo"].some(k => String(e[k] ?? "") !== String(r[k] ?? ""))) { ups.push({ id: e.id, ...r, issue: "", source: "sync", created_at: now }); updated++; }
   }
-  // 호스트에서 사라졌거나 취소된 예약만 지웁니다 (지점을 못 맞췄거나 스페이스를 끈 매장 예약은 그대로 둠)
-  for (const e of exBy.values()) if (e.res_date >= f && e.res_date <= t && (!seen.has(e.resno) || gone.has(e.resno))) dels.push(e.id);
+  // 호스트에서 사라졌거나 취소된 예약은 정리하되 수납 기록이 있으면 취소 상태로 보존합니다.
+  for (const e of exBy.values()) if ((e.status !== SP_RES_CANCELLED || !e.has_payment) && e.res_date >= f && e.res_date <= t && (!seen.has(e.resno) || gone.has(e.resno))) dels.push(e.id);
   const msg = `테이블 ${tbl} · ${f}~${t}` + (unmatched.size ? " · 미매칭: " + [...unmatched].slice(0, 8).join(", ") : " · 전 지점 매칭") + (offSkipped ? ` · 스페이스 꺼진 매장 ${offSkipped}건 건너뜀` : "");
   const stmts = spBulk(db, "sp_res", me.ws, ups, "ON CONFLICT(ws,id) DO UPDATE SET branch_id=excluded.branch_id, res_date=excluded.res_date, slot=excluded.slot, customer=excluded.customer, phone=excluded.phone, amount=excluded.amount, status=excluded.status, start_t=excluded.start_t, end_t=excluded.end_t, memo=excluded.memo");
-  if (dels.length) stmts.push(db.prepare("DELETE FROM sp_res WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(dels)));
+  if (dels.length) {
+    const selected = "ws=?1 AND source='sync' AND id IN (SELECT value FROM json_each(?2))", ids = JSON.stringify(dels);
+    stmts.push(
+      db.prepare(`DELETE FROM sp_res WHERE ${selected} AND NOT ${SP_RES_HAS_PAYMENT}`).bind(me.ws, ids),
+      db.prepare(`UPDATE sp_res SET status=?3 WHERE ${selected} AND ${SP_RES_HAS_PAYMENT}`).bind(me.ws, ids, SP_RES_CANCELLED)
+    );
+  }
   stmts.push(db.prepare("INSERT OR REPLACE INTO sp_log(ws,ran_at,by_name,ok,added,updated,removed,skipped,message) VALUES(?1,?2,?3,1,?4,?5,?6,?7,?8)").bind(me.ws, now, me.name, added, updated, dels.length, skipped, msg));
   const { v } = await spRun(db, me, stmts);
   return json({ ok: true, v, added, updated, removed: dels.length, skipped, offSkipped, table: tbl, unmatched: [...unmatched], window: [f, t], ran_at: now });
@@ -2089,12 +3575,24 @@ async function spBackupRaw(db, ws) {
 // 복원: 지울 표는 exec 한 번으로(쿼리 수 절약), 넣기는 batch 안에서
 const wsLit = ws => "'" + String(ws).replace(/[^a-z0-9_]/gi, "") + "'";
 function spRestoreStmts(db, ws, sp) {
-  if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels: [], stmts: [] };
-  const dels = [], stmts = [];
+  const dels = [], stmts = SP_STORE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+  if (!sp || typeof sp !== "object" || sp.v !== 1) return { dels, stmts };
   for (const t of SP_TABLES) {
-    if (!Array.isArray(sp[t])) continue;
-    dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
-    stmts.push(...spBulk(db, t, ws, sp[t].slice(0, 200000), "ignore"));
+    if (SP_STORE_CHAT_TABLES.includes(t)) {
+      if (!Array.isArray(sp[t])) continue;
+    } else if (SP_ORDER_STOCK_TABLES.includes(t)) {
+      // Stock and its order history are restored together, including older backups without orders.
+      if (!Array.isArray(sp.sp_sup)) continue;
+      stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+    } else if (SP_RES_TABLES.includes(t)) {
+      // Older backups contain reservations without received amounts. Restore both together.
+      if (!Array.isArray(sp.sp_res)) continue;
+      stmts.push(db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+    } else {
+      if (!Array.isArray(sp[t])) continue;
+      dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
+    }
+    if (Array.isArray(sp[t])) stmts.push(...spBulk(db, t, ws, sp[t].slice(0, 200000), "ignore"));
   }
   return { dels, stmts };
 }
@@ -2110,11 +3608,12 @@ async function modBackupRaw(db, ws) {
   return '{"v":1,' + MOD_TABLES.map(t => JSON.stringify(t) + ":[" + by[t].join(",") + "]").join(",") + ',"mod_set":' + rawArr(rs[pairs.length]) + "}";
 }
 function modRestoreStmts(db, ws, m) {
-  if (!m || typeof m !== "object" || m.v !== 1) return { dels: [], stmts: [] };
-  const dels = [], stmts = [];
+  // Money is restored in the main batch, so vendor obligations and links must follow it, even for earlier backups.
+  const dels = [], stmts = OS_VENDOR_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(ws));
+  if (!m || typeof m !== "object" || m.v !== 1) return { dels, stmts };
   for (const t of modTables()) {
     if (!Array.isArray(m[t])) continue;
-    dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
+    if (!OS_VENDOR_TABLES.includes(t)) dels.push(`DELETE FROM ${t} WHERE ws=${wsLit(ws)}`);
     stmts.push(...spBulk(db, t, ws, m[t].slice(0, 200000), "ignore"));
   }
   if (Array.isArray(m.mod_set)) {
@@ -2124,7 +3623,7 @@ function modRestoreStmts(db, ws, m) {
   return { dels, stmts };
 }
 const spWipeSql = ws => [
-  ...["sp_res", "sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_sup", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
+  ...["sp_cln", "sp_iss", "sp_chn", "sp_cost", "sp_asg", "sp_ntc", "sp_read", "sp_log", "sp_prof", "sp_day", "sp_rev"].map(t => `DELETE FROM ${t} WHERE ws=${wsLit(ws)}`),
   `DELETE FROM sp_chk WHERE ws=${wsLit(ws)} AND scope<>'common'`,
   `DELETE FROM sp_set WHERE ws=${wsLit(ws)} AND k='legacy'`
 ];
@@ -2141,11 +3640,20 @@ const OS_DDL = [
   "CREATE TABLE IF NOT EXISTS os_invoice(ws TEXT NOT NULL, id TEXT NOT NULL, job_id TEXT NOT NULL, no TEXT, amount INTEGER NOT NULL DEFAULT 0, tax_mode TEXT NOT NULL DEFAULT 'vat', tax INTEGER NOT NULL DEFAULT 0, net INTEGER NOT NULL DEFAULT 0, due_date TEXT, status TEXT NOT NULL DEFAULT 'issued', paid_at TEXT, pay_link TEXT, memo TEXT, ack_at TEXT, ack_by TEXT, ack_note TEXT, fin_id TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_os_inv_job ON os_invoice(ws,job_id)"
 ];
-const OS_TABLES = ["os_job", "os_quote", "os_invoice"];
+const OS_VENDOR_DDL = [
+  "CREATE TABLE IF NOT EXISTS os_vendor_bill(ws TEXT NOT NULL, id TEXT NOT NULL, store_id TEXT NOT NULL, vendor_name TEXT NOT NULL, contact_id TEXT, title TEXT NOT NULL, total INTEGER NOT NULL CHECK(total BETWEEN 1 AND 1000000000), bill_date TEXT NOT NULL, due_date TEXT, job_id TEXT, revision TEXT NOT NULL, request_id TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,request_id))",
+  "CREATE INDEX IF NOT EXISTS idx_os_vendor_bill_store ON os_vendor_bill(ws,store_id,bill_date)",
+  "CREATE TABLE IF NOT EXISTS os_vendor_payment(ws TEXT NOT NULL, id TEXT NOT NULL, bill_id TEXT NOT NULL, fin_id TEXT NOT NULL, fin_store_id TEXT NOT NULL, amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 1000000000), date TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '', linked_at TEXT NOT NULL, PRIMARY KEY(ws,id), UNIQUE(ws,fin_id))",
+  "CREATE INDEX IF NOT EXISTS idx_os_vendor_payment_bill ON os_vendor_payment(ws,bill_id)"
+];
+const OS_VENDOR_TABLES = ["os_vendor_bill", "os_vendor_payment"];
+const OS_TABLES = ["os_job", "os_quote", "os_invoice", ...OS_VENDOR_TABLES];
 Object.assign(SPC, {
   os_job: ["id", "client_id", "client_name", "title", "status", "detail", "due", "amount", "terms", "source", "created_by", "created_at", "updated_at", "closed_at"],
   os_quote: ["id", "job_id", "no", "items", "vat", "supply", "tax", "total", "valid_until", "status", "note", "reply_note", "replied_at", "replied_by", "approved_at", "created_at", "updated_at"],
-  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "created_at", "updated_at"]
+  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "store_id", "created_at", "updated_at"],
+  os_vendor_bill: ["id", "store_id", "vendor_name", "contact_id", "title", "total", "bill_date", "due_date", "job_id", "revision", "request_id", "created_at", "updated_at"],
+  os_vendor_payment: ["id", "bill_id", "fin_id", "fin_store_id", "amount", "date", "memo", "linked_at"]
 });
 Object.assign(SPJ, { os_job: { terms: "null" }, os_quote: { items: "[]" } });
 const OS_JOB_ST = ["inquiry", "quote", "active", "delivered", "billing", "done", "hold"];
@@ -2216,7 +3724,334 @@ async function osAiSummary(db, me) {
 // 견적 승인 → 안건 계약 조건에 승인 견적을 합칩니다 (직접 적어 둔 범위·대금 조건은 그대로 둡니다)
 const osAccept = (j, q, now, by) => Object.assign({}, (j && j.terms && typeof j.terms === "object") ? j.terms : {}, { accepted_quote: q.id, total: q.total, vat: !!q.vat, at: now, by: clip(by, 40) });
 const osJobOk = async (db, me, id) => !!(await db.prepare("SELECT 1 AS x FROM os_job WHERE ws=?1 AND id=?2").bind(me.ws, String(id || "")).first());
+/* 업체 대금 — 안건은 참고용, 실제 지급액은 연결된 돈 지출에서만 집계 */
+const OS_VENDOR_FIN_AMOUNT = "json_extract(f.data,'$.amount')";
+const OS_VENDOR_FIN_DATE = "json_extract(f.data,'$.date')";
+const OS_VENDOR_FIN_MEMO = "substr(COALESCE(json_extract(f.data,'$.memo'),''),1,500)";
+const OS_VENDOR_MANUAL = "COALESCE(json_extract(f.data,'$.source'),'') IN ('','direct','manual','import')";
+const OS_VENDOR_OWN_EXPENSE = "json_extract(f.data,'$.source')='vendor' AND json_extract(f.data,'$.vendorBillId')=b.id";
+const OS_VENDOR_FIN_SCOPE = "f.kind='fin' AND f.deleted=0 AND COALESCE(f.sid,'') IN ('',b.store_id)";
+function osVendorFinanceEligibility(allowOwnExpense) {
+  return `(${OS_VENDOR_FIN_SCOPE} AND CASE WHEN json_valid(f.data) THEN (
+    json_extract(f.data,'$.kind')='지출' AND json_type(f.data,'$.amount')='integer' AND ${OS_VENDOR_FIN_AMOUNT} BETWEEN 1 AND 1000000000
+    AND date(${OS_VENDOR_FIN_DATE},'+0 days')=${OS_VENDOR_FIN_DATE} AND ${OS_VENDOR_FIN_DATE}<=date('now','+9 hours')
+    AND (${OS_VENDOR_MANUAL}${allowOwnExpense ? ` OR (${OS_VENDOR_OWN_EXPENSE})` : ""})
+  ) ELSE 0 END)`;
+}
+const OS_VENDOR_LINK_OK = `CASE WHEN ${osVendorFinanceEligibility(true)} AND COALESCE(f.sid,'')=p.fin_store_id
+  THEN CASE WHEN ${OS_VENDOR_FIN_AMOUNT}=p.amount THEN 1 ELSE 0 END ELSE 0 END`;
+const OS_VENDOR_STORE_JOIN = "JOIN ent s ON s.ws=b.ws AND s.kind='store' AND s.id=b.store_id AND s.deleted=0";
+const OS_VENDOR_PAYMENT_FIN_JOIN = "LEFT JOIN ent f ON f.ws=p.ws AND f.kind='fin' AND f.id=p.fin_id";
+const OS_VENDOR_LIVE_REFS = `EXISTS(SELECT 1 FROM ent WHERE ws=?1 AND kind='store' AND id=?4 AND deleted=0)
+  AND (?6 IS NULL OR EXISTS(SELECT 1 FROM ent WHERE ws=?1 AND kind='contact' AND id=?6 AND deleted=0))
+  AND (?11 IS NULL OR EXISTS(SELECT 1 FROM os_job WHERE ws=?1 AND id=?11))`;
+const OS_VENDOR_PAYMENT_COLS = "ws,id,bill_id,fin_id,fin_store_id,amount,date,memo,linked_at";
+function osVendorSummary(where) {
+  return `SELECT b.*, j.title AS job_title,
+    COALESCE(SUM(CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN p.amount ELSE 0 END),0) AS paid,
+    SUM(CASE WHEN p.fin_id IS NOT NULL AND (${OS_VENDOR_LINK_OK})=0 THEN 1 ELSE 0 END) AS issue_count,
+    COUNT(p.fin_id) AS link_count
+    FROM os_vendor_bill b ${OS_VENDOR_STORE_JOIN}
+    LEFT JOIN os_job j ON j.ws=b.ws AND j.id=b.job_id
+    LEFT JOIN os_vendor_payment p ON p.ws=b.ws AND p.bill_id=b.id ${OS_VENDOR_PAYMENT_FIN_JOIN}
+    WHERE ${where} GROUP BY b.ws,b.id`;
+}
+const osVendorById = (db, me, id) => db.prepare(osVendorSummary("b.ws=?1 AND b.id=?2")).bind(me.ws, id);
+function osVendorView(row) {
+  const { id, store_id, vendor_name, contact_id, title, total, bill_date, due_date, job_id, job_title, paid, issue_count, revision } = row;
+  return { id, storeId: store_id, vendorName: vendor_name, contactId: contact_id, title, total, billDate: bill_date, dueDate: due_date,
+    jobId: job_id, jobTitle: job_title || "", paid, remaining: issue_count ? null : Math.max(0, total - paid), issueCount: issue_count, revision };
+}
+const osVendorDate = value => {
+  if (typeof value !== "string" || !dOk(value)) return false;
+  const ms = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+};
+const osVendorAmount = value => Number.isSafeInteger(value) && value > 0 && value <= 1000000000;
+const osVendorResult = (version, row, extra = {}) => json({ ok: true, v: Number(spFirst(version)?.v), bill: osVendorView(row), ...extra });
+const osVendorExistingPayment = (db, me, finId) => db.prepare("SELECT bill_id, amount, date, memo FROM os_vendor_payment WHERE ws=?1 AND fin_id=?2").bind(me.ws, finId);
+const osVendorExpenseById = (db, me, id, finId) => db.prepare(`SELECT f.id FROM os_vendor_bill b
+  JOIN ent f ON f.ws=b.ws AND f.kind='fin' AND f.id=?3
+  WHERE b.ws=?1 AND b.id=?2 AND ${osVendorFinanceEligibility(true)}`).bind(me.ws, id, finId);
+const osVendorExpenseConflict = (row, existing, id) => {
+  if (!row) return fail("not-found", 404);
+  if (existing && existing.bill_id !== id) return fail("payment-linked", 409);
+  return null;
+};
+const osVendorRequestHash = async value => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))));
+
+/* 매장 현금흐름은 돈의 실제 기록과 거래에서 확인한 입금일을 읽습니다. */
+const STORE_CASHFLOW_PAGE_SIZE = 50;
+const CASHFLOW_FACTS = `live_stores AS (
+  SELECT id,CASE WHEN json_valid(data) THEN json_extract(data,'$.name') END AS name
+  FROM ent WHERE ws=?1 AND kind='store' AND deleted=0
+), money_fields AS (
+  SELECT f.ws,f.id,COALESCE(NULLIF(f.sid,''),NULLIF(json_extract(f.data,'$.storeId'),'')) AS store_ref,
+    json_extract(f.data,'$.kind') AS kind,json_extract(f.data,'$.amount') AS amount,
+    json_extract(f.data,'$.date') AS date,COALESCE(json_extract(f.data,'$.source'),'') AS money_source,
+    substr(COALESCE(json_extract(f.data,'$.memo'),''),1,500) AS memo,
+    substr(COALESCE(json_extract(f.data,'$.category'),''),1,80) AS category,
+    json_extract(f.data,'$.tx') AS tax_flag,json_extract(f.data,'$.txr') AS tax_reason
+  FROM (SELECT ws,id,sid,CASE WHEN json_valid(data) THEN data ELSE '{}' END AS data
+    FROM ent WHERE ws=?1 AND kind='fin' AND deleted=0) f
+), money AS (
+  SELECT m.*,s.id AS store_id FROM money_fields m LEFT JOIN live_stores s ON s.id=m.store_ref
+  WHERE m.kind IN ('수입','지출') AND typeof(m.amount)='integer' AND m.amount BETWEEN 1 AND 9007199254740991
+    AND length(m.date)=10 AND date(m.date,'+0 days')=m.date AND m.date<=?2
+    AND m.money_source NOT IN ('space','commerce','tax','people','marketing','creator')
+    AND m.memo NOT LIKE '마이스토어 집계%' AND m.memo NOT LIKE '스페이스 집계%'
+    AND NOT (COALESCE(m.tax_flag,'')='out' AND COALESCE(m.tax_reason,'')='내 계좌끼리 옮긴 돈')
+), receipts AS (
+  SELECT i.id,i.paid_at,i.net,i.no,j.id AS job_id,j.title AS job_title,m.id AS fin_id,
+    m.store_id AS money_store_id,COALESCE(m.store_id,s.id) AS store_id,
+    row_number() OVER(PARTITION BY CASE WHEN m.id IS NULL THEN 'invoice:'||i.id ELSE 'money:'||m.id END
+      ORDER BY i.paid_at DESC,i.id) AS receipt_rank
+  FROM os_invoice i LEFT JOIN os_job j ON j.ws=i.ws AND j.id=i.job_id
+  LEFT JOIN money m ON m.id=i.fin_id AND m.kind='수입' AND m.amount=i.net
+    AND (m.date=i.paid_at OR m.money_source='outsourcing')
+  LEFT JOIN live_stores s ON s.id=i.store_id
+  WHERE i.ws=?1 AND i.status='paid' AND typeof(i.net)='integer' AND i.net BETWEEN 1 AND 9007199254740991
+    AND length(i.paid_at)=10 AND date(i.paid_at,'+0 days')=i.paid_at AND i.paid_at<=?2
+)`;
+
+// Vendor payments reuse the Finance row and only supply a store when the existing link still validates.
+const CASHFLOW_MONTHLY = `${CASHFLOW_FACTS}, vendor_links AS (
+  SELECT p.fin_id,b.id AS bill_id,b.store_id,b.title,b.vendor_name,j.id AS job_id
+  FROM os_vendor_payment p JOIN os_vendor_bill b ON b.ws=p.ws AND b.id=p.bill_id ${OS_VENDOR_STORE_JOIN}
+  ${OS_VENDOR_PAYMENT_FIN_JOIN} LEFT JOIN os_job j ON j.ws=b.ws AND j.id=b.job_id
+  WHERE p.ws=?1 AND (${OS_VENDOR_LINK_OK})=1
+), monthly AS (
+  SELECT 'trade:'||r.id AS id,r.store_id,r.paid_at AS date,'in' AS direction,r.net AS amount,
+    'trade' AS source,COALESCE(NULLIF(r.job_title,''),NULLIF(r.no,''),'거래 입금') AS label,'거래 입금' AS category,
+    r.fin_id,r.job_id,r.id AS invoice_id,NULL AS bill_id,r.money_store_id IS NULL AS can_assign FROM receipts r
+  WHERE r.receipt_rank=1 AND r.paid_at BETWEEN ?3 AND ?4
+  UNION ALL
+  SELECT 'money:'||m.id,COALESCE(m.store_id,v.store_id),m.date,CASE WHEN m.kind='수입' THEN 'in' ELSE 'out' END,m.amount,
+    CASE WHEN v.bill_id IS NULL THEN 'money' ELSE 'vendor' END,
+    COALESCE(NULLIF(m.memo,''),NULLIF(v.title,''),NULLIF(v.vendor_name,''),NULLIF(m.category,''),m.kind),m.category,
+    m.id,v.job_id,NULL,v.bill_id,0
+  FROM money m LEFT JOIN vendor_links v ON v.fin_id=m.id AND (m.store_id IS NULL OR m.store_id=v.store_id)
+  WHERE m.date BETWEEN ?3 AND ?4 AND m.money_source<>'outsourcing'
+    AND NOT EXISTS(SELECT 1 FROM receipts r WHERE r.fin_id=m.id)
+)`;
+const CASHFLOW_FILTERED = `${CASHFLOW_MONTHLY}, filtered AS (
+  SELECT * FROM monthly WHERE (?5='unassigned' AND store_id IS NULL OR
+    ?5 IS NULL AND store_id IS NOT NULL AND (?6 IS NULL OR store_id=?6)) AND (?7 IS NULL OR direction=?7)
+)`;
+const CASHFLOW_SUMMARY = `WITH ${CASHFLOW_MONTHLY}, sums AS (
+  SELECT store_id,count(*) AS count,SUM(CASE WHEN direction='in' THEN amount ELSE 0 END) AS inflow,
+    SUM(CASE WHEN direction='out' THEN amount ELSE 0 END) AS outflow FROM monthly GROUP BY store_id
+)
+  SELECT s.id,s.name,totals.count,totals.inflow,totals.outflow FROM live_stores s LEFT JOIN sums totals ON totals.store_id=s.id
+  UNION ALL SELECT NULL,NULL,count,inflow,outflow FROM sums WHERE store_id IS NULL`;
+
+function cashflowAmounts(row) {
+  const inflow = Number(row?.inflow) || 0, outflow = Number(row?.outflow) || 0;
+  return { inflow, outflow, net: inflow - outflow, count: Number(row?.count) || 0 };
+}
+function cashflowTransaction(row) {
+  return { id: row.id, storeId: row.store_id, date: row.date, direction: row.direction, amount: row.amount, source: row.source,
+    label: clip(row.label, 500), category: row.category, finId: row.fin_id, jobId: row.job_id, invoiceId: row.invoice_id,
+    billId: row.bill_id, canAssignStore: Boolean(row.can_assign) };
+}
+async function storeCashflowOverview(db, me, b, req, url, env) {
+  const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+  const today = kstToday(), params = url.searchParams;
+  const month = params.get("month") ?? today.slice(0, 7), storeId = params.get("storeId"), scope = params.get("scope");
+  const direction = params.get("direction"), before = params.get("before");
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month) || scope !== null && scope !== "unassigned" ||
+    storeId !== null && (!spStoreRecordId(storeId) || scope !== null) || direction !== null && !["in", "out"].includes(direction) ||
+    before !== null && (!before.trim() || before.length > 130)) return fail("bad-request");
+  const monthArgs = [me.ws, today, month + "-01", month + "-31"], filteredArgs = [...monthArgs, scope, storeId, direction, before];
+  const queries = [db.prepare(CASHFLOW_SUMMARY).bind(...monthArgs),
+    db.prepare(`WITH ${CASHFLOW_FILTERED} SELECT * FROM filtered
+      WHERE ?8 IS NULL OR (date,id)<(SELECT date,id FROM filtered WHERE id=?8)
+      ORDER BY date DESC,id DESC LIMIT ${STORE_CASHFLOW_PAGE_SIZE + 1}`).bind(...filteredArgs)];
+  if (before !== null) queries.push(db.prepare(`WITH ${CASHFLOW_FILTERED} SELECT 1 FROM filtered WHERE id=?8`).bind(...filteredArgs));
+  const [summary, ledger, anchor] = await db.batch(queries);
+  const stores = summary.results.filter(row => row.id !== null)
+    .map(row => ({ id: row.id, name: clip(row.name, 120) || "매장", ...cashflowAmounts(row) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id));
+  if (storeId !== null && !stores.some(store => store.id === storeId) || anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const totals = cashflowAmounts(), unassigned = cashflowAmounts(summary.results.find(row => row.id === null));
+  for (const store of stores) { totals.inflow += store.inflow; totals.outflow += store.outflow; totals.count += store.count; }
+  totals.net = totals.inflow - totals.outflow;
+  const transactions = ledger.results.slice(0, STORE_CASHFLOW_PAGE_SIZE).map(cashflowTransaction);
+  return json({ ok: true, month, today, stores, totals, unassigned, transactions,
+    nextCursor: ledger.results.length > STORE_CASHFLOW_PAGE_SIZE ? transactions.at(-1).id : null });
+}
+
+async function storeCashflowAssign(db, me, b, req, url, env) {
+  const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+  const { invoiceId, storeId } = b;
+  if (!spStoreRecordId(invoiceId) || storeId !== null && !spStoreRecordId(storeId)) return fail("bad-request");
+  const args = [me.ws, kstToday(), invoiceId];
+  const receipt = "SELECT money_store_id FROM receipts WHERE id=?3 AND receipt_rank=1";
+  const [updated, , found, store] = await db.batch([
+    db.prepare(`WITH ${CASHFLOW_FACTS} UPDATE os_invoice SET store_id=?4,updated_at=?5 WHERE ws=?1 AND id=?3
+      AND EXISTS(${receipt} AND money_store_id IS NULL) AND (?4 IS NULL OR EXISTS(SELECT 1 FROM live_stores WHERE id=?4))
+      RETURNING store_id`).bind(...args, storeId, iso()),
+    spBumpChanged(db, me.ws), db.prepare(`WITH ${CASHFLOW_FACTS} ${receipt}`).bind(...args),
+    db.prepare("SELECT id FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0").bind(me.ws, storeId)
+  ]);
+  const saved = spFirst(updated);
+  if (saved) return json({ ok: true, invoiceId, storeId: saved.store_id });
+  if (!spFirst(found) || storeId !== null && !spFirst(store)) return fail("not-found", 404);
+  return fail("store-fixed", 409);
+}
+
 const OUTS = {
+  async "vendor/bills"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const [version, result] = await db.batch([
+      spVersion(db, me.ws),
+      db.prepare(osVendorSummary("b.ws=?1") + " ORDER BY b.bill_date DESC,b.id").bind(me.ws)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), bills: (result.results || []).map(osVendorView) });
+  },
+
+  async "vendor/detail"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const id = url.searchParams.get("id");
+    if (!spStoreRecordId(id)) return fail("bad-request");
+    const [state, detail] = await db.batch([
+      osVendorById(db, me, id),
+      db.prepare(`SELECT p.fin_id,p.amount,p.date,p.memo,${OS_VENDOR_LINK_OK} AS valid,
+        CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN ${OS_VENDOR_FIN_DATE} END AS current_date,
+        CASE WHEN (${OS_VENDOR_LINK_OK})=1 THEN ${OS_VENDOR_FIN_MEMO} END AS current_memo
+        FROM os_vendor_bill b JOIN os_vendor_payment p ON p.ws=b.ws AND p.bill_id=b.id ${OS_VENDOR_PAYMENT_FIN_JOIN}
+        WHERE b.ws=?1 AND b.id=?2 ORDER BY COALESCE(current_date,p.date) DESC,p.id`).bind(me.ws, id)
+    ]);
+    const row = spFirst(state);
+    if (!row) return fail("not-found", 404);
+    const payments = (detail.results || []).map(p => ({ finId: p.fin_id, amount: p.amount, date: p.current_date || p.date, memo: p.current_memo ?? p.memo, valid: !!p.valid }));
+    return json({ ok: true, bill: osVendorView(row), payments });
+  },
+
+  async "vendor/expenses"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const id = url.searchParams.get("id"), q = clip(url.searchParams.get("q"), 100);
+    if (!spStoreRecordId(id)) return fail("bad-request");
+    const [state, matches] = await db.batch([
+      osVendorById(db, me, id),
+      db.prepare(`SELECT f.id,${OS_VENDOR_FIN_AMOUNT} AS amount,${OS_VENDOR_FIN_DATE} AS date,${OS_VENDOR_FIN_MEMO} AS memo,
+        substr(COALESCE(json_extract(f.data,'$.category'),''),1,100) AS category,COALESCE(f.sid,'') AS storeId
+        FROM os_vendor_bill b JOIN ent f ON f.ws=b.ws AND f.kind='fin'
+        WHERE b.ws=?1 AND b.id=?2 AND ${osVendorFinanceEligibility(true)}
+        AND NOT EXISTS(SELECT 1 FROM os_vendor_payment p WHERE p.ws=f.ws AND p.fin_id=f.id)
+        AND (?3='' OR CASE WHEN json_valid(f.data) THEN instr(lower(${OS_VENDOR_FIN_MEMO}||' '||COALESCE(json_extract(f.data,'$.category'),'')||' '||${OS_VENDOR_FIN_DATE}||' '||${OS_VENDOR_FIN_AMOUNT}),lower(?3))>0 ELSE 0 END)
+        ORDER BY date DESC,f.id LIMIT 100`).bind(me.ws, id, q)
+    ]);
+    if (!spFirst(state)) return fail("not-found", 404);
+    return json({ ok: true, expenses: matches.results || [] });
+  },
+
+  async "vendor/save"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, total, billDate, requestId, revision } = b;
+    const id = b.id || null, contactId = b.contactId || null, jobId = b.jobId || null, dueDate = b.dueDate || null;
+    const title = clip(b.title, 120);
+    if (!spStoreRecordId(storeId) || (id ? !spStoreRecordId(id) || !spStoreRecordId(revision) : revision !== null || !spStoreRecordId(requestId)) ||
+        (contactId && !spStoreRecordId(contactId)) || (jobId && !spStoreRecordId(jobId)) ||
+        !title || !osVendorAmount(total) || !osVendorDate(billDate) || (dueDate && !osVendorDate(dueDate))) return fail("bad-request");
+    const contact = contactId ? await entData(db, me.ws, "contact", contactId) : null;
+    if (contactId && !contact) return fail("not-found", 404);
+    const vendorName = clip(b.vendorName, 100) || clip(contact?.company || contact?.name, 100);
+    if (!vendorName) return fail("bad-request");
+    const newRevision = crypto.randomUUID(), now = iso();
+    const vals = [storeId, vendorName, contactId, title, total, billDate, dueDate, jobId, newRevision, now];
+    const matches = row => row.store_id === storeId && row.vendor_name === vendorName && row.contact_id === contactId && row.title === title && row.total === total &&
+      row.bill_date === billDate && row.due_date === dueDate && row.job_id === jobId;
+    if (!id) {
+      const [, , version, result] = await db.batch([
+        db.prepare(`INSERT INTO os_vendor_bill(ws,id,request_id,store_id,vendor_name,contact_id,title,total,bill_date,due_date,job_id,revision,created_at,updated_at)
+          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13 WHERE ${OS_VENDOR_LIVE_REFS}
+          ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, crypto.randomUUID(), requestId, ...vals),
+        spBumpChanged(db, me.ws), spVersion(db, me.ws),
+        db.prepare(osVendorSummary("b.ws=?1 AND b.request_id=?2")).bind(me.ws, requestId)
+      ]);
+      const row = spFirst(result);
+      if (!row) return fail("not-found", 404);
+      if (!matches(row)) return fail("request-conflict", 409);
+      return osVendorResult(version, row);
+    }
+    const [, , version, result] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        UPDATE os_vendor_bill SET store_id=?4,vendor_name=?5,contact_id=?6,title=?7,total=?8,bill_date=?9,due_date=?10,job_id=?11,revision=?12,updated_at=?13
+        WHERE ws=?1 AND id=?2 AND revision=?3 AND ${OS_VENDOR_LIVE_REFS} AND EXISTS(SELECT 1 FROM current c
+          WHERE (?4=c.store_id OR c.link_count=0) AND (?8=c.total OR (c.issue_count=0 AND ?8>=c.paid)))`).bind(me.ws, id, revision, ...vals),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id)
+    ]);
+    const row = spFirst(result);
+    if (!row) return fail("not-found", 404);
+    if (matches(row)) return osVendorResult(version, row);
+    if (row.revision !== revision) return fail("stale-bill", 409);
+    if (row.store_id !== storeId && row.link_count) return fail("payment-linked", 409);
+    if (row.total !== total && row.issue_count) return fail("payment-review", 409);
+    if (total < row.paid) return fail("over-payment", 409);
+    return fail("not-found", 404);
+  },
+
+  async "vendor/link"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, finId } = b;
+    if (!spStoreRecordId(id) || !spStoreRecordId(finId)) return fail("bad-request");
+    const [, , version, result, link, expense] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        INSERT INTO os_vendor_payment(${OS_VENDOR_PAYMENT_COLS})
+        SELECT b.ws,?4,b.id,f.id,COALESCE(f.sid,''),${OS_VENDOR_FIN_AMOUNT},${OS_VENDOR_FIN_DATE},${OS_VENDOR_FIN_MEMO},?5
+        FROM current b JOIN ent f ON f.ws=b.ws AND f.kind='fin' AND f.id=?3
+        WHERE ${osVendorFinanceEligibility(true)} AND b.issue_count=0 AND b.paid+${OS_VENDOR_FIN_AMOUNT}<=b.total
+        ON CONFLICT(ws,fin_id) DO NOTHING`).bind(me.ws, id, finId, crypto.randomUUID(), iso()),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id),
+      osVendorExistingPayment(db, me, finId), osVendorExpenseById(db, me, id, finId)
+    ]);
+    const row = spFirst(result), payment = spFirst(link);
+    const conflict = osVendorExpenseConflict(row, payment, id); if (conflict) return conflict;
+    if (payment) return osVendorResult(version, row);
+    if (!spFirst(expense)) return fail("expense-unavailable", 404);
+    return fail(row.issue_count ? "payment-review" : "over-payment", 409);
+  },
+
+  async "vendor/unlink"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, finId } = b;
+    if (!spStoreRecordId(id) || !spStoreRecordId(finId)) return fail("bad-request");
+    const [, , version, result, link] = await db.batch([
+      db.prepare(`DELETE FROM os_vendor_payment WHERE ws=?1 AND bill_id=?2 AND fin_id=?3 AND EXISTS(
+        SELECT 1 FROM os_vendor_bill b ${OS_VENDOR_STORE_JOIN} WHERE b.ws=?1 AND b.id=?2)`).bind(me.ws, id, finId),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id), osVendorExistingPayment(db, me, finId)
+    ]);
+    const row = spFirst(result), conflict = osVendorExpenseConflict(row, spFirst(link), id);
+    return conflict || osVendorResult(version, row);
+  },
+
+  async "vendor/record"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, requestId, amount, date } = b, memo = clip(b.memo, 500);
+    if (!spStoreRecordId(id) || !spStoreRecordId(requestId) || !osVendorAmount(amount) || !osVendorDate(date) || date > kstToday()) return fail("bad-request");
+    const finId = "f-vendor-" + await osVendorRequestHash(requestId), paymentId = crypto.randomUUID(), now = iso();
+    const [, , , version, result, link, money] = await db.batch([
+      db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
+        INSERT INTO os_vendor_payment(${OS_VENDOR_PAYMENT_COLS})
+        SELECT b.ws,?3,b.id,?4,b.store_id,?5,?6,?7,?8 FROM current b
+        WHERE b.issue_count=0 AND b.paid+?5<=b.total AND NOT EXISTS(SELECT 1 FROM ent e WHERE e.ws=b.ws AND e.kind='fin' AND e.id=?4)
+        ON CONFLICT(ws,fin_id) DO NOTHING`).bind(me.ws, id, paymentId, finId, amount, date, memo, now),
+      db.prepare(`INSERT INTO ent(ws,kind,id,data,deleted,ua,own,pid,sid)
+        SELECT p.ws,'fin',p.fin_id,json_object('id',p.fin_id,'projectId','','storeId',p.fin_store_id,'kind','지출','amount',p.amount,
+          'category','외주비','date',p.date,'memo',p.memo,'memberId',?3,'createdAt',?4,'source','vendor','vendorBillId',p.bill_id),
+          0,?5,?3,NULL,p.fin_store_id FROM os_vendor_payment p WHERE p.ws=?1 AND p.id=?2`).bind(me.ws, paymentId, me.id, now, ts()),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id), osVendorExistingPayment(db, me, finId),
+      db.prepare("SELECT data,deleted FROM ent WHERE ws=?1 AND kind='fin' AND id=?2").bind(me.ws, finId)
+    ]);
+    const row = spFirst(result), payment = spFirst(link), finance = spFirst(money), fin = finance && !finance.deleted ? parse(finance.data) : null;
+    if (!row) return fail("not-found", 404);
+    if (payment && payment.bill_id === id && payment.amount === amount && payment.date === date && payment.memo === memo &&
+        fin?.source === "vendor" && fin.vendorBillId === id && fin.amount === amount) return osVendorResult(version, row, { fin });
+    if (payment || finance) return fail("request-conflict", 409);
+    return fail(row.issue_count ? "payment-review" : "over-payment", 409);
+  },
+
   async data(db, me) {
     const since = new Date(Date.now() - 400 * 864e5).toISOString();
     const rs = await db.batch([
@@ -3475,7 +5310,45 @@ function ppNorm(s) {
 async function ppSettings(db, ws) { const m = await modSettings(db, ws, "pp"); return ppNorm(m.settings); }
 function distM(a, b) { const R = 6371000, t = x => x * Math.PI / 180, dLa = t(b.lat - a.lat), dLo = t(b.lng - a.lng); const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); }
 const kstDateOf = isoS => new Date(Date.parse(isoS) + 9 * 3600e3).toISOString().slice(0, 10);
+const PP_SHIFT_STORE = `LEFT JOIN ent e ON e.ws=sh.ws AND e.kind='store' AND e.deleted=0
+  AND e.id=COALESCE(NULLIF(sh.store_id,''), NULLIF(st.store_id,''))`;
 const PEOP = {
+  async "store-overview"(db, me, b, req, url, env) {
+    if (!isMgr(me)) return fail("forbidden", 403);
+    const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+    const month = url.searchParams.get("month");
+    if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month || "")) return fail("bad-date");
+    const from = month + "-01", to = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    const admin = ppAdmin(me);
+    const queries = [
+      spVersion(db, me.ws),
+      db.prepare(`SELECT sh.id, sh.staff_id, st.name, st.kind, sh.date, sh.t_start, sh.t_end, sh.brk, e.id AS store_id
+        FROM pp_shift sh JOIN pp_staff st ON st.ws=sh.ws AND st.id=sh.staff_id ${PP_SHIFT_STORE}
+        WHERE sh.ws=?1 AND sh.date BETWEEN ?2 AND ?3 ORDER BY sh.date, sh.t_start, st.name, sh.id`).bind(me.ws, from, to)
+    ];
+    if (admin) queries.push(db.prepare(`WITH payroll AS (
+      SELECT p.id, p.ws, p.staff_id, p.period, p.pfrom, p.pto, p.net, p.status, p.pay_date, p.paid_at,
+        date(p.pfrom,'+0 days')=p.pfrom AND date(p.pto,'+0 days')=p.pto AND p.pfrom<=p.pto AS valid_range,
+        p.period=?2 AND NULLIF(p.pfrom,'') IS NULL AND NULLIF(p.pto,'') IS NULL AS use_month
+      FROM pp_pay p WHERE p.ws=?1 AND (p.period=?2 OR p.period GLOB (?2||'-W[0-9]'))
+    )
+    SELECT p.id, p.staff_id, st.name, st.kind, p.period, p.pfrom, p.pto, p.net, p.status, p.pay_date, p.paid_at,
+      json_group_array(DISTINCT e.id) AS matched_stores
+    FROM payroll p JOIN pp_staff st ON st.ws=p.ws AND st.id=p.staff_id
+    LEFT JOIN pp_shift sh ON sh.ws=p.ws AND sh.staff_id=p.staff_id AND sh.date BETWEEN
+      CASE WHEN p.valid_range THEN p.pfrom WHEN p.use_month THEN ?3 END AND
+      CASE WHEN p.valid_range THEN p.pto WHEN p.use_month THEN ?4 END
+    ${PP_SHIFT_STORE} GROUP BY p.id ORDER BY p.period, st.name, p.id`).bind(me.ws, month, from, to));
+    const [version, schedule, payroll] = await db.batch(queries);
+    const out = { ok: true, v: Number(spFirst(version)?.v), month, admin, shifts: schedule.results || [] };
+    if (admin) out.pays = (payroll.results || []).map(({ matched_stores, ...pay }) => {
+      const matches = JSON.parse(matched_stores), store_ids = matches.filter(Boolean).sort();
+      // Assign an existing pay record at most once. Missing or removed site assignments remain visible for review.
+      const scope = store_ids.length > 1 ? "multi" : store_ids.length === 1 && !matches.includes(null) ? "store" : "unassigned";
+      return { ...pay, store_id: scope === "store" ? store_ids[0] : null, scope, store_ids };
+    });
+    return json(out);
+  },
   async data(db, me, b, req, url) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const admin = ppAdmin(me), today = kstToday();
@@ -5423,6 +7296,7 @@ async function pushSend(db, sub, n) {   // 한 기기로 보내기 → HTTP 상�
 /* jobs: [{w, m, n}] — 받는 사람마다 보낼 내용. 푸시가 열려 있고, 기기를 등록했고, 그 종류를 끄지 않았고, 방해 금지 시간이 아닐 때만 보냅니다 */
 async function pushMany(db, jobs, force) {
   if (!jobs.length) return { sent: 0, failed: 0, devices: 0 };
+  if (isStaging(db.env)) return { sent: 0, failed: 0, devices: 0, closed: true };
   const plat = await db.prepare("SELECT v FROM mw_meta WHERE k='platform'").first();
   if (!platformOf(plat && plat.v).feat.push) return { sent: 0, failed: 0, devices: 0, closed: true };
   const pairs = [...new Map(jobs.map(j => [j.w + "|" + j.m, { w: j.w, m: j.m }])).values()];
@@ -5490,7 +7364,7 @@ Object.assign(PRIVATE, {
       db.prepare("SELECT id,type,title,body,url,at,read_at FROM nt_item WHERE ws=?1 AND member_id=?2 ORDER BY at DESC, id DESC LIMIT 80").bind(me.ws, me.id),
       db.prepare("SELECT (SELECT v FROM ws_set WHERE ws=?1 AND k=?3) AS pref, (SELECT v FROM mw_meta WHERE k='platform') AS plat, (SELECT COUNT(*) FROM nt_sub WHERE ws=?1 AND member_id=?2) AS subs, (SELECT COUNT(*) FROM nt_item WHERE ws=?1 AND member_id=?2 AND read_at IS NULL) AS unread").bind(me.ws, me.id, "nt:" + me.id)
     ]);
-    const x = ((b && b.results) || [])[0] || {}, open = platformOf(x.plat).feat.push;
+    const x = ((b && b.results) || [])[0] || {}, open = !isStaging(db.env) && platformOf(x.plat).feat.push;
     return json({ ok: true, items: (a && a.results) || [], unread: Number(x.unread) || 0, prefs: ntPrefs(parse(x.pref)), push: { open, key: open ? (await vapid(db)).pub : "", devices: Number(x.subs) || 0 } });
   },
   async "nt/read"(db, me, b) {
@@ -7484,26 +9358,73 @@ MSG_AUTO_HOOKS.push(edMsgAuto);
 
 /* ───────── 진입점 ───────── */
 const CANON_HOST = "myworks.ai.kr", MOVE_HOSTS = new Set(["myworkspro.pages.dev", "www.myworks.ai.kr"]);
+const STAGING_HOST = "staging.myworks.ai.kr";
+const STAGING_PAGES_HOST = "myworks-staging.pages.dev";
+const STAGING_LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const STAGING_EXTERNAL_ROUTES = new Set([
+  "tick", "nt/sub", "nt/test",
+  "msg/connect", "msg/refresh", "msg/send",
+  "sp/sync", "sp/legacy",
+  "tx/bizcheck", "tx/feed",
+  "mk/conn/save", "mk/conn/test", "mk/sync", "mk/kwtool", "mk/trend"
+]);
+const isStaging = env => env?.MW_ENV === "staging";
+
+async function stagingGate(host, env) {
+  if (host === STAGING_PAGES_HOST || host.endsWith("." + STAGING_PAGES_HOST)) return fail("staging-alias-disabled", 404);
+  if (!isStaging(env)) return host === STAGING_HOST ? fail("staging-environment-required", 503) : null;
+  if (host !== STAGING_HOST && !STAGING_LOCAL_HOSTS.has(host)) return fail("staging-host-mismatch", 503);
+  try {
+    // Verify the separately provisioned database before running migrations or accepting any writes.
+    const row = await env.DB.prepare("SELECT environment FROM mw_staging_environment WHERE id = 1").first();
+    if (row?.environment === "staging") return null;
+  } catch (e) {}
+  return fail("staging-database-not-verified", 503);
+}
+
+function stagingResponse(res) {
+  const headers = new Headers(res.headers);
+  headers.set("cache-control", "no-store");
+  headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("content-security-policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export async function onRequest(context) {
   const pend = [];   // 응답 뒤에 마저 할 일(푸시 보내기 등). Cloudflare에서는 waitUntil에 맡기고, 없는 곳(로컬 시험)에서는 끝날 때까지 기다립니다
   const res = await route(context, p => { p = Promise.resolve(p).catch(() => {}); if (typeof context.waitUntil === "function") context.waitUntil(p); else pend.push(p); });
   if (pend.length) await Promise.allSettled(pend);
-  return res;
+  return isStaging(context.env) || new URL(context.request.url).hostname === STAGING_HOST ? stagingResponse(res) : res;
 }
 async function route(context, wait) {
-  const { request, env, next } = context;
+  const { request, next } = context;
   const url = new URL(request.url);
+  const stageBlock = await stagingGate(url.hostname, context.env);
+  if (stageBlock) return stageBlock;
+  const staging = isStaging(context.env);
+  const env = staging ? {
+    DB: context.env.DB,
+    MW_ENV: "staging",
+    MW_LAYOUT_WORKSPACES: context.env.MW_LAYOUT_WORKSPACES,
+    MW_STORE_VAULT_KEY: context.env.MW_STORE_VAULT_KEY,
+    MW_ADMIN_KEY: context.env.MW_STAGING_ADMIN_KEY
+  } : context.env;
   const isMcp = url.pathname === "/mcp" || url.pathname === "/mcp/";
   // 주소 통일 — 예전 주소와 www는 myworks.ai.kr로 옮깁니다. 서버(API)와 AI 접속(MCP)은 예전 주소로도 그대로 받습니다.
   if (MOVE_HOSTS.has(url.hostname) && !url.pathname.startsWith("/api/") && !isMcp && (request.method === "GET" || request.method === "HEAD"))
     return new Response(null, { status: 301, headers: { location: "https://" + CANON_HOST + url.pathname + url.search, "cache-control": "max-age=86400" } });
   if (!url.pathname.startsWith("/api/") && !isMcp) return next();
   if (!env.DB) return fail("db-not-bound", 503, { hint: "Pages 설정 → Bindings에서 D1 데이터베이스를 변수 이름 DB로 연결하세요." });
+  const path = url.pathname.slice(5).replace(/\/+$/, "");
+  const vaultPath = path.startsWith("store-vault/");
+  const filesPath = path.startsWith("files/");
+  if (staging && (isMcp || path.startsWith("ai/") || (path.startsWith("tx/ht/") && path !== "tx/ht/state") || STAGING_EXTERNAL_ROUTES.has(path)))
+    return fail("staging-integration-disabled", 403);
   const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
-  const path = url.pathname.slice(5).replace(/\/+$/, "");
   let body = {};
-  if (request.method === "POST") { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
+  if (request.method === "POST" && !vaultPath && !filesPath) { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
   try {
     await ensure(db);
     if (Object.prototype.hasOwnProperty.call(PUBLIC, path)) return await PUBLIC[path](db, body, request, url, env);
@@ -7534,7 +9455,31 @@ async function route(context, wait) {
     const me = await auth(db, request);
     if (!me) return fail("unauthorized", 401);
     if (me.err) return fail(me.err, 403);
-    if (path === "sync" || path === "state") maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
+    if (filesPath) {
+      if (!isMgr(me) || !me.chatIdentity) return fail("forbidden", 403);
+      if (!filesEnabled(me, env)) return fail("feature-disabled", 403);
+      const method = FILES_METHODS[path];
+      if (request.method !== method) {
+        const response = fail("method-not-allowed", 405);
+        response.headers.set("allow", method);
+        return response;
+      }
+    }
+    if (vaultPath) {
+      const listing = path === "store-vault/list", method = listing ? "GET" : "POST";
+      if (request.method !== method) {
+        const response = fail("method-not-allowed", 405);
+        response.headers.set("allow", method);
+        return response;
+      }
+      const denied = storeVaultPermission(me, env, listing);
+      if (denied) return denied;
+      if (request.method === "POST") {
+        body = await storeVaultBody(request);
+        if (body instanceof Response) return body;
+      }
+    }
+    if (!staging && (path === "sync" || path === "state")) maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
     if (path.startsWith("admin/")) {   // 총괄관리 — 운영팀만, 보안 키가 설정돼 있으면 이 로그인에서 한 번 확인한 뒤에만
       if (!me.op) return fail("forbidden", 403);
       if (adminKey(env) && !me.admOk && path !== "admin/gate" && path !== "admin/unlock") return fail("need-key", 403);
@@ -7543,6 +9488,8 @@ async function route(context, wait) {
     }
     return await PRIVATE[path](db, me, body, request, url, env);
   } catch (e) {
+    if (vaultPath) return fail("vault-unavailable", 503);
+    if (filesPath) return fail("files-unavailable", 503);
     const msg = String((e && e.message) || e).slice(0, 500);
     try { await db.prepare("INSERT INTO err_log(id,at,path,msg,ws) VALUES(?1,?2,?3,?4,'')").bind(uid("e"), iso(), path.slice(0, 80), msg).run(); } catch (e2) {}
     return fail("server-error", 500, { detail: msg.slice(0, 300) });
