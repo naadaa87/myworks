@@ -82,7 +82,8 @@ a{color:var(--accent-deep)}
 .side-logo .bars::before,.side-logo .bars::after{left:9px}
 .side-logo .bars::before{top:12px}
 .side-logo .bars::after{bottom:11px}
-#nav-side{display:flex;flex:1;flex-direction:column;gap:3px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#6C685E transparent}
+#nav-side{display:flex;flex:1;flex-direction:column;gap:3px;min-height:0;overflow-y:auto;scrollbar-width:none}
+#nav-side::-webkit-scrollbar{display:none}
 #nav-side button,.side-compact-menu{display:grid;position:relative;place-items:center;align-content:center;gap:2px;flex:none;min-height:45px;padding:4px 1px;border-radius:8px;color:#E3DFD6;font-weight:650}
 #nav-side button:hover,.side-compact-menu:hover{background:#3C3A32;color:#fff}
 #nav-side button.on{background:#4A352A;color:#FFDAC9}
@@ -91,14 +92,15 @@ a{color:var(--accent-deep)}
 #nav-side .n-ico,.side-compact-menu .n-ico{font-size:19px;line-height:1}
 #nav-side .nbadge{position:absolute;top:4px;right:3px;font-size:9px;padding-inline:4px}
 .side-nav-label{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#topbar{display:flex;align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
+#topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
+.app-toolbar-context{display:flex;align-items:center;gap:inherit;min-width:0}
 .tb-logo{display:none;align-items:center;gap:7px;font-size:15px;font-weight:800;white-space:nowrap}
 .app-context-trigger{display:none}
-.app-workspace-name{max-width:min(30vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px;font-weight:650}
-.app-search{display:flex;align-items:center;gap:7px;min-height:36px;margin-inline:auto;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:13px;white-space:nowrap}
+.app-workspace-name{min-width:0;max-width:min(30vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px;font-weight:650}
+.app-search{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:13px;white-space:nowrap}
 .app-search svg{width:17px;height:17px;flex:none}
 .app-search kbd{margin-left:8px;font:11px var(--mono);color:var(--sub)}
-.tb-user{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.tb-user{justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:100%}
 .tb-user .tb-ico{height:36px}
 .tb-user .tb-ico.on{background:var(--accent-soft);color:var(--accent-deep)}
 .tb-user .nbadge{position:absolute;top:-5px;right:-5px}
@@ -106,8 +108,9 @@ a{color:var(--accent-deep)}
 #top-chat[aria-expanded=true]{background:var(--accent-soft);color:#A8320D;border-color:#F2C6B5}
 .app-chat-icon{position:relative;display:grid;place-items:center;width:18px;height:14px;border:1.5px solid currentColor;border-radius:5px;font-size:9px;line-height:1}
 .app-chat-icon::after{content:"";position:absolute;left:3px;bottom:-4px;width:4px;height:4px;border-left:1.5px solid currentColor;transform:skewY(-35deg)}
-.app-account{position:relative}
+.app-account{position:relative;min-width:0}
 .app-account summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;list-style:none;white-space:nowrap;cursor:pointer}
+.app-account #side-uname-t{overflow:hidden;text-overflow:ellipsis}
 .app-account summary::-webkit-details-marker{display:none}
 .app-account summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .app-account [data-account-icon]{display:none}
@@ -729,7 +732,6 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   #main{padding-top:18px;padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
   .tb-logo{display:flex}
   .app-workspace-name,.app-search kbd{display:none}
-  .app-search{margin-inline:auto 0}
   #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px))}
   #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:600;color:var(--faint);padding:4px 0;border-radius:8px}
   #tabbar button .n-ico{font-size:17px}
@@ -751,6 +753,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 @media (max-width:520px){
   #topbar{gap:6px}
   .tb-user{gap:4px}
+  .tb-user .tb-ico{width:34px}
   .app-search{padding:0 8px}
   .app-search-label,.app-account #side-uname-t{display:none}
   .app-account [data-account-icon]{display:block;font-size:15px;line-height:1}
@@ -2403,9 +2406,11 @@ a.linkbtn{display:inline-block;margin-top:6px}
     <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" aria-hidden="true">≡</span><span class="side-nav-label" aria-hidden="true">전체</span></button>
   </aside>
   <header id="topbar">
-    <div class="tb-logo" aria-label="마이웍스"><span class="bars" aria-hidden="true"></span><span class="tb-logo-text">마이웍스</span></div>
-    <span class="app-workspace-name" id="side-ws"></span>
-    <button type="button" class="app-context-trigger btn btn-sm" data-g="workspace-nav" aria-controls="workspace-nav" aria-expanded="false" hidden>세부 메뉴</button>
+    <div class="app-toolbar-context">
+      <div class="tb-logo" aria-label="마이웍스"><span class="bars" aria-hidden="true"></span><span class="tb-logo-text">마이웍스</span></div>
+      <span class="app-workspace-name" id="side-ws"></span>
+      <button type="button" class="app-context-trigger btn btn-sm" data-g="workspace-nav" aria-controls="workspace-nav" aria-expanded="false" hidden>세부 메뉴</button>
+    </div>
     <button type="button" class="app-search" data-g="cmd" aria-label="빠른 입력과 찾기" title="빠른 입력과 찾기"><span data-app-search-icon aria-hidden="true"></span><span class="app-search-label">빠른 입력과 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
     <div class="tb-user">
       <button class="tb-ico" type="button" data-g="global-chat" aria-label="채팅 패널" title="채팅 패널" aria-controls="global-chat-panel" aria-expanded="false" id="top-chat" hidden><span class="app-chat-icon" aria-hidden="true">•••</span></button>
