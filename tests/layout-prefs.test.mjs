@@ -2235,6 +2235,92 @@ async function checkFilesBrowser({ admin, staff, base, storeB, actors }) {
   console.log("파일 브라우저 검증 통과: 프로젝트·매장 첨부, 실제 다운로드, 기존 자료 링크, 검색과 직원 열람 범위");
 }
 
+async function checkExtensionsBrowser({ admin, staff, mobile, base, actors }) {
+  const url = `${base}/app/#/ext`;
+  const view = page => page.locator("#view");
+  const extension = (page, name) => view(page).locator(`[data-extension="${name}"]`);
+  const commerce = page => extension(page, "commerce");
+  const toggle = page => commerce(page).locator('[data-act="mod-toggle"]');
+  const details = (page, name) => extension(page, name).locator("[data-extension-details]");
+  const state = (page, name, label) => extension(page, name).locator("[data-extension-state]").and(view(page).getByText(label, { exact: true }));
+  const openDetails = async (page, name) => {
+    await details(page, name).locator("summary").press("Enter");
+    await details(page, name).and(view(page).locator("[open]")).waitFor();
+  };
+  const moduleNav = admin.locator('#nav-side [data-nav="commerce"]');
+  const enabledModules = async () => (await expect("state", null, actors.admin)).tier.modules;
+  const original = await enabledModules();
+  assert.ok(original.includes("space") && !original.includes("commerce"));
+  try {
+    await admin.goto(url);
+    await state(admin, "commerce", "꺼짐").waitFor();
+    await state(admin, "space", "사용 중").waitFor();
+    await state(admin, "building", "준비 중").waitFor();
+    assert.equal(await extension(admin, "building").locator('[data-act="mod-toggle"]').count(), 0);
+    assert.equal(await toggle(admin).isChecked(), false);
+    await openDetails(admin, "space");
+    await openDetails(admin, "commerce");
+
+    await toggle(admin).press("Space");
+    await state(admin, "commerce", "사용 중").waitFor();
+    await moduleNav.waitFor();
+    await toggle(admin).and(admin.locator(":focus")).waitFor();
+    assert.equal(await toggle(admin).isChecked(), true);
+    for (const name of ["space", "commerce"]) assert.equal(await details(admin, name).evaluate(element => element.open), true);
+    assert.deepEqual(new Set(await enabledModules()), new Set([...original, "commerce"]));
+    await commerce(admin).locator('[data-nav="commerce"]').waitFor();
+
+    await staff.goto(url);
+    await staff.reload();
+    await state(staff, "commerce", "사용 중").waitFor();
+    assert.equal(await view(staff).locator('[data-act="mod-toggle"]').count(), 0);
+    await commerce(staff).locator('[data-nav="commerce"]').waitFor();
+    await expect("ws/modules", { modules: [] }, actors.staff, 403);
+    await commerce(staff).locator('[data-nav="commerce"]').click();
+    await staff.waitForURL(target => target.hash === "#/commerce");
+
+    const chat = admin.locator("#global-chat-panel");
+    await admin.locator("#top-chat").click();
+    await chat.waitFor();
+    const [toggleBounds, chatBounds] = await Promise.all([toggle(admin).boundingBox(), chat.boundingBox()]);
+    assert.ok(toggleBounds.x + toggleBounds.width <= chatBounds.x);
+    await toggle(admin).click();
+    await state(admin, "commerce", "꺼짐").waitFor();
+    await moduleNav.waitFor({ state: "hidden" });
+    await toggle(admin).and(admin.locator(":focus")).waitFor();
+    assert.equal(await toggle(admin).isChecked(), false);
+    for (const name of ["space", "commerce"]) assert.equal(await details(admin, name).evaluate(element => element.open), true);
+    assert.equal(await commerce(admin).locator('[data-nav="commerce"]').count(), 0);
+    assert.deepEqual(await enabledModules(), original);
+    await chat.locator("[data-global-chat-close]").click();
+    await chat.waitFor({ state: "hidden" });
+
+    await mobile.goto(url);
+    await commerce(mobile).waitFor();
+    const rows = view(mobile).locator("[data-extension]");
+    const layout = await rows.evaluateAll(items => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      bounds: items.map(item => {
+        const { left, right, top, bottom } = item.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    }));
+    assert.ok(layout.bounds.length >= 7 && layout.overflow <= 0, JSON.stringify(layout));
+    assert.ok(layout.bounds.every(({ left, right }, index, items) =>
+      left >= 0 && right <= 320 && Math.abs(left - items[0].left) <= 1 && (!index || items[index].top >= items[index - 1].bottom - 1)),
+    JSON.stringify(layout));
+    await details(mobile, "commerce").locator("summary").tap();
+    assert.equal(await details(mobile, "commerce").evaluate(element => element.open), true);
+    const guide = view(mobile).locator("[data-extension-guide]");
+    await guide.locator("summary").tap();
+    assert.equal(await guide.evaluate(element => element.open), true);
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  } finally {
+    await expect("ws/modules", { modules: original }, actors.admin);
+  }
+  console.log("확장판 브라우저 검증 통과: 관리자가 켜고 끄기, 왼쪽 메뉴 동기화, 직원 읽기, 초점과 접기 상태, 320px 목록");
+}
+
 async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expiry, chat) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
@@ -2414,6 +2500,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await expect("chat/post", { roomId: group.id, text: groupText, requestId: crypto.randomUUID() }, actors.admin);
     await checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, storeB, chat, peopleChat: { direct, group, directText, groupText }, actors });
     await checkFilesBrowser({ admin, staff, base, storeB, actors });
+    await checkExtensionsBrowser({ admin, staff, mobile, base, actors });
     for (const [tab, ownRecord, otherRecord] of [
       ["work", storeA.task, storeB.task],
       ["inventory", storeA.supply, storeB.supply],
