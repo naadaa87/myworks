@@ -333,6 +333,19 @@ details.schema pre{margin-top:10px}
 .store-cashflow-row .btn{padding:3px 6px}
 .store-cashflow-more{margin-top:10px}
 .store-cashflow-more[hidden]{display:none}
+.store-vault-record{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr) auto;gap:8px 14px;align-items:center;padding:11px 0;overflow-wrap:anywhere}
+.store-vault-record .store-page-controls{justify-content:flex-end}
+.store-vault-title,.store-vault-login{display:block}
+.store-vault-login{color:var(--sub);font-size:13px}
+.store-vault-form .store-summary-note{margin:0 0 8px}
+.store-vault-output{display:block;padding:12px;margin-top:10px;background:var(--paper);border-radius:8px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.store-vault-output[hidden],.store-vault-form [hidden]{display:none}
+.store-vault-preview{max-height:220px;overflow:auto}
+.store-vault-preview li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:6px 0;overflow-wrap:anywhere}
+@media (max-width:680px){
+  .store-vault-record{grid-template-columns:minmax(0,1fr);gap:5px}
+  .store-vault-record .store-page-controls{justify-content:flex-start}
+}
 @media (max-width:480px){
   .store-summary-overview .store-cashflow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
   .store-cashflow-metrics>div{padding:7px 6px}
@@ -2715,6 +2728,8 @@ function storePages(){
 const canUseStoreOperations=()=>LAYOUT.enabled()&&modOn("space");
 const canUseStoreLabor=()=>LAYOUT.enabled()&&modOn("people");
 const canUseVendorPayables=()=>LAYOUT.enabled()&&modOn("outsourcing");
+const canUseStoreVault=()=>STAGING&&LAYOUT.enabled();
+const storeVaultUrl=(storeId="")=>"#/stores/accounts"+(storeId?"?"+new URLSearchParams({storeId}):"");
 const storeLaborUrl=(month="")=>"#/stores/staff"+(validStoreMonth(month)?"?month="+month:"");
 const storeReservationsUrl=(month="")=>"#/stores/reservations"+(validStoreMonth(month)?"?month="+month:"");
 function storeCashflowUrl({month="",storeId="",scope="",direction=""}={}){
@@ -2799,7 +2814,7 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat","#/stores/cashflow"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat","#/stores/cashflow","#/stores/accounts"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
     if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
@@ -3065,6 +3080,7 @@ function route(){
   const h=location.hash.replace(/^#\/?/,"");
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
+  if(ME.role!=="admin")STORE_VAULT.closeDialog();
   if(page!=="store")LAYOUT.visit("");
   if(page==="link"){linkPage(arg);return;}
   if(page==="invite"){PPL.invitePage(arg);return;}
@@ -3140,6 +3156,13 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="accounts"){
+    setNav("stores");
+    if(canUseStoreVault())STORE_VAULT.view(v,new URLSearchParams(arg.split("?")[1]).get("storeId")||"");
+    else if(STAGING&&!LAYOUT.ready())v.innerHTML='<div class="card" role="status">매장 계정을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg.split("?")[0]==="cashflow"){
     setNav("stores");
     if(LAYOUT.enabled())STORE_CASHFLOW.view(v,new URLSearchParams(arg.split("?")[1]));
@@ -3873,6 +3896,7 @@ function vStores(){
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
+      ${canUseStoreVault()?`<a class="btn" href="${storeVaultUrl()}">매장 계정</a>`:""}
       ${LAYOUT.enabled()?`<a class="btn" href="${storeCashflowUrl()}">매장 입출금</a>`:""}
       ${LAYOUT.enabled()?`<a class="btn" href="${storeChatOverviewUrl()}">전체 매장 채팅</a>`:""}
       ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn" data-act="open-stock-overview">전체 매장 재고·유통기한</button>':""}
@@ -3909,6 +3933,7 @@ function vStoreHeader(st,page){
   <div class="store-detail-tools" data-sid="${esc(st.id)}">
     ${back}
     ${pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:""}
+    ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
     ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 개요 카드 설정</button>`:""}
   </div>
   <div class="card">
@@ -4858,6 +4883,336 @@ const WORKSPACE_CHAT=(()=>{
     return refresh;
   }
   return {enabled,reset,view};
+})();
+
+/* ═══════════ 매장 계정 보관함 ═══════════ */
+const STORE_VAULT=(()=>{
+  const limits={name:120,login:200,url:1000,password:512};
+  const importLimit=100;
+  const fieldNames={name:"서비스 이름",login:"아이디",url:"로그인 주소",password:"비밀번호"};
+  const aliases={
+    name:["서비스이름","서비스명","서비스","사이트명","사이트이름","이름","업체명","계정명","name","service","title"],
+    login:["아이디","계정아이디","로그인아이디","계정","로그인계정","사용자이름","id","login","loginid","account","username","email","이메일"],
+    url:["로그인주소","로그인url","접속주소","사이트주소","웹사이트","웹주소","주소","url","link","website"],
+    password:["비밀번호","비번","패스워드","암호","password","pass","pw"],
+    store:["매장","매장명","매장이름","지점","지점명","store","branch"]
+  };
+  const requestId=()=>crypto.randomUUID();
+  const errorText=(error,fallback="요청 결과를 확인할 수 없습니다. 다시 시도해 주세요.")=>({
+    "feature-disabled":"이 워크스페이스에서는 매장 계정 보관함을 사용할 수 없습니다.",
+    forbidden:"이 작업을 할 수 있는 권한이 없습니다.",
+    "vault-unavailable":"계정 보관함을 열 수 없습니다. 잠시 뒤 다시 시도해 주세요.",
+    "invalid-password":"현재 마이웍스 비밀번호를 확인해 주세요.",
+    "vault-locked":"비밀번호 확인 시도가 많았습니다. 잠시 뒤 다시 시도해 주세요.",
+    "not-found":"매장 또는 계정을 찾을 수 없습니다.",
+    "bad-request":"입력 내용과 로그인 주소를 확인해 주세요.",
+    "too-large":"가져올 내용이 너무 큽니다. 여러 번으로 나눠 가져오세요.",
+    "stale-entry":"계정이 변경됐습니다. 목록을 다시 열어 확인해 주세요.",
+    "request-conflict":"이전 요청과 내용이 달라졌습니다. 등록된 계정을 확인해 주세요."
+  }[error.code]||fallback);
+  function loginUrl(value){
+    if(!value||!/^https?:\/\//i.test(value)||/[\x00-\x20\\]/.test(value))return "";
+    try{const url=new URL(value);return url.username||url.password?"":url.href;}
+    catch(error){return "";}
+  }
+  function dialog(title,body,onClose){
+    openModal(`<section class="store-vault-form" data-store-vault-dialog role="dialog" aria-modal="true" aria-labelledby="store-vault-dialog-title">
+      <h2 id="store-vault-dialog-title">${title}</h2>${body}</section>`,()=>onClose?.());
+    return $("#m-box [data-store-vault-dialog]");
+  }
+  const cancel=(label="취소")=>`<button type="button" class="btn btn-ghost" data-g="modal-close">${label}</button>`;
+  const storeOptions=(stores,selected)=>stores.map(store=>`<option value="${esc(store.id)}" ${store.id===selected?"selected":""}>${esc(store.name)}</option>`).join("");
+  const closeVaultDialog=()=>{if($("#m-box [data-store-vault-dialog]"))closeModal();};
+  window.addEventListener("hashchange",closeVaultDialog);
+  window.addEventListener("pagehide",closeVaultDialog);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)closeVaultDialog();});
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&$("#m-box [data-store-vault-dialog]")){event.preventDefault();closeModal();}
+  });
+
+  function reveal(entry,live){
+    let timer=null,form=null,output=null,notice=null,submit=null,hideButton=null;
+    let allowResult=true;
+    const hide=()=>{
+      clearTimeout(timer);
+      if(output){output.textContent="";output.hidden=true;}
+      if(hideButton)hideButton.hidden=true;
+      if(form)form.elements.accountPassword.value="";
+      if(submit)submit.disabled=false;
+    };
+    const box=dialog("비밀번호 보기",`<p class="store-summary-note">${esc(entry.name)} · 현재 마이웍스 로그인 비밀번호로 확인합니다.</p>
+      <form autocomplete="off" data-vault-reveal-form>
+        <label for="vault-account-password">내 마이웍스 비밀번호</label>
+        <input id="vault-account-password" name="accountPassword" type="password" maxlength="128" autocomplete="current-password" required>
+        <p class="store-order-error" role="status"></p>
+        <code class="store-vault-output" data-vault-output aria-label="저장된 비밀번호" hidden></code>
+        <div class="m-foot">${cancel("닫기")}<button class="btn" type="button" data-vault-hide hidden>가리기</button><button class="btn btn-pri" type="submit">확인 후 보기</button></div>
+      </form>`,()=>{allowResult=false;hide();});
+    form=box.querySelector("form");
+    output=form.querySelector("[data-vault-output]");
+    notice=form.querySelector("[role=status]");
+    submit=form.querySelector("[type=submit]");
+    hideButton=form.querySelector("[data-vault-hide]");
+    const input=form.elements.accountPassword;
+    input.focus();
+    hideButton.onclick=()=>{hide();notice.textContent="비밀번호를 가렸습니다.";input.focus();};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled||!input.value)return;
+      const accountPassword=input.value;
+      hide();submit.disabled=true;notice.textContent="비밀번호를 확인하는 중입니다.";
+      try{
+        const result=await api("store-vault/reveal",{storeId:entry.storeId,id:entry.id,accountPassword});
+        if(!live()||!allowResult||!form.isConnected||document.hidden)return;
+        output.textContent=result.secret.password;
+        output.hidden=hideButton.hidden=false;
+        notice.textContent="30초 후 자동으로 가립니다.";
+        timer=setTimeout(()=>{hide();notice.textContent="비밀번호를 가렸습니다.";},30000);
+      }catch(error){
+        if(form.isConnected){notice.textContent=errorText(error);input.focus();}
+      }finally{if(form.isConnected&&output.hidden)submit.disabled=false;}
+    };
+  }
+
+  function edit(entry,stores,currentStore,live,done){
+    let form=null;
+    const box=dialog(entry?"계정 수정":"계정 추가",`<form autocomplete="off" data-vault-edit-form>
+      <label for="vault-edit-store">매장</label><select id="vault-edit-store" name="storeId" ${entry?"disabled":""} required>${storeOptions(stores,entry?.storeId||currentStore)}</select>
+      <label for="vault-name">서비스 이름</label><input id="vault-name" name="name" maxlength="${limits.name}" value="${esc(entry?.name)}" required>
+      <label for="vault-login-url">로그인 주소</label><input id="vault-login-url" name="url" type="url" inputmode="url" maxlength="${limits.url}" value="${esc(entry?.url)}" placeholder="https://example.com/login">
+      <label for="vault-login">아이디</label><input id="vault-login" name="login" maxlength="${limits.login}" value="${esc(entry?.login)}" autocapitalize="off" spellcheck="false">
+      <label for="vault-password">${entry?"새 비밀번호":"비밀번호"}</label><input id="vault-password" name="password" type="password" maxlength="${limits.password}" autocomplete="new-password" ${entry?'placeholder="변경할 때만 입력"':"required"}>
+      <p class="store-order-error" role="status"></p>
+      <div class="m-foot">${cancel()}<button class="btn btn-pri" type="submit">저장</button></div>
+    </form>`,()=>{if(form)form.elements.password.value="";});
+    form=box.querySelector("form");
+    const submit=form.querySelector("[type=submit]"),notice=form.querySelector("[role=status]");
+    const fields=[...form.querySelectorAll("input,select")].filter(field=>!field.disabled);
+    let key=requestId();
+    form.oninput=()=>{key=requestId();};
+    form.elements.name.focus();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled||!live())return;
+      const get=name=>form.elements[name].value;
+      const storeId=entry?.storeId||get("storeId"),name=get("name").trim(),url=get("url").trim(),password=get("password");
+      if(!name||url&&!loginUrl(url)){notice.textContent="서비스 이름과 로그인 주소(http 또는 https)를 확인해 주세요.";return;}
+      const body={storeId,requestId:key,name,login:get("login"),url,...(entry?{id:entry.id,revision:entry.revision}:{}),...(password?{password}:{})};
+      submit.disabled=true;fields.forEach(field=>field.disabled=true);notice.textContent="";
+      try{
+        await api("store-vault/save",body);
+        if(live()&&form.isConnected){closeModal();done(storeId,entry?"계정을 수정했습니다.":"계정을 등록했습니다.");}
+      }catch(error){if(form.isConnected)notice.textContent=errorText(error);}
+      finally{submit.disabled=false;fields.forEach(field=>field.disabled=false);}
+    };
+  }
+
+  function remove(entry,live,done){
+    const box=dialog("계정 삭제",`<p>‘${esc(entry.name)}’ 계정을 삭제할까요?</p>
+      <form data-vault-delete-form><p class="store-order-error" role="status"></p>
+        <div class="m-foot">${cancel()}<button class="btn btn-danger" type="submit">삭제하기</button></div>
+      </form>`);
+    const form=box.querySelector("form"),submit=form.querySelector("[type=submit]"),note=form.querySelector("[role=status]");
+    box.querySelector("[data-g=modal-close]").focus();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled||!live())return;
+      submit.disabled=true;note.textContent="";
+      try{
+        await api("store-vault/delete",{storeId:entry.storeId,id:entry.id,revision:entry.revision});
+        if(live()&&form.isConnected){closeModal();done(entry.storeId,"계정을 삭제했습니다.");}
+      }catch(error){if(form.isConnected)note.textContent=errorText(error);}
+      finally{submit.disabled=false;}
+    };
+  }
+
+  function parseRows(text,separator){
+    if(text.length>512*1024)throw new Error("가져올 내용이 너무 큽니다. 최대 100행씩 나눠 주세요.");
+    const rows=[];
+    let row=[],cell="",quoted=false,closed=false;
+    const addCell=()=>{row.push(cell);cell="";closed=false;};
+    const addRow=()=>{addCell();if(row.some(value=>value.trim()))rows.push(row);row=[];};
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(quoted){
+        if(ch!=='"')cell+=ch;
+        else if(text[i+1]==='"'){cell+='"';i++;}
+        else{quoted=false;closed=true;}
+      }else if(ch===separator)addCell();
+      else if(ch==="\r"||ch==="\n"){
+        if(ch==="\r"&&text[i+1]==="\n")i++;
+        addRow();
+      }else if(closed)throw new Error("따옴표나 열 구분을 확인해 주세요.");
+      else if(ch==='"'&&!cell)quoted=true;
+      else cell+=ch;
+      if(rows.length>importLimit+1)throw new Error("한 번에 최대 100개 계정을 가져올 수 있습니다.");
+    }
+    if(quoted)throw new Error("닫히지 않은 따옴표가 있습니다. 원본 셀을 확인해 주세요.");
+    addRow();
+    return rows;
+  }
+  const headerKey=value=>value.trim().toLowerCase().replace(/[\s_().·-]/g,"");
+  function parseImport(text,fromFile){
+    const raw=text.replace(/^\uFEFF/,"");
+    const rows=parseRows(raw,fromFile?",":raw.split(/\r?\n/,1)[0].includes("\t")?"\t":",");
+    if(rows.length<2)throw new Error("열 제목과 계정 행을 함께 넣어 주세요.");
+    if(rows.length>importLimit+1)throw new Error("한 번에 최대 100개 계정을 가져올 수 있습니다.");
+    const headers=rows[0].map(headerKey),indices={};
+    for(const [field,choices] of Object.entries(aliases)){
+      const matches=headers.flatMap((title,index)=>choices.includes(title)?[index]:[]);
+      if(matches.length>1)throw new Error(`${fieldNames[field]||"매장"} 열이 여러 개 있습니다. 하나만 남겨 주세요.`);
+      if(!matches.length&&(field==="name"||field==="password"))throw new Error(`${fieldNames[field]} 열이 필요합니다.`);
+      indices[field]=matches[0];
+    }
+    return rows.slice(1).map((cells,index)=>{
+      const get=field=>cells[indices[field]]||"";
+      const entry={name:get("name").trim(),login:get("login"),url:get("url").trim(),password:get("password")};
+      if(cells.length>headers.length)throw new Error(`${index+2}번째 행의 열 개수를 확인해 주세요.`);
+      if(!entry.name||!entry.password)throw new Error(`${index+2}번째 행의 서비스 이름과 비밀번호를 확인해 주세요.`);
+      for(const [field,value] of Object.entries(entry)){
+        if(value.length>limits[field])throw new Error(`${index+2}번째 행의 ${fieldNames[field]}이 너무 깁니다.`);
+      }
+      if(entry.url&&!loginUrl(entry.url))throw new Error(`${index+2}번째 행의 로그인 주소를 확인해 주세요.`);
+      return {entry,store:get("store").trim()};
+    });
+  }
+  async function readCsv(file){
+    if(!/\.csv$/i.test(file.name)||file.size>1024*1024)throw new Error("1MB 이하 CSV 파일을 선택해 주세요.");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(bytes[0]===255&&bytes[1]===254)return new TextDecoder("utf-16le",{fatal:true}).decode(bytes);
+    if(bytes[0]===254&&bytes[1]===255)return new TextDecoder("utf-16be",{fatal:true}).decode(bytes);
+    try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+    catch(error){return new TextDecoder("euc-kr",{fatal:true}).decode(bytes);}
+  }
+
+  function importAccounts(stores,currentStore,live,done){
+    let form=null,rows=[],key=requestId(),reading=0;
+    const box=dialog("엑셀에서 계정 가져오기",`<form autocomplete="off" data-vault-import-form>
+      <label for="vault-import-store">가져올 매장</label><select id="vault-import-store" name="storeId" required>${storeOptions(stores,currentStore)}</select>
+      <p class="store-summary-note">한 매장의 행을 열 제목과 함께 복사하세요. 열 이름은 서비스 이름, 로그인 주소, 아이디, 비밀번호를 사용하면 됩니다.</p>
+      <label for="vault-paste">엑셀 행 붙여넣기</label><textarea id="vault-paste" name="paste" rows="2" spellcheck="false" placeholder="이곳에 복사한 셀을 붙여넣으세요"></textarea>
+      <label for="vault-import-file">또는 CSV 파일 선택</label><input id="vault-import-file" name="file" type="file" accept=".csv,text/csv">
+      <p class="store-order-error" role="status" data-vault-import-note></p>
+      <ul class="store-records store-vault-preview" aria-label="가져올 계정 미리보기" data-vault-preview></ul>
+      <div class="m-foot">${cancel()}<button class="btn btn-pri" type="submit" disabled>가져오기</button></div>
+    </form>`,()=>{
+      reading++;rows=[];
+      if(form){form.elements.paste.value="";form.elements.file.value="";}
+    });
+    form=box.querySelector("form");
+    const {paste,file,storeId:store}=form.elements,submit=form.querySelector("[type=submit]");
+    const notice=form.querySelector("[data-vault-import-note]"),preview=form.querySelector("[data-vault-preview]");
+    function matchesStore(value){
+      const key=headerKey(value);
+      if(!key)return false;
+      const exact=stores.filter(item=>headerKey(item.name)===key);
+      const matches=exact.length?exact:stores.filter(item=>key.length>=2&&headerKey(item.name).endsWith(key));
+      return matches.length===1&&matches[0].id===store.value;
+    }
+    function review(){
+      const wrong=rows.findIndex(row=>row.store&&!matchesStore(row.store));
+      submit.disabled=!rows.length||wrong>=0;
+      notice.textContent=wrong>=0?`${wrong+2}번째 행의 매장과 선택한 매장이 다릅니다. 같은 매장 계정만 가져와 주세요.`:rows.length?`${rows.length}개 계정을 가져올 수 있습니다.`:"";
+    }
+    function stage(text,fromFile){
+      rows=[];key=requestId();preview.replaceChildren();
+      try{
+        rows=parseImport(text,fromFile);
+        preview.innerHTML=rows.map(({entry})=>`<li><b>${esc(entry.name)}</b><span>${esc(entry.login||"")}</span></li>`).join("");
+        review();
+      }catch(error){submit.disabled=true;notice.textContent=error.message;}
+    }
+    store.onchange=()=>{key=requestId();review();};
+    paste.onpaste=event=>{
+      if(!event.clipboardData)return;
+      event.preventDefault();reading++;file.value="";paste.value="";
+      stage(event.clipboardData.getData("text/plain"),false);
+    };
+    paste.oninput=()=>{const text=paste.value;paste.value="";if(text.includes("\t")||text.includes("\n")){reading++;file.value="";stage(text,false);}};
+    file.onchange=async()=>{
+      const generation=++reading,selection=file.files[0];
+      if(!selection)return;
+      rows=[];preview.replaceChildren();submit.disabled=true;notice.textContent="CSV 파일을 읽는 중입니다.";
+      try{
+        const text=await readCsv(selection);
+        if(live()&&form.isConnected&&reading===generation)stage(text,true);
+      }catch(error){if(form.isConnected&&reading===generation)notice.textContent=error instanceof TypeError?"CSV 인코딩을 확인해 주세요.":error.message;}
+      finally{if(reading===generation)file.value="";}
+    };
+    paste.focus();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(!live()||submit.disabled||!rows.length)return;
+      const selected=store.value;
+      submit.disabled=store.disabled=paste.disabled=file.disabled=true;notice.textContent="계정을 저장하는 중입니다.";
+      try{
+        const result=await api("store-vault/import",{storeId:selected,requestId:key,entries:rows.map(row=>row.entry)});
+        if(live()&&form.isConnected){closeModal();done(selected,`${result.imported}개 계정을 등록했습니다.`);}
+      }catch(error){
+        if(form.isConnected)notice.textContent=Number.isInteger(error.data?.row)
+          ?`미리보기 ${error.data.row}번째 계정의 입력 내용과 로그인 주소를 확인해 주세요.`
+          :errorText(error,"가져오기를 완료하지 못했습니다. 다시 시도해 주세요.");
+      }
+      finally{submit.disabled=store.disabled=paste.disabled=file.disabled=false;}
+    };
+  }
+
+  async function view(root,storeId){
+    const token=TOKEN;
+    root.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>매장 계정 보관함</h1><div class="store-page-controls" data-vault-actions></div></div>
+      <div class="store-summary-overview" data-vault-panel aria-busy="true"><p class="hint" role="status">매장 계정을 불러오는 중입니다.</p></div>`;
+    const panel=root.querySelector("[data-vault-panel]"),live=()=>panel.isConnected&&TOKEN===token&&canUseStoreVault();
+    const actions=root.querySelector("[data-vault-actions]");
+    let result;
+    try{
+      result=await api("store-vault/list"+(storeId?"?"+new URLSearchParams({storeId}):""));
+      if(!live())return;
+    }catch(error){
+      if(!live())return;
+      panel.innerHTML=`<section class="card"><p role="status">${esc(errorText(error,"매장 계정을 불러오지 못했습니다."))}</p>
+        <div class="store-page-controls"><button class="btn btn-sm" type="button" data-vault-retry>다시 불러오기</button>${storeId?`<a class="btn btn-sm" href="${storeVaultUrl()}">모든 매장</a>`:""}</div></section>`;
+      panel.querySelector("[data-vault-retry]").onclick=route;
+      panel.setAttribute("aria-busy","false");return;
+    }
+    const {stores,entries,canEdit}=result;
+    const groups=new Map(stores.map(store=>[store.id,[]]));
+    for(const entry of entries)groups.get(entry.storeId)?.push(entry);
+    const entriesById=new Map(entries.map(entry=>[entry.id,entry]));
+    const visible=stores.filter(store=>!storeId||store.id===storeId);
+    const done=(changed,message)=>{if(storeId&&changed!==storeId)go(storeVaultUrl(changed));else route();toast(message);};
+    if(canEdit&&stores.length){
+      actions.innerHTML='<button class="btn" type="button" data-vault-import>엑셀에서 가져오기</button><button class="btn btn-pri" type="button" data-vault-create>＋ 계정 추가</button>';
+      actions.querySelector("[data-vault-import]").onclick=()=>importAccounts(stores,storeId,live,done);
+      actions.querySelector("[data-vault-create]").onclick=()=>edit(null,stores,storeId,live,done);
+    }
+    function accountRow(entry){
+      const address=loginUrl(entry.url);
+      return `<li class="store-vault-record" data-vault-entry="${esc(entry.id)}">
+        <div><strong class="store-vault-title">${esc(entry.name)}</strong>${entry.login?`<span class="store-vault-login">${esc(entry.login)}</span>`:""}</div>
+        <div>${address?`<a href="${esc(address)}" target="_blank" rel="noopener noreferrer">${esc(address)}</a>`:'<span class="hint">로그인 주소 없음</span>'}</div>
+        ${canEdit?`<div class="store-page-controls"><button class="btn btn-sm" type="button" data-vault-entry-action="reveal">비밀번호 보기</button><button class="btn btn-sm" type="button" data-vault-entry-action="edit">수정</button><button class="btn btn-sm btn-ghost" type="button" data-vault-entry-action="delete">삭제</button></div>`:""}
+      </li>`;
+    }
+    panel.innerHTML=`<section class="card">
+        <div class="store-page-head"><label>매장 <select data-vault-store-filter><option value="">전체 매장</option>${storeOptions(stores,storeId)}</select></label></div>
+        <p class="store-summary-note">비밀번호는 관리자만 마이웍스 비밀번호 확인 후 볼 수 있습니다.</p>
+      </section>
+      ${visible.length?visible.map(store=>`<section class="card" data-vault-store="${esc(store.id)}">
+        <div class="store-page-head"><h2>${esc(store.name)}</h2></div>
+        ${groups.get(store.id).length?`<ul class="store-records">${groups.get(store.id).map(accountRow).join("")}</ul>`:'<p class="store-summary-note">등록된 계정이 없습니다.</p>'}
+      </section>`).join(""):'<section class="card"><p>등록된 매장이 없습니다.</p></section>'}`;
+    panel.setAttribute("aria-busy","false");
+    panel.querySelector("[data-vault-store-filter]").onchange=event=>go(storeVaultUrl(event.target.value));
+    if(canEdit)panel.onclick=event=>{
+      const button=event.target.closest("[data-vault-entry-action]");
+      if(!button)return;
+      const entry=entriesById.get(button.closest("[data-vault-entry]").dataset.vaultEntry);
+      if(button.dataset.vaultEntryAction==="reveal")reveal(entry,live);
+      else if(button.dataset.vaultEntryAction==="edit")edit(entry,stores,storeId,live,done);
+      else remove(entry,live,done);
+    };
+  }
+  return {view,closeDialog:closeVaultDialog};
 })();
 
 /* ═══════════ 전체 매장 입출금 ═══════════ */
@@ -6036,8 +6391,9 @@ function applyShare(data){
 }
 
 /* ═══════════ 모달 ═══════════ */
-function openModal(html){$("#m-box").classList.remove("m-cmd");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
-function closeModal(){$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd");try{if(CMD.flush()&&ME)route();}catch(e){}}
+let modalCleanup=null;
+function openModal(html,onClose){modalCleanup?.();modalCleanup=onClose||null;$("#m-box").classList.remove("m-cmd");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
+function closeModal(){const cleanup=modalCleanup;modalCleanup=null;cleanup?.();$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd");try{if(CMD.flush()&&ME)route();}catch(e){}}
 const brandOpts=sel=>DB.brands.map(b=>`<option ${b===sel?"selected":""}>${esc(b)}</option>`).join("")+`<option value="__new">＋ 직접 입력…</option>`;
 function projectFormModal(p){
   const isNew=!p;

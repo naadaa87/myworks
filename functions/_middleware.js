@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "22";
+const SCHEMA = "23";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,16 +216,19 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21"].includes(v)) {
+  if (![SCHEMA, "21", "22"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (v !== SCHEMA) {
+  if (![SCHEMA, "22"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+  }
+  if (v !== SCHEMA) {
+    if (isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -748,8 +751,283 @@ async function workspaceChatInvite(db, me, b, req, url, env) {
   return json({ ok: true, members: members.results.map(chatPerson) });
 }
 
+/* ───────── 매장 계정 금고 (스테이징) ───────── */
+// Keep credentials out of ent, sync, backup and all operator exports.
+const STORE_VAULT_WORKSPACE_TABLES = ["store_vault_entry", "store_vault_operation", "store_vault_guard"];
+const STORE_VAULT_DDL = [
+  "CREATE TABLE IF NOT EXISTS store_vault_entry(ws TEXT NOT NULL,store_id TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,revision TEXT NOT NULL,metadata_iv TEXT NOT NULL,metadata_cipher TEXT NOT NULL,secret_revision TEXT NOT NULL,secret_iv TEXT NOT NULL,secret_cipher TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(ws,store_id,id))",
+  "CREATE TABLE IF NOT EXISTS store_vault_operation(ws TEXT NOT NULL,store_id TEXT NOT NULL,account_key TEXT NOT NULL,request_id TEXT NOT NULL,action TEXT NOT NULL,marker TEXT NOT NULL,fingerprint TEXT NOT NULL,entry_id TEXT,row_count INTEGER NOT NULL,PRIMARY KEY(ws,store_id,account_key,request_id))",
+  "CREATE TABLE IF NOT EXISTS store_vault_guard(ws TEXT NOT NULL,account_key TEXT NOT NULL,started INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(ws,account_key))",
+  "CREATE TABLE IF NOT EXISTS store_vault_keycheck(id INTEGER PRIMARY KEY CHECK(id=1),iv TEXT NOT NULL,cipher TEXT NOT NULL)"
+];
+const STORE_VAULT_MAX_BODY = 512 * 1024;
+const STORE_VAULT_MAX_IMPORT = 100;
+const STORE_VAULT_RATE_ATTEMPTS = 5;
+const STORE_VAULT_RATE_WINDOW = 10 * 60 * 1000;
+const STORE_VAULT_KEYCHECK_AAD = ["myworks-store-vault", 1, "key-check"];
+const STORE_VAULT_KEYCHECK_VALUE = "myworks-store-vault-key-v1";
+const vaultB64 = bytes => btoa(String.fromCharCode(...bytes));
+const vaultUnB64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0));
+const vaultActorArgs = me => [me.ws, me.chatIdentity, me.token];
+const STORE_VAULT_SESSION = `SELECT a.pw FROM accounts a JOIN sess v ON v.ws=a.ws AND v.member_id=a.member_id
+  WHERE a.ws=?1 AND a.chat_identity=?2 AND v.token=?3 AND a.status='active'`;
+const STORE_VAULT_ADMIN = `EXISTS(${STORE_VAULT_SESSION} AND a.role='admin')`;
+const STORE_VAULT_MANAGER = `EXISTS(${STORE_VAULT_SESSION} AND a.role IN ('admin','staff'))`;
+const STORE_VAULT_LIVE = `EXISTS(SELECT 1 FROM ent s WHERE s.ws=?1 AND s.kind='store' AND s.id=?4 AND s.deleted=0)`;
+const STORE_VAULT_SCOPE = `ws=?1 AND store_id=?4 AND id=?5 AND ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}`;
+const STORE_VAULT_OP = "ws=?1 AND store_id=?4 AND account_key=?2 AND request_id=?5";
+const STORE_VAULT_ENTRY_META = "id,store_id,name,revision,metadata_iv,metadata_cipher,created_at,updated_at";
+
+function storeVaultPermission(me, env, listing) {
+  if (!isStaging(env) || !layoutPilotEnabled(me, env)) return fail("feature-disabled", 403);
+  if (listing ? !isMgr(me) : me.role !== "admin") return fail("forbidden", 403);
+  return null;
+}
+async function storeVaultBody(request) {
+  if (Number(request.headers.get("content-length")) > STORE_VAULT_MAX_BODY) return fail("too-large", 413);
+  if (!request.body) return fail("bad-request");
+  const reader = request.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "", size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > STORE_VAULT_MAX_BODY) { await reader.cancel(); return fail("too-large", 413); }
+      text += decoder.decode(value, { stream: true });
+    }
+    const body = JSON.parse(text + decoder.decode());
+    return body && typeof body === "object" && !Array.isArray(body) ? body : fail("bad-request");
+  } catch (error) { return fail("bad-request"); }
+  finally { reader.releaseLock(); }
+}
+
+async function vaultSeal(key, aad, value) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(JSON.stringify(aad)) }, key, enc.encode(JSON.stringify(value)));
+  return { iv: vaultB64(iv), cipher: vaultB64(new Uint8Array(cipher)) };
+}
+async function vaultOpen(key, aad, iv, cipher) {
+  const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: vaultUnB64(iv), additionalData: enc.encode(JSON.stringify(aad)) }, key, vaultUnB64(cipher));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(clear));
+}
+async function storeVaultKey(db, env, fingerprint = false) {
+  const encoded = env.MW_STORE_VAULT_KEY;
+  if (typeof encoded !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) return fail("vault-unavailable", 503);
+  const bytes = vaultUnB64(encoded);
+  if (bytes.length !== 32 || vaultB64(bytes) !== encoded) return fail("vault-unavailable", 503);
+  const key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const check = "SELECT iv,cipher FROM store_vault_keycheck WHERE id=1";
+  let marker = await db.prepare(check).first();
+  if (!marker) {
+    const sealed = await vaultSeal(key, STORE_VAULT_KEYCHECK_AAD, STORE_VAULT_KEYCHECK_VALUE);
+    const [, selected] = await db.batch([db.prepare(`INSERT INTO store_vault_keycheck(id,iv,cipher) SELECT 1,?1,?2
+      WHERE NOT EXISTS (SELECT 1 FROM store_vault_entry) AND NOT EXISTS (SELECT 1 FROM store_vault_operation)
+      ON CONFLICT(id) DO NOTHING`).bind(sealed.iv, sealed.cipher), db.prepare(check)]);
+    marker = spFirst(selected);
+  }
+  if (!marker || await vaultOpen(key, STORE_VAULT_KEYCHECK_AAD, marker.iv, marker.cipher) !== STORE_VAULT_KEYCHECK_VALUE)
+    return fail("vault-unavailable", 503);
+  if (!fingerprint) return { key };
+  const master = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
+  const operationKey = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode("myworks-store-vault-v1"),
+    info: enc.encode("operation-fingerprint") }, master, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+  return { key, operationKey };
+}
+const vaultAad = (kind, ws, storeId, id, revision) => ["myworks-store-vault", 1, kind, ws, storeId, id, revision];
+const vaultFingerprint = async (key, me, storeId, requestId, action, body) =>
+  vaultB64(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(JSON.stringify([me.ws, storeId, me.chatIdentity, requestId, action, body])))));
+const STORE_VAULT_AUTH_URL_KEYS = new Set(["accesstoken", "authtoken", "bearer", "apikey", "authorization", "clientsecret", "code", "credential", "idtoken", "key", "pass", "password", "passwd", "pwd", "refreshtoken", "secret", "session", "sessionid", "sig", "signature", "token", "username", "userid"]);
+function vaultUrl(value) {
+  if (!value.trim()) return "";
+  const text = value.trim();
+  if (!/^https?:\/\//i.test(text) || /[\u0000-\u0020\u007f\\]/.test(text)) return null;
+  try {
+    const url = new URL(text);
+    if (!url.hostname || url.username || url.password) return null;
+    const fragment = url.hash.slice(1).replace(/^.*?\?/, "");
+    for (const params of [url.searchParams, new URLSearchParams(fragment)]) {
+      for (const name of params.keys()) if (STORE_VAULT_AUTH_URL_KEYS.has(name.toLowerCase().replace(/[^a-z0-9]/g, ""))) return null;
+    }
+    return url.href;
+  } catch (error) { return null; }
+}
+function vaultInput(input, editing = false) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const { login = "", url = "", note = "", password } = input;
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (!name || name.length > 120 || typeof login !== "string" || login.length > 200 || typeof url !== "string" || url.length > 1000 ||
+    typeof note !== "string" || note.length > 500 || (password === undefined ? !editing || input.note !== undefined : typeof password !== "string" || !password.length || password.length > 512)) return null;
+  const link = vaultUrl(url);
+  if (link === null || link.length > 1000) return null;
+  return { name, login, url: link, ...(password === undefined ? {} : { password, note }) };
+}
+async function vaultRecord(key, ws, storeId, id, data) {
+  const revision = crypto.randomUUID();
+  const aad = vaultAad("metadata", ws, storeId, id, revision).concat(data.name);
+  const metadata = await vaultSeal(key, aad, { login: data.login, url: data.url });
+  const secret = data.password === undefined ? null : await vaultSeal(key, vaultAad("secret", ws, storeId, id, revision), { password: data.password, note: data.note });
+  return { id, name: data.name, revision, metadata_iv: metadata.iv, metadata_cipher: metadata.cipher, secret_revision: secret && revision,
+    secret_iv: secret?.iv ?? null, secret_cipher: secret?.cipher ?? null };
+}
+async function vaultMetadata(key, ws, row) {
+  const aad = vaultAad("metadata", ws, row.store_id, row.id, row.revision).concat(row.name);
+  return vaultOpen(key, aad, row.metadata_iv, row.metadata_cipher);
+}
+async function vaultEntryView(key, ws, row) {
+  const { login, url } = await vaultMetadata(key, ws, row);
+  return { id: row.id, storeId: row.store_id, name: row.name, login, url, revision: row.revision,
+    createdAt: row.created_at, updatedAt: row.updated_at };
+}
+
+async function storeVaultList(db, me, b, req, url, env) {
+  const storeId = url.searchParams.get("storeId");
+  if (storeId !== null && !spStoreRecordId(storeId)) return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId];
+  const [live, rows] = await db.batch([
+    db.prepare(`SELECT id,CASE WHEN json_valid(data) THEN json_extract(data,'$.name') END AS name
+      FROM ent WHERE ws=?1 AND kind='store' AND deleted=0 AND ${STORE_VAULT_MANAGER}`).bind(...vaultActorArgs(me)),
+    db.prepare(`SELECT ${STORE_VAULT_ENTRY_META} FROM store_vault_entry e WHERE e.ws=?1
+      AND (?4 IS NULL OR e.store_id=?4) AND ${STORE_VAULT_MANAGER}
+      AND EXISTS(SELECT 1 FROM ent s WHERE s.ws=e.ws AND s.kind='store' AND s.id=e.store_id AND s.deleted=0)
+      ORDER BY e.updated_at DESC,e.id`).bind(...args)
+  ]);
+  if (storeId !== null && !live.results.some(row => row.id === storeId)) return fail("not-found", 404);
+  const stores = live.results.map(row => ({ id: row.id, name: clip(row.name, 120) || "매장" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id));
+  const entries = await Promise.all(rows.results.map(row => vaultEntryView(access.key, me.ws, row)));
+  return json({ ok: true, stores, entries, canEdit: me.role === "admin" });
+}
+
+function vaultOperationInsert(db, args, action, marker, fingerprint, entryId, count, condition = "", extra = []) {
+  return db.prepare(`INSERT INTO store_vault_operation(ws,store_id,account_key,request_id,action,marker,fingerprint,entry_id,row_count)
+    SELECT ?1,?4,?2,?5,?6,?7,?8,?9,?10 WHERE ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}${condition}
+    ON CONFLICT(ws,store_id,account_key,request_id) DO NOTHING`).bind(...args, action, marker, fingerprint, entryId, count, ...extra);
+}
+const vaultOperation = (db, args) => db.prepare(`SELECT action,fingerprint,entry_id,row_count FROM store_vault_operation WHERE ${STORE_VAULT_OP}
+  AND ${STORE_VAULT_ADMIN} AND ${STORE_VAULT_LIVE}`).bind(...args);
+const vaultOperationApplied = param => `EXISTS(SELECT 1 FROM store_vault_operation WHERE ${STORE_VAULT_OP} AND marker=${param})`;
+const STORE_VAULT_REC_FIELDS = ["id", "name", "revision", "metadata_iv", "metadata_cipher", "secret_revision", "secret_iv", "secret_cipher"];
+
+async function storeVaultSave(db, me, b, req, url, env) {
+  const { storeId, requestId, id, revision } = b, editing = id !== undefined;
+  const data = vaultInput(b, editing);
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || !data ||
+    (editing ? !spStoreRecordId(id) || !spStoreRecordId(revision) : revision !== undefined)) return fail("bad-request");
+  const access = await storeVaultKey(db, env, true); if (access instanceof Response) return access;
+  const entryId = editing ? id : crypto.randomUUID(), marker = crypto.randomUUID(), now = iso();
+  const [proof, row] = await Promise.all([
+    vaultFingerprint(access.operationKey, me, storeId, requestId, "save", [id ?? null, revision ?? null, data]),
+    vaultRecord(access.key, me.ws, storeId, entryId, data)
+  ]);
+  const args = [...vaultActorArgs(me), storeId, requestId];
+  const candidate = editing ? ` AND EXISTS(SELECT 1 FROM store_vault_entry WHERE ws=?1 AND store_id=?4 AND id=?9 AND revision=?11)` : "";
+  const op = vaultOperationInsert(db, args, "save", marker, proof, entryId, 1, candidate, editing ? [revision] : []);
+  const fields = STORE_VAULT_REC_FIELDS.slice(1).map(field => row[field]);
+  const write = editing ? db.prepare(`UPDATE store_vault_entry SET name=?8,revision=?9,metadata_iv=?10,metadata_cipher=?11,
+    secret_revision=COALESCE(?12,secret_revision),secret_iv=COALESCE(?13,secret_iv),secret_cipher=COALESCE(?14,secret_cipher),updated_at=?15
+    WHERE ws=?1 AND store_id=?4 AND id=?7 AND ${vaultOperationApplied("?6")}`).bind(...args, marker, entryId, ...fields, now)
+    : db.prepare(`INSERT INTO store_vault_entry(ws,store_id,${STORE_VAULT_REC_FIELDS.join(",")},created_at,updated_at)
+      SELECT ?1,?4,?7,?8,?9,?10,?11,?12,?13,?14,?15,?15 WHERE ${vaultOperationApplied("?6")}`).bind(...args, marker, entryId, ...fields, now);
+  const [,, operated, saved, wanted] = await db.batch([op, write, vaultOperation(db, args),
+    db.prepare(`SELECT ${STORE_VAULT_ENTRY_META} FROM store_vault_entry WHERE ws=?1 AND store_id=?4
+      AND id=(SELECT entry_id FROM store_vault_operation WHERE ${STORE_VAULT_OP}) AND ${STORE_VAULT_LIVE} AND ${STORE_VAULT_ADMIN}`).bind(...args),
+    db.prepare(`SELECT revision FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...vaultActorArgs(me), storeId, entryId)
+  ]);
+  const request = spFirst(operated);
+  if (request && (request.action !== "save" || !same(request.fingerprint, proof))) return fail("request-conflict", 409);
+  const result = spFirst(saved);
+  if (result) return json({ ok: true, entry: await vaultEntryView(access.key, me.ws, result) });
+  return editing && spFirst(wanted) ? fail("stale-entry", 409) : fail("not-found", 404);
+}
+
+async function storeVaultImport(db, me, b, req, url, env) {
+  const { storeId, requestId, entries } = b;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(requestId) || !Array.isArray(entries) || entries.length < 1 || entries.length > STORE_VAULT_MAX_IMPORT)
+    return fail("bad-request");
+  const data = entries.map(row => vaultInput(row));
+  const bad = data.indexOf(null);
+  if (bad !== -1) return fail("bad-request", 400, { row: bad + 1 });
+  const access = await storeVaultKey(db, env, true); if (access instanceof Response) return access;
+  const marker = crypto.randomUUID(), now = iso(), args = [...vaultActorArgs(me), storeId, requestId];
+  const [proof, rows] = await Promise.all([
+    vaultFingerprint(access.operationKey, me, storeId, requestId, "import", data),
+    Promise.all(data.map(row => vaultRecord(access.key, me.ws, storeId, crypto.randomUUID(), row)))
+  ]);
+  const extract = STORE_VAULT_REC_FIELDS.map(field => `json_extract(value,'$.${field}')`).join(",");
+  const [, , operated] = await db.batch([
+    vaultOperationInsert(db, args, "import", marker, proof, null, rows.length),
+    db.prepare(`INSERT INTO store_vault_entry(ws,store_id,${STORE_VAULT_REC_FIELDS.join(",")},created_at,updated_at)
+      SELECT ?1,?4,${extract},?8,?8 FROM json_each(?7) WHERE ${vaultOperationApplied("?6")}`).bind(...args, marker, JSON.stringify(rows), now),
+    vaultOperation(db, args)
+  ]);
+  const request = spFirst(operated);
+  if (!request) return fail("not-found", 404);
+  if (request.action !== "import" || !same(request.fingerprint, proof)) return fail("request-conflict", 409);
+  return json({ ok: true, imported: request.row_count });
+}
+
+async function storeVaultReveal(db, me, b, req, url, env) {
+  const { storeId, id, accountPassword } = b;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || typeof accountPassword !== "string" || !accountPassword.length || accountPassword.length > 128)
+    return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId, id], now = Date.now(), cutoff = now - STORE_VAULT_RATE_WINDOW;
+  const [account, current, reserve, rate] = await db.batch([
+    db.prepare(`${STORE_VAULT_SESSION} AND a.role='admin'`).bind(...vaultActorArgs(me)),
+    db.prepare(`SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...args),
+    db.prepare(`INSERT INTO store_vault_guard(ws,account_key,started,attempts) SELECT ?1,?2,?6,1
+      WHERE EXISTS(SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE})
+      ON CONFLICT(ws,account_key) DO UPDATE SET started=CASE WHEN started<=?7 THEN ?6 ELSE started END,
+      attempts=CASE WHEN started<=?7 THEN 1 ELSE attempts+1 END WHERE started<=?7 OR attempts<${STORE_VAULT_RATE_ATTEMPTS}
+      RETURNING started,attempts`).bind(...args, now, cutoff),
+    db.prepare("SELECT started FROM store_vault_guard WHERE ws=?1 AND account_key=?2").bind(me.ws, me.chatIdentity)
+  ]);
+  const hash = spFirst(account)?.pw;
+  if (!hash) return fail("forbidden", 403);
+  if (!spFirst(current)) return fail("not-found", 404);
+  const ticket = spFirst(reserve);
+  if (!ticket) {
+    const retryAfter = Math.max(1, Math.ceil(((spFirst(rate)?.started ?? now) + STORE_VAULT_RATE_WINDOW - now) / 1000));
+    const response = fail("vault-locked", 429, { retryAfter });
+    response.headers.set("retry-after", String(retryAfter));
+    return response;
+  }
+  if (!await checkPw(hash, accountPassword)) return fail("invalid-password", 403);
+  const [entry] = await db.batch([
+    db.prepare(`SELECT * FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}
+      AND EXISTS(${STORE_VAULT_SESSION} AND a.role='admin' AND a.pw=?6)`).bind(...args, hash),
+    db.prepare("DELETE FROM store_vault_guard WHERE ws=?1 AND account_key=?2 AND started=?3 AND attempts=?4")
+      .bind(me.ws, me.chatIdentity, ticket.started, ticket.attempts)
+  ]);
+  const row = spFirst(entry);
+  if (!row) return fail("not-found", 404);
+  const [metadata, secret] = await Promise.all([vaultMetadata(access.key, me.ws, row),
+    vaultOpen(access.key, vaultAad("secret", me.ws, storeId, id, row.secret_revision), row.secret_iv, row.secret_cipher)]);
+  return json({ ok: true, secret: { login: metadata.login, url: metadata.url, password: secret.password, note: secret.note } });
+}
+
+async function storeVaultDelete(db, me, b, req, url, env) {
+  const { storeId, id, revision } = b;
+  if (![storeId, id, revision].every(spStoreRecordId)) return fail("bad-request");
+  const access = await storeVaultKey(db, env); if (access instanceof Response) return access;
+  const args = [...vaultActorArgs(me), storeId, id];
+  const [deleted, current] = await db.batch([
+    db.prepare(`DELETE FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE} AND revision=?6 RETURNING id`).bind(...args, revision),
+    db.prepare(`SELECT 1 FROM store_vault_entry WHERE ${STORE_VAULT_SCOPE}`).bind(...args)
+  ]);
+  if (spFirst(deleted)) return json({ ok: true });
+  return spFirst(current) ? fail("stale-entry", 409) : fail("not-found", 404);
+}
+
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "store-vault/list": storeVaultList,
+  "store-vault/save": storeVaultSave,
+  "store-vault/reveal": storeVaultReveal,
+  "store-vault/import": storeVaultImport,
+  "store-vault/delete": storeVaultDelete,
   "store-cashflow/overview": storeCashflowOverview,
   "store-cashflow/assign": storeCashflowAssign,
   "chat/rooms": workspaceChatRooms,
@@ -1282,6 +1560,7 @@ const PRIVATE = {
       await db.batch(SP_TABLES.concat(OS_TABLES, CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES, NT_TABLES, MSG_TABLES, HT_TABLES, ["ws_set", "api_tokens", "links", "mod_set", "invites"]).map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)));   // 한 묶음으로 — 중간에 끊겨 반만 지워지는 일이 없습니다
       await db.batch([
         ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
+        ...(isStaging(db.env) ? STORE_VAULT_WORKSPACE_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)) : []),
         db.prepare("DELETE FROM ent WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM sess WHERE ws=?1").bind(w.id),
         db.prepare("DELETE FROM accounts WHERE ws=?1").bind(w.id),
@@ -8828,6 +9107,7 @@ async function route(context, wait) {
     DB: context.env.DB,
     MW_ENV: "staging",
     MW_LAYOUT_WORKSPACES: context.env.MW_LAYOUT_WORKSPACES,
+    MW_STORE_VAULT_KEY: context.env.MW_STORE_VAULT_KEY,
     MW_ADMIN_KEY: context.env.MW_STAGING_ADMIN_KEY
   } : context.env;
   const isMcp = url.pathname === "/mcp" || url.pathname === "/mcp/";
@@ -8837,12 +9117,13 @@ async function route(context, wait) {
   if (!url.pathname.startsWith("/api/") && !isMcp) return next();
   if (!env.DB) return fail("db-not-bound", 503, { hint: "Pages 설정 → Bindings에서 D1 데이터베이스를 변수 이름 DB로 연결하세요." });
   const path = url.pathname.slice(5).replace(/\/+$/, "");
+  const vaultPath = path.startsWith("store-vault/");
   if (staging && (isMcp || path.startsWith("ai/") || (path.startsWith("tx/ht/") && path !== "tx/ht/state") || STAGING_EXTERNAL_ROUTES.has(path)))
     return fail("staging-integration-disabled", 403);
   const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
   let body = {};
-  if (request.method === "POST") { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
+  if (request.method === "POST" && !vaultPath) { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
   try {
     await ensure(db);
     if (Object.prototype.hasOwnProperty.call(PUBLIC, path)) return await PUBLIC[path](db, body, request, url, env);
@@ -8873,6 +9154,20 @@ async function route(context, wait) {
     const me = await auth(db, request);
     if (!me) return fail("unauthorized", 401);
     if (me.err) return fail(me.err, 403);
+    if (vaultPath) {
+      const listing = path === "store-vault/list", method = listing ? "GET" : "POST";
+      if (request.method !== method) {
+        const response = fail("method-not-allowed", 405);
+        response.headers.set("allow", method);
+        return response;
+      }
+      const denied = storeVaultPermission(me, env, listing);
+      if (denied) return denied;
+      if (request.method === "POST") {
+        body = await storeVaultBody(request);
+        if (body instanceof Response) return body;
+      }
+    }
     if (!staging && (path === "sync" || path === "state")) maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
     if (path.startsWith("admin/")) {   // 총괄관리 — 운영팀만, 보안 키가 설정돼 있으면 이 로그인에서 한 번 확인한 뒤에만
       if (!me.op) return fail("forbidden", 403);
@@ -8882,6 +9177,7 @@ async function route(context, wait) {
     }
     return await PRIVATE[path](db, me, body, request, url, env);
   } catch (e) {
+    if (vaultPath) return fail("vault-unavailable", 503);
     const msg = String((e && e.message) || e).slice(0, 500);
     try { await db.prepare("INSERT INTO err_log(id,at,path,msg,ws) VALUES(?1,?2,?3,?4,'')").bind(uid("e"), iso(), path.slice(0, 80), msg).run(); } catch (e2) {}
     return fail("server-error", 500, { detail: msg.slice(0, 300) });
