@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "21";
+const SCHEMA = "22";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (v !== SCHEMA && v !== "20") {
+  if (![SCHEMA, "20", "21"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,12 +216,16 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (v !== SCHEMA) {
+  if (![SCHEMA, "21"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
+  }
+  if (v !== SCHEMA) {
+    try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('schema',?1)").bind(SCHEMA).run();
   }
   READY = true;
@@ -746,6 +750,8 @@ async function workspaceChatInvite(db, me, b, req, url, env) {
 
 /* ───────── 로그인 후 API ───────── */
 const PRIVATE = {
+  "store-cashflow/overview": storeCashflowOverview,
+  "store-cashflow/assign": storeCashflowAssign,
   "chat/rooms": workspaceChatRooms,
   "chat/people": workspaceChatPeople,
   "chat/create": workspaceChatCreate,
@@ -3066,7 +3072,7 @@ const OS_TABLES = ["os_job", "os_quote", "os_invoice", ...OS_VENDOR_TABLES];
 Object.assign(SPC, {
   os_job: ["id", "client_id", "client_name", "title", "status", "detail", "due", "amount", "terms", "source", "created_by", "created_at", "updated_at", "closed_at"],
   os_quote: ["id", "job_id", "no", "items", "vat", "supply", "tax", "total", "valid_until", "status", "note", "reply_note", "replied_at", "replied_by", "approved_at", "created_at", "updated_at"],
-  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "created_at", "updated_at"],
+  os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "store_id", "created_at", "updated_at"],
   os_vendor_bill: ["id", "store_id", "vendor_name", "contact_id", "title", "total", "bill_date", "due_date", "job_id", "revision", "request_id", "created_at", "updated_at"],
   os_vendor_payment: ["id", "bill_id", "fin_id", "fin_store_id", "amount", "date", "memo", "linked_at"]
 });
@@ -3194,6 +3200,127 @@ const osVendorExpenseConflict = (row, existing, id) => {
   return null;
 };
 const osVendorRequestHash = async value => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))));
+
+/* 매장 현금흐름은 돈의 실제 기록과 거래에서 확인한 입금일을 읽습니다. */
+const STORE_CASHFLOW_PAGE_SIZE = 50;
+const CASHFLOW_FACTS = `live_stores AS (
+  SELECT id,CASE WHEN json_valid(data) THEN json_extract(data,'$.name') END AS name
+  FROM ent WHERE ws=?1 AND kind='store' AND deleted=0
+), money_fields AS (
+  SELECT f.ws,f.id,COALESCE(NULLIF(f.sid,''),NULLIF(json_extract(f.data,'$.storeId'),'')) AS store_ref,
+    json_extract(f.data,'$.kind') AS kind,json_extract(f.data,'$.amount') AS amount,
+    json_extract(f.data,'$.date') AS date,COALESCE(json_extract(f.data,'$.source'),'') AS money_source,
+    substr(COALESCE(json_extract(f.data,'$.memo'),''),1,500) AS memo,
+    substr(COALESCE(json_extract(f.data,'$.category'),''),1,80) AS category,
+    json_extract(f.data,'$.tx') AS tax_flag,json_extract(f.data,'$.txr') AS tax_reason
+  FROM (SELECT ws,id,sid,CASE WHEN json_valid(data) THEN data ELSE '{}' END AS data
+    FROM ent WHERE ws=?1 AND kind='fin' AND deleted=0) f
+), money AS (
+  SELECT m.*,s.id AS store_id FROM money_fields m LEFT JOIN live_stores s ON s.id=m.store_ref
+  WHERE m.kind IN ('수입','지출') AND typeof(m.amount)='integer' AND m.amount BETWEEN 1 AND 9007199254740991
+    AND length(m.date)=10 AND date(m.date,'+0 days')=m.date AND m.date<=?2
+    AND m.money_source NOT IN ('space','commerce','tax','people','marketing','creator')
+    AND m.memo NOT LIKE '마이스토어 집계%' AND m.memo NOT LIKE '스페이스 집계%'
+    AND NOT (COALESCE(m.tax_flag,'')='out' AND COALESCE(m.tax_reason,'')='내 계좌끼리 옮긴 돈')
+), receipts AS (
+  SELECT i.id,i.paid_at,i.net,i.no,j.id AS job_id,j.title AS job_title,m.id AS fin_id,
+    m.store_id AS money_store_id,COALESCE(m.store_id,s.id) AS store_id,
+    row_number() OVER(PARTITION BY CASE WHEN m.id IS NULL THEN 'invoice:'||i.id ELSE 'money:'||m.id END
+      ORDER BY i.paid_at DESC,i.id) AS receipt_rank
+  FROM os_invoice i LEFT JOIN os_job j ON j.ws=i.ws AND j.id=i.job_id
+  LEFT JOIN money m ON m.id=i.fin_id AND m.kind='수입' AND m.amount=i.net
+    AND (m.date=i.paid_at OR m.money_source='outsourcing')
+  LEFT JOIN live_stores s ON s.id=i.store_id
+  WHERE i.ws=?1 AND i.status='paid' AND typeof(i.net)='integer' AND i.net BETWEEN 1 AND 9007199254740991
+    AND length(i.paid_at)=10 AND date(i.paid_at,'+0 days')=i.paid_at AND i.paid_at<=?2
+)`;
+
+// Vendor payments reuse the Finance row and only supply a store when the existing link still validates.
+const CASHFLOW_MONTHLY = `${CASHFLOW_FACTS}, vendor_links AS (
+  SELECT p.fin_id,b.id AS bill_id,b.store_id,b.title,b.vendor_name,j.id AS job_id
+  FROM os_vendor_payment p JOIN os_vendor_bill b ON b.ws=p.ws AND b.id=p.bill_id ${OS_VENDOR_STORE_JOIN}
+  ${OS_VENDOR_PAYMENT_FIN_JOIN} LEFT JOIN os_job j ON j.ws=b.ws AND j.id=b.job_id
+  WHERE p.ws=?1 AND (${OS_VENDOR_LINK_OK})=1
+), monthly AS (
+  SELECT 'trade:'||r.id AS id,r.store_id,r.paid_at AS date,'in' AS direction,r.net AS amount,
+    'trade' AS source,COALESCE(NULLIF(r.job_title,''),NULLIF(r.no,''),'거래 입금') AS label,'거래 입금' AS category,
+    r.fin_id,r.job_id,r.id AS invoice_id,NULL AS bill_id,r.money_store_id IS NULL AS can_assign FROM receipts r
+  WHERE r.receipt_rank=1 AND r.paid_at BETWEEN ?3 AND ?4
+  UNION ALL
+  SELECT 'money:'||m.id,COALESCE(m.store_id,v.store_id),m.date,CASE WHEN m.kind='수입' THEN 'in' ELSE 'out' END,m.amount,
+    CASE WHEN v.bill_id IS NULL THEN 'money' ELSE 'vendor' END,
+    COALESCE(NULLIF(m.memo,''),NULLIF(v.title,''),NULLIF(v.vendor_name,''),NULLIF(m.category,''),m.kind),m.category,
+    m.id,v.job_id,NULL,v.bill_id,0
+  FROM money m LEFT JOIN vendor_links v ON v.fin_id=m.id AND (m.store_id IS NULL OR m.store_id=v.store_id)
+  WHERE m.date BETWEEN ?3 AND ?4 AND m.money_source<>'outsourcing'
+    AND NOT EXISTS(SELECT 1 FROM receipts r WHERE r.fin_id=m.id)
+)`;
+const CASHFLOW_FILTERED = `${CASHFLOW_MONTHLY}, filtered AS (
+  SELECT * FROM monthly WHERE (?5='unassigned' AND store_id IS NULL OR
+    ?5 IS NULL AND store_id IS NOT NULL AND (?6 IS NULL OR store_id=?6)) AND (?7 IS NULL OR direction=?7)
+)`;
+const CASHFLOW_SUMMARY = `WITH ${CASHFLOW_MONTHLY}, sums AS (
+  SELECT store_id,count(*) AS count,SUM(CASE WHEN direction='in' THEN amount ELSE 0 END) AS inflow,
+    SUM(CASE WHEN direction='out' THEN amount ELSE 0 END) AS outflow FROM monthly GROUP BY store_id
+)
+  SELECT s.id,s.name,totals.count,totals.inflow,totals.outflow FROM live_stores s LEFT JOIN sums totals ON totals.store_id=s.id
+  UNION ALL SELECT NULL,NULL,count,inflow,outflow FROM sums WHERE store_id IS NULL`;
+
+function cashflowAmounts(row) {
+  const inflow = Number(row?.inflow) || 0, outflow = Number(row?.outflow) || 0;
+  return { inflow, outflow, net: inflow - outflow, count: Number(row?.count) || 0 };
+}
+function cashflowTransaction(row) {
+  return { id: row.id, storeId: row.store_id, date: row.date, direction: row.direction, amount: row.amount, source: row.source,
+    label: clip(row.label, 500), category: row.category, finId: row.fin_id, jobId: row.job_id, invoiceId: row.invoice_id,
+    billId: row.bill_id, canAssignStore: Boolean(row.can_assign) };
+}
+async function storeCashflowOverview(db, me, b, req, url, env) {
+  const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
+  const today = kstToday(), params = url.searchParams;
+  const month = params.get("month") ?? today.slice(0, 7), storeId = params.get("storeId"), scope = params.get("scope");
+  const direction = params.get("direction"), before = params.get("before");
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month) || scope !== null && scope !== "unassigned" ||
+    storeId !== null && (!spStoreRecordId(storeId) || scope !== null) || direction !== null && !["in", "out"].includes(direction) ||
+    before !== null && (!before.trim() || before.length > 130)) return fail("bad-request");
+  const monthArgs = [me.ws, today, month + "-01", month + "-31"], filteredArgs = [...monthArgs, scope, storeId, direction, before];
+  const queries = [db.prepare(CASHFLOW_SUMMARY).bind(...monthArgs),
+    db.prepare(`WITH ${CASHFLOW_FILTERED} SELECT * FROM filtered
+      WHERE ?8 IS NULL OR (date,id)<(SELECT date,id FROM filtered WHERE id=?8)
+      ORDER BY date DESC,id DESC LIMIT ${STORE_CASHFLOW_PAGE_SIZE + 1}`).bind(...filteredArgs)];
+  if (before !== null) queries.push(db.prepare(`WITH ${CASHFLOW_FILTERED} SELECT 1 FROM filtered WHERE id=?8`).bind(...filteredArgs));
+  const [summary, ledger, anchor] = await db.batch(queries);
+  const stores = summary.results.filter(row => row.id !== null)
+    .map(row => ({ id: row.id, name: clip(row.name, 120) || "매장", ...cashflowAmounts(row) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id));
+  if (storeId !== null && !stores.some(store => store.id === storeId) || anchor && !spFirst(anchor)) return fail("not-found", 404);
+  const totals = cashflowAmounts(), unassigned = cashflowAmounts(summary.results.find(row => row.id === null));
+  for (const store of stores) { totals.inflow += store.inflow; totals.outflow += store.outflow; totals.count += store.count; }
+  totals.net = totals.inflow - totals.outflow;
+  const transactions = ledger.results.slice(0, STORE_CASHFLOW_PAGE_SIZE).map(cashflowTransaction);
+  return json({ ok: true, month, today, stores, totals, unassigned, transactions,
+    nextCursor: ledger.results.length > STORE_CASHFLOW_PAGE_SIZE ? transactions.at(-1).id : null });
+}
+
+async function storeCashflowAssign(db, me, b, req, url, env) {
+  const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+  const { invoiceId, storeId } = b;
+  if (!spStoreRecordId(invoiceId) || storeId !== null && !spStoreRecordId(storeId)) return fail("bad-request");
+  const args = [me.ws, kstToday(), invoiceId];
+  const receipt = "SELECT money_store_id FROM receipts WHERE id=?3 AND receipt_rank=1";
+  const [updated, , found, store] = await db.batch([
+    db.prepare(`WITH ${CASHFLOW_FACTS} UPDATE os_invoice SET store_id=?4,updated_at=?5 WHERE ws=?1 AND id=?3
+      AND EXISTS(${receipt} AND money_store_id IS NULL) AND (?4 IS NULL OR EXISTS(SELECT 1 FROM live_stores WHERE id=?4))
+      RETURNING store_id`).bind(...args, storeId, iso()),
+    spBumpChanged(db, me.ws), db.prepare(`WITH ${CASHFLOW_FACTS} ${receipt}`).bind(...args),
+    db.prepare("SELECT id FROM ent WHERE ws=?1 AND kind='store' AND id=?2 AND deleted=0").bind(me.ws, storeId)
+  ]);
+  const saved = spFirst(updated);
+  if (saved) return json({ ok: true, invoiceId, storeId: saved.store_id });
+  if (!spFirst(found) || storeId !== null && !spFirst(store)) return fail("not-found", 404);
+  return fail("store-fixed", 409);
+}
+
 const OUTS = {
   async "vendor/bills"(db, me, b, req, url, env) {
     const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;

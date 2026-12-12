@@ -58,6 +58,7 @@ const readLaborOverview = (token, month, status) => expect(`pp/store-overview?${
 const readVendorBills = (token, status) => expect("os/vendor/bills", null, token, status);
 const vendorQuery = (token, action, filter, status) => expect(`os/vendor/${action}?${new URLSearchParams(filter)}`, null, token, status);
 const vendorAction = (token, action, body, status) => expect(`os/vendor/${action}`, body, token, status);
+const readCashflow = (token, options, status) => expect(`store-cashflow/overview?${new URLSearchParams(options)}`, null, token, status);
 const readStockAlerts = (token, days, status) => expect(`sp/stock/alerts${days === undefined ? "" : `?${new URLSearchParams({ days })}`}`, null, token, status);
 const readStockLots = (token, storeId, supplyId, status) => expect(`sp/stock/lots?${new URLSearchParams({ storeId, supplyId })}`, null, token, status);
 const saveStockLot = (token, input, status) => expect("sp/stock/lot/save", input, token, status);
@@ -838,6 +839,173 @@ async function checkLaborApi({ actors, memberIds, workspace, otherWorkspace }) {
   }
   console.log("알바·근무 API 검증 통과: 지점과 기간 구분, 급여 중복 방지, 개인정보와 워크스페이스 격리");
   return { month, aPay, bPay, cPay, sharedPay, unassignedPay, shifts };
+}
+
+async function checkCashflowApi({ actors, workspace, otherWorkspace }) {
+  const { admin, staff, worker, facility, partner, outside } = actors;
+  const month = "2024-02", first = "2024-02-01", middle = "2024-02-12", last = "2024-02-29";
+  const removedStore = "s_cashflow_removed";
+  const metric = (inflow, outflow, count) => ({ inflow, outflow, net: inflow - outflow, count });
+  const put = (kind, data) => ({ kind, id: data.id, data });
+  const entry = (id, storeId, amount, kind, date, extra = {}) => ({
+    id: `cashflow-${id}`, storeId, amount, kind, date, category: "운영비", memo: `샘플 ${id}`, ...extra,
+  });
+  const push = (ops, token = admin) => expect("push", { ops }, token);
+  const assign = (token, invoiceId, storeId, status) => expect("store-cashflow/assign", { invoiceId, storeId }, token, status);
+
+  await readCashflow(null, { month }, 401);
+  for (const token of [worker, facility, partner, outside]) await readCashflow(token, { month }, 403);
+  await expect(`store-cashflow/overview?month=${month}`, {}, admin, 405);
+  const defaultPeriod = await readCashflow(admin, {});
+  assert.equal(defaultPeriod.month, defaultPeriod.today.slice(0, 7));
+  for (const options of [{ month: "2024-2" }, { month: "2024-00" }, { month: "2024-13" },
+    { month, direction: "bad" }, { month, scope: "bad" }, { month, scope: "unassigned", storeId: STORE_A }]) {
+    await readCashflow(admin, options, 400);
+  }
+
+  await push([put("store", { id: removedStore, name: "삭제한 매장", status: "운영중" })]);
+  await push([{ kind: "store", id: removedStore, deleted: true }]);
+  await readCashflow(admin, { month, storeId: removedStore }, 404);
+  const aIncome = entry("a-income", STORE_A, 125000, "수입", first);
+  const aExpense = entry("a-expense", STORE_A, 10000, "지출", last, { tx: "out", txr: "보증금 (돌려받을 돈)" });
+  const aLinked = entry("a-linked", "", 23000, "지출", middle);
+  const bIncome = entry("b-income", STORE_B, 55000, "수입", middle, { source: "outsourcing" });
+  const bEdited = entry("b-edited", "", 6500, "지출", middle);
+  const cIncome = entry("c-income", STORE_C, 41000, "수입", middle);
+  const cExpense = entry("c-expense", STORE_C, 18000, "지출", last);
+  const missingIncome = entry("unassigned", "", 7170, "수입", middle);
+  const removedExpense = entry("removed", removedStore, 2500, "지출", middle);
+  const deleted = entry("deleted", STORE_C, 109000, "수입", middle);
+  const future = entry("future", STORE_B, 123456, "수입", "9998-12-09");
+  const nonCashRows = [
+    entry("prev", STORE_A, 124900, "수입", "2024-01-31"),
+    entry("next", STORE_B, 234900, "지출", "2024-03-01"),
+    entry("invalid-date", STORE_C, 32000, "수입", "2024-02-30"),
+    entry("space-aggregate", STORE_A, 876000, "수입", middle, { source: "space" }),
+    entry("commerce-aggregate", STORE_C, 741000, "지출", middle, { source: "commerce" }),
+    entry("internal-transfer", STORE_A, 23000, "지출", middle, { tx: "out", txr: "내 계좌끼리 옮긴 돈" }),
+    entry("stale-invoice-mirror", STORE_B, 178000, "수입", middle, { source: "outsourcing" }),
+  ];
+  await push([aIncome, aExpense, aLinked, bIncome, bEdited, cIncome, cExpense,
+    missingIncome, removedExpense, deleted, future, ...nonCashRows].map(data => put("fin", data)));
+  await push([{ kind: "fin", id: deleted.id, deleted: true }]);
+
+  const { job } = await expect("os/job/save", { title: "둘 이상의 매장이 연관된 행사", client_name: "비공개 현금흐름 시험 고객" }, admin);
+  const bill = async (storeId, total) => (await vendorAction(admin, "save", {
+    storeId, billDate: first, title: "업체 청구", vendorName: "가상 업체", jobId: job.id, total, revision: null, requestId: crypto.randomUUID(),
+  })).bill;
+  const [aBill, bBill] = await Promise.all([bill(STORE_A, 450000), bill(STORE_B, 320000)]);
+  await vendorAction(admin, "link", { id: aBill.id, finId: aLinked.id });
+  await vendorAction(admin, "link", { id: bBill.id, finId: bEdited.id });
+  const { fin: bExpense } = await vendorAction(admin, "record", {
+    id: bBill.id, amount: 17500, date: last, memo: "실제 지급", requestId: crypto.randomUUID(),
+  });
+  await push([put("fin", { ...bEdited, amount: 7700 })]);
+  const invoice = async values => (await expect("os/invoice/save", {
+    job_id: job.id, status: "paid", paid_at: middle, tax_mode: "vat", ...values,
+  }, admin)).invoice;
+  const bInvoice = await invoice({ amount: 50000, fin_id: bIncome.id });
+  const unattachedInvoice = await invoice({ amount: 90000 });
+  const issued = await invoice({ amount: 876543, status: "issued", due_date: last });
+  const voided = await invoice({ amount: 654321, status: "void" });
+  const later = await invoice({ amount: 23456, paid_at: "9998-12-09" });
+
+  const overview = await readCashflow(admin, { month });
+  const stores = overview.stores.map(({ id, name, ...amounts }) => [id, amounts]);
+  assert.equal(overview.month, month);
+  assert.deepEqual(new Map(stores), new Map([
+    [STORE_A, metric(125000, 33000, 3)], [STORE_B, metric(55000, 17500, 2)], [STORE_C, metric(41000, 18000, 2)],
+  ]));
+  assert.deepEqual(overview.totals, metric(221000, 68500, 7));
+  assert.deepEqual(overview.unassigned, metric(106170, 10200, 4));
+  assert.equal(overview.nextCursor, null);
+  assert.deepEqual(overview.transactions.map(row => row.date), overview.transactions.map(row => row.date).sort().reverse());
+  assert.deepEqual(new Set(overview.transactions.map(row => row.finId)),
+    new Set([aIncome, aExpense, aLinked, bIncome, bExpense, cIncome, cExpense].map(row => row.id)));
+  const compact = row => [row.storeId, row.date, row.direction, row.amount, row.source];
+  const byFin = id => overview.transactions.find(row => row.finId === id);
+  assert.deepEqual(compact(byFin(aIncome.id)), [STORE_A, first, "in", 125000, "money"]);
+  assert.deepEqual(compact(byFin(aLinked.id)), [STORE_A, middle, "out", 23000, "vendor"]);
+  assert.equal(byFin(aLinked.id).billId, aBill.id);
+  assert.deepEqual(compact(byFin(bExpense.id)), [STORE_B, last, "out", 17500, "vendor"]);
+  assert.equal(byFin(bExpense.id).billId, bBill.id);
+  assert.deepEqual(compact(byFin(bIncome.id)), [STORE_B, middle, "in", 55000, "trade"]);
+  assert.deepEqual([byFin(bIncome.id).invoiceId, byFin(bIncome.id).jobId], [bInvoice.id, job.id]);
+  assert.equal(byFin(bIncome.id).canAssignStore, false);
+  assert.equal(JSON.stringify(overview).includes(job.client_name), false);
+  assert.deepEqual(await readCashflow(staff, { month }), overview);
+
+  const incomeA = await readCashflow(staff, { month, storeId: STORE_A, direction: "in" });
+  assert.deepEqual(incomeA.totals, overview.totals);
+  assert.deepEqual(incomeA.stores, overview.stores);
+  assert.deepEqual(incomeA.transactions.map(row => row.finId), [aIncome.id]);
+  const unassigned = await readCashflow(admin, { month, scope: "unassigned" });
+  assert.deepEqual(unassigned.totals, overview.totals);
+  assert.deepEqual(unassigned.unassigned, overview.unassigned);
+  assert.ok(unassigned.transactions.every(row => !row.storeId));
+  const trade = unassigned.transactions.find(row => row.invoiceId === unattachedInvoice.id);
+  assert.deepEqual([trade.date, trade.direction, trade.amount, trade.source], [middle, "in", 99000, "trade"]);
+  assert.equal(trade.canAssignStore, true);
+  assert.deepEqual(new Set(unassigned.transactions.filter(row => row.finId).map(row => row.finId)),
+    new Set([missingIncome.id, removedExpense.id, bEdited.id]));
+  await assign(null, unattachedInvoice.id, STORE_C, 401);
+  for (const token of [worker, facility, partner, outside]) await assign(token, unattachedInvoice.id, STORE_C, 403);
+  for (const row of [issued, voided, later]) await assign(admin, row.id, STORE_C, 404);
+  await assign(admin, unattachedInvoice.id, removedStore, 404);
+  assert.equal((await assign(admin, bInvoice.id, STORE_C, 409)).error, "store-fixed");
+  assert.deepEqual(await assign(staff, unattachedInvoice.id, STORE_C), { ok: true, invoiceId: unattachedInvoice.id, storeId: STORE_C });
+  const assigned = await readCashflow(admin, { month, storeId: STORE_C });
+  assert.deepEqual(assigned.totals, metric(320000, 68500, 8));
+  assert.deepEqual(assigned.unassigned, metric(7170, 10200, 3));
+  assert.deepEqual(compact(assigned.transactions.find(row => row.invoiceId === unattachedInvoice.id)), [STORE_C, middle, "in", 99000, "trade"]);
+  assert.deepEqual(await assign(admin, unattachedInvoice.id, null), { ok: true, invoiceId: unattachedInvoice.id, storeId: null });
+
+  await expect("os/invoice/save", { id: bInvoice.id, status: "issued" }, admin);
+  const reverted = await readCashflow(admin, { month });
+  assert.deepEqual(reverted.totals, metric(166000, 68500, 6));
+  assert.ok(reverted.transactions.every(row => row.finId !== bIncome.id && row.invoiceId !== bInvoice.id));
+  await expect("os/invoice/save", { id: bInvoice.id, status: "paid", paid_at: middle }, admin);
+
+  for (const emptyMonth of ["2024-05", "9998-12"]) {
+    const empty = await readCashflow(admin, { month: emptyMonth });
+    assert.deepEqual(empty.totals, metric(0, 0, 0));
+    assert.deepEqual(empty.unassigned, metric(0, 0, 0));
+    assert.equal(empty.stores.length, 3);
+    assert.deepEqual(empty.transactions, []);
+    assert.equal(empty.nextCursor, null);
+  }
+
+  const paginationMonth = "2024-04";
+  const many = Array.from({ length: 52 }, (_, i) => entry(`batch-${i}`, STORE_A, i + 1, "수입", "2024-04-19"));
+  await push(many.map(data => put("fin", data)));
+  const page1 = await readCashflow(admin, { month: paginationMonth });
+  assert.deepEqual(page1.totals, metric(1378, 0, 52));
+  assert.equal(page1.transactions.length, 50);
+  assert.ok(page1.nextCursor);
+  const page2 = await readCashflow(admin, { month: paginationMonth, before: page1.nextCursor });
+  assert.deepEqual(page2.totals, page1.totals);
+  assert.equal(page2.nextCursor, null);
+  assert.equal(page2.transactions.length, 2);
+  const combined = [...page1.transactions, ...page2.transactions].map(row => row.finId);
+  assert.equal(new Set(combined).size, combined.length);
+  assert.deepEqual(new Set(combined), new Set(many.map(row => row.id)));
+  await readCashflow(admin, { month: paginationMonth, before: page1.nextCursor, direction: "out" }, 404);
+  await readCashflow(admin, { month: paginationMonth, before: page1.nextCursor, scope: "unassigned" }, 404);
+  await readCashflow(admin, { month: paginationMonth, before: page1.nextCursor, storeId: STORE_B }, 404);
+  await readCashflow(admin, { month, before: page1.nextCursor }, 404);
+
+  env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
+  try {
+    await push([put("store", { id: STORE_A, name: "별도 팀 A점", status: "운영중" }), put("fin", { ...aIncome, amount: 27 })], outside);
+    const foreign = await readCashflow(outside, { month });
+    assert.deepEqual(foreign.totals, metric(27, 0, 1));
+    assert.deepEqual(foreign.stores.filter(row => row.count > 0).map(({ id, name }) => [id, name]), [[STORE_A, "별도 팀 A점"]]);
+    await assign(outside, unattachedInvoice.id, STORE_A, 404);
+    assert.deepEqual((await readCashflow(admin, { month })).totals, overview.totals);
+  } finally {
+    env.MW_LAYOUT_WORKSPACES = workspace;
+  }
+  console.log("매장 입출금 API 검증 통과: 실제 거래·돈 중복 방지, 기간·매장·미지정 조회, 페이징과 워크스페이스 격리");
 }
 
 async function checkVendorApi({ actors, workspace, otherWorkspace }) {
@@ -1821,6 +1989,7 @@ try {
   const expiry = !servePreview || browserTest ? await checkExpiryApi(fixture) : null;
   const chat = !servePreview || browserTest ? await checkStoreChatApi(fixture) : null;
   if (browserTest) await checkBrowser(fixture, labor, vendor, expiry, chat);
+  if (!servePreview || browserTest) await checkCashflowApi(fixture);
   if (reservation && !servePreview) await checkReservationBackup(fixture.actors.admin, reservation, expiry, chat);
   if (servePreview) {
     await resetPrefs(fixture.actors.admin);

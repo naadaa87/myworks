@@ -313,6 +313,33 @@ details.schema pre{margin-top:10px}
 .store-summary-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
 .store-summary-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .store-summary-note{margin:9px 0 0;color:var(--sub);font-size:12px}
+.store-cashflow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.store-cashflow-metrics dd{font-size:clamp(13px,2.2vw,22px)}
+.store-cashflow-in{color:var(--ok)}
+.store-cashflow-out{color:var(--late)}
+.store-cashflow-table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
+.store-cashflow-table th,.store-cashflow-table td{padding:9px 6px;border-bottom:1px solid var(--line-soft);text-align:right;overflow-wrap:anywhere}
+.store-cashflow-table th:first-child{text-align:left;width:28%}
+.store-cashflow-table thead th{font-size:12px;color:var(--sub)}
+.store-cashflow-table tbody th,.store-cashflow-table td{font-size:13px}
+.store-cashflow-table a[aria-current=true]{color:var(--accent-deep);font-weight:800}
+.store-cashflow-filters{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:10px}
+.store-cashflow-filters label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--sub)}
+.store-cashflow-filters select{max-width:min(60vw,220px)}
+.store-cashflow-row{display:grid;grid-template-columns:minmax(66px,90px) minmax(0,1fr) auto;gap:6px 10px;align-items:start;padding:10px 0;overflow-wrap:anywhere}
+.store-cashflow-row time,.store-cashflow-meta{font-size:12px;color:var(--sub)}
+.store-cashflow-meta{display:flex;align-items:center;gap:3px 8px;flex-wrap:wrap;margin-top:2px}
+.store-cashflow-amount{font-weight:700;font-variant-numeric:tabular-nums;max-width:35vw;text-align:right}
+.store-cashflow-row .btn{padding:3px 6px}
+.store-cashflow-more{margin-top:10px}
+.store-cashflow-more[hidden]{display:none}
+@media (max-width:480px){
+  .store-summary-overview .store-cashflow-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .store-cashflow-metrics>div{padding:7px 6px}
+  .store-cashflow-table th,.store-cashflow-table td{padding-inline:3px}
+  .store-cashflow-row{grid-template-columns:minmax(0,1fr) auto}
+  .store-cashflow-row time{grid-column:1/-1}
+}
 .store-booking-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
 .store-booking-row .btn{min-height:34px}
@@ -2690,6 +2717,15 @@ const canUseStoreLabor=()=>LAYOUT.enabled()&&modOn("people");
 const canUseVendorPayables=()=>LAYOUT.enabled()&&modOn("outsourcing");
 const storeLaborUrl=(month="")=>"#/stores/staff"+(validStoreMonth(month)?"?month="+month:"");
 const storeReservationsUrl=(month="")=>"#/stores/reservations"+(validStoreMonth(month)?"?month="+month:"");
+function storeCashflowUrl({month="",storeId="",scope="",direction=""}={}){
+  const query=new URLSearchParams();
+  if(validStoreMonth(month))query.set("month",month);
+  if(storeId)query.set("storeId",storeId);
+  if(scope)query.set("scope",scope);
+  if(direction)query.set("direction",direction);
+  return "#/stores/cashflow"+(query.size?"?"+query:"");
+}
+const moneyEntryUrl=(id,date)=>"#/money/entry?"+new URLSearchParams({id,month:monKey(date)});
 const STORE_SECTIONS=[
   ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
   ["checks","정기 점검"],
@@ -2763,7 +2799,7 @@ const LAYOUT=(()=>{
       const slot=$("#set-menu-slot");
       if(slot&&!slot.firstElementChild)slot.innerHTML=menuSettings();
     }
-    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat"].includes(location.hash.split("?")[0]);
+    const page=storeLocation(),aggregate=["#/stores/inbound","#/stores/reservations","#/stores/staff","#/stores/payables","#/stores/stock","#/stores/chat","#/stores/cashflow"].includes(location.hash.split("?")[0]);
     const inStores=location.hash==="#/stores"||aggregate||page;
     const vendorNav=/^#\/(?:money$|outsourcing(?:\/|$))/.test(location.hash);
     if(((inStores||vendorNav)&&wasEnabled!==enabled())||(inStores&&!wasReady&&(aggregate||page&&page.page!=="overview"))){
@@ -3104,6 +3140,13 @@ function route(){
     return;
   }
   if(page==="project"&&arg){const p=projectById(arg);if(p&&canSeeProject(p)){setNav("projects");v.innerHTML=vProjectDetail(p);PPL.fillProject(p.id);return;}location.hash="#/projects";return;}
+  if(page==="stores"&&arg.split("?")[0]==="cashflow"){
+    setNav("stores");
+    if(LAYOUT.enabled())STORE_CASHFLOW.view(v,new URLSearchParams(arg.split("?")[1]));
+    else if(!LAYOUT.ready())v.innerHTML='<div class="card" role="status">매장 입출금을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
+    else location.replace("#/stores");
+    return;
+  }
   if(page==="stores"&&arg.split("?")[0]==="chat"){
     setNav("stores");
     if(LAYOUT.enabled())STORE_CHAT.overview(v,new URLSearchParams(arg.split("?")[1]));
@@ -3193,6 +3236,13 @@ function route(){
   if(pg==="ext"&&!(MODE==="cloud"&&(ME.role==="admin"||ME.role==="staff")))pg="dashboard";
   setNav(pg);
   const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+  if(pg==="money"&&arg.startsWith("entry?")){
+    const params=new URLSearchParams(arg.slice(6)),id=params.get("id"),month=params.get("month");
+    const entry=DB.finance.find(record=>record.id===id);
+    if(entry||validStoreMonth(month)){
+      F.mnYm=entry?monKey(entry.date):month;F.mnK=entry?.kind||"전체";F.mnQ="";F.mnVendorFocus=id;
+    }
+  }
   v.innerHTML=VIEWS[pg]();
   if(pg==="money"){
     const focused=v.querySelector(".vendor-money-focus");
@@ -3734,7 +3784,7 @@ function vMoney(){
   return`
   <div class="page-head">
     <div><h1><span class="bars"></span>돈</h1><div class="desc">수입·지출과 월별 손익입니다. 직접 기록한 것, 프로젝트·매장에 적은 것, 거래 입금과 확장판 손익이 모두 여기에 모입니다.</div></div>
-    <div class="store-page-controls">${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">업체 대금</button>':""}<button class="btn" data-act="fin-csv">CSV 내려받기</button></div>
+    <div class="store-page-controls">${LAYOUT.enabled()?`<a class="btn" href="${esc(storeCashflowUrl({month:ym}))}">매장 입출금</a>`:""}${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">업체 대금</button>':""}<button class="btn" data-act="fin-csv">CSV 내려받기</button></div>
   </div>
   <div class="mn-month"><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="1" aria-label="다음 달">›</button>${ym!==monKey()?`<button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="0">이번 달</button>`:""}</div>
   <div class="stats mn-stats">
@@ -3823,6 +3873,7 @@ function vStores(){
   <div class="page-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
+      ${LAYOUT.enabled()?`<a class="btn" href="${storeCashflowUrl()}">매장 입출금</a>`:""}
       ${LAYOUT.enabled()?`<a class="btn" href="${storeChatOverviewUrl()}">전체 매장 채팅</a>`:""}
       ${canUseStoreOperations()?'<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button><button class="btn" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn" data-act="open-stock-overview">전체 매장 재고·유통기한</button>':""}
       ${canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':""}
@@ -3904,6 +3955,7 @@ function vStoreDetail(st,page){
     <h2><span class="bars"></span>매출·비용
       <span class="mon-nav"><button data-act="st-mon" data-d="-1">◀</button><b>${monLabel(mk)}</b><button data-act="st-mon" data-d="1" ${mk>=monKey()?"disabled":""}>▶</button></span>
     </h2>
+    ${LAYOUT.enabled()?`<a class="btn btn-sm" href="${esc(storeCashflowUrl({month:mk,storeId:st.id}))}">이 매장 입출금</a>`:""}
     <div class="fin-sum">
       <div class="f plus"><div class="v">${fmtWon(fs.inc)}</div><div class="l">매출·수입${tgt?` · 목표 ${rate}%`:""}</div></div>
       <div class="f minus"><div class="v">${fmtWon(fs.exp)}</div><div class="l">지출</div></div>
@@ -4806,6 +4858,162 @@ const WORKSPACE_CHAT=(()=>{
     return refresh;
   }
   return {enabled,reset,view};
+})();
+
+/* ═══════════ 전체 매장 입출금 ═══════════ */
+const STORE_CASHFLOW=(()=>{
+  const labels={in:"입금",out:"출금"};
+  const sources={money:"돈",trade:"거래 입금",vendor:"업체 대금"};
+  const signed=(amount,prefix="")=>(amount>0?prefix:"")+fmtWon(amount);
+  const fields=[["inflow","입금"],["outflow","출금"],["net","순입출금"]];
+  const errorText=(error,fallback="입출금 내역을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.")=>({
+    "feature-disabled":"이 워크스페이스에서는 매장 입출금을 사용할 수 없습니다.",
+    "not-found":"선택한 매장이나 기록을 찾을 수 없습니다.",
+    "bad-request":"조회 조건이나 선택한 매장을 확인해 주세요.",
+    "store-fixed":"돈에 연결된 기록의 매장을 확인해 주세요."
+  }[error.code]||fallback);
+  const value=(name,amount)=>name==="net"?signed(amount,"+"):fmtWon(amount);
+  const amountClass=(name,amount)=>name==="inflow"||name==="net"&&amount>0?"store-cashflow-in":name==="net"&&amount<0?"store-cashflow-out":"";
+
+  function assignStore(row,stores,live){
+    openModal(`<h2><span class="bars"></span>거래 입금 매장 지정</h2>
+      <p class="store-summary-note">${esc(row.label)} · ${fmtD(row.date)} · ${fmtWon(row.amount)}</p>
+      <form data-cashflow-assign-form>
+        <label for="cashflow-assign-store">매장</label><select id="cashflow-assign-store" name="storeId">
+          <option value="">매장 미지정</option>${stores.map(store=>`<option value="${esc(store.id)}" ${store.id===row.storeId?"selected":""}>${esc(store.name)}</option>`).join("")}
+        </select>
+        <p class="store-order-error" role="status"></p>
+        <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit">저장</button></div>
+      </form>`);
+    const form=$("#m-box [data-cashflow-assign-form]"),select=form.elements.storeId,submit=form.querySelector("[type=submit]"),note=form.querySelector("[role=status]");
+    select.focus();
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      const storeId=select.value||null;
+      submit.disabled=select.disabled=true;note.textContent="";
+      try{
+        await api("store-cashflow/assign",{invoiceId:row.invoiceId,storeId});
+        if(live()&&form.isConnected){closeModal();route();toast("거래 입금의 매장을 저장했습니다.");}
+      }catch(error){if(form.isConnected)note.textContent=errorText(error,"매장 지정을 저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");}
+      finally{submit.disabled=select.disabled=false;}
+    };
+  }
+
+  async function view(root,params){
+    const requested=params.get("month"),scope=params.get("scope")==="unassigned"?"unassigned":"";
+    const storeId=scope?"":params.get("storeId")||"",type=params.get("direction");
+    const direction=Object.hasOwn(labels,type)?type:"",token=TOKEN,focus=document.activeElement?.dataset.cashflowFilter;
+    const filters={...(validStoreMonth(requested)?{month:requested}:{}),...(scope?{scope}:storeId?{storeId}:{}),...(direction?{direction}:{})};
+    root.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 입출금</h1></div>
+      <div class="store-summary-overview" data-cashflow-panel aria-busy="true"><p class="hint" role="status">입출금 내역을 불러오는 중입니다.</p></div>`;
+    const panel=root.querySelector("[data-cashflow-panel]"),live=()=>panel.isConnected&&TOKEN===token;
+    const read=query=>api("store-cashflow/overview?"+new URLSearchParams(query));
+    let result;
+    try{
+      if(Object.keys(PENDING).length)await flushPush();
+      if(!live())return;
+      result=await read(filters);
+      if(!live())return;
+      if(!result.ok||!Array.isArray(result.transactions))throw new Error("invalid-response");
+    }catch(error){
+      if(!live())return;
+      panel.innerHTML=`<section class="card"><p role="status">${esc(errorText(error))}</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-cashflow-retry>다시 불러오기</button>${storeId?`<a class="btn btn-sm" href="${esc(storeCashflowUrl({month:requested}))}">모든 매장 보기</a>`:""}</div></section>`;
+      panel.querySelector("[data-cashflow-retry]").onclick=route;
+      panel.setAttribute("aria-busy","false");return;
+    }
+    const {month,today,stores,totals,unassigned}=result,now=monKey(today),storeNames=new Map(stores.map(store=>[store.id,store.name]));
+    const hasUnassigned=Boolean(unassigned.count)||Boolean(scope);
+    const pick=(newStore="",newScope="")=>storeCashflowUrl({month,direction,storeId:newStore,scope:newScope});
+    const period=step=>esc(storeCashflowUrl({...filters,month:monShift(month,step)}));
+    const counts=record=>fields.map(([key])=>`<td class="${amountClass(key,record[key])}">${value(key,record[key])}</td>`).join("");
+    panel.innerHTML=`
+      <section class="card" aria-label="전체 매장 합계">
+        <div class="store-page-head"><h2><span class="bars"></span>전체 매장 합계</h2>
+          <nav class="store-page-controls" aria-label="조회 월">
+            <a class="btn btn-sm" href="${period(-1)}" aria-label="이전 달">〈</a>
+            <b class="store-month">${monLabel(month)}</b>
+            ${month<now?`<a class="btn btn-sm" href="${period(1)}" aria-label="다음 달">〉</a>`:'<button class="btn btn-sm" type="button" aria-label="다음 달" disabled>〉</button>'}
+            ${month!==now?`<a class="btn btn-sm btn-ghost" href="${esc(storeCashflowUrl({...filters,month:now}))}">이번 달</a>`:""}
+          </nav>
+        </div>
+        <dl class="store-summary-metrics store-cashflow-metrics" data-cashflow-totals>${fields.map(([key,label])=>`<div><dt>${label}</dt><dd class="${amountClass(key,totals[key])}" data-cashflow-total="${key}">${value(key,totals[key])}</dd></div>`).join("")}</dl>
+        <p class="store-summary-note">입출금은 실제 기록일 기준입니다. 순입출금은 입금에서 출금을 뺀 금액입니다.</p>
+      </section>
+      <section class="card" aria-label="매장별 합계">
+        <div class="store-page-head"><h2>매장별 합계</h2><a class="btn btn-sm" href="${esc(pick())}">모든 매장 내역</a></div>
+        <table class="store-cashflow-table" aria-label="매장별 입출금 합계">
+          <thead><tr><th scope="col">매장</th>${fields.map(([,label])=>`<th scope="col">${label}</th>`).join("")}</tr></thead>
+          <tbody>${stores.map(store=>`<tr data-cashflow-store="${esc(store.id)}"><th scope="row"><a href="${esc(pick(store.id))}" ${store.id===storeId?'aria-current="true"':""}>${esc(store.name)}</a></th>${counts(store)}</tr>`).join("")}
+          ${hasUnassigned?`<tr data-cashflow-unassigned><th scope="row"><a href="${esc(pick("","unassigned"))}" ${scope?'aria-current="true"':""}>매장 미지정</a></th>${counts(unassigned)}</tr>`:""}</tbody>
+        </table>
+        ${!stores.length?'<p class="store-summary-note">등록된 매장이 없습니다.</p>':""}
+        ${hasUnassigned?'<p class="store-summary-note">전체 매장 합계는 매장이 확인된 기록 기준입니다.</p>':""}
+      </section>
+      <section class="card" aria-label="입출금 내역">
+        <div class="store-page-head"><h2>입출금 내역</h2></div>
+        <div class="store-cashflow-filters">
+          <label>매장 <select data-cashflow-filter="store"><option value="">모든 매장</option>${stores.map(store=>`<option value="${esc(store.id)}" ${store.id===storeId?"selected":""}>${esc(store.name)}</option>`).join("")}${hasUnassigned?`<option value="scope:unassigned" data-unassigned ${scope?"selected":""}>매장 미지정</option>`:""}</select></label>
+          <label>구분 <select data-cashflow-filter="direction"><option value="">전체</option>${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${key===direction?"selected":""}>${label}</option>`).join("")}</select></label>
+        </div>
+        <p class="store-summary-note" role="status" data-cashflow-note></p>
+        <ul class="store-records" data-cashflow-ledger></ul>
+        <button class="btn btn-sm store-cashflow-more" type="button" data-cashflow-more hidden>이전 내역 더 보기</button>
+      </section>`;
+    panel.setAttribute("aria-busy","false");
+    const storeFilter=panel.querySelector('[data-cashflow-filter="store"]'),directionFilter=panel.querySelector('[data-cashflow-filter="direction"]');
+    function filterChanged(){
+      const unassignedOnly=storeFilter.selectedOptions[0].hasAttribute("data-unassigned");
+      go(storeCashflowUrl({month,storeId:unassignedOnly?"":storeFilter.value,scope:unassignedOnly?"unassigned":"",direction:directionFilter.value}));
+    }
+    storeFilter.onchange=directionFilter.onchange=filterChanged;
+    if(focus==="store")storeFilter.focus({preventScroll:true});
+    if(focus==="direction")directionFilter.focus({preventScroll:true});
+
+    const ledger=panel.querySelector("[data-cashflow-ledger]"),note=panel.querySelector("[data-cashflow-note]"),more=panel.querySelector("[data-cashflow-more]");
+    const entries=new Map();
+    let cursor=result.nextCursor;
+    function append(rows){
+      for(const row of rows){
+        if(entries.has(row.id))continue;
+        entries.set(row.id,row);
+        const inbound=row.direction==="in",label=row.label||row.category||labels[row.direction];
+        ledger.insertAdjacentHTML("beforeend",`<li class="store-cashflow-row" data-cashflow-transaction="${esc(row.id)}">
+          <time datetime="${esc(row.date)}">${fmtD(row.date)}</time>
+          <div><strong>${esc(label)}</strong><div class="store-cashflow-meta">
+            <span>${esc(storeNames.get(row.storeId)||"매장 미지정")}</span><span class="fk ${inbound?"in":"out"}">${labels[row.direction]}</span><span>${esc(sources[row.source]||"돈")}</span>
+            ${row.category&&row.category!==label?`<span>${esc(row.category)}</span>`:""}
+            ${row.finId?`<a href="${esc(moneyEntryUrl(row.finId,row.date))}">돈 기록</a>`:""}
+            ${row.source==="trade"&&row.jobId?`<a href="#/outsourcing/jobs/${esc(encodeURIComponent(row.jobId))}">거래 기록</a>`:""}
+            ${row.source==="vendor"&&row.storeId?`<a href="${esc(storeUrl(row.storeId,"payables"))}">대금 내역</a>`:""}
+            ${row.canAssignStore&&stores.length?`<button class="btn btn-sm" type="button" data-cashflow-assign="${esc(row.id)}">${row.storeId?"매장 변경":"매장 지정"}</button>`:""}
+          </div></div><b class="store-cashflow-amount ${inbound?"store-cashflow-in":""}">${inbound?"+":"−"}${fmtWon(row.amount)}</b>
+        </li>`);
+      }
+      more.hidden=!cursor;
+      note.textContent=entries.size?"":"선택한 기간과 조건에 맞는 입출금 내역이 없습니다.";
+    }
+    ledger.onclick=event=>{
+      const button=event.target.closest("[data-cashflow-assign]");
+      if(button)assignStore(entries.get(button.dataset.cashflowAssign),stores,live);
+    };
+    more.onclick=async()=>{
+      if(!cursor||more.disabled)return;
+      more.disabled=true;note.textContent="이전 내역을 불러오는 중입니다.";
+      try{
+        const page=await read({...filters,month,before:cursor});
+        if(live()){cursor=page.nextCursor;append(page.transactions);more.textContent="이전 내역 더 보기";}
+      }catch(error){
+        if(live()){
+          note.textContent=errorText(error);
+          more.textContent=error.status===404?"목록 다시 불러오기":"이전 내역 다시 시도";
+          if(error.status===404)more.onclick=route;
+        }
+      }finally{more.disabled=false;}
+    };
+    append(result.transactions);
+  }
+  return {view};
 })();
 
 /* ═══════════ 전체 매장 예약·수납 ═══════════ */
@@ -8280,7 +8488,7 @@ function shell(sub,inner,head){
     <div><h1><span class="bars"></span>${esc(h.title||"거래")}</h1><div class="desc">${h.desc||"고객·안건 → 견적 → 진행·납품 → 청구·입금을 한곳에서 관리합니다."}</div></div>
     ${h.actions||""}
   </div>
-  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}${canUseVendorPayables()?'<button data-act="open-store-payables">업체 대금</button>':""}</nav>
+  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}${canUseVendorPayables()?'<button data-act="open-store-payables">업체 대금</button>':""}${LAYOUT.enabled()?`<button data-act="open-store-cashflow">매장 입출금</button>`:""}</nav>
   <div class="osx">${inner}</div>`;
 }
 const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
@@ -17467,6 +17675,7 @@ document.addEventListener("click",e=>{
     case"open-store-labor":if(canUseStoreLabor())go(id?storeUrl(id,"staff",b.dataset.month):storeLaborUrl(b.dataset.month));break;
     case"open-people-from-store":if(canUseStoreLabor()&&validStoreMonth(b.dataset.month))MP.openFromStore(b.dataset.page,b.dataset.month);break;
     case"open-store-payables":if(canUseVendorPayables())go("#/stores/payables"+(id?"?job="+encodeURIComponent(id):""));break;
+    case"open-store-cashflow":if(LAYOUT.enabled())go(storeCashflowUrl());break;
     case"store-page-month":{
       const selected=storeLocation();
       if(selected?.page==="reservations"&&validStoreMonth(b.dataset.month))go(storeUrl(selected.id,selected.page,b.dataset.month));
