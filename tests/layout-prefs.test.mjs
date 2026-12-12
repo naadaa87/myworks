@@ -672,6 +672,10 @@ async function checkReservationApi({ actors, workspace, otherWorkspace }) {
   assert.deepEqual(first.reservations.map(({ id, branch_id, amount, payment }) => [id, branch_id, amount, payment]), [
     [a.id, STORE_A, 200000, null], [b.id, STORE_B, 175000, null], [c.id, STORE_C, 90000, null],
   ]);
+  const firstDay = await expect(`sp/res/overview?month=${month}&day=${month}-01`, null, admin);
+  assert.deepEqual(firstDay.reservations.map(row => row.id), [a.id]);
+  await expect(`sp/res/overview?month=${month}&day=2025-02-01`, null, admin, 400);
+  await expect("sp/res/overview?month=2025-02&day=2025-02-29", null, admin, 400);
   for (const field of ["phone", "memo", "issue"]) assert.equal(Object.hasOwn(first.reservations[0], field), false);
   assert.deepEqual((await readReservationOverview(staff, "2025-02")).reservations.map(r => r.id), [next.id]);
   const scoped = async (storeId, id) => {
@@ -2351,6 +2355,140 @@ async function checkExtensionsBrowser({ admin, staff, mobile, base, actors }) {
   console.log("확장판 브라우저 검증 통과: 관리자가 켜고 끄기, 왼쪽 메뉴 동기화, 직원 읽기, 초점과 접기 상태, 320px 목록");
 }
 
+async function checkTodayAttentionBrowser({ admin, mobile, worker, base, actors, supplies, expiry, memberIds }) {
+  const [storeA] = STORE_PAGE_FIXTURES;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  const ownerState = await expect("state", null, actors.admin);
+  const storeC = ownerState.entities.store.find(store => store.id === STORE_C);
+  await expect("push", { ops: [{
+    kind: "store", id: STORE_C, data: { ...storeC, managerId: memberIds.staff },
+  }] }, actors.admin);
+  const saveBooking = async (customer, options = {}) => (await expect("sp/res/save", {
+    branch_id: STORE_A, res_date: today, amount: 100000, status: "확정", customer, ...options,
+  }, actors.admin)).reservation;
+  const record = (booking, deposit, balance) => saveReservationPayment(actors.admin, {
+    storeId: STORE_A, id: booking.id, deposit, balance, revision: null,
+  });
+  const missing = await saveBooking("오늘 확인 · 수납 미기록 예약");
+  const zero = await saveBooking("오늘 확인 · 0원 기록 예약");
+  const oneKnown = await saveBooking("오늘 확인 · 한 항목 미기록 예약");
+  const noAmount = await saveBooking("오늘 확인 · 총액 없는 예약", { amount: 0 });
+  const paid = await saveBooking("오늘 확인에서 제외 · 수납 완료");
+  const cancelled = await saveBooking("오늘 확인에서 제외 · 취소", { status: "취소" });
+  const noShow = await saveBooking("오늘 확인에서 제외 · 노쇼", { status: "노쇼" });
+  const tomorrow = await saveBooking("오늘 확인에서 제외 · 다음 날", { res_date: offsetDate(today, 1) });
+  await record(zero, 0, 0);
+  await record(oneKnown, 30000, null);
+  await record(noAmount, 0, 0);
+  await record(paid, 40000, 60000);
+
+  const stock = supplies[STORE_A];
+  const { order } = await expect("sp/order/request", {
+    storeId: STORE_A, supplyId: stock.id, qty: 6, requestId: crypto.randomUUID(),
+  }, actors.admin);
+  const orderRef = { storeId: STORE_A, id: order.id };
+  await expect("sp/order/confirm", orderRef, actors.admin);
+  await expect("sp/order/receive", { ...orderRef, qty: 2, requestId: crypto.randomUUID() }, actors.admin);
+
+  const summary = "#/stores/summary";
+  const panel = page => page.locator("#store-attention");
+  const row = (page, type, name) => panel(page)
+    .locator(`[data-store-attention-item][data-store-attention-type="${type}"]`)
+    .filter({ has: page.getByText(name, { exact: true }) });
+  const source = record => record.locator("a[data-store-original]");
+  const atHash = (page, hash) => page.waitForURL(url => url.hash === hash);
+  async function follow(record, path, params, originalId) {
+    const link = source(record);
+    const hash = await link.getAttribute("href");
+    assert.equal(hash.split("?")[0], path);
+    const search = new URLSearchParams(hash.split("?")[1]);
+    for (const [key, value] of Object.entries(params)) assert.equal(search.get(key), value);
+    const origin = new URL(admin.url()).hash;
+    await link.press("Enter");
+    await atHash(admin, hash);
+    const original = admin.locator("#store-page-data [data-store-record-focus]");
+    await original.waitFor();
+    assert.equal(await original.getAttribute(originalId.attr), originalId.id);
+    const back = admin.getByRole("link", { name: "← 오늘 확인할 일", exact: true });
+    assert.equal(await back.getAttribute("href"), origin);
+    await admin.goBack();
+    await atHash(admin, origin);
+    await link.and(admin.locator(":focus")).waitFor();
+  }
+
+  await admin.reload();
+  await admin.waitForFunction(({ storeId, managerId }) => DB && storeById(storeId)?.managerId === managerId,
+    { storeId: STORE_C, managerId: memberIds.staff });
+  const todayRequest = admin.waitForRequest(req => new URL(req.url()).pathname === "/api/sp/res/overview");
+  await openStoreSummary(admin, base);
+  const requestParams = new URL((await todayRequest).url()).searchParams;
+  assert.deepEqual([requestParams.get("month"), requestParams.get("day")], [month, today]);
+  for (const [customer, state] of [
+    [missing.customer, "수납 미기록"],
+    [oneKnown.customer, "수납 일부 미기록"],
+    [noAmount.customer, "예약 금액 미기록"],
+  ]) await row(admin, "booking", customer).getByText(state, { exact: true }).waitFor();
+  const zeroRow = row(admin, "booking", zero.customer);
+  await zeroRow.waitFor();
+  const zeroText = await zeroRow.innerText();
+  assert.match(zeroText, /남은 금액/);
+  assert.match(zeroText, /100,000\s*원/);
+  const partiallyPaid = row(admin, "booking", storeA.customer);
+  await partiallyPaid.waitFor();
+  const partialText = await partiallyPaid.innerText();
+  assert.match(partialText, /남은 금액/);
+  assert.match(partialText, /90,000\s*원/);
+  for (const skipped of [paid, cancelled, noShow, tomorrow]) {
+    assert.equal(await row(admin, "booking", skipped.customer).count(), 0);
+  }
+
+  const inbound = row(admin, "inbound", stock.name);
+  await inbound.waitFor();
+  assert.match(await inbound.innerText(), /부분 입고/);
+  assert.match(await inbound.innerText(), /(?:^|[^\d])4\s*개/);
+  await follow(inbound, `#/store/${STORE_A}/orders`, { orderId: order.id }, { attr: "data-order-id", id: order.id });
+  const lowStock = row(admin, "stock", expiry.stock.name);
+  await lowStock.waitFor();
+  assert.equal(await lowStock.count(), 1);
+  assert.match(await lowStock.innerText(), /부족/);
+  assert.match(await lowStock.innerText(), /임박/);
+  await follow(lowStock, `#/store/${STORE_C}/inventory`, { supplyId: expiry.stock.id }, { attr: "data-supply-id", id: expiry.stock.id });
+
+  const mine = panel(admin).locator('[data-store-attention-filter="mine"]');
+  await mine.click();
+  await atHash(admin, `${summary}?scope=mine`);
+  await lowStock.waitFor({ state: "hidden" });
+  await row(admin, "booking", zero.customer).waitFor();
+  await follow(zeroRow, `#/store/${STORE_A}/reservations`, { month, day: today, reservationId: zero.id }, { attr: "data-booking-id", id: zero.id });
+  assert.equal(await mine.getAttribute("aria-pressed"), "true");
+  assert.equal(await lowStock.count(), 0);
+
+  await mobile.goto(`${base}/app/${summary}`);
+  await row(mobile, "booking", zero.customer).waitFor();
+  await row(mobile, "stock", expiry.stock.name).waitFor();
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const stockAlerts = url => url.pathname === "/api/sp/stock/alerts";
+  const unavailable = route => route.fulfill({
+    status: 503, json: { ok: false, error: "unavailable" },
+  });
+  await mobile.route(stockAlerts, unavailable);
+  await mobile.reload();
+  const retry = panel(mobile).locator("[data-store-attention-retry]");
+  await retry.waitFor();
+  await panel(mobile).getByText(/재고·유통기한 정보를 불러오지 못했습니다/).waitFor();
+  await row(mobile, "booking", zero.customer).waitFor();
+  assert.equal(await row(mobile, "stock", expiry.stock.name).count(), 0);
+  await mobile.unroute(stockAlerts, unavailable);
+  await retry.tap();
+  await row(mobile, "stock", expiry.stock.name).waitFor();
+  await retry.waitFor({ state: "hidden" });
+  await worker.goto(`${base}/app/${summary}?scope=mine`);
+  await worker.waitForFunction(() => location.hash.startsWith("#/space"));
+  assert.equal(await panel(worker).count(), 0);
+  console.log("오늘 확인할 일 브라우저 검증 통과: 오늘 범위, 수납 상태, 부분 입고, 재고 부족·기한, 원본과 뒤로 가기, 담당 범위, 320px, 일부 실패 재시도와 현장 권한");
+}
+
 async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expiry, chat) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
@@ -2631,6 +2769,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await checkVendorBrowser({ admin, staff, mobile, worker, base, vendor });
     await checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, supplies });
     await checkChatBrowser({ admin, staff, mobile, worker, base, chat });
+    await checkTodayAttentionBrowser({ admin, mobile, worker, base, actors, supplies, expiry, memberIds });
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");

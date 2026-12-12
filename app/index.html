@@ -456,6 +456,32 @@ details.schema pre{margin-top:10px}
 .store-summary-links>.btn{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;width:100%;padding:8px 2px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .store-summary-links>.btn+.btn{border-top:1px solid var(--line-soft)}
 .store-summary-links>.btn:hover{color:var(--accent-deep)}
+.store-attention{min-width:0;margin-bottom:24px;container-type:inline-size}
+.store-attention-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:6px}
+.store-attention-head h2{font-size:17px;line-height:1.4;font-weight:750;letter-spacing:-.02em}
+.store-attention-filters{display:flex;gap:3px;flex-wrap:wrap}
+.store-attention-filters .btn{min-height:36px;padding:4px 9px;border-color:transparent;background:transparent;color:var(--sub)}
+.store-attention-filters .btn:hover{background:var(--line-soft);color:var(--ink)}
+.store-attention-filters .btn[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink)}
+.store-attention-body{border-top:1px solid var(--line)}
+.store-attention-list{list-style:none}
+.store-attention-row{border-bottom:1px solid var(--line-soft)}
+.store-attention-entry{display:grid;grid-template-areas:"context subject status";grid-template-columns:minmax(0,22%) minmax(0,1fr) minmax(0,20%);align-items:start;gap:4px 12px;padding:10px 0;color:var(--ink);font-size:14px;line-height:1.45;text-decoration:none;overflow-wrap:anywhere}
+a.store-attention-entry:hover,a.store-attention-entry:focus-visible{background:var(--line-soft)}
+.store-attention-context{grid-area:context}
+.store-attention-subject{grid-area:subject}
+.store-attention-context b,.store-attention-title{font-weight:700}
+.store-attention-type,.store-attention-reason{display:block;margin-top:2px;color:var(--sub);font-size:13px}
+a.store-attention-entry .store-attention-title{text-decoration:underline;text-underline-offset:3px}
+a.store-attention-entry:hover .store-attention-title{color:#A8320D}
+.store-attention-status{grid-area:status;text-align:end;color:var(--sub);font-size:13px;font-weight:650}
+.store-attention-status.urgent{color:var(--late)}
+.store-attention-message{padding:12px 0;color:var(--sub);font-size:14px}
+@container (max-width:480px){
+  .store-attention-entry{grid-template-areas:"context status" "subject subject";grid-template-columns:minmax(0,1fr) minmax(0,40%);gap:4px 8px}
+  .store-attention-context{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px}
+  .store-attention-type{margin-top:0}
+}
 .store-list-grid{container-type:inline-size}
 .store-list-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.4}
 .store-list-table thead{border-block:1px solid var(--line);color:var(--sub)}
@@ -793,6 +819,7 @@ details.schema pre{margin-top:10px}
   .store-res-time{white-space:normal}
   .store-order-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 9px}
   .store-order-balance{grid-column:1/-1;grid-row:2}
+  .store-record-focus{scroll-margin-block-end:calc(65px + env(safe-area-inset-bottom,0px))}
   .store-summary-metrics,.store-booking-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .store-stock-row{grid-template-columns:1fr}
   .store-stock-row .vendor-payment-actions{justify-content:flex-start}
@@ -841,7 +868,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 }
 #global-chat-panel{position:fixed;inset:var(--topbar-end) 0 0 auto;z-index:42;display:flex;flex-direction:column;gap:10px;width:var(--chat-panel-width);padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line);background:#FDFCFA;box-shadow:-8px 0 26px #28211518;overscroll-behavior:contain}
 @media (min-width:820px){
-  #app:has(#global-chat-panel:not([hidden])) :is(.store-directory,.ext-catalog){padding-inline-end:calc(var(--chat-panel-width) - var(--app-main-gutter) + 12px)}
+  #app:has(#global-chat-panel:not([hidden])) :is(.store-directory,.ext-catalog,.store-attention,.store-list-summaries){padding-inline-end:calc(var(--chat-panel-width) - var(--app-main-gutter) + 12px)}
 }
 .global-chat-header,.global-chat-modes,.global-chat-store-controls{display:flex;align-items:center;gap:6px}
 .global-chat-header{justify-content:space-between;flex-wrap:wrap}
@@ -3219,8 +3246,9 @@ function storeUrl(id,page="overview",month="",options={}){
   const selectedMonth=day?day.slice(0,7):month;
   if((page==="reservations"||page==="staff")&&validStoreMonth(selectedMonth))params.set("month",selectedMonth);
   if(day)params.set("day",day);
-  const record=page==="reservations"?cleanStoreRecord(options.reservationId):page==="orders"?cleanStoreRecord(options.orderId):"";
-  if(record)params.set(page==="reservations"?"reservationId":"orderId",record);
+  const recordParam={reservations:"reservationId",orders:"orderId",inventory:"supplyId"}[page];
+  const record=recordParam?cleanStoreRecord(options[recordParam]):"";
+  if(record)params.set(recordParam,record);
   return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+(params.size?"?"+params:"");
 }
 function storeLocation(){
@@ -3236,6 +3264,7 @@ function storeLocation(){
   try{return {id:decodeURIComponent(encoded),page:rest.length?"":page,month:validStoreMonth(month)?month:"",day,
     reservationId:page==="reservations"?cleanStoreRecord(params.get("reservationId")):"",
     orderId:page==="orders"?cleanStoreRecord(params.get("orderId")):"",
+    supplyId:page==="inventory"?cleanStoreRecord(params.get("supplyId")):"",
     channel:Object.hasOwn(STORE_CHAT_TOPICS,channel)?channel:"orders",message:params.get("message")||""};}
   catch(e){return null;}
 }
@@ -3273,7 +3302,7 @@ function focusStoreRecord(panel,attribute,id,action,missing){
     record.querySelector(action)?.focus({preventScroll:true});
   });
 }
-function bindStoreOriginals(panel){
+function bindStoreOriginals(panel,fallback){
   const links=[...panel.querySelectorAll("a[data-store-original]")],origin=location.hash;
   for(const link of links)link.addEventListener("click",event=>{
     if(!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)storeOriginalReturn={origin,href:link.hash,top:window.scrollY};
@@ -3284,7 +3313,7 @@ function bindStoreOriginals(panel){
     if(!panel.isConnected||location.hash!==origin||storeOriginalReturn!==saved)return;
     storeOriginalReturn=null;
     window.scrollTo(0,saved.top);
-    links.find(link=>link.hash===saved.href)?.focus({preventScroll:true});
+    (links.find(link=>link.hash===saved.href)||fallback)?.focus({preventScroll:true});
   });
 }
 const storeVaultUrl=(storeId="")=>"#/stores/accounts"+(storeId?"?"+new URLSearchParams({storeId}):"");
@@ -3895,9 +3924,12 @@ function route(){
     if(selected.tab==="overview")PPL.fillProject(project.id);
     return;
   }
-  if(page==="stores"&&arg==="summary"){
+  if(page==="stores"&&arg.split("?")[0]==="summary"){
     setNav("stores");
-    if(LAYOUT.enabled())v.innerHTML=vStoreSummaries();
+    if(LAYOUT.enabled()){
+      v.innerHTML=vStoreSummaries();
+      STORE_ATTENTION.mount(v.querySelector("#store-attention"));
+    }
     else if(!LAYOUT.ready())v.innerHTML='<div class="card" role="status">매장 모아보기를 준비하는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
     else location.replace("#/stores");
     return;
@@ -5013,6 +5045,126 @@ function vStores(){
   </section>`;
 }
 
+function vStoreAttention(){
+  return `<section class="store-attention" id="store-attention" aria-labelledby="store-attention-heading">
+    <div class="store-attention-head">
+      <h2 id="store-attention-heading">오늘 확인할 일</h2>
+      <div class="store-attention-filters" role="group" aria-label="담당 범위">
+        <button class="btn btn-sm" type="button" data-store-attention-filter="all" aria-pressed="true" aria-controls="store-attention-body">전체</button>
+        <button class="btn btn-sm" type="button" data-store-attention-filter="mine" aria-pressed="false" aria-controls="store-attention-body">내 담당</button>
+      </div>
+    </div>
+    <div class="store-attention-body" id="store-attention-body" data-store-attention-body aria-busy="true">
+      <p class="store-attention-message" role="status">오늘 확인할 일을 불러오는 중입니다.</p>
+    </div>
+  </section>`;
+}
+
+function vStoreAttentionRows(items){
+  return `<ul class="store-attention-list" role="list">${items.map(({store,type,title,status,reason,href,kind,severity})=>{
+    const content=`
+      <div class="store-attention-context"><b>${esc(store)}</b><span class="store-attention-type">${esc(type)}</span></div>
+      <div class="store-attention-subject"><span class="store-attention-title">${esc(title)}</span><span class="store-attention-reason">${esc(reason)}</span></div>
+      <span class="store-attention-status${severity==="urgent"?" urgent":""}">${esc(status)}</span>`;
+    const entry=typeof href==="string"&&href.startsWith("#/")
+      ?`<a class="store-attention-entry" data-store-original href="${esc(href)}">${content}</a>`
+      :`<div class="store-attention-entry">${content}</div>`;
+    return `<li class="store-attention-row" data-store-attention-item${kind?` data-store-attention-type="${esc(kind)}"`:""}>${entry}</li>`;
+  }).join("")}</ul>`;
+}
+
+const STORE_ATTENTION=(()=>{
+  const number=new Intl.NumberFormat("ko-KR");
+  const quantity=(value,unit)=>number.format(value)+(unit?" "+unit:"");
+
+  function bookingRows({reservations}){
+    return reservations.flatMap(reservation=>{
+      const payment=STORE_BOOKINGS.attention(reservation);
+      if(!payment)return [];
+      const {branch_id:storeId,id,res_date:day,start_t:time,customer,service}=reservation;
+      return [{...payment,storeId,kind:"booking",type:"예약 수납",title:customer||service||"예약",
+        reason:[time,payment.reason].filter(Boolean).join(" · "),priority:1,when:time||"24:00",
+        href:storeUrl(storeId,"reservations","",{day,reservationId:id})}];
+    });
+  }
+
+  function inboundRows({orders}){
+    return orders.map(order=>({storeId:order.storeId,kind:"inbound",type:"발주",title:order.itemName,
+      status:order.status==="partial"?"부분 입고":"미입고",
+      reason:"미입고 "+quantity(order.requestedQty-order.receivedQty,order.unit),
+      priority:3,when:order.orderedAt||order.requestedAt,
+      href:storeUrl(order.storeId,"orders","",{orderId:order.id})}));
+  }
+
+  function stockRows({items,today}){
+    return items.map(item=>{
+      // The alert endpoint returns only relevant lots, ordered by expiry date.
+      const expiry=item.lots[0]?.expiresOn;
+      const expired=expiry&&expiry<today;
+      const status=[item.low?"재고 부족":"",expiry?(expired?"기한 지남":expiry===today?"오늘까지":"기한 임박"):""].filter(Boolean).join(" · ");
+      const reason=[item.low?`가용 ${quantity(item.usableQty,item.unit)} · 기준 ${quantity(item.minQty,item.unit)}`:"",expiry?`가장 이른 기한 ${fmtD(expiry)}`:""].filter(Boolean).join(" · ");
+      return {storeId:item.storeId,kind:"stock",type:"재고",title:item.name,status,reason,
+        severity:expired||item.low?"urgent":"",priority:expired?0:item.low?2:4,when:expiry||"",
+        href:storeUrl(item.storeId,"inventory","",{supplyId:item.supplyId})};
+    });
+  }
+
+  function mount(section){
+    if(!section)return;
+    const token=TOKEN;
+    const body=section.querySelector("[data-store-attention-body]");
+    const filters=[...section.querySelectorAll("[data-store-attention-filter]")];
+    let scope=new URLSearchParams(location.hash.split("?")[1]).get("scope")==="mine"?"mine":"all";
+    let results=null,loading=false;
+
+    function draw(){
+      for(const button of filters)button.setAttribute("aria-pressed",String(button.dataset.storeAttentionFilter===scope));
+      if(!results)return;
+      const stores=new Map(visibleStores().filter(store=>scope!=="mine"||store.managerId===ME.id).map(store=>[store.id,store.name]));
+      const rows=results.flatMap(result=>result.rows||[]).filter(row=>stores.has(row.storeId)).map(row=>({...row,store:stores.get(row.storeId)}));
+      rows.sort((a,b)=>a.priority-b.priority||a.when.localeCompare(b.when)||a.store.localeCompare(b.store,"ko",{numeric:true})||a.title.localeCompare(b.title,"ko"));
+      const failed=results.filter(result=>!result.rows).map(result=>result.label);
+      const notice=failed.length?`<p class="store-attention-message" role="status">${esc(failed.join(", "))} 정보를 불러오지 못했습니다. <button class="btn btn-sm" type="button" data-store-attention-retry ${loading?"disabled":""}>다시 불러오기</button></p>`:"";
+      const empty=scope==="mine"&&!stores.size?"내가 담당하는 매장이 없습니다.":"확인할 일이 없습니다.";
+      body.innerHTML=notice+(rows.length?vStoreAttentionRows(rows):failed.length?"":`<p class="store-attention-message" role="status">${empty}</p>`);
+      body.querySelector("[data-store-attention-retry]")?.addEventListener("click",event=>{
+        event.currentTarget.disabled=true;
+        load();
+      });
+      bindStoreOriginals(body,filters.find(button=>button.dataset.storeAttentionFilter===scope));
+    }
+
+    async function load(){
+      if(loading)return;
+      loading=true;
+      const day=storeBookingToday(), date=new URLSearchParams({month:day.slice(0,7),day});
+      body.setAttribute("aria-busy","true");
+      const sources=[
+        ["예약·수납",api("sp/res/overview?"+date).then(bookingRows)],
+        ["미입고",api("sp/orders?scope=inbound").then(inboundRows)],
+        ["재고·유통기한",STORE_STOCK.readAlerts().then(stockRows)]
+      ];
+      const settled=await Promise.allSettled(sources.map(([,request])=>request));
+      if(!section.isConnected||TOKEN!==token||!ME)return;
+      loading=false;
+      results=settled.map((result,index)=>({label:sources[index][0],rows:result.status==="fulfilled"?result.value:null}));
+      body.setAttribute("aria-busy","false");
+      draw();
+    }
+
+    for(const button of filters)button.addEventListener("click",()=>{
+      if(scope===button.dataset.storeAttentionFilter)return;
+      scope=button.dataset.storeAttentionFilter;
+      history.replaceState(history.state,"",storeSummaryUrl+(scope==="mine"?"?scope=mine":""));
+      draw();
+    });
+    draw();
+    load();
+  }
+
+  return {mount};
+})();
+
 function vStoreSummaries(){
   const groups=[
     ["예약·현장",canUseStoreOperations()?[
@@ -5028,6 +5180,7 @@ function vStoreSummaries(){
       canUseStoreVault()?`<a class="btn" href="${storeVaultUrl()}">매장 계정</a>`:""].filter(Boolean)]
   ];
   return `<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>매장 모아보기</h1></div>
+    ${canUseStoreOperations()?vStoreAttention():""}
     <div class="store-list-summaries" data-store-summaries>${groups.filter(([,links])=>links.length).map(([title,links])=>
       `<section class="store-summary-group" aria-label="${title}"><h2>${title}</h2><div class="store-summary-links">${links.join("")}</div></section>`).join("")}</div>`;
 }
@@ -5035,7 +5188,8 @@ function vStoreSummaries(){
 /* ═══════════ 매장 상세 ═══════════ */
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
-  const back='<button class="back" data-act="back-stores">← 매장 목록</button>';
+  const attentionOrigin=storeOriginalReturn?.href===location.hash&&storeOriginalReturn.origin.split("?")[0]===storeSummaryUrl;
+  const back=attentionOrigin?`<a class="back" href="${esc(storeOriginalReturn.origin)}">← 오늘 확인할 일</a>`:'<button class="back" data-act="back-stores">← 매장 목록</button>';
   const switcher=pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:"";
   const first=["overview","reservations","orders","chat"];
   const primary=first.map(key=>pages.find(([id])=>id===key)).filter(Boolean);
@@ -5309,6 +5463,7 @@ const STORE_ORDERS=(()=>{
 /* ═══════════ 매장별 재고와 유통기한 ═══════════ */
 const STORE_STOCK=(()=>{
   const days=7,number=new Intl.NumberFormat("ko-KR");
+  const readAlerts=()=>api("sp/stock/alerts?days="+days);
   const receiptDate=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric"});
   const qty=(value,unit)=>number.format(value)+(unit?" "+esc(unit):"");
   const labels={all:"전체",low:"재고 부족",soon:"기한 임박",expired:"기한 지남"};
@@ -5378,7 +5533,7 @@ const STORE_STOCK=(()=>{
   async function fill(){
     const panel=$("#store-page-data");
     try{
-      const result=await api("sp/stock/alerts?days="+days);
+      const result=await readAlerts();
       if(!panel.isConnected)return;
       panel.dataset.version=result.v??"";
       render(panel,result);
@@ -5444,7 +5599,7 @@ const STORE_STOCK=(()=>{
       button.disabled=false;
     };
   }
-  return {loading,fill,open,expiryBadge};
+  return {loading,fill,open,expiryBadge,readAlerts};
 })();
 
 /* ═══════════ 공통 채팅 조작 ═══════════ */
@@ -6870,6 +7025,16 @@ const STORE_BOOKINGS=(()=>{
     if(cancelled(r)||r.amount<=0||missing(r))return null;
     return Math.max(0,r.amount-r.payment.deposit-r.payment.balance);
   }
+  function attention(r){
+    if(cancelled(r)||/노쇼|no[ -]?show/i.test(r.status||""))return null;
+    if(missing(r))return {
+      status:r.payment?.deposit==null&&r.payment?.balance==null?"수납 미기록":"수납 일부 미기록",
+      reason:`받은 예약금 ${amountText(r.payment?.deposit)} · 받은 잔금 ${amountText(r.payment?.balance)}`
+    };
+    if(!(r.amount>0))return {status:"예약 금액 미기록",reason:"예약 금액을 확인하세요."};
+    const left=remaining(r);
+    return left>0?{status:"남은 금액",reason:fmtWon(left)}:null;
+  }
   function total(rows,amount){
     const known=rows.map(amount).filter(value=>value!=null);
     return known.length||!rows.length?fmtWon(known.reduce((sum,value)=>sum+value,0)):"—";
@@ -7005,7 +7170,7 @@ const STORE_BOOKINGS=(()=>{
       panel.querySelector("[data-booking-retry]").onclick=route;
     }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
   }
-  return {fill,paymentButton,amounts,bindPayments};
+  return {fill,paymentButton,amounts,bindPayments,attention};
 })();
 
 /* ═══════════ 매장별 근무표·급여 현황 ═══════════ */
@@ -9874,7 +10039,7 @@ function supView(){
 function supplyRows(items,store,today){
   return items.map(x=>{
     const hasUsable=store&&Number.isFinite(x.usable_qty),low=hasUsable?x.usable_qty<=x.min_qty:supLow(x);
-    return `<div class="sup-row ${low?"low":""}">
+    return `<div class="sup-row ${low?"low":""}"${store?` data-supply-id="${esc(x.id)}"`:""}>
     <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
       ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
     <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
@@ -9946,6 +10111,7 @@ async function fillStorePage(store,selected){
     panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><div class="store-page-controls"><button class="btn btn-sm" data-act="open-stock-overview">전체 매장 재고·유통기한</button><button class="btn btn-sm btn-pri" id="su-add">＋ 소모품 추가</button></div></div>
       ${items.length?supplyRows(items,store,result.today):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
     bindSup(items,store);
+    focusStoreRecord(panel,"data-supply-id",selected.supplyId,"[data-sp-expiry]","선택한 재고 품목을 찾을 수 없습니다.");
   }
 }
 function renderStoreReservations(panel,store,month,{reservations,booking},{day,reservationId}){
