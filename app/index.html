@@ -30,7 +30,8 @@
   --wait:#8A857C; --wait-soft:#F1EFEA;
   --late:#C4231B;
   --sans:"Wanted Sans Variable",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Wanted Sans Variable",monospace;
+  --mono:var(--sans);   /* 날짜·숫자는 본문 글꼴 + 고정폭 숫자(tabular-nums)로 */
+  --code:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono","Wanted Sans Variable",monospace;
   --r:10px;
   color-scheme:light;
   box-sizing:border-box;
@@ -70,8 +71,11 @@ a{color:var(--accent-deep)}
 /* ── 버튼 ───────────────────────────────────────── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);transition:background .12s}
 .btn:hover{background:var(--paper)}
-.btn-pri{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn-pri:hover{background:var(--accent-deep)}
+.btn-pri{background:#C73610;border-color:#C73610;color:#fff}   /* 흰 글자 대비 4.5:1 이상 — 모든 주 버튼 같은 색 */
+body{font-variant-numeric:tabular-nums}
+kbd,code,pre,.invite-code{font-family:var(--code)}
+.btn-pri:hover{background:#B8310C;border-color:#B8310C}
+.pw-wrap{position:relative}.pw-wrap input{width:100%;padding-right:64px}.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:32px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--sub);background:transparent;border:0;cursor:pointer}.pw-eye:hover{color:var(--ink);background:var(--accent-soft)}
 .btn-ghost{border-color:transparent;background:transparent;color:var(--sub)}
 .btn-ghost:hover{background:var(--wait-soft);color:var(--ink)}
 .btn-danger{color:var(--late);border-color:#EBD3D1}
@@ -97,6 +101,9 @@ a{color:var(--accent-deep)}
 #nav-side button:focus-visible,.side-compact-menu:focus-visible{outline-color:#FFB799;outline-offset:-3px}
 .n-ico{display:flex;align-items:center;justify-content:center;flex:none;line-height:1}
 .n-ico svg{display:block;width:20px;height:20px}
+.mod-off .empty{padding:40px 20px}.mod-off .empty>span{display:block;margin-top:4px}.mod-off-pts{display:inline-block;text-align:left;margin:16px auto 0;padding-left:18px;color:var(--sub);font-size:13.5px;line-height:1.8}.mod-off-act{margin-top:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.mod-off-act .hint{flex-basis:100%;margin:6px 0 0}
+.nav-sep{display:block;width:28px;height:1px;background:rgba(255,255,255,.14);margin:6px auto}.menu-group{font-size:12px;font-weight:700;color:var(--faint);margin:14px 2px 6px}.menu-group:first-of-type{margin-top:4px}
+#tabbar .n-ico svg{width:20px;height:20px;margin:0 auto}.menu-grid .n-ico svg{width:22px;height:22px}
 #nav-side .nbadge{position:absolute;top:4px;right:3px;font-size:9px;padding-inline:4px}
 .side-nav-label{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
@@ -337,6 +344,7 @@ a{color:var(--accent-deep)}
 
 /* ── 업무보드 (칸반) ────────────────────────────── */
 .kwrap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+.ktabs{display:none;gap:6px;margin:0 0 10px;overflow-x:auto}.ktabs button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;font-size:13.5px;color:var(--sub);display:flex;align-items:center;justify-content:center;gap:6px}.ktabs button b{font-size:12px;color:var(--faint);font-weight:600}.ktabs button[aria-selected="true"]{border-color:var(--ink);color:var(--ink);background:var(--accent-soft)}
 .kcol{padding:0 4px 6px;min-height:160px}
 .kcol.dragover{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft);border-radius:var(--r)}
 .kcol-h{display:flex;align-items:center;gap:8px;padding:9px 3px;font-size:13.5px;font-weight:700;border-top:1px solid var(--line)}
@@ -949,6 +957,9 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .task-add .ta-btn{grid-column:1/-1}
   .kwrap{grid-template-columns:1fr}
   .kcol{min-height:0}
+  .ktabs{display:flex}.kcol:not(.k-on){display:none}.kcol .kcol-h{display:none}.kmv button{min-height:40px}
+  .btn-sm,.filters select,.dash-today-filters .btn{min-height:40px}
+  button[aria-label="이전 달"],button[aria-label="다음 달"]{min-width:44px;min-height:44px}
   .page-head h1{font-size:20px}
   .hello h1{font-size:21px}
   .m-box{margin-top:6vh}
@@ -959,7 +970,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .tb-user .tb-ico{width:34px}
   .app-search{padding:0 8px}
   .app-search-label,.app-account #side-uname-t{display:none}
-  .app-account [data-account-icon]{display:block;font-size:15px;line-height:1}
+  .app-account [data-account-icon]{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;line-height:1}
   .app-account summary{padding:0 6px}
   #global-chat-panel{width:100%;border-left:0;box-shadow:none}
 }
@@ -2553,7 +2564,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
     <label for="li-id">아이디</label>
     <input id="li-id" autocapitalize="none" autocomplete="username">
     <label for="li-pw">비밀번호</label>
-    <input id="li-pw" type="password" autocomplete="current-password">
+    <div class="pw-wrap"><input id="li-pw" type="password" autocomplete="current-password"><button type="button" class="pw-eye" data-pw-eye="li-pw" aria-label="비밀번호 보기" aria-pressed="false">보기</button></div>
     <button class="btn btn-pri btn-full" id="li-go">로그인</button>
     <div class="gate-err" id="li-err"></div>
     <div id="li-signup" class="hidden">
@@ -3149,9 +3160,9 @@ function applyGateText(){
   $("#su-restore-note").innerHTML="이 브라우저(로컬 모드)에서 쓰던 마이웍스가 있다면, 연동·데이터에서 받은 <b>전체 백업(.json)</b>을 올려 주세요. 데이터가 서버로 옮겨지고, 백업 속 관리자 계정이 운영자가 됩니다.";
   $("#su-foot").textContent="데이터는 Cloudflare 서버에 저장되어 어느 기기에서든 같은 아이디로 로그인해 쓸 수 있습니다.";
   $("#li-signup").classList.remove("hidden");
-  $("#li-foot").textContent="가입 신청이 승인되면 어느 기기에서든 같은 아이디로 로그인할 수 있습니다.";
+  $("#li-foot").textContent=SG_POL.signup==="open"?"회원가입하면 바로 내 워크스페이스가 열립니다. 어느 기기에서든 같은 아이디로 로그인합니다.":SG_POL.signup==="code"?"베타 코드가 있으면 회원가입할 수 있습니다. 어느 기기에서든 같은 아이디로 로그인합니다.":"회원가입 신청 후 승인되면 시작할 수 있습니다. 어느 기기에서든 같은 아이디로 로그인합니다.";
 }
-function sideUser(){if(!ME)return;$("#side-uname-t").textContent=ME.name;$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$('#topbar [data-fb="open"]').classList.toggle("hidden",MODE!=="cloud");}
+function sideUser(){if(!ME)return;$("#side-uname-t").textContent=ME.name;const ai=$(".app-account [data-account-icon]");if(ai)ai.textContent=(ME.name||"?").trim().charAt(0)||"?";$(".app-account summary")?.setAttribute("aria-label",`계정 메뉴 — ${ME.name}`);$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$('#topbar [data-fb="open"]').classList.toggle("hidden",MODE!=="cloud");}
 function bootRestoreFromText(text){
   const r=parseImportText(text);
   if(!r.backup)return toast("전체 백업 파일이 아닙니다. 연동·데이터의 \u201c전체 백업 내려받기\u201d로 받은 .json 파일을 선택하세요.");
@@ -3648,7 +3659,7 @@ function navList(){
   if(MODE==="cloud"&&mgr&&modOn("edu"))ins.push(["edu","마이에듀","✎","에듀"]);
   if(MODE==="cloud"&&mgr&&modOn("people")){const i=L.findIndex(n=>n[0]==="members");if(i>-1)L[i]=["members","마이피플","◉","피플"];}
   if(MODE==="cloud"&&ME&&ME.role!=="partner"){
-    if(modOn("space"))ins.push(["space","마이스토어","▦","스토어"]);
+    if(modOn("space")&&!L.some(n=>n[0]==="stores"))ins.push(["space","마이스토어","▦","스토어"]);
     if(modOn("commerce"))ins.push(["commerce","마이셀러","▧","셀러"]);
   }
   L.splice(5,0,...ins);
@@ -3671,11 +3682,12 @@ const WORKSPACE_NAV=(()=>{
       const current=storeLocation();
       const stores=visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
       const links=[["#/stores","전체 매장",page==="stores"&&!sub]];
+      if(MODE==="cloud"&&modOn("space"))links.unshift(["#/space","오늘 운영",page==="space"&&!sub]);
       if(LAYOUT.enabled())links.push([storeSummaryUrl,"매장 모아보기",page==="stores"&&sub==="summary"]);
       return [["",links],["매장 목록",stores.map(store=>[
         current?.page==="chat"?storeChatUrl(store.id,current.channel):storeUrl(store.id,current?.page||"overview",current?.month,{day:current?.day}),
         store.name,current?.id===store.id,"store",store.id
-      ]),"표시할 매장이 없습니다."]];
+      ]),"아직 등록된 매장이 없습니다."]];
     }
     if(source==="projects"){
       const current=projectLocation();
@@ -3787,12 +3799,14 @@ const WORKSPACE_NAV=(()=>{
   });
   return {render,toggle,reset};
 })();
+const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"설정",ext:"설정",admin:"설정"};
+const navGroup=n=>NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
 function renderNav(){
   const L=LAYOUT.visibleNav();
   const activeKey=document.activeElement?.closest("#nav-side [data-nav]")?.dataset.nav;
   const menuIcon=$("#side-menu-icon");
   if(!menuIcon.firstElementChild)menuIcon.innerHTML=navIcon("menu");
-  $("#nav-side").innerHTML=L.map(n=>{const c=navBadge(n[0]);return`<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  $("#nav-side").innerHTML=L.map((n,i)=>{const c=navBadge(n[0]),sep=i>0&&navGroup(n)!==navGroup(L[i-1])?'<span class="nav-sep" aria-hidden="true"></span>':"";return`${sep}<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
   if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
   GLOBAL_CHAT.sync();
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
@@ -3815,7 +3829,7 @@ function go(h){location.hash=h;}
 function menuSheet(){   // 휴대폰 ‘전체’ — 모든 메뉴를 한 장에
   const L=LAYOUT.visibleNav(),cur=(location.hash.replace(/^#\/?/,"").split("/")[0])||"dashboard";
   openModal(`<h2><span class="bars"></span>전체 메뉴</h2>
-  <div class="menu-grid">${L.map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>
+  ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
   <div class="menu-foot">${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`);
 }
 function route(){
@@ -3850,6 +3864,7 @@ function route(){
     const chat=storeLocation();
     if(chat?.page==="chat"&&chat.channel==="staff"){location.replace(workerChatUrl(chat.id));return;}
   }
+  if(MODE==="cloud"&&ME&&(ME.role==="admin"||ME.role==="staff")&&EXT_ROUTES.includes(page)&&page!=="space"&&!modOn(page)&&CLOUD.tier){setNav("ext");v.innerHTML=modOffHtml(page);return;}   // 꺼진 확장판은 모두 같은 안내로
   if(isField()&&!MOD_ROUTES.includes(page)){location.hash="#/"+navList()[0][0];return;}
   if(page==="files"||page.startsWith("files?")){
     if(APP_FILES.enabled()){setNav("files");APP_FILES.view(v);return;}
@@ -3859,7 +3874,7 @@ function route(){
   if(page==="space"){
     if(ME.role==="partner"){location.hash="#/dashboard";return;}
     const sub=parts[1]||"",key="space"+(sub==="fac"||sub==="clean"?"/"+sub:"");
-    setNav($(`#nav-side [data-nav="${key}"]`)?key:"space");
+    setNav($(`#nav-side [data-nav="${key}"]`)?key:$('#nav-side [data-nav="space"]')?"space":"stores");
     const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
     SPACE.view(arg);
     return;
@@ -4273,17 +4288,20 @@ function vDashboard(){
   ];
   const finance=canFinance();
   const modules=[["space","sp"],["outsourcing","os"],["commerce","cm"],["tax","tx"],["people","pp"],["marketing","mk"],["creator","cr"],["edu","ed"]];
+  const startHtml=START.card(),fresh=startHtml.includes("data-start=\"pick\"")||startHtml.includes("data-start=pick");   // 하는 일을 아직 고르지 않은 새 워크스페이스
+  const empty=!allT.length&&!vis.length;
   return `
   <div class="dashboard-home">
   <header class="hello">
     <div class="h-date">${dateStr}</div>
     <h1>홈</h1>
   </header>
-  <dl class="dash-summary" aria-label="업무 요약">
+  ${fresh?startHtml:""}
+  ${empty?"":`<dl class="dash-summary" aria-label="업무 요약">
     ${metrics.map(([label,value,unit,warning])=>`<div><dt>${label}</dt><dd${warning?' class="d-late"':""}>${value}<span>${unit}</span></dd></div>`).join("")}
-  </dl>
+  </dl>`}
   <div class="dash-quick">
-    <button type="button" class="dash-review" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>
+    ${revCnt?`<button type="button" class="dash-review dash-attention" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>`:""}
     <button type="button" class="dash-attention ${dec.count?"":"hidden"}" data-act="brief-dec">결정할 것 <b>${dec.count}</b></button>
     ${plan.length?`<button type="button" data-act="brief-plan">오늘 플랜 <b>${plan.filter(p=>p.done).length}/${plan.length}</b></button>`:""}
     ${MODE==="cloud"&&CLOUD.op&&CLOUD.badges.pendingWs?`<button type="button" class="dash-attention" data-act="brief-admin">가입 승인 대기 <b>${CLOUD.badges.pendingWs}</b></button>`:""}
@@ -4317,7 +4335,7 @@ function vDashboard(){
     <div id="dec-os"></div>
   </div>`:(finance&&modOn("outsourcing")?`<div id="dec-os"></div>`:"")}
   ${PPL.partnerCard()}
-  ${START.card()}
+  ${fresh?"":startHtml}
   ${MODE!=="cloud"&&isAdmin()&&!DB.projects.length&&!DB.stores.length?`<div class="card welcome">
     <h2><span class="bars"></span>시작하기</h2>
     <div style="font-size:13.5px;color:var(--sub);margin:-4px 0 12px">워크스페이스가 준비되었습니다. 아래 순서로 시작해 보세요.</div>
@@ -4633,7 +4651,7 @@ function vMoney(){
   const bar=(rows,tot)=>rows.length?rows.slice(0,6).map(([k,v])=>`<div class="mn-bar"><span class="mn-l">${esc(k)}</span><span class="mn-t"><i style="width:${Math.max(3,Math.round(v/Math.max(1,tot)*100))}%"></i></span><b class="mono">${fmtWon(v)}</b></div>`).join(""):`<div class="hint" style="padding:6px 0">기록이 없습니다.</div>`;
   return`<div class="money-page">
   <div class="page-head">
-    <div><h1><span class="bars"></span>돈</h1><div class="desc">수입·지출과 월별 손익입니다. 직접 기록한 것, 프로젝트·매장에 적은 것, 거래 입금과 확장판 손익이 모두 여기에 모입니다.</div></div>
+    <div><h1><span class="bars"></span>돈</h1><div class="desc">수입·지출과 월별 손익을 한곳에 모읍니다.</div></div>
     <div class="store-page-controls">${LAYOUT.operationsEnabled()?`<a class="btn" href="${esc(storeCashflowUrl({month:ym}))}">매장 입출금</a>`:""}${canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">업체 대금</button>':""}<button class="btn" data-act="fin-csv">CSV 내려받기</button></div>
   </div>
   <div class="mn-month"><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="1" aria-label="다음 달">›</button>${ym!==monKey()?`<button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="0">이번 달</button>`:""}</div>
@@ -4642,6 +4660,11 @@ function vMoney(){
     <div class="f"><div class="l">지출</div><div class="v">${fmtWon(s.exp)}</div></div>
     <div class="f ${s.net<0?"minus":""}"><div class="l">손익</div><div class="v">${(s.net>0?"+":"")+fmtWon(s.net)}</div></div>
     <div class="f"><div class="l">${yr}년 누적 손익</div><div class="v">${(ys.net>0?"+":"")+fmtWon(ys.net)}</div><div class="money-summary-note">수입 ${fmtWon(ys.inc)} · 지출 ${fmtWon(ys.exp)}</div></div>
+  </section>
+  <section class="money-section">
+    <h2>바로 기록하기</h2>
+    ${finAddForm("")}
+    <div class="hint" style="margin-top:6px">특정 프로젝트·매장에 붙는 돈은 그 상세 화면에서 기록하면 함께 묶입니다.</div>
   </section>
   <section class="money-section">
     <h2><span class="bars"></span>${monLabel(ym)} 내역 <span class="cnt">${list.length}건</span></h2>
@@ -4656,12 +4679,7 @@ function vMoney(){
         <span class="fa money-ledger-amount" style="color:${income?"var(--ok)":"var(--ink)"}">${income?"+":"−"}${fmtWon(f.amount)}</span>
         <button class="tk-x btn-ghost money-ledger-delete" data-act="fin-del" data-id="${esc(f.id)}" aria-label="내역 삭제" style="color:var(--sub)">✕</button>
       </li>`;
-    }).join("")}</ul>`:`<p class="empty">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 아래에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</p>`}
-  </section>
-  <section class="money-section">
-    <h2>기록하기</h2>
-    ${finAddForm("")}
-    <div class="hint" style="margin-top:6px">특정 프로젝트·매장에 붙는 돈은 그 상세 화면에서 기록하면 함께 묶입니다.</div>
+    }).join("")}</ul>`:`<p class="empty">${F.mnQ||F.mnK!=="전체"?"조건에 맞는 내역이 없습니다.":"이달 기록이 없습니다. 위에서 바로 기록하거나, 거래·확장판 손익에서 ‘돈에 기록’을 누르세요."}</p>`}
   </section>
   <details class="money-section money-analysis" data-money-analysis ${analysisOpen?"open":""}>
     <summary>월별 흐름과 분류</summary>
@@ -5041,7 +5059,7 @@ function vStores(){
         ${shortcuts.length?`<td class="store-list-actions" role="cell"><div class="store-shortcuts">${shortcuts.map(([key,label])=>`<a class="btn btn-sm" href="${esc(storeUrl(store.id,key,"",{day:today}))}" data-store-shortcut="${key}" aria-label="${esc(store.name)} ${label}">${label}</a>`).join("")}</div></td>`:""}
       </tr>`;
     }).join("")}</tbody></table></div>`
-  :`<div class="store-list-empty"><b>표시할 매장이 없습니다</b><p>${filtered?"선택한 조건에 해당하는 매장이 없습니다.":canCreate?"새 매장을 등록하거나, 클로드 파일로 지점 목록을 한 번에 가져오세요.":"배정된 매장이 생기면 여기에 표시됩니다."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':""}</div>`}
+  :`<div class="store-list-empty"><b>표시할 매장이 없습니다</b><p>${filtered?"선택한 조건에 해당하는 매장이 없습니다.":canCreate?"첫 매장을 등록하면 예약·점검·마감·손익을 매장별로 관리합니다. 지점이 많으면 연동·데이터 메뉴에서 파일로 한 번에 가져올 수 있습니다.":"배정된 매장이 생기면 여기에 표시됩니다."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?'<button class="btn btn-pri" type="button" data-act="new-store">＋ 첫 매장 등록하기</button>':""}</div>`}
   </section>`;
 }
 
@@ -7496,15 +7514,16 @@ function vBoard(){
   else if(F.bdAssignee!=="전체")ts=ts.filter(t=>t.assigneeId===F.bdAssignee);
   return `
   <div class="page-head">
-    <div><h1><span class="bars"></span>업무보드</h1><div class="desc">끌어다 놓거나 이동 버튼으로 단계를 옮길 수 있습니다.</div></div>
+    <div><h1><span class="bars"></span>업무보드</h1><div class="desc">카드를 끌어다 놓거나 카드 아래 ◀ ▶ 버튼으로 단계를 옮깁니다.</div></div>
   </div>
   <div class="filters">
     <select data-act="f-bd-project"><option value="전체">모든 항목</option><option value="__p" ${F.bdProject==="__p"?"selected":""}>프로젝트 업무만</option><option value="__s" ${F.bdProject==="__s"?"selected":""}>매장 업무만</option>${vis.length?`<optgroup label="프로젝트">${vis.map(p=>`<option value="${p.id}" ${F.bdProject===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</optgroup>`:""}${visS.length?`<optgroup label="매장">${visS.map(x=>`<option value="s:${x.id}" ${F.bdProject==="s:"+x.id?"selected":""}>▣ ${esc(x.name)}</option>`).join("")}</optgroup>`:""}</select>
     <select data-act="f-bd-assignee"><option value="전체">모든 담당</option><option value="나" ${F.bdAssignee==="나"?"selected":""}>내 업무만</option>${DB.members.filter(m=>m.active&&m.id!==ME.id).map(m=>`<option value="${m.id}" ${F.bdAssignee===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select>
   </div>
+  ${(()=>{const cur=TASK_ST.includes(F.bdCol)?F.bdCol:(TASK_ST.find(st=>st!=="완료"&&ts.some(t=>t.status===st))||TASK_ST[0]);F.bdColCur=cur;return`<div class="ktabs" role="tablist" aria-label="업무 단계">${TASK_ST.map(st=>`<button type="button" role="tab" data-act="bd-col" data-v="${st}" aria-selected="${st===cur}">${st}<b>${ts.filter(t=>t.status===st).length}</b></button>`).join("")}</div>`;})()}
   <div class="kwrap">
     ${TASK_ST.map(st=>{const col=ts.filter(t=>t.status===st).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));return`
-    <div class="kcol" data-col="${st}">
+    <div class="kcol${st===F.bdColCur?" k-on":""}" data-col="${st}">
       <div class="kcol-h">${pill(st)}<span class="kc">${col.length}</span></div>
       ${col.map(t=>{const p=projectById(t.projectId);const sto=t.storeId?storeById(t.storeId):null;const i=TASK_ST.indexOf(st);const mv=canTouchTask(t,p);return`
       <div class="kcard" draggable="${mv}" data-task="${t.id}">
@@ -7706,7 +7725,7 @@ let PREVIEW=null;
 function vData(){
   const vis=visibleProjects();
   return `
-  <div class="page-head"><div><h1><span class="bars"></span>연동·데이터</h1><div class="desc">바깥 서비스와 잇고, 클로드 대화를 업무로 옮기고, 백업과 공유를 관리합니다.</div></div></div>
+  <div class="page-head"><div><h1><span class="bars"></span>연동·데이터</h1><div class="desc">바깥 서비스·클로드 연결, 가져오기, 백업을 관리합니다.</div></div></div>
   ${MODE==="cloud"?`<div class="conn-grid">${MSG.card()}<div class="conn-card"><div class="conn-ic" aria-hidden="true">${NT.BELL}</div><div class="conn-tx"><b>휴대폰 알림</b><span>누가 답했는지, 무엇을 맡았는지, 무엇이 다가오는지 알려 드립니다.</span></div><button class="btn btn-sm" data-nt="set">설정</button></div></div>`:""}
   <div class="flow">
     <div class="f-step"><div class="f-no mono">1</div><b>클로드에서 프롬프트 실행</b><p>아래 프롬프트를 복사해 진행 중인 클로드 대화에 붙여넣으면 업무 파일을 만들어 줍니다.</p></div>
@@ -8322,6 +8341,15 @@ function tierCard(){
     <div class="tier-ext"><span>확장판 ${on.length?on.map(m=>`<b>${MOD_LABEL[m]}</b>`).join(" · "):"켠 것 없음"}</span><button class="btn btn-sm" data-nav="ext">확장판 관리 →</button></div>
   </div>`;
 }
+function modOffHtml(id){   // 꺼진 확장판 공통 안내 — 그 자리에서 바로 켭니다
+  const x=EXT_CAT.find(c=>c.id===id)||{name:MOD_LABEL[id]||id,pts:[]},adm=isAdmin();
+  return `<div class="page-head"><div><h1><span class="bars"></span>${esc(x.name)}</h1></div></div>
+  <div class="card mod-off"><div class="empty"><b>${esc(x.name)}가 아직 꺼져 있습니다</b>${x.one?`<span>${esc(x.one)}</span>`:""}
+  ${(x.pts||[]).length?`<ul class="mod-off-pts">${x.pts.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}
+  <div class="mod-off-act">${adm?`<button class="btn btn-pri" data-mod-on="${esc(id)}">지금 켜기</button><button class="btn btn-ghost" data-nav="ext">확장판 모두 보기</button><p class="hint">무료 공개 기간에는 무료입니다. 꺼도 데이터는 남습니다.</p>`:`<p class="hint">워크스페이스 관리자가 확장판에서 켜면 쓸 수 있습니다.</p>`}</div></div></div>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pw-eye]");if(!b)return;const i=document.getElementById(b.dataset.pwEye);if(!i)return;const show=i.type==="password";i.type=show?"text":"password";b.textContent=show?"숨기기":"보기";b.setAttribute("aria-pressed",String(show));b.setAttribute("aria-label",show?"비밀번호 숨기기":"비밀번호 보기");i.focus();});
+document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-mod-on]");if(!b)return;const el={checked:true,value:b.dataset.modOn,disabled:false};b.disabled=true;await toggleModule(el);b.disabled=false;if(modOn(el.value))route();});
 async function toggleModule(el){
   const token=TOKEN,module=el.value,wanted=el.checked;
   const modules=new Set(tier().modules.filter(id=>EXT_ROUTES.includes(id)));
@@ -19803,6 +19831,7 @@ document.addEventListener("click",e=>{
     case"pl-carry":{const t=todayStr();let n=0;DB.plans.forEach(p=>{if(p.memberId===ME.id&&p.scope==="d"&&p.type==="item"&&!p.done&&p.key<t){p.key=t;p.updatedAt=new Date().toISOString();n++;}});saveDB();route();toast(`미완료 ${n}건을 오늘로 옮겼습니다.`);break;}
     case"pl-note-save":{const tx=$("#pl-note").value;let n=plNote();if(n){n.text=tx;n.updatedAt=new Date().toISOString();}else if(tx.trim()){DB.plans.push({id:uid("p"),memberId:ME.id,scope:F.plMode,key:plKey(),type:"note",text:tx,done:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});}saveDB();toast("노트를 저장했습니다.");break;}
     case"dash-mine":F.dashMine=b.dataset.v==="1";route();break;
+    case"bd-col":F.bdCol=b.dataset.v;route();break;
     case"st-mon":{const nk=monShift(F.stMonth,Number(b.dataset.d));if(nk>monKey())break;F.stMonth=nk;route();break;}
     case"fin-add":{if(!canFinance())break;const pid=b.dataset.pid||"",sid=b.dataset.sid||"";const amt=Math.round(Number($("#fa-amt").value)||0);if(amt<=0){toast("금액을 입력하세요.");break;}const kind=$("#fa-kind").value,cat=$("#fa-cat").value,date=$("#fa-date").value||todayStr(),memo=$("#fa-memo").value.trim();DB.finance.push({id:uid("f"),projectId:pid,storeId:sid,kind,amount:amt,category:cat,date,memo,memberId:ME.id,createdAt:new Date().toISOString()});const tgt=pid?projectById(pid):sid?storeById(sid):null;if(tgt)tgt.updatedAt=new Date().toISOString();logAct(`${pid?`"${tgt?tgt.name:""}"에 `:sid?`매장 "${tgt?tgt.name:""}"에 `:""}${kind} ${fmtWon(amt)}을 기록했습니다.`);saveDB();route();if(!pid&&!sid)toast(`${kind} ${fmtWon(amt)}을 기록했습니다.`);break;}
     case"fin-del":{if(!canFinance())break;const f=DB.finance.find(x=>x.id===id);if(!f)break;if(!confirm(`${f.kind} ${fmtWon(f.amount)} (${f.category}) 내역을 삭제할까요?`))break;DB.finance=DB.finance.filter(x=>x.id!==id);saveDB();route();break;}
