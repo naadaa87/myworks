@@ -2582,6 +2582,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
     await admin.locator("#sta-title").fill("저장 전 업무 입력");
     await admin.locator("#st-notes").fill("저장 전 메모 입력");
+    await admin.locator(".store-profile summary").click();
     await admin.locator("[data-act='layout-store']").click();
     const moveUp = row(admin, "tasks").locator("[data-layout-move='-1']");
     await moveUp.focus();
@@ -2653,6 +2654,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await mobileProjects.tap();
     await mobile.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
     await mobile.goto(`${base}/app/#/store/${STORE_A}`);
+    await mobile.locator(".store-profile summary").tap();
     await mobile.locator("[data-act='layout-store']").tap();
     await editor(mobile).locator("[data-layout-reset]").tap();
     await editor(mobile).locator("[data-layout-save]").tap();
