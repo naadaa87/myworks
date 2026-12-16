@@ -2384,7 +2384,7 @@ async function spChatCheck(db, me, b, req, url, env) {
   return json({ ok: true, message: spChatMessage(message) });
 }
 
-function spExpiryDate(value) {
+function spCalendarDate(value) {
   if (typeof value !== "string" || !dOk(value)) return false;
   const ms = Date.parse(value + "T00:00:00Z");
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
@@ -2495,7 +2495,7 @@ const SPACE = {
     const { storeId, id, qty, requestId } = b;
     if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0) return fail("bad-request");
     const expiresOn = b.expiresOn == null || b.expiresOn === "" ? null : b.expiresOn;
-    if (expiresOn !== null && !spExpiryDate(expiresOn)) return fail("bad-expiry");
+    if (expiresOn !== null && !spCalendarDate(expiresOn)) return fail("bad-expiry");
     const receiptId = crypto.randomUUID(), now = iso(), actor = me.name || "";
     // A fresh receipt authorizes the two dependent writes within this transaction.
     // A retry with the same client key never acquires a fresh receipt ID.
@@ -2580,7 +2580,7 @@ const SPACE = {
     const { id, storeId, supplyId, expiresOn, expectedExpiresOn, requestId, qty } = b;
     if (!spStoreRecordId(storeId) || !spStoreRecordId(supplyId) ||
         (id == null ? !spStoreRecordId(requestId) || !spStockQty(qty) || qty === 0 || expectedExpiresOn !== undefined : !spStoreRecordId(id) || qty !== undefined)) return fail("bad-request");
-    if (!spExpiryDate(expiresOn) || (expectedExpiresOn !== undefined && !spExpiryDate(expectedExpiresOn))) return fail("bad-expiry");
+    if (!spCalendarDate(expiresOn) || (expectedExpiresOn !== undefined && !spCalendarDate(expectedExpiresOn))) return fail("bad-expiry");
     const stockExists = `SELECT 1 FROM sp_sup s ${SP_STOCK_STORE_JOIN} WHERE s.ws=?1 AND s.branch_id=?2 AND s.id=?3`;
     if (id != null) {
       const [, , version, found] = await db.batch([
@@ -2654,14 +2654,16 @@ const SPACE = {
 
   async "res/overview"(db, me, b, req, url, env) {
     const denied = spStorePageGate(req, "GET", me, env); if (denied) return denied;
-    const month = url.searchParams.get("month");
+    const month = url.searchParams.get("month"), day = url.searchParams.get("day");
     if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month || "")) return fail("bad-date");
-    const last = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
+    if (day !== null && (!spCalendarDate(day) || !day.startsWith(month + "-"))) return fail("bad-date");
+    const first = day ?? month + "-01";
+    const last = day ?? new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10);
     const [version, result] = await db.batch([
       spVersion(db, me.ws),
       db.prepare(`SELECT ${SP_RES_OVERVIEW_COLUMNS}, ${SP_RES_PAYMENT_COLUMNS} FROM sp_res r
         ${SP_RES_STORE_JOIN} ${SP_RES_PAYMENT_JOIN}
-        WHERE r.ws=?1 AND r.res_date>=?2 AND r.res_date<=?3 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, month + "-01", last)
+        WHERE r.ws=?1 AND r.res_date>=?2 AND r.res_date<=?3 ORDER BY r.res_date, r.start_t, r.id`).bind(me.ws, first, last)
     ]);
     return json({ ok: true, v: Number(spFirst(version)?.v), reservations: (result.results || []).map(spReservationView) });
   },
