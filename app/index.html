@@ -325,6 +325,12 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .goal-li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;margin-top:9px}
 .task-row{display:grid;grid-template-columns:112px 1fr 128px 118px 30px;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-soft)}
 .task-row:last-child{border-bottom:0}
+.pj-status-field{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);font-weight:600}.pj-del{color:var(--sub)}.pj-del:hover{color:var(--danger,#C0362C)}
+/* 업무 줄 — 평소엔 읽기처럼, 가리키거나 누를 때 입력칸이 드러납니다 */
+.task-row .tk-as,.task-row .tk-due{border-color:transparent;background-color:transparent;color:var(--sub);box-shadow:none}
+.task-row .tk-as:not(:hover):not(:focus){background-image:none}
+.task-row:hover .tk-as,.task-row:hover .tk-due,.task-row .tk-as:focus,.task-row .tk-due:focus{border-color:var(--line);background-color:var(--card)}
+@media (hover:hover){.task-row .tk-x{opacity:0;transition:opacity .12s}.task-row:hover .tk-x,.task-row .tk-x:focus-visible{opacity:1}}
 .task-row select,.task-row input{padding:6px 8px;font-size:13px}
 .task-row select{padding-right:24px;background-position:right 7px center}
 .task-row .tk-t{min-width:0}
@@ -3340,7 +3346,7 @@ function storeCashflowUrl({month="",storeId="",scope="",direction=""}={}){
 }
 const moneyEntryUrl=(id,date)=>"#/money/entry?"+new URLSearchParams({id,month:monKey(date)});
 const STORE_SECTIONS=[
-  ["operations","마이스토어 운영",()=>modOn("space")&&canFinance()],
+  ["operations","예약·점검·일 마감 관리",()=>modOn("space")&&canFinance()],
   ["checks","정기 점검"],
   ["finance","매출·비용",canFinance],
   ["tasks","매장 업무"],
@@ -3391,7 +3397,7 @@ const LAYOUT=(()=>{
     const view=$("#view"),header=view.querySelector("[data-store-header]"),tools=header?.querySelector(".store-detail-tools");
     if(!store||tools?.dataset.sid!==store)return;
     const customizing=enabled(),prefs=customizing?record(store):{order:[],hidden:[]};
-    tools.querySelector("[data-act='layout-store']").classList.toggle("hidden",!customizing);
+    header.querySelector("[data-act='layout-store']")?.classList.toggle("hidden",!customizing);
     const cards=new Map(Array.from(view.children).filter(el=>el.dataset.storeSection).map(el=>[el.dataset.storeSection,el]));
     const focus=document.activeElement;
     let previous=header;
@@ -3705,8 +3711,8 @@ const WORKSPACE_NAV=(()=>{
     if(source==="space"&&canFinance()&&has("stores")){
       return [["",[["#/space","운영 현황",!sub],["#/stores","전체 매장"],...(LAYOUT.enabled()?[[storeSummaryUrl,"매장 모아보기"]]:[])]]];
     }
-    if((source==="money"||source==="outsourcing")&&has("stores")&&LAYOUT.operationsEnabled()){
-      const links=source==="money"?[["#/money","입출금 기록",true]]:[["#/outsourcing","거래 현황",!sub]];
+    if(source==="money"&&has("stores")&&LAYOUT.operationsEnabled()){   // 매장 입출금·업체 대금은 매장과 돈에서만 엽니다(거래에서는 뺐습니다)
+      const links=[["#/money","입출금 기록",true]];
       links.push([storeCashflowUrl(),"매장 입출금"]);
       if(canUseVendorPayables())links.push(["#/stores/payables","매장 업체 대금"]);
       return [["",links]];
@@ -4463,9 +4469,9 @@ function vProjectDetail(p,tab="overview"){
         ${(p.memberIds||[]).length&&MODE!=="cloud"?`<div class="pd-members">${p.memberIds.map(memChip).join("")}</div>`:""}${canFinance()&&p.vendorNotes?`<div style="font-size:12.5px;color:var(--sub);margin-top:8px">외주·계약 — ${esc(p.vendorNotes)}</div>`:""}
       </div>
       <div class="pd-ctl">
-        ${workable?`<select data-act="pj-status" data-id="${p.id}" aria-label="프로젝트 상태">${stOpts(PROJ_ST,p.status)}</select>`:pill(p.status)}
+        ${workable?`<label class="pj-status-field">상태 <select data-act="pj-status" data-id="${p.id}" aria-label="프로젝트 상태">${stOpts(PROJ_ST,p.status)}</select></label>`:pill(p.status)}
         ${APP_FILES.link("project",p.id)}${workable?APP_FILES.uploadButton("project",p.id):""}
-        ${editable?`<button class="btn btn-sm" data-act="edit-project" data-id="${p.id}">수정</button><button class="btn btn-sm btn-danger" data-act="del-project" data-id="${p.id}">삭제</button>`:""}
+        ${editable?`<button class="btn btn-sm" data-act="edit-project" data-id="${p.id}">수정</button><button class="btn btn-sm btn-ghost pj-del" data-act="del-project" data-id="${p.id}">삭제</button>`:""}
       </div>
     </div>
     <div class="progress ${pr.pct===100?"p-done":""}" style="margin-top:16px"><i style="width:${pr.pct}%"></i></div>
@@ -5219,14 +5225,11 @@ function vStoreHeader(st,page){
     ${other.length?`<details class="store-page-more" data-store-tabs-more><summary class="btn btn-sm" aria-label="${otherLabel?esc(otherLabel+" · 매장 탭 더보기"):"매장 탭 더보기"}" ${otherLabel?'aria-current="page"':""}>${otherLabel||"더보기"}</summary><div class="store-page-more-menu">${other.map(tab).join("")}</div></details>`:""}</nav>`:"";
   return `
   <header class="store-detail-header" data-store-header="${esc(st.id)}">
-    <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${chatAction}${switcher}
-      ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}"><span aria-hidden="true">⚙</span> 개요 카드 설정</button>`:""}
-    </div>
+    <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${chatAction}${switcher}</div>
     <div class="store-heading">
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
-        ${APP_FILES.link("store",st.id)}
-        <details class="store-profile"><summary class="btn btn-sm">매장 정보</summary><div class="store-profile-content">
+        <details class="store-profile"><summary class="btn btn-sm">매장 정보·설정</summary><div class="store-profile-content">
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(st.brand||"기타")}</span><span class="tag">${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
         <div class="pd-meta">
           <span>담당 <b>${esc(memberName(st.managerId))}</b></span>
@@ -5237,7 +5240,8 @@ function vStoreHeader(st,page){
         ${(st.links||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${st.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-deep)">${esc(l.title||l.url)} ↗</a>`).join("")}</div>`:""}
         <div class="store-page-controls">
           ${editable?`<select data-act="store-status" data-id="${esc(st.id)}" aria-label="매장 상태">${stOpts(STORE_ST,st.status)}</select><button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">수정</button>`:""}
-          ${editable?APP_FILES.uploadButton("store",st.id):""}
+          ${editable?APP_FILES.uploadButton("store",st.id):""}${APP_FILES.link("store",st.id)}
+          ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}">개요 카드 설정</button>`:""}
           ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
           ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">삭제</button>`:""}
         </div></div></details>
@@ -8673,7 +8677,7 @@ async function setSave(button){
 }
 
 /* ═══════════ 마이스토어 — 공간 운영 (예약 → 청소 배정 → 체크리스트 → 확인 → 손익) ═══════════
-   지점은 마이웍스 매장 중 "마이스토어 운영"을 켠 곳, 근무자는 구성원(청소 근무자·시설 담당)입니다.
+   지점은 마이웍스 매장 중 "예약·점검·일 마감 관리"를 시작한 곳, 근무자는 구성원(청소 근무자·시설 담당)입니다.
    데이터는 서버에서 기간 단위로 받아 쓰며, 근무자 화면에는 예약자 정보·금액이 오지 않습니다. */
 const SPACE=(()=>{
 const SLOT_LABEL={day:"낮타임",night:"밤타임",allday:"올데이",etc:"기타"};
@@ -10279,7 +10283,7 @@ function openBranch(id){
   const row=(k,l)=>{const e=g.times[k]||["",""];const on=!!sl[k];return`<div class="sp-trow"><span class="tl">${l}</span><input type="time" id="pf-${k}0" value="${on?sl[k][0]:""}" aria-label="${l} 시작"><span class="hint">~</span><input type="time" id="pf-${k}1" value="${on?sl[k][1]:""}" aria-label="${l} 종료"><span class="ph">비우면 ${e[0]}~${e[1]}</span></div>`;};
   modal(b?`${esc(b.name)} · 운영 설정`:"새 지점 추가",`
     ${b?"":`<div class="m-grid2"><div><label>지점(매장) 이름</label><input id="sb-nm" maxlength="60" placeholder="예) 신촌 어반홀리"></div><div><label>브랜드</label><select id="sb-brand">${DB.brands.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div></div>`}
-    <label class="sp-switch"><input type="checkbox" id="pf-on" ${!b||b.on?"checked":""}><span><b>마이스토어 운영</b><small>켜면 예약·점검·일 마감·손익 대상에 들어갑니다.</small></span></label>
+    <label class="sp-switch"><input type="checkbox" id="pf-on" ${!b||b.on?"checked":""}><span><b>이 매장에서 예약·점검·일 마감 관리</b><small>켜면 예약·점검·일 마감·손익 대상에 들어갑니다.</small></span></label>
     <div class="m-grid2"><div><label>업종</label><select id="pf-type"><option value="">기본 업종 따름${SP.settings.biz?` (${BTYPE[SP.settings.biz].name})`:" (공간대여·숙박)"}</option>${Object.entries(BTYPE).map(([k,t])=>`<option value="${k}" ${b&&b.type===k?"selected":""}>${t.name}</option>`).join("")}</select></div>
       <div><label>영업시간</label><div style="display:flex;gap:6px;align-items:center"><input type="time" id="pf-h0" value="${b&&b.hours?esc(b.hours[0]):""}" aria-label="영업 시작"><span class="hint">~</span><input type="time" id="pf-h1" value="${b&&b.hours?esc(b.hours[1]):""}" aria-label="영업 마감"></div></div>
       <div><label>기본 시작 시재(원)</label><input type="number" id="pf-float" min="0" step="1000" value="${b&&b.float!=null?b.float:""}" placeholder="예) 100000"></div>
@@ -10445,8 +10449,8 @@ async function fillStore(sid){
   const el2=$("#sp-store-slot");if(!el2||el2.dataset.sid!==sid)return;
   BRC=null;const b=bById(sid);
   if(!b||!b.on){
-    el2.innerHTML=`<h2 class="store-section-title">마이스토어 운영 <span class="pill p-gray">꺼짐</span></h2>
-      <div class="store-check-row"><p class="hint">이 매장의 예약·청소 배정·점검·손익을 관리합니다.</p><button class="btn btn-sm" id="sp-st-on">마이스토어 켜기</button></div>`;
+    el2.innerHTML=`<h2 class="store-section-title">예약·점검·일 마감 관리 <span class="pill p-gray">이 매장은 아직 시작 전</span></h2>
+      <div class="store-check-row"><p class="hint">시작하면 이 매장이 예약·청소 배정·오픈·마감 점검·일 마감·손익 관리 대상에 들어갑니다.</p><button class="btn btn-sm btn-pri" id="sp-st-on">이 매장에서 시작하기</button></div>`;
     $("#sp-st-on").onclick=()=>openBranch(sid);
     return;
   }
@@ -10455,7 +10459,7 @@ async function fillStore(sid){
   const done=tt.filter(x=>["done","confirmed","skip"].includes(taskStatus(x))).length;
   const iss=SP.iss.filter(i=>i.branch_id===sid&&!["완료","보류"].includes(i.status)).length;
   const p=prof(sid);
-  el2.innerHTML=`<h2 class="store-section-title">마이스토어 운영 <span class="pill p-green">운영</span><span class="store-section-actions"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
+  el2.innerHTML=`<h2 class="store-section-title">예약·점검·일 마감 관리 <span class="pill p-green">사용 중</span><span class="store-section-actions"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
     <dl class="store-detail-metrics"><div><dt>${+ym.slice(5)}월 예약</dt><dd>${rs.length}건</dd></div><div class="plus"><dt>${+ym.slice(5)}월 예약 매출</dt><dd>${fmtWon(rev)}</dd></div><div><dt>오늘 청소</dt><dd>${done}/${tt.length}</dd></div><div class="${iss?"minus":""}"><dt>진행 중 시설 이슈</dt><dd>${iss}건</dd></div></dl>
     <p class="hint">기본 담당 ${esc(who(p.worker)||"없음")} · 표준 청소 ${p.std}분 · 입실 전 버퍼 ${p.buffer}분${p.notes?" · 특이규칙 있음":""}</p>`;
   $("#sp-st-set").onclick=()=>openBranch(sid);
@@ -10569,7 +10573,7 @@ function shell(sub,inner,head){
     <div><h1><span class="bars"></span>${esc(h.title||"거래")}</h1><div class="desc">${h.desc||"고객·안건 → 견적 → 진행·납품 → 청구·입금을 한곳에서 관리합니다."}</div></div>
     ${h.actions||""}
   </div>
-  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}${canUseVendorPayables()?'<button data-act="open-store-payables">업체 대금</button>':""}${LAYOUT.enabled()?`<button data-act="open-store-cashflow">매장 입출금</button>`:""}</nav>
+  <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>
   <div class="osx">${inner}</div>`;
 }
 const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
@@ -19742,7 +19746,7 @@ document.addEventListener("click",e=>{
   if(!b)return;
   const act=b.dataset.act,id=b.dataset.id;
   switch(act){
-    case"layout-store":LAYOUT.edit(id,b);break;
+    case"layout-store":b.closest("details")?.removeAttribute("open");LAYOUT.edit(id,b);break;
     case"new-project":projectFormModal(null);break;
     case"edit-project":{const p=projectById(id);if(p&&canEditProject(p))projectFormModal(p);break;}
     case"del-project":{const p=projectById(id);if(!p||!canEditProject(p))break;if(!confirm(`"${p.name}" 프로젝트와 소속 업무를 모두 삭제할까요?`))break;DB.projects=DB.projects.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.projectId!==id);DB.comments=DB.comments.filter(c=>c.projectId!==id);logAct(`프로젝트 "${p.name}"을(를) 삭제했습니다.`);saveDB();go("#/projects");break;}
