@@ -325,6 +325,10 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .goal-li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent);flex:none;margin-top:9px}
 .task-row{display:grid;grid-template-columns:112px 1fr 128px 118px 30px;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-soft)}
 .task-row:last-child{border-bottom:0}
+.os-start .empty{padding:36px 20px;display:flex;flex-direction:column;align-items:center;text-align:center}.os-start .empty>p{margin:6px 0 0;max-width:560px}.os-steps{display:inline-block;text-align:left;margin:14px auto 0;padding-left:20px;color:var(--sub);font-size:13.5px;line-height:1.9}
+.mem-quota{margin:0 0 4px;font-size:12.5px}
+.data-jump{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.data-jump a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--sub);text-decoration:none;background:var(--card)}.data-jump a:hover{color:var(--ink);border-color:var(--ink)}
+.data-howto{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--bg,transparent)}.data-howto summary{cursor:pointer;font-weight:600;font-size:13.5px}.data-howto[open] summary{margin-bottom:12px}.data-howto-prompt h3{font-size:14px;margin:14px 0 8px}
 .pj-status-field{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sub);font-weight:600}.pj-del{color:var(--sub)}.pj-del:hover{color:var(--danger,#C0362C)}
 /* 업무 줄 — 평소엔 읽기처럼, 가리키거나 누를 때 입력칸이 드러납니다 */
 .task-row .tk-as,.task-row .tk-due{border-color:transparent;background-color:transparent;color:var(--sub);box-shadow:none}
@@ -1838,7 +1842,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .rv-star{color:#D98A00;letter-spacing:1px;font-size:13px}
 .rv-body{margin-top:8px;font-size:14px;line-height:1.7;white-space:pre-wrap}
 .rv-reply{margin-top:8px;padding:9px 12px;border-radius:9px;background:var(--paper);font-size:13.5px;line-height:1.65;white-space:pre-wrap}
-.rv-acts{display:flex;justify-content:flex-end;margin-top:8px}
+.rv-card .rv-acts{display:flex;justify-content:flex-end;margin-top:8px}
 @media (max-width:1060px){.bt-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){
   .bt-grid{grid-template-columns:1fr 1fr;gap:8px}
@@ -5151,6 +5155,12 @@ const STORE_ATTENTION=(()=>{
       const notice=failed.length?`<p class="store-attention-message" role="status">${esc(failed.join(", "))} 정보를 불러오지 못했습니다. <button class="btn btn-sm" type="button" data-store-attention-retry ${loading?"disabled":""}>다시 불러오기</button></p>`:"";
       const empty=scope==="mine"&&!stores.size?"내가 담당하는 매장이 없습니다.":"확인할 일이 없습니다.";
       body.innerHTML=notice+(rows.length?vStoreAttentionRows(rows):failed.length?"":`<p class="store-attention-message" role="status">${empty}</p>`);
+      const counts={booking:0,inbound:0,stock:0};rows.forEach(row=>{if(row.kind in counts)counts[row.kind]++;});   // 모아보기 링크에 오늘 확인할 건수
+      for(const [kind,act] of [["booking","open-store-reservations"],["inbound","open-store-inbound"],["stock","open-stock-overview"]]){
+        const link=document.querySelector(`#view [data-store-summaries] [data-act="${act}"]`);if(!link)continue;
+        link.querySelector("[data-summary-count]")?.remove();
+        if(counts[kind])link.insertAdjacentHTML("beforeend",` <b class="nbadge" data-summary-count aria-hidden="true">${counts[kind]}</b>`);
+      }
       body.querySelector("[data-store-attention-retry]")?.addEventListener("click",event=>{
         event.currentTarget.disabled=true;
         load();
@@ -7622,7 +7632,7 @@ function vMembers(){
   </div>
   ${ctOk&&MP.usable()?MP.tabs(tab):ctOk?`<nav class="sp-tabs"><button class="${tab==="members"?"on":""}" data-act="people-tab" data-v="members">구성원 <span class="cnt mono" style="font-weight:500;font-size:12px">${DB.members.length}</span></button><button class="${tab==="contacts"?"on":""}" data-act="people-tab" data-v="contacts">연락처 <span class="cnt mono" style="font-weight:500;font-size:12px">${(DB.contacts||[]).length}</span></button></nav>`:""}
   ${tab==="contacts"?vContacts():`<div class="stack">
-  ${cloudAdmin&&lim<1000?`<div class="sp-box ${used>=lim?"warn":"info"}"><b>${planLabel()} · 구성원 ${used}/${lim}명</b>${used>=lim?"한도에 닿았습니다. "+moreHint():"본인 외에 함께 일할 사람 수입니다. 승인 대기 중인 합류 요청은 포함하지 않습니다."}</div>`:""}
+  ${cloudAdmin&&lim<1000?(used>=lim*0.8?`<div class="sp-box ${used>=lim?"warn":"info"}"><b>${planLabel()} · 구성원 ${used}/${lim}명</b>${used>=lim?"한도에 닿았습니다. "+moreHint():"한도에 가까워졌습니다. 본인과 승인 대기 중인 합류 요청은 세지 않습니다."}</div>`:`<p class="hint mem-quota" title="본인과 승인 대기 중인 합류 요청은 세지 않습니다">${planLabel()} · 구성원 ${used}/${lim}명</p>`):""}
   ${cloud?PPL.membersTop():""}
   ${cloudAdmin?`<div id="req-slot">${reqCardHtml()}</div>`:""}
   <div class="card">
@@ -7730,19 +7740,22 @@ function vData(){
   const vis=visibleProjects();
   return `
   <div class="page-head"><div><h1><span class="bars"></span>연동·데이터</h1><div class="desc">바깥 서비스·클로드 연결, 가져오기, 백업을 관리합니다.</div></div></div>
-  ${MODE==="cloud"?`<div class="conn-grid">${MSG.card()}<div class="conn-card"><div class="conn-ic" aria-hidden="true">${NT.BELL}</div><div class="conn-tx"><b>휴대폰 알림</b><span>누가 답했는지, 무엇을 맡았는지, 무엇이 다가오는지 알려 드립니다.</span></div><button class="btn btn-sm" data-nt="set">설정</button></div></div>`:""}
+  <nav class="data-jump" aria-label="이 화면의 항목">${MODE==="cloud"?'<a href="#" data-jump="conn">연결</a>':""}<a href="#" data-jump="dz">파일 가져오기</a>${canFinance()?'<a href="#" data-jump="ai">AI 접속</a>':""}<a href="#" data-jump="report">주간 리포트</a>${MODE==="cloud"&&!isAdmin()?"":'<a href="#" data-jump="backup">백업·복원</a>'}</nav>
+  ${MODE==="cloud"?`<div class="conn-grid" data-jump-to="conn">${MSG.card()}<div class="conn-card"><div class="conn-ic" aria-hidden="true">${NT.BELL}</div><div class="conn-tx"><b>휴대폰 알림</b><span>누가 답했는지, 무엇을 맡았는지, 무엇이 다가오는지 알려 드립니다.</span></div><button class="btn btn-sm" data-nt="set">설정</button></div></div>`:""}
+  <div class="card">
+    <h2><span class="bars"></span>클로드 파일 가져오기</h2>
+    <details class="data-howto"><summary>처음이라면 — 클로드로 업무 파일 만드는 방법 (3단계)</summary>
   <div class="flow">
     <div class="f-step"><div class="f-no mono">1</div><b>클로드에서 프롬프트 실행</b><p>아래 프롬프트를 복사해 진행 중인 클로드 대화에 붙여넣으면 업무 파일을 만들어 줍니다.</p></div>
     <div class="f-step"><div class="f-no mono">2</div><b>.json 파일 내려받기</b><p>클로드가 만들어 준 파일을 저장합니다. 내용은 미리 열어 보지 않아도 됩니다.</p></div>
     <div class="f-step"><div class="f-no mono">3</div><b>여기에 올려 반영</b><p>파일을 올리면 미리보기가 뜨고, 새 프로젝트 생성 또는 기존 프로젝트 업데이트를 고를 수 있습니다.</p></div>
   </div>
-  <div class="card">
-    <h2><span class="bars"></span>클로드용 프롬프트</h2>
+  <div class="data-howto-prompt">
+    <h3>클로드용 프롬프트</h3>
     <div class="promptbox" id="pbox">${esc(CLAUDE_PROMPT)}</div>
     <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-pri" data-act="copy-prompt">프롬프트 복사</button></div>
   </div>
-  <div class="card">
-    <h2><span class="bars"></span>클로드 파일 가져오기</h2>
+    </details>
     <div class="dropzone" id="dz">
       <b>여기에 파일을 끌어다 놓으세요</b>
       myworks/v1 형식의 .json 파일을 올리면 반영됩니다.
@@ -7759,8 +7772,8 @@ function vData(){
     ${MODE==="cloud"?`<div style="font-size:13.5px;color:var(--sub);line-height:1.7"><b style="color:#1E7F4D">클라우드 모드</b> · ${esc(DB.meta.workspace)} · ${ROLES[ME.role]} <span class="mono">${esc(ME.loginId||"")}</span><br>모든 변경이 서버에 저장되어, 어떤 컴퓨터·휴대폰에서든 로그인하면 같은 데이터로 함께 일할 수 있습니다. 인터넷이 잠시 끊겨도 입력은 보관됐다가 연결되면 자동으로 올라갑니다.</div><div style="margin-top:10px"><button class="btn btn-sm" data-act="sync-now">지금 동기화</button></div>`
     :`<div style="font-size:13.5px;color:var(--sub);line-height:1.7"><b>로컬 모드로 동작 중입니다.</b> 데이터가 이 브라우저에만 저장됩니다. 어디서든 로그인해 함께 쓰려면 README의 <b>클라우드 전환</b> 안내대로 Cloudflare에서 D1 데이터베이스를 만들어 연결하세요. 연결이 감지되면 이 화면이 자동으로 클라우드 모드로 바뀝니다.</div>`}
   </div>
-  ${aiCard()}
-  <div class="card">
+  <div data-ai-card>${aiCard()}</div>
+  <div class="card" data-jump-to="report">
     <h2>주간 리포트</h2>
     <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">이번 주 완료·지연·검토 대기${canFinance()?"와 재무 합계":""}를 한 번에 복사합니다. 클로드에 붙여넣고 회고를 요청하면 다음 주 우선순위까지 정리해 줍니다.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -7769,7 +7782,7 @@ function vData(){
       ${canFinance()?`<button class="btn" data-act="fin-csv">재무 내역 CSV 내보내기</button>`:""}
     </div>
   </div>
-  ${MODE==="cloud"&&!isAdmin()?"":`<div class="card">
+  ${MODE==="cloud"&&!isAdmin()?"":`<div class="card" data-jump-to="backup">
     <h2>백업·복원</h2>
     <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">${MODE==="cloud"?"데이터는 서버에 저장되지만, 주기적으로 백업 파일을 받아 두면 언제든 복원하거나 다른 곳으로 옮길 수 있습니다. 마이스토어(예약·점검·일 마감·시설·손익)와 마이셀러 데이터도 함께 들어갑니다. 복원하면 다른 구성원은 다시 로그인해야 합니다.":"데이터는 이 브라우저에만 저장됩니다. 기기를 바꾸거나 브라우저 데이터를 지우면 사라질 수 있으니 주 1회 이상 백업을 권장합니다."}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -8352,6 +8365,7 @@ function modOffHtml(id){   // 꺼진 확장판 공통 안내 — 그 자리에�
   ${(x.pts||[]).length?`<ul class="mod-off-pts">${x.pts.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}
   <div class="mod-off-act">${adm?`<button class="btn btn-pri" data-mod-on="${esc(id)}">지금 켜기</button><button class="btn btn-ghost" data-nav="ext">확장판 모두 보기</button><p class="hint">무료 공개 기간에는 무료입니다. 꺼도 데이터는 남습니다.</p>`:`<p class="hint">워크스페이스 관리자가 확장판에서 켜면 쓸 수 있습니다.</p>`}</div></div></div>`;
 }
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-jump]");if(!a)return;e.preventDefault();const k=a.dataset.jump,t=k==="dz"?$("#dz")?.closest(".card"):k==="ai"?$("#view [data-ai-card]"):$(`#view [data-jump-to="${k}"]`);t?.scrollIntoView({behavior:"smooth",block:"start"});});
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-pw-eye]");if(!b)return;const i=document.getElementById(b.dataset.pwEye);if(!i)return;const show=i.type==="password";i.type=show?"text":"password";b.textContent=show?"숨기기":"보기";b.setAttribute("aria-pressed",String(show));b.setAttribute("aria-label",show?"비밀번호 숨기기":"비밀번호 보기");i.focus();});
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-mod-on]");if(!b)return;const el={checked:true,value:b.dataset.modOn,disabled:false};b.disabled=true;await toggleModule(el);b.disabled=false;if(modOn(el.value))route();});
 async function toggleModule(el){
@@ -10596,6 +10610,12 @@ function vDash(){
   const month=today.slice(0,7);
   const paidMonth=OS.invoices.filter(v=>v.status==="paid"&&String(v.paid_at||"").slice(0,7)===month).reduce((s,v)=>s+Number(v.net||0),0);
   const byStatus=JOB_ORDER.map(k=>[k,open.filter(j=>j.status===k).length]).filter(x=>x[1]&&x[0]!=="done");
+  if(!OS.jobs.length&&!OS.quotes.length&&!OS.invoices.length){   // 아직 아무것도 없으면 빈 칸 대신 시작 안내 하나만
+    shell("",`${settingsHint()}<div class="card os-start"><div class="empty"><b>첫 안건을 만들어 보세요</b><p>문의가 들어오면 안건으로 올리고, 견적서를 링크로 보내 고객이 바로 승인하게 합니다. 납품 확인·청구·입금까지 이 안건 하나로 이어집니다.</p>
+      <ol class="os-steps"><li>안건 등록 — 고객과 할 일</li><li>견적 보내기 — 링크로 승인 받기</li><li>납품·청구 — 입금 확인까지</li></ol>
+      <div style="margin-top:14px"><button class="btn btn-pri" data-os="job-new">＋ 첫 안건 만들기</button></div></div></div>`);
+    return;
+  }
   shell("",`
   ${settingsHint()}
   <div class="sp-kpis">
@@ -17614,7 +17634,7 @@ async function invUpdate(token,op){
 function membersTop(){
   if(!canInvite()||DB.members.filter(m=>m.active!==false).length>2)return"";
   return`<div class="card iv-hero">
-    <div class="iv-hero-t"><b>함께 일할 사람을 초대하세요</b><span>연락처에서 고르거나 이메일·휴대폰을 적으면 사람마다 초대 링크가 만들어집니다. 카카오톡·문자·메일로 보내면, 받은 사람이 아이디를 만들고 바로 참여합니다.</span></div>
+    <div class="iv-hero-t"><b>함께 일할 사람을 초대하세요</b><span>사람마다 초대 링크를 만들어 카카오톡·문자로 보내면, 받은 사람이 아이디를 만들고 바로 참여합니다.</span></div>
     <div class="iv-hero-b"><button class="btn btn-pri" data-pp="iv-open">＋ 사람 초대</button>${canFinance()?`<button class="btn" data-pp="imp-open">연락처 가져오기</button>`:""}</div>
   </div>`;
 }
