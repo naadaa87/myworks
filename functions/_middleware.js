@@ -15,8 +15,8 @@
 const SCHEMA = "28";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
-const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
-const EXT_MODULES = ["space", "commerce", "tax", "people", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 마이피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 끕니다)
+const BASE_MODULES = ["outsourcing", "people"];   // 거래·마이피플 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
+const EXT_MODULES = ["space", "commerce", "tax", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 마이피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 끕니다)
 const PLAN_LIMITS = { basic: { brands: 2, members: 2, tokens: 1 }, pro: { brands: 1000, members: 10, tokens: 20 }, beta: { brands: 1000, members: 30, tokens: 20 } };   // members = 관리자 외 구성원 수
 /* 무료 공개 기간 — 결제를 붙이기 전까지 모든 워크스페이스가 프로 기능과 확장판을 무료로 씁니다.
    유료로 바꿀 때 false로 바꾸면 워크스페이스마다 저장된 등급(베이직·프로·기한)이 다시 적용됩니다. 데이터는 그대로입니다. */
