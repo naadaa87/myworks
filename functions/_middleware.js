@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "28";
+const SCHEMA = "29";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·마이피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,18 +216,18 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25", "26", "27"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25", "26", "27"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26", "27", "28"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
@@ -246,6 +246,18 @@ async function ensure(db) {
     for (const col of OS_VENDOR_ASK_COLS) {
       try { await db.prepare(`ALTER TABLE os_vendor_bill ADD COLUMN ${col} TEXT`).run(); }
       catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
+  }
+  if (v !== SCHEMA) {
+    // 29: 기존 매장 모두 마이스토어 켜기 — 한 번만 (mw_meta 표시). 이후 매장별로 끈 설정은 다시 켜지 않습니다
+    if (!await db.prepare("SELECT 1 AS x FROM mw_meta WHERE k='mig_store_on'").first()) {
+      const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0 });
+      await db.batch([
+        db.prepare(`INSERT INTO sp_prof(ws,sid,d,ua) SELECT ws,id,?1,?2 FROM ent WHERE kind='store' AND deleted=0 AND true
+          ON CONFLICT(ws,sid) DO UPDATE SET d=json_set(CASE WHEN json_valid(sp_prof.d) THEN sp_prof.d ELSE '{}' END,'$.on',1), ua=excluded.ua`).bind(d, iso()),
+        db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id IN (SELECT DISTINCT ws FROM ent WHERE kind='store' AND deleted=0)"),
+        db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('mig_store_on',?1)").bind(iso())
+      ]);
     }
   }
   if (v !== SCHEMA) {
