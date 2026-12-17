@@ -799,6 +799,10 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .workspace-chat-bubble .store-chat-body{margin:0}
 .workspace-chat-message[data-mine] .workspace-chat-bubble{margin-left:auto;background:var(--accent-soft)}
 .workspace-chat-back{display:none}
+.is-loading{position:relative;color:transparent!important;min-height:64px;text-align:start;overflow:hidden}
+.is-loading::before{content:"";position:absolute;inset:12px 14px;max-width:520px;background:linear-gradient(var(--line-soft),var(--line-soft)) 0 0/55% 12px no-repeat,linear-gradient(var(--line-soft),var(--line-soft)) 0 22px/88% 10px no-repeat,linear-gradient(var(--line-soft),var(--line-soft)) 0 40px/70% 10px no-repeat;animation:skel-pulse 1s ease-in-out infinite alternate}
+@keyframes skel-pulse{from{opacity:1}to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.is-loading::before{animation:none}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .skel{display:block;border-radius:6px;background:linear-gradient(90deg,var(--line-soft) 25%,var(--paper) 50%,var(--line-soft) 75%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
 @keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
@@ -3883,7 +3887,7 @@ function route(){
   GLOBAL_CHAT.sync();
   if(page==="chat"&&MODE==="cloud"){
     if(WORKSPACE_CHAT.enabled()){setNav("chat");WORKSPACE_CHAT.view(v,arg);return;}
-    if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="card" role="status">채팅을 불러오는 중입니다.</div>';return;}
+    if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="is-loading card" role="status">채팅을 불러오는 중입니다.</div>';return;}
   }
   if(ME.role==="worker"&&page==="store-chat"){
     setNav("store-chat");
@@ -3898,7 +3902,7 @@ function route(){
   if(isField()&&!MOD_ROUTES.includes(page)){location.hash="#/"+navList()[0][0];return;}
   if(page==="files"||page.startsWith("files?")){
     if(APP_FILES.enabled()){setNav("files");APP_FILES.view(v);return;}
-    if(!LAYOUT.ready()){setNav("files");v.innerHTML='<p class="card" role="status">파일을 불러오는 중입니다.</p>';return;}
+    if(!LAYOUT.ready()){setNav("files");v.innerHTML='<p class="is-loading card" role="status">파일을 불러오는 중입니다.</p>';return;}
     location.replace("#/dashboard");return;
   }
   if(page==="space"){
@@ -4024,7 +4028,7 @@ function route(){
   if(page==="stores"&&arg.split("?")[0]==="reservations"){
     setNav("stores");
     if(canUseStoreOperations()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">예약과 수납을 불러오는 중입니다.</p></div>`;
+      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">예약과 수납을 불러오는 중입니다.</p></div>`;
       STORE_BOOKINGS.fill(new URLSearchParams(arg.split("?")[1]).get("month"));
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 예약을 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -4909,7 +4913,7 @@ const APP_FILES=(()=>{
         <label class="file-search">파일 이름 또는 자료 이름<input name="q" type="search" value="${esc(query)}" maxlength="100" data-files-search></label>
         <button class="btn btn-sm" type="submit">검색</button>
       </form>
-      <section class="file-section" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
+      <section class="file-section" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
         <ul class="file-rows" data-files-rows></ul><button class="btn btn-sm" type="button" data-files-more hidden>더 보기</button></section>
       <section class="file-section" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
     </section>`;
@@ -5103,7 +5107,7 @@ function vStoreAttention(){
       </div>
     </div>
     <div class="store-attention-body" id="store-attention-body" data-store-attention-body aria-busy="true">
-      <p class="store-attention-message" role="status">오늘 확인할 일을 불러오는 중입니다.</p>
+      <p class="is-loading store-attention-message" role="status">오늘 확인할 일을 불러오는 중입니다.</p>
     </div>
   </section>`;
 }
@@ -5370,7 +5374,7 @@ const STORE_ORDERS=(()=>{
     "not-found":"발주 또는 재고 항목을 찾을 수 없습니다.",
     "feature-disabled":"현재 계정에서는 매장 발주를 사용할 수 없습니다."
   }[error.code]||"처리 결과를 확인하지 못했습니다. 잠시 후 다시 시도하세요.");
-  const loading=()=>'<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">발주 내역을 불러오는 중입니다.</p></section>';
+  const loading=()=>'<section class="card" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">발주 내역을 불러오는 중입니다.</p></section>';
 
   function renderRows(orders,overview=false){
     return orders.map(order=>`<div class="store-order-row" data-order-id="${esc(order.id)}" data-order-status="${esc(order.status)}">
@@ -5521,7 +5525,7 @@ const STORE_STOCK=(()=>{
   const labels={all:"전체",low:"재고 부족",soon:"기한 임박",expired:"기한 지남"};
   const dateOffset=(date,today)=>(Date.parse(date+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/864e5;
   const expiryState=(date,today)=>{const left=dateOffset(date,today);return left<0?"expired":left<=days?"soon":"";};
-  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">재고와 유통기한을 불러오는 중입니다.</p></div>';
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">재고와 유통기한을 불러오는 중입니다.</p></div>';
   const badge=(state,text)=>`<span class="pill ${state==="soon"?"p-amber":"p-red"}">${text||labels[state]}</span>`;
   function expiryBadge(date,today){
     if(!date)return "";
@@ -5816,7 +5820,7 @@ const STORE_CHAT=(()=>{
   }
   function discoverWorker(){workerStores(false).catch(()=>{});}
   async function workerView(view,id){
-    view.innerHTML='<div class="page-head"><h1><span class="bars"></span>매장 채팅</h1></div><div class="card" data-worker-chat role="status">배정된 매장을 불러오는 중입니다.</div>';
+    view.innerHTML='<div class="page-head"><h1><span class="bars"></span>매장 채팅</h1></div><div class="is-loading card" data-worker-chat role="status">배정된 매장을 불러오는 중입니다.</div>';
     const placeholder=view.querySelector("[data-worker-chat]");
     let stores;
     try{stores=await workerStores(true);}
@@ -6060,7 +6064,7 @@ const STORE_CHAT=(()=>{
       expanded=thread;
       panel.classList.add("thread-open");threadPanel.hidden=false;
       threadPanel.innerHTML=`<div class="store-page-head"><h2>댓글</h2><button class="btn btn-sm btn-ghost" type="button" data-chat-close-thread>댓글 닫기</button></div>
-        <div class="store-chat-thread-context" data-chat-parent>${parent?messageBody(parent):'<p class="hint">원문을 불러오는 중입니다.</p>'}</div>
+        <div class="store-chat-thread-context" data-chat-parent>${parent?messageBody(parent):'<p class="is-loading hint">원문을 불러오는 중입니다.</p>'}</div>
         <button class="btn btn-sm" type="button" data-chat-older-replies hidden>이전 댓글</button><div class="store-chat-feedback" role="status" data-chat-thread-feedback></div>
         <div class="store-chat-log" role="log" aria-label="댓글 목록" tabindex="0"><ul class="store-chat-list" data-chat-reply-list></ul></div>${CHAT_UI.composer(fieldPrefix+"-reply","댓글")}`;
       threadPanel.querySelector("[data-chat-close-thread]").onclick=()=>{
@@ -6170,7 +6174,7 @@ const WORKSPACE_CHAT=(()=>{
         <label for="workspace-chat-search">${invite?"초대할 구성원":"대화할 구성원"}</label>
         <input id="workspace-chat-search" type="search" placeholder="이름으로 검색" disabled>
         <ul class="workspace-chat-people" data-chat-choices></ul>
-        <p class="hint" role="status" data-chat-picker-note>구성원을 불러오는 중입니다.</p>
+        <p class="is-loading hint" role="status" data-chat-picker-note>구성원을 불러오는 중입니다.</p>
         <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit" disabled>${invite?"초대하기":group?"만들기":"대화 열기"}</button></div>
       </form>`);
     const form=$("#m-box [data-chat-picker]"),search=form.querySelector("input[type=search]"),list=form.querySelector("[data-chat-choices]");
@@ -6861,7 +6865,7 @@ const STORE_VAULT=(()=>{
   async function view(root,storeId){
     const token=TOKEN;
     root.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>매장 계정 보관함</h1><div class="store-page-controls" data-vault-actions></div></div>
-      <div class="store-summary-overview" data-vault-panel aria-busy="true"><p class="hint" role="status">매장 계정을 불러오는 중입니다.</p></div>`;
+      <div class="store-summary-overview" data-vault-panel aria-busy="true"><p class="is-loading hint" role="status">매장 계정을 불러오는 중입니다.</p></div>`;
     const panel=root.querySelector("[data-vault-panel]"),live=()=>panel.isConnected&&TOKEN===token&&canUseStoreVault();
     const actions=root.querySelector("[data-vault-actions]");
     let result;
@@ -6962,7 +6966,7 @@ const STORE_CASHFLOW=(()=>{
     const direction=Object.hasOwn(labels,type)?type:"",token=TOKEN,focus=document.activeElement?.dataset.cashflowFilter;
     const filters={...(validStoreMonth(requested)?{month:requested}:{}),...(scope?{scope}:storeId?{storeId}:{}),...(direction?{direction}:{})};
     root.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 입출금</h1></div>
-      <div class="store-summary-overview" data-cashflow-panel aria-busy="true"><p class="hint" role="status">입출금 내역을 불러오는 중입니다.</p></div>`;
+      <div class="store-summary-overview" data-cashflow-panel aria-busy="true"><p class="is-loading hint" role="status">입출금 내역을 불러오는 중입니다.</p></div>`;
     const panel=root.querySelector("[data-cashflow-panel]"),live=()=>panel.isConnected&&TOKEN===token;
     const read=query=>api("store-cashflow/overview?"+new URLSearchParams(query));
     let result;
@@ -7233,7 +7237,7 @@ const STORE_BOOKINGS=(()=>{
 /* ═══════════ 매장별 근무표·급여 현황 ═══════════ */
 const STORE_LABOR=(()=>{
   const payStates={paid:["지급 완료","p-green"],confirmed:["미지급","p-amber"],draft:["미확정","p-gray"]};
-  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">매장 근무표를 불러오는 중입니다.</p></div>';
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">매장 근무표를 불러오는 중입니다.</p></div>';
 
   function metrics(shifts,pays){
     const people=new Set(shifts.map(shift=>shift.staff_id)).size;
@@ -7325,7 +7329,7 @@ const STORE_LABOR=(()=>{
 /* ═══════════ 매장별 업체 대금 ═══════════ */
 const VENDOR_PAYABLES=(()=>{
   const filters={all:"전체",open:"지급 남음",paid:"지급 완료",review:"연결 확인"};
-  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="hint" role="status">업체 대금을 불러오는 중입니다.</p></div>';
+  const loading=()=>'<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">업체 대금을 불러오는 중입니다.</p></div>';
   const key=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("vp");
   const tradeUrl=id=>"#/outsourcing/jobs/"+encodeURIComponent(id);
   const state=bill=>bill.remaining==null?"review":bill.remaining===0?"paid":"open";
@@ -8531,9 +8535,9 @@ function aiCard(){
       <div class="f-step"><div class="f-no mono">2</div><b>클로드에 연결</b><p>클로드 커넥터에 <span class="mono">${esc(location.origin)}/mcp</span> 주소와 토큰을 넣으면 "오늘 뭐 해야 해?" 같은 질문에 마이웍스 데이터로 답합니다.</p></div>
       <div class="f-step"><div class="f-no mono">3</div><b>제안 승인</b><p>AI가 올린 업무·메모·연락처 제안은 홈의 '오늘 결정할 것'에서 승인하면 반영됩니다.</p></div>
     </div>
-    <div id="tk-list"><div class="hint">불러오는 중…</div></div>
+    <div id="tk-list"><div class="is-loading hint">불러오는 중…</div></div>
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn btn-pri btn-sm" data-act="tk-new">＋ 토큰 만들기</button>${t.plan!=="pro"?`<span class="hint" style="align-self:center">베이직은 읽기 토큰 ${t.limits.tokens}개까지</span>`:""}</div>
-    ${isAdmin()?`<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft)"><div style="font-size:13.5px;font-weight:700;margin-bottom:6px">AI 제안 자동 반영</div><div id="aiauto"><div class="hint">불러오는 중…</div></div></div>`:""}
+    ${isAdmin()?`<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft)"><div style="font-size:13.5px;font-weight:700;margin-bottom:6px">AI 제안 자동 반영</div><div id="aiauto"><div class="is-loading hint">불러오는 중…</div></div></div>`:""}
     ${recent.length?`<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft)"><div style="font-size:13.5px;font-weight:700;margin-bottom:6px">최근 AI 제안</div>${recent.map(p=>{const s=PST[p.status]||[p.status,"p-gray"];return`<div class="dec-row small"><span class="pill ${s[1]}">${s[0]}</span><span class="dt">${PROP_KIND[p.kind]||esc(p.kind)} — ${propText(p)}${p.note?`<div class="ds">${esc(p.note)}</div>`:""}</span><span class="hint">${fmtWhen(p.decidedAt||p.createdAt)}</span></div>`;}).join("")}</div>`:""}
   </div>`;
 }
@@ -8545,7 +8549,7 @@ function linkPage(token){
   const box=$("#lk-box");
   if(!/^[0-9a-f]{32}$/.test(String(token||""))){box.innerHTML=`<div class="gate-err">주소가 올바르지 않습니다.</div>`;return;}
   if(MODE!=="cloud"){box.innerHTML=`<div class="gate-err">이 링크는 서버에 연결된 마이웍스에서만 열 수 있습니다.</div>`;return;}
-  box.innerHTML=`<div class="empty">불러오는 중…</div>`;
+  box.innerHTML=`<div class="is-loading empty">불러오는 중…</div>`;
   api("link/get?t="+token).then(res=>{LINK=Object.assign({token},res);renderLink();}).catch(e=>{box.innerHTML=`<div class="gate-err">${e.status===404?"링크를 찾을 수 없습니다. 보낸 분에게 다시 요청해 주세요.":e.status===410?"기한이 지났거나 새 링크로 바뀐 주소입니다. 보낸 분에게 다시 요청해 주세요.":"불러오지 못했습니다. 잠시 후 다시 열어 주세요."}</div>`;});
 }
 function lkCta(){const r=LINK&&LINK.ref;return r?`<div class="lk-cta"><span>마이웍스로 내 일도 이렇게 정리해 보세요. 기본은 무료입니다.</span><a href="/?ref=${encodeURIComponent(r)}" target="_blank" rel="noopener">마이웍스 알아보기 →</a></div>`:"";}
@@ -11605,7 +11609,7 @@ async function stockSave(id){
 }
 async function logModal(id){
   const p=prodById(id);if(!p)return;
-  openModal(`<h2><span class="bars"></span>재고 기록 — ${esc(pName(p))}</h2><div id="sl-box"><div class="empty">불러오는 중…</div></div><div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button></div>`);
+  openModal(`<h2><span class="bars"></span>재고 기록 — ${esc(pName(p))}</h2><div id="sl-box"><div class="is-loading empty">불러오는 중…</div></div><div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button></div>`);
   try{
     const r=await call("stock/log",{id});const box=$("#sl-box");if(!box)return;
     box.innerHTML=r.items.length?`<div class="tblwrap"><table class="tbl" style="min-width:0;font-size:13px"><thead><tr><th>일시</th><th class="r">변동</th><th>사유</th><th>참조</th><th>처리</th></tr></thead><tbody>${r.items.map(x=>`<tr><td class="mono nw">${esc(fmtWhen(x.at))}</td><td class="r num" style="color:${x.delta<0?"var(--late)":"var(--ok)"};font-weight:700">${x.delta>0?"+":""}${x.delta}</td><td>${esc(x.reason||"")}</td><td class="mono">${esc(x.ref||"")}</td><td class="hint">${esc(x.by_name||"")}</td></tr>`).join("")}</tbody></table></div><div class="hint" style="margin-top:8px">최근 100건까지 보여 줍니다. 지금 재고 ${p.stock}개</div>`
@@ -11892,7 +11896,7 @@ const finTagged=ym=>DB.finance.some(x=>x.memo&&(x.memo.startsWith(`마이셀러 
 function vPnl(){
   const ym=U.pnlYM||todayStr().slice(0,7);U.pnlYM=ym;
   const f=ym+"-01",t=ym+"-"+pad2(daysIn(ym));
-  if(!(CM.from<=f&&CM.to>=t)){shell("pnl",`<div class="card"><div class="empty">불러오는 중…</div></div>`);ensureRange(f,t).then(()=>{if(onPage())route();}).catch(failToast);return;}
+  if(!(CM.from<=f&&CM.to>=t)){shell("pnl",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);ensureRange(f,t).then(()=>{if(onPage())route();}).catch(failToast);return;}
   const rows=pnlRows(ym),pp=prodPnl(ym);
   const T=rows.reduce((a,r)=>{["orders","rev","fee","ship","cogs","ads","misc","profit"].forEach(k=>a[k]=(a[k]||0)+r[k]);return a;},{});
   const unlinked=rows.reduce((s,r)=>s+r.unlinked,0);
@@ -12033,7 +12037,7 @@ document.addEventListener("click",async e=>{
     case"order-save":orderSave(id);break;
     case"order-del":{const o=orderById(id);if(!o)break;if(!confirm(`주문 ${o.order_no||""}을(를) 삭제할까요? 발송된 주문이면 재고는 되돌리지 않습니다.`))break;try{await call("order/del",{id});CM.orders=CM.orders.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했습니다.");}catch(err){failToast(err);}break;}
     case"range":rangeModal();break;
-    case"range-go":{const f=$("#cr-from").value,t=$("#cr-to").value;if(!f||!t){toast("기간을 입력하세요.");break;}closeModal();shell("orders",`<div class="card"><div class="empty">불러오는 중…</div></div>`);load(f,t).then(()=>{if(onPage())route();}).catch(failToast);break;}
+    case"range-go":{const f=$("#cr-from").value,t=$("#cr-to").value;if(!f||!t){toast("기간을 입력하세요.");break;}closeModal();shell("orders",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);load(f,t).then(()=>{if(onPage())route();}).catch(failToast);break;}
     case"csv":csvExport();break;
     case"upload":uploadModal();break;
     case"up-go":uploadGo(b.dataset.mode);break;
@@ -13094,7 +13098,7 @@ function htCard(){
     return`<div class="card ht-card" id="ht-card"><h2><span class="bars"></span>홈택스 자동 수집 <span class="cnt">준비 중</span></h2><div class="hint">세금계산서와 현금영수증을 홈택스에서 바로 가져오는 기능입니다. 열리기 전까지는 홈택스에서 내려받은 파일을 ‘홈택스 파일 올리기’로 올려 주세요.${CLOUD.op?" 운영자 안내 — 홈택스 수집 서비스(팝빌)와 연동 계약을 맺은 뒤 Cloudflare 비밀값 <b class=\"mono\">POPBILL_LINK_ID</b>, <b class=\"mono\">POPBILL_SECRET_KEY</b>를 넣으면 열립니다.":""}</div></div>`;
   }
   const L=bizAct();
-  if(!HT.ready)return`<div class="card ht-card" id="ht-card"><h2><span class="bars"></span>홈택스 자동 수집</h2><div class="hint">불러오는 중…</div></div>`;
+  if(!HT.ready)return`<div class="card ht-card" id="ht-card"><h2><span class="bars"></span>홈택스 자동 수집</h2><div class="is-loading hint">불러오는 중…</div></div>`;
   const row=b=>{
     const corp=htCorp(b),s=htSt(b.id),pend=htPending(b.id),busy=HT.busy[b.id];
     if(corp.length!==10)return`<div class="ht-row"><div class="ht-nm"><b>${esc(b.name)}</b><span>사업자등록번호가 없습니다</span></div><button class="btn btn-sm" data-tx="go" data-to="set">번호 적기</button></div>`;
@@ -13600,7 +13604,7 @@ function printContract(s){
 /* ── 근무표 ── */
 function vSched(){
   const t=todayStr(),mon=U.week||monday(t),days=[...Array(7)].map((_,i)=>addDaysStr(mon,i)),A=act();
-  if(!(S.from<=mon&&S.to>=addDaysStr(mon,6))){shell("sched",`<div class="card"><div class="empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(mon,-7),addDaysStr(mon,13)).then(()=>{if(onPage())route();}).catch(failToast);return;}
+  if(!(S.from<=mon&&S.to>=addDaysStr(mon,6))){shell("sched",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(mon,-7),addDaysStr(mon,13)).then(()=>{if(onPage())route();}).catch(failToast);return;}
   const sh=S.shifts.filter(x=>x.date>=mon&&x.date<=days[6]);
   const tot=sh.reduce((n,x)=>n+shiftMin(x),0);
   shell("sched",`
@@ -13636,7 +13640,7 @@ async function shiftSave(id,sid,date){
 /* ── 출퇴근 ── */
 function vAtt(){
   const t=todayStr(),d=U.attDate||t,A=S.staff;
-  if(!(S.from<=d&&S.to>=d)){shell("att",`<div class="card"><div class="empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(d,-35),addDaysStr(d,14)).then(()=>{if(onPage())route();}).catch(failToast);return;}
+  if(!(S.from<=d&&S.to>=d)){shell("att",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(d,-35),addDaysStr(d,14)).then(()=>{if(onPage())route();}).catch(failToast);return;}
   const sh=S.shifts.filter(x=>x.date===d),at=S.att.filter(a=>a.date===d||(!a.out_at&&a.date<d&&d===t));
   const ids=[...new Set(sh.map(x=>x.staff_id).concat(at.map(a=>a.staff_id)))];
   const now=new Date(),nowMin=now.getHours()*60+now.getMinutes(),locs=(S.settings&&S.settings.locs)||{};
@@ -13685,7 +13689,7 @@ const PST={draft:["계산함","p-gray"],confirmed:["확정","p-blue"],paid:["지
 function vPay(){
   if(!adm()){shell("pay",`<div class="card">${empty("급여는 관리자만 봅니다","")}</div>`);return;}
   const t=todayStr(),ym=U.payYm||monShift(t.slice(0,7),-1),[from,to]=mRange(ym),need=to>t?t:to;
-  if(!(S.from<=addDaysStr(from,-6)&&S.to>=need)){shell("pay",`<div class="card"><div class="empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(from,-7),need).then(()=>{if(onPage())route();}).catch(failToast);return;}
+  if(!(S.from<=addDaysStr(from,-6)&&S.to>=need)){shell("pay",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);ensureRange(addDaysStr(from,-7),need).then(()=>{if(onPage())route();}).catch(failToast);return;}
   const list=S.staff.filter(s=>s.status!=="end"||(s.end_date&&s.end_date>=from)).sort((a,b)=>a.name.localeCompare(b.name));
   const rows=list.map(s=>{const p=payOf(s.id,ym),c=calcPay(s,ym);return{s,p,c};});
   const T=rows.reduce((o,r)=>{const g=r.p?r.p.gross:r.c.gross,d=r.p?r.p.ded:r.c.ded,e=r.p?r.p.employer:r.c.employer;o.g+=g;o.d+=d;o.e+=e;return o;},{g:0,d:0,e:0});
@@ -13762,7 +13766,7 @@ function slipHtml(p,name){
 function vMe(){
   const D=M.data;
   const head=`<div class="page-head"><div><h1><span class="bars"></span>내 근무</h1><div class="desc">출근·퇴근을 찍고, 근무표와 명세서를 봅니다.</div></div>${mgr()?`<div class="ph-btns"><button class="btn" data-mp="tab" data-v="home">마이피플로</button></div>`:""}</div>`;
-  if(!D){$("#view").innerHTML=head+`<div class="card"><div class="empty">불러오는 중…</div></div>`;return;}
+  if(!D){$("#view").innerHTML=head+`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`;return;}
   if(!D.staff.length){$("#view").innerHTML=head+`<div class="card"><div class="empty"><b>연결된 근무자 정보가 없습니다</b>관리자에게 마이피플 → 고용·근무자에서 이 계정을 연결해 달라고 요청하세요.</div></div>`;return;}
   const t=D.today||todayStr(),me=D.staff[0],open=D.att.find(a=>!a.out_at),todayAtt=D.att.filter(a=>a.date===t);
   const mon=monday(t),wk=[...Array(14)].map((_,i)=>addDaysStr(mon,i)),sh=D.shifts;
@@ -13979,7 +13983,7 @@ function view(arg){
   }
   if(!S.ready){
     if(S.err){shell(sub,`<div class="card"><div class="empty"><b>${esc(S.err)}</b><div style="margin-top:12px"><button class="btn btn-sm" data-mp="retry">다시 불러오기</button></div></div></div>`);S.err="";return;}
-    shell(sub,`<div class="card"><div class="empty">불러오는 중…</div></div>`);
+    shell(sub,`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);
     if(!S.loading)load().then(()=>{if(onPage())route();}).catch(e=>{S.err=errMsg(e)||"불러오지 못했습니다.";if(onPage())route();});
     return;
   }
@@ -16374,10 +16378,10 @@ function paint(){
   if(keepId){const q=$("#"+keepId);if(q){q.focus();try{q.setSelectionRange(keep,keep);}catch(x){}}}
 }
 function body(){
-  if(!A.ov)return`<div class="card"><div class="empty">불러오는 중…</div></div>`;
+  if(!A.ov)return`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`;
   return({"":vHome,ws:vWs,signup:vSignup,pay:vPay,acct:vAcct,growth:vGrowth,fb:vFb,ann:vAnn,log:vLog,launch:vLaunch,team:vTeam}[U.tab]||vHome)();
 }
-const loadingCard=`<div class="card"><div class="empty">불러오는 중…</div></div>`;
+const loadingCard=`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`;
 
 /* 현황 */
 function vHome(){
@@ -16486,7 +16490,7 @@ function wsRow(w){
 }
 async function detail(id){
   const w=wsById(id);if(!w)return;
-  openModal(`<div class="adm-wide"><h2><span class="bars"></span>${esc(w.name)}</h2><div class="empty">불러오는 중…</div></div>`);
+  openModal(`<div class="adm-wide"><h2><span class="bars"></span>${esc(w.name)}</h2><div class="is-loading empty">불러오는 중…</div></div>`);
   let d;try{d=await api("admin/ws-detail",{id});}catch(e){closeModal();failToast(e);return;}
   A.detail[id]=d;
   if(!$("#m-box .adm-wide"))return;
@@ -16596,7 +16600,7 @@ function vSignup(){
       <div><label>만료일 <span class="hint">(선택)</span></label><input id="adm-c-exp" type="date"></div>
     </div>
     <div class="adm-row"><span></span><button class="btn btn-pri btn-sm" data-adm="code-add">코드 만들기</button></div>
-    ${!A.codes?`<div class="empty">불러오는 중…</div>`:A.codes.length?`<div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>코드</th><th>이름</th><th>등급</th><th class="r">사용</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>
+    ${!A.codes?`<div class="is-loading empty">불러오는 중…</div>`:A.codes.length?`<div class="tblwrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>코드</th><th>이름</th><th>등급</th><th class="r">사용</th><th>만료</th><th>상태</th><th></th></tr></thead><tbody>
       ${A.codes.map(c=>`<tr><td class="mono nw"><b>${esc(c.code)}</b></td><td class="adm-item">${esc(c.label||"-")}</td><td class="adm-item">${esc(tierTxt(c.plan,c.days,c.modules))}</td><td class="r mono nw">${c.uses}${c.maxUses?" / "+c.maxUses:""}</td><td class="nw">${c.expires?fmtD(c.expires):"-"}</td><td class="nw">${c.usable?`<span class="pill p-green">사용 가능</span>`:c.active?`<span class="pill p-gray">소진·만료</span>`:`<span class="pill p-gray">중지</span>`}</td>
       <td class="adm-tacts"><button class="btn btn-sm" data-adm="code-copy" data-v="${esc(c.code)}">안내 문구 복사</button><button class="btn btn-sm btn-ghost" data-adm="code-toggle" data-v="${esc(c.code)}" data-on="${c.active?0:1}">${c.active?"중지":"다시 사용"}</button><button class="btn btn-sm btn-ghost" data-adm="code-del" data-v="${esc(c.code)}">삭제</button></td></tr>`).join("")}
     </tbody></table></div>`:`<div class="empty" style="padding:18px">아직 만든 코드가 없습니다.</div>`}
@@ -16632,7 +16636,7 @@ function vPay(){
       <span class="adm-h-btn adm-month"><button class="btn btn-sm btn-ghost" data-adm="ym" data-d="-1" aria-label="이전 달">‹</button><b>${ymLabel}</b><button class="btn btn-sm btn-ghost" data-adm="ym" data-d="1" aria-label="다음 달">›</button><button class="btn btn-sm btn-ghost" data-adm="ym" data-d="all">${A.payYm?"전체":"이번 달"}</button></span>
     </h2>
     <div class="adm-row" style="margin:-4px 0 10px"><span class="hint">결제 연동 전까지는 입금을 확인한 뒤 여기에 적습니다. ‘프로 기한 맞추기’를 켜면 기한이 자동으로 늘어납니다.</span><span class="adm-acts"><button class="btn btn-sm" data-adm="pay-csv">CSV 내려받기</button><button class="btn btn-sm btn-pri" data-adm="pay-new">결제 기록 추가</button></span></div>
-    ${!A.pays?`<div class="empty">불러오는 중…</div>`:A.pays.length?payTable(A.pays,true):`<div class="empty" style="padding:18px">${ymLabel}에 적은 결제가 없습니다.</div>`}
+    ${!A.pays?`<div class="is-loading empty">불러오는 중…</div>`:A.pays.length?payTable(A.pays,true):`<div class="empty" style="padding:18px">${ymLabel}에 적은 결제가 없습니다.</div>`}
   </div>
   <div class="card" style="margin-top:14px">
     <h2>가격표</h2><div class="hint" style="margin:-6px 0 4px">예상 월 정기 매출 계산에만 씁니다. 실제 청구 금액이 아닙니다.</div>
@@ -16853,7 +16857,7 @@ function vAcct(){
   </div>
   <div class="card">
     <h2><span class="bars"></span>계정 <span class="cnt">${L?L.length+"명"+(L.length>=100?" · 앞 100명":""):""}</span></h2>
-    ${!L?`<div class="empty">불러오는 중…</div>`:L.length?L.map(acctRow).join(""):`<div class="empty" style="padding:20px 10px">${U.aq?"찾는 계정이 없습니다. 아이디나 워크스페이스 이름 일부로 다시 찾아보세요.":"해당하는 계정이 없습니다."}</div>`}
+    ${!L?`<div class="is-loading empty">불러오는 중…</div>`:L.length?L.map(acctRow).join(""):`<div class="empty" style="padding:20px 10px">${U.aq?"찾는 계정이 없습니다. 아이디나 워크스페이스 이름 일부로 다시 찾아보세요.":"해당하는 계정이 없습니다."}</div>`}
   </div>
   <div class="card" style="margin-top:14px">
     <h2>비밀번호를 잊었다는 연락을 받으면</h2>
@@ -17067,7 +17071,7 @@ async function fbModal(){
   <label>내용</label><textarea id="fb-body" maxlength="2000" style="min-height:110px" placeholder="어느 화면에서 무엇을 했을 때 어떻게 됐는지 적어 주시면 빨리 해결할 수 있습니다."></textarea>
   <label>연락받을 곳 <span class="hint">(선택)</span></label><input id="fb-contact" maxlength="80" placeholder="휴대폰 또는 이메일">
   <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" data-fb="send">보내기</button></div>
-  <div id="fb-mine" class="fb-mine"><div class="hint">보낸 문의를 불러오는 중…</div></div>`);
+  <div id="fb-mine" class="fb-mine"><div class="is-loading hint">보낸 문의를 불러오는 중…</div></div>`);
   try{
     const r=await api("fb/mine");
     if(CLOUD.badges.fbReply){delete CLOUD.badges.fbReply;needRender=true;$$('.dec-row [data-fb="open"]').forEach(x=>x.closest(".dec-row").remove());}
@@ -17630,7 +17634,7 @@ function sendModal(token){   // 보낸 초대를 다시 보내기
 }
 function invListHtml(list,opt){
   opt=opt||{};
-  if(!list)return`<div class="empty">불러오는 중…</div>`;
+  if(!list)return`<div class="is-loading empty">불러오는 중…</div>`;
   if(!list.length)return`<div class="empty" style="padding:18px 10px">${opt.empty||"보낸 초대가 없습니다."}</div>`;
   return list.map(v=>{const names=(v.projects||[]).map(id=>{const p=projectById(id);return p?p.name:"";}).filter(Boolean);const open=v.status==="sent"||v.status==="opened";const m=v.memberId&&memberById(v.memberId);
     return`<div class="iv-row">
@@ -17744,7 +17748,7 @@ function loadRef(force){
 }
 function refCard(){
   if(MODE!=="cloud"||!canFinance())return"";
-  return`<div class="card" id="ref-card"><h2><span class="bars"></span>마이웍스 소개하기</h2><div class="empty" style="padding:14px">불러오는 중…</div></div>`;
+  return`<div class="card" id="ref-card"><h2><span class="bars"></span>마이웍스 소개하기</h2><div class="is-loading empty" style="padding:14px">불러오는 중…</div></div>`;
 }
 function fillRef(){
   loadRef().then(r=>{
@@ -17792,7 +17796,7 @@ function invitePage(token){
   const box=$("#iv-box");
   if(!/^[0-9a-f]{32}$/.test(String(token||""))){box.innerHTML=`<div class="gate-err">주소가 올바르지 않습니다.</div>`;return;}
   if(MODE!=="cloud"){box.innerHTML=`<div class="gate-err">이 링크는 서버에 연결된 마이웍스에서만 열 수 있습니다.</div>`;return;}
-  box.innerHTML=`<div class="empty">불러오는 중…</div>`;
+  box.innerHTML=`<div class="is-loading empty">불러오는 중…</div>`;
   api("invite/get?t="+token).then(res=>{INV=Object.assign({token},res);if(res.ref){setRef(res.ref);const a=$("#iv-about");if(a)a.href="/?ref="+encodeURIComponent(res.ref);}drawInvitePage();}).catch(e=>{
     const ws=e.data&&e.data.workspace;
     box.innerHTML=`<div class="iv-gate-msg"><h1>${e.code==="expired"?"기한이 지난 초대입니다":e.code==="revoked"?"취소된 초대입니다":"초대를 찾을 수 없습니다"}</h1><p>${e.code==="expired"?`${ws?`<b>${esc(ws)}</b>에서 보낸 `:""}초대 링크의 사용 기간이 끝났습니다. 초대한 분에게 새 링크를 요청해 주세요.`:e.code==="revoked"?"초대한 분이 이 링크를 취소했습니다. 필요하면 다시 요청해 주세요.":"주소가 잘못되었거나 지워진 초대입니다. 받은 링크를 다시 확인해 주세요."}</p><button class="btn btn-full" data-pp="iv-login">로그인 화면으로</button></div>`;
@@ -18343,7 +18347,7 @@ function attMsg(sid){
 
 /* ── 강사 화면 — 내가 맡은 반 ── */
 function vMine(){
-  if(!M.ready){shell("mine",`<div class="empty">불러오는 중…</div>`,{noTabs:true,title:"내 수업"});loadMine().then(()=>{if(onPage())vMine();}).catch(e=>{shell("mine",empty("불러오지 못했습니다",errMsg(e)),{noTabs:true,title:"내 수업"});});return;}
+  if(!M.ready){shell("mine",`<div class="is-loading empty">불러오는 중…</div>`,{noTabs:true,title:"내 수업"});loadMine().then(()=>{if(onPage())vMine();}).catch(e=>{shell("mine",empty("불러오지 못했습니다",errMsg(e)),{noTabs:true,title:"내 수업"});});return;}
   const t=M.today||T(),days=[];for(let i=0;i<7;i++){const d=addDaysStr(t,i),cs=classesOn(d,M);if(cs.length)days.push([d,cs]);}
   const past=[];for(let i=1;i<=14;i++){const d=addDaysStr(t,-i);for(const c of classesOn(d,M)){const R=roster(c.id,d,M),l=lesOf(d,c.id,M);if(R.length&&!(l&&l.status==="off")&&R.some(x=>!attOf(d,c.id,x.s.id,M)))past.push([d,c]);}}
   shell("mine",`
@@ -19205,7 +19209,7 @@ function view(arg){
   if(MODE!=="cloud"){$("#view").innerHTML=empty("서버에 연결된 마이웍스에서 씁니다","");return;}
   if(!mgr()){if(M.ready)refresh();vMine();return;}
   if(S.ready)refresh();   // 다른 화면에 있는 동안 바뀐 것이 있으면 뒤에서 다시 불러와 그립니다
-  if(!S.ready){shell(arg||"",`<div class="empty">불러오는 중…</div>`);load().then(()=>{if(onPage())view(location.hash.replace(/^#\/edu\/?/,""));}).catch(e=>{shell(arg||"",empty("불러오지 못했습니다",errMsg(e)));});return;}
+  if(!S.ready){shell(arg||"",`<div class="is-loading empty">불러오는 중…</div>`);load().then(()=>{if(onPage())view(location.hash.replace(/^#\/edu\/?/,""));}).catch(e=>{shell(arg||"",empty("불러오지 못했습니다",errMsg(e)));});return;}
   const sub=String(arg||"").split("/")[0];
   ({"":vToday,stu:vStu,class:vClass,bill:vBill,note:vNote,lead:vLead,check:vCheck,set:vSet,mine:vMine}[sub]||vToday)();
 }
@@ -19319,7 +19323,7 @@ function btn(o,label,cls){if(!can())return"";const k="m"+(++U.n);U.reg[k]=o;if(U
 async function compose(o){
   if(!can())return;
   o=Object.assign({to:"",name:"",tpl:"free",fields:{}},o||{});
-  openModal(`<h2><span class="bars"></span>문자·알림톡 보내기</h2><div class="empty">불러오는 중…</div>`);
+  openModal(`<h2><span class="bars"></span>문자·알림톡 보내기</h2><div class="is-loading empty">불러오는 중…</div>`);
   try{await ensure();}catch(e){openModal(`<h2><span class="bars"></span>문자·알림톡 보내기</h2><div class="empty"><b>불러오지 못했습니다</b>연결을 확인하고 다시 열어 주세요.</div><div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button></div>`);return;}
   const f=Object.assign({상호:sign(),이름:o.name||"고객"},o.fields||{});
   const text=o.text!=null?o.text:fill(textOf(o.tpl),f);
@@ -19509,7 +19513,7 @@ const nav=tab=>{const h="#/msg"+(tab?"/"+tab:"");if(location.hash===h)view(tab||
 async function view(arg){
   if(!can()){location.hash="#/dashboard";return;}
   const sub=TABS.some(t=>t[0]===arg)?arg:"";
-  if(!M.ready){shell(sub,`<div class="card"><div class="empty">불러오는 중…</div></div>`);try{await load();}catch(e){shell(sub,`<div class="card"><div class="empty"><b>불러오지 못했습니다</b>${esc(errMsg(e))}</div></div>`);return;}if(!onPage())return;}
+  if(!M.ready){shell(sub,`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);try{await load();}catch(e){shell(sub,`<div class="card"><div class="empty"><b>불러오지 못했습니다</b>${esc(errMsg(e))}</div></div>`);return;}if(!onPage())return;}
   else if(Date.now()-M.at>60000)load().then(()=>{if(onPage()&&uiSafe())view(arg);}).catch(()=>{});
   shell(sub,sub==="log"?vLog():sub==="auto"?vAuto():sub==="set"?vSet():vSend());
   count();
@@ -19670,7 +19674,7 @@ function hintHtml(){
 }
 async function open(keep){
   if(!ok())return;
-  if(!keep||!S.items){openModal(`<h2><span class="bars"></span>알림</h2><div class="empty">불러오는 중…</div>`);try{await load();}catch(e){openModal(`<h2><span class="bars"></span>알림</h2><div class="empty"><b>알림을 불러오지 못했습니다</b>연결을 확인하고 다시 열어 주세요.</div><div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button></div>`);return;}}
+  if(!keep||!S.items){openModal(`<h2><span class="bars"></span>알림</h2><div class="is-loading empty">불러오는 중…</div>`);try{await load();}catch(e){openModal(`<h2><span class="bars"></span>알림</h2><div class="empty"><b>알림을 불러오지 못했습니다</b>연결을 확인하고 다시 열어 주세요.</div><div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">닫기</button></div>`);return;}}
   const L=S.items||[];
   openModal(`<h2><span class="bars"></span>알림 ${S.unread?`<span class="cnt">안 읽음 ${S.unread}</span>`:""}</h2>
   <div class="nt-top"><button class="btn btn-sm" data-nt="readall" ${S.unread?"":"disabled"}>모두 읽음</button><button class="btn btn-sm btn-ghost" data-nt="set">알림 설정</button></div>
@@ -20072,5 +20076,6 @@ $("#sg-go").addEventListener("click",doSignup);
 })();
 </script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
+<script>new MutationObserver(ms=>{for(const m of ms){const t=m.target.nodeType===1?m.target:m.target.parentElement;if(t?.classList.contains("is-loading")&&!/불러오는 중/.test(t.textContent))t.classList.remove("is-loading");}}).observe(document.documentElement,{childList:true,characterData:true,subtree:true});</script>
 </body>
 </html>
