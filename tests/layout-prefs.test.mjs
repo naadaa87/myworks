@@ -829,7 +829,7 @@ async function checkLaborApi({ actors, memberIds, workspace, otherWorkspace }) {
   const lastDay = new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
 
   await readLaborOverview(undefined, month, 401);
-  assert.equal((await readLaborOverview(admin, month, 403)).error, "module-off");
+  assert.equal((await readLaborOverview(admin, month)).ok, true);   // 마이피플은 기본 모듈이라 처음부터 켜져 있습니다
   await expect("ws/modules", { modules: ["space", "people"] }, admin);
   await expect("ws/modules", { modules: ["space", "people"] }, outside);
   for (const token of [worker, facility, partner]) assert.equal((await readLaborOverview(token, month, 403)).error, "forbidden");
