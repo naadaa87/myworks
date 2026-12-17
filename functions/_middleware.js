@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "27";
+const SCHEMA = "28";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,24 +216,31 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25", "26"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25", "26"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26", "27"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25", "26"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26", "27"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
       catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     }
     await db.exec(CHAT_REACTION_DDL.join("\n"));
+  }
+  if (v !== SCHEMA) {
+    // 28: chat edit/soft-delete markers. ADD COLUMN is retried safely when an earlier attempt stopped midway.
+    for (const table of ["sp_store_chat", "wc_message"]) for (const col of CHAT_EDIT_COLS) {
+      try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${col} TEXT`).run(); }
+      catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
   }
   if (v !== SCHEMA) {
     for (const col of OS_VENDOR_ASK_COLS) {
@@ -797,12 +804,16 @@ const CHAT_REACTION_DDL = [
 const chatReactionSQL = (table, scope, viewerKey) => `(SELECT json_group_array(json_object('emoji',emoji,'count',total,'mine',mine)) FROM (
   SELECT r.emoji,count(*) AS total,MAX(CASE WHEN r.reactor_key=${viewerKey} THEN 1 ELSE 0 END) AS mine
   FROM ${table} r WHERE ${scope} GROUP BY r.emoji))`;
+const CHAT_EDIT_COLS = ["edited_at", "deleted_at"];
+// A post retry stays idempotent after its message was edited or deleted.
+const chatChanged = row => Boolean(row.edited_at || row.deleted_at);
 function chatExtras(row) {
   const reactions = new Map((parse(row.reactions_json) || []).map(reaction => [reaction.emoji, reaction]));
   return {
     reactions: CHAT_EMOJIS.filter(emoji => reactions.has(emoji)).map(emoji => ({ ...reactions.get(emoji), mine: Boolean(reactions.get(emoji).mine) })),
     quoted: Boolean(row.quote_id),
-    quote: row.quoted_id ? { id: row.quoted_id, authorName: row.quoted_author, text: row.quoted_text } : null
+    quote: row.quoted_id ? { id: row.quoted_id, authorName: row.quoted_author, text: row.quoted_deleted ? "" : row.quoted_text, ...(row.quoted_deleted ? { deleted: true } : {}) } : null,
+    edited: Boolean(row.edited_at) && !row.deleted_at, deleted: Boolean(row.deleted_at)
   };
 }
 
@@ -852,7 +863,8 @@ const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
     WHERE m.ws=r.ws AND m.room_id=r.id AND ${chatActive("p")}) AS member_count,
   msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
   msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id,
-  msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,
+  msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,q.deleted_at AS last_quoted_deleted,
+  msg.edited_at AS last_edited_at,msg.deleted_at AS last_deleted_at,
   ${CHAT_REACTIONS} AS last_reactions_json
   FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
   JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
@@ -870,7 +882,7 @@ const CHAT_MEMBER_LIST = `SELECT p.member_id,p.name,p.role FROM wc_member m
   WHERE m.ws=?1 AND m.room_id=?3 AND ${chatActive("p")} AND EXISTS(SELECT 1 ${CHAT_SELF})
   ORDER BY p.name COLLATE NOCASE,p.member_id`;
 const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-${CHAT_VISIBLE_AFTER} AS visible_sequence,
-  author.member_id AS author_id,q.id AS quoted_id,q.author_name AS quoted_author,q.body AS quoted_text,
+  author.member_id AS author_id,q.id AS quoted_id,q.author_name AS quoted_author,q.body AS quoted_text,q.deleted_at AS quoted_deleted,
   ${CHAT_REACTIONS} AS reactions_json FROM wc_message msg
   LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
   ${CHAT_QUOTE_JOIN} AND q.sequence>${CHAT_VISIBLE_AFTER}`;
@@ -882,7 +894,8 @@ function chatMessage(row, me) {
 function chatRoom(row, me) {
   const lastMessage = row.last_id ? chatMessage({ id: row.last_id, visible_sequence: row.last_sequence, body: row.last_body,
     author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at,
-    quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text,
+    quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text, quoted_deleted: row.last_quoted_deleted,
+    edited_at: row.last_edited_at, deleted_at: row.last_deleted_at,
     reactions_json: row.last_reactions_json }, me) : null;
   const self = row.kind === "direct" && row.first_key === me.chatIdentity && row.second_key === me.chatIdentity;
   return { id: row.id, kind: row.kind, self, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
@@ -984,7 +997,7 @@ async function workspaceChatPost(db, me, b, req, url, env) {
   ]);
   const message = spFirst(repeated);
   if (!spFirst(membership) || !message) return fail("not-found", 404);
-  if (message.room_id !== roomId || message.body !== text || message.quote_id !== quoteId) return fail("request-conflict", 409);
+  if (message.room_id !== roomId || !chatChanged(message) && (message.body !== text || message.quote_id !== quoteId)) return fail("request-conflict", 409);
   return json({ ok: true, message: chatMessage(message, me) });
 }
 
@@ -993,7 +1006,7 @@ async function workspaceChatReact(db, me, b, req, url, env) {
   const { roomId, id, emoji, active } = b;
   if (!spStoreRecordId(roomId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
   const args = [...chatRoomArgs(me), roomId, id];
-  const visible = `EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.sequence>${CHAT_VISIBLE_AFTER})`;
+  const visible = `EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.deleted_at IS NULL AND m.sequence>${CHAT_VISIBLE_AFTER})`;
   const write = active ? `INSERT INTO wc_reaction(ws,room_id,message_id,reactor_key,emoji) SELECT ?1,?3,?4,?2,?5 WHERE ${visible}
     ON CONFLICT(ws,room_id,message_id,reactor_key,emoji) DO NOTHING` :
     `DELETE FROM wc_reaction WHERE ws=?1 AND room_id=?3 AND message_id=?4 AND reactor_key=?2 AND emoji=?5 AND ${visible}`;
@@ -1002,6 +1015,28 @@ async function workspaceChatReact(db, me, b, req, url, env) {
   ]);
   const message = spFirst(result);
   return message ? json({ ok: true, message: chatMessage(message, me) }) : fail("not-found", 404);
+}
+
+// Authors edit their own messages; authors and workspace admins soft-delete. Reactions go with the deleted text.
+async function workspaceChatChange(db, me, b, req, url, env, remove) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const { roomId, id } = b, text = typeof b.text === "string" ? b.text.trim() : "";
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(id) || !remove && (!text || text.length > 2000)) return fail("bad-request");
+  const args = [...chatRoomArgs(me), roomId, id];
+  const target = `ws=?1 AND room_id=?3 AND id=?4 AND deleted_at IS NULL AND sequence>${CHAT_VISIBLE_AFTER}`;
+  const write = remove
+    ? db.prepare(`UPDATE wc_message SET body='',quote_id=NULL,deleted_at=?5 WHERE ${target} AND (author_key=?2 OR ?6=1)`).bind(...args, iso(), Number(me.role === "admin"))
+    : db.prepare(`UPDATE wc_message SET body=?5,edited_at=?6 WHERE ${target} AND author_key=?2 AND body<>?5`).bind(...args, text, iso());
+  const [, , result] = await db.batch([write,
+    db.prepare(`DELETE FROM wc_reaction WHERE ws=?1 AND room_id=?3 AND message_id=?4
+      AND EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.deleted_at IS NOT NULL)`).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.id=?4 AND msg.sequence>${CHAT_VISIBLE_AFTER}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (remove ? !message.deleted_at : message.author_key !== me.chatIdentity) return fail("not-author", 409);
+  if (!remove && (message.deleted_at || message.body !== text)) return fail("message-deleted", 409);
+  return json({ ok: true, message: chatMessage(message, me) });
 }
 
 async function workspaceChatInvite(db, me, b, req, url, env) {
@@ -1318,6 +1353,8 @@ const PRIVATE = {
   "chat/messages": workspaceChatMessages,
   "chat/post": workspaceChatPost,
   "chat/react": workspaceChatReact,
+  "chat/edit": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, false),
+  "chat/delete": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, true),
   "chat/invite": workspaceChatInvite,
   "store-chat/stores": spChatStores,
   "store-chat/overview": spChatOverview,
@@ -1326,6 +1363,8 @@ const PRIVATE = {
   "store-chat/post": spChatPost,
   "store-chat/react": spChatReact,
   "store-chat/check": spChatCheck,
+  "store-chat/edit": (db, me, b, req, url, env) => spChatChange(db, me, b, req, url, env, false),
+  "store-chat/delete": (db, me, b, req, url, env) => spChatChange(db, me, b, req, url, env, true),
   async "ui/prefs"(db, me, b, req, url, env) {
     const write = req.method === "POST";
     if (!write && req.method !== "GET") {
@@ -1943,7 +1982,7 @@ const SPC = {
   sp_chk: ["id", "scope", "branch_id", "category", "label", "sort", "active", "list"],
   sp_res: ["id", "branch_id", "res_date", "slot", "resno", "customer", "phone", "amount", "status", "issue", "memo", "start_t", "end_t", "source", "created_at", "channel", "staff", "service"],
   sp_res_payment: ["reservation_id", "deposit", "balance", "revision", "updated_at", "updated_by"],
-  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id", "quote_id"],
+  sp_store_chat: ["id", "store_id", "channel", "parent_id", "body", "author_id", "author_name", "created_at", "done_at", "done_by_id", "done_by_name", "revision", "request_id", "quote_id", "edited_at", "deleted_at"],
   sp_store_chat_reaction: ["message_id", "reactor_key", "emoji"],
   sp_cln: ["id", "task_key", "branch_id", "clean_date", "kind", "assignee", "status", "checks", "note", "submitted_by", "submitted_name", "submitted_at", "review_by", "review_name", "review_at", "feedback", "manual", "window_label", "created_at"],
   sp_iss: ["id", "branch_id", "category", "equip", "title", "detail", "priority", "status", "reporter", "reporter_name", "assignee", "cost", "comments", "created_at", "resolved_at"],
@@ -2210,7 +2249,7 @@ function spOrderView(row) {
     id: row.id, storeId: row.branch_id, storeName: row.store_name || "", supplyId: row.supply_id,
     itemName: row.item_name, unit: row.unit || "", requestedQty: row.requested_qty, receivedQty: row.received_qty,
     status: row.status, note: row.note, requestedAt: row.requested_at, requestedBy: row.requested_by,
-    orderedAt: row.ordered_at, orderedBy: row.ordered_by, completedAt: row.completed_at
+    orderedAt: row.ordered_at, orderedBy: row.ordered_by, completedAt: row.completed_at, requestedMemberId: row.requested_member_id
   };
 }
 const spOrderResult = row => json({ ok: true, v: Number(row.v), order: spOrderView(row) });
@@ -2243,7 +2282,7 @@ const SP_CHAT_QUOTE_JOIN = "LEFT JOIN sp_store_chat q ON q.ws=c.ws AND q.store_i
 const spChatReactions = member => chatReactionSQL("sp_store_chat_reaction", "r.ws=c.ws AND r.message_id=c.id",
   `(SELECT a.chat_identity FROM accounts a WHERE a.ws=c.ws AND a.member_id=${member})`);
 const spChatSelectFields = member => `c.*,${SP_CHAT_REPLY_COUNT},q.id AS quoted_id,q.author_name AS quoted_author,
-  q.body AS quoted_text,${spChatReactions(member)} AS reactions_json`;
+  q.body AS quoted_text,q.deleted_at AS quoted_deleted,${spChatReactions(member)} AS reactions_json`;
 const SP_CHAT_SELECT = `SELECT ${spChatSelectFields("?5")} FROM sp_store_chat c ${SP_CHAT_QUOTE_JOIN}`;
 
 function spChatGate(req, method, me, env, channel) {
@@ -2261,14 +2300,15 @@ function spChatGate(req, method, me, env, channel) {
   return null;
 }
 const spChatRoomArgs = (me, storeId, channel) => [me.ws, storeId, channel, Number(isMgr(me)), me.id];
-function spChatMessage(row) {
+function spChatMessage(row, me) {
   return { id: row.id, parentId: row.parent_id, text: row.body, authorId: row.author_id,
+    mine: Boolean(me) && row.author_id === me.id,
     authorName: row.author_name, createdAt: row.created_at, doneAt: row.done_at,
     doneByName: row.done_by_name, revision: row.revision, replyCount: row.reply_count, ...chatExtras(row) };
 }
-function spChatPage(rows) {
+function spChatPage(rows, me) {
   const entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
-  return { messages: entries.reverse().map(spChatMessage),
+  return { messages: entries.reverse().map(row => spChatMessage(row, me)),
     nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[0].id : null };
 }
 function spChatReadPage(db, room, parentId, before) {
@@ -2312,7 +2352,7 @@ async function spChatOverview(db, me, b, req, url, env) {
   if (anchor && !spFirst(anchor)) return fail("not-found", 404);
   const rows = result.results || [], entries = rows.slice(0, SP_CHAT_PAGE_SIZE);
   return json({ ok: true,
-    messages: entries.map(row => ({ ...spChatMessage(row), storeId: row.store_id, storeName: clip(row.store_name, 120) || "매장", channel: row.channel })),
+    messages: entries.map(row => ({ ...spChatMessage(row, me), storeId: row.store_id, storeName: clip(row.store_name, 120) || "매장", channel: row.channel })),
     nextCursor: rows.length > SP_CHAT_PAGE_SIZE ? entries[entries.length - 1].id : null });
 }
 async function spChatList(db, me, b, req, url, env) {
@@ -2324,7 +2364,7 @@ async function spChatList(db, me, b, req, url, env) {
   if (before !== null) queries.push(spChatReadCursor(db, room, null, before));
   const [store, page, cursor] = await db.batch(queries);
   if (!spFirst(store) || (cursor && !spFirst(cursor))) return fail("not-found", 404);
-  return json({ ok: true, ...spChatPage(page.results || []) });
+  return json({ ok: true, ...spChatPage(page.results || [], me) });
 }
 async function spChatThread(db, me, b, req, url, env) {
   const storeId = url.searchParams.get("storeId"), channel = url.searchParams.get("channel");
@@ -2337,8 +2377,8 @@ async function spChatThread(db, me, b, req, url, env) {
   const [root, page, cursor] = await db.batch(queries);
   const message = spFirst(root);
   if (!message || (cursor && !spFirst(cursor))) return fail("not-found", 404);
-  const { messages, nextCursor } = spChatPage(page.results || []);
-  return json({ ok: true, message: spChatMessage(message), replies: messages, nextCursor });
+  const { messages, nextCursor } = spChatPage(page.results || [], me);
+  return json({ ok: true, message: spChatMessage(message, me), replies: messages, nextCursor });
 }
 async function spChatPost(db, me, b, req, url, env) {
   const { storeId, channel, requestId } = b, parentId = b.parentId ?? null, quoteId = b.quoteId ?? null;
@@ -2359,16 +2399,16 @@ async function spChatPost(db, me, b, req, url, env) {
   ]);
   const message = spFirst(result);
   if (!message) return fail("not-found", 404);
-  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || message.body !== text || message.quote_id !== quoteId)
+  if (message.store_id !== storeId || message.channel !== channel || message.parent_id !== parentId || !chatChanged(message) && (message.body !== text || message.quote_id !== quoteId))
     return fail("request-conflict", 409);
-  return json({ ok: true, message: spChatMessage(message) });
+  return json({ ok: true, message: spChatMessage(message, me) });
 }
 async function spChatReact(db, me, b, req, url, env) {
   const { storeId, channel, id, emoji, active } = b;
   const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
   if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !CHAT_EMOJIS.includes(emoji) || typeof active !== "boolean") return fail("bad-request");
   const args = [...spChatRoomArgs(me, storeId, channel), id];
-  const visible = `${SP_CHAT_STORE_EXISTS} AND EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?6)`;
+  const visible = `${SP_CHAT_STORE_EXISTS} AND EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.deleted_at IS NULL)`;
   const write = active ? `INSERT INTO sp_store_chat_reaction(ws,message_id,reactor_key,emoji) SELECT ?1,?6,?8,?7 WHERE ${visible}
     ON CONFLICT(ws,message_id,reactor_key,emoji) DO NOTHING` :
     `DELETE FROM sp_store_chat_reaction WHERE ws=?1 AND message_id=?6 AND reactor_key=?8 AND emoji=?7 AND ${visible}`;
@@ -2376,7 +2416,7 @@ async function spChatReact(db, me, b, req, url, env) {
     db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND ${SP_CHAT_STORE_EXISTS}`).bind(...args)
   ]);
   const message = spFirst(result);
-  return message ? json({ ok: true, message: spChatMessage(message) }) : fail("not-found", 404);
+  return message ? json({ ok: true, message: spChatMessage(message, me) }) : fail("not-found", 404);
 }
 async function spChatCheck(db, me, b, req, url, env) {
   const { storeId, channel, id, done, expectedRevision } = b;
@@ -2392,7 +2432,29 @@ async function spChatCheck(db, me, b, req, url, env) {
   const message = spFirst(result);
   if (!message) return fail("not-found", 404);
   if (Boolean(message.done_at) !== done) return fail("stale-message", 409);
-  return json({ ok: true, message: spChatMessage(message) });
+  return json({ ok: true, message: spChatMessage(message, me) });
+}
+
+// Authors edit their own store messages; authors and workspace admins soft-delete. Replies under a deleted root remain.
+async function spChatChange(db, me, b, req, url, env, remove) {
+  const { storeId, channel, id } = b, text = typeof b.text === "string" ? b.text.trim() : "";
+  const denied = spChatGate(req, "POST", me, env, channel ?? null); if (denied) return denied;
+  if (!spStoreRecordId(storeId) || !spStoreRecordId(id) || !remove && (!text || text.length > 2000)) return fail("bad-request");
+  const args = [...spChatRoomArgs(me, storeId, channel), id];
+  const target = `${SP_CHAT_ROOM} AND c.id=?6 AND c.deleted_at IS NULL AND ${SP_CHAT_STORE_EXISTS}`;
+  const write = remove
+    ? db.prepare(`UPDATE sp_store_chat AS c SET body='',quote_id=NULL,deleted_at=?7 WHERE ${target} AND (c.author_id=?5 OR ?8=1)`).bind(...args, iso(), Number(me.role === "admin"))
+    : db.prepare(`UPDATE sp_store_chat AS c SET body=?7,edited_at=?8 WHERE ${target} AND c.author_id=?5 AND c.body<>?7`).bind(...args, text, iso());
+  const [, , result] = await db.batch([write,
+    db.prepare(`DELETE FROM sp_store_chat_reaction WHERE ws=?1 AND message_id=?6
+      AND EXISTS(SELECT 1 FROM sp_store_chat c WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND c.deleted_at IS NOT NULL)`).bind(...args),
+    db.prepare(`${SP_CHAT_SELECT} WHERE ${SP_CHAT_ROOM} AND c.id=?6 AND ${SP_CHAT_STORE_EXISTS}`).bind(...args)
+  ]);
+  const message = spFirst(result);
+  if (!message) return fail("not-found", 404);
+  if (remove ? !message.deleted_at : message.author_id !== me.id) return fail("not-author", 409);
+  if (!remove && (message.deleted_at || message.body !== text)) return fail("message-deleted", 409);
+  return json({ ok: true, message: spChatMessage(message, me) });
 }
 
 function spCalendarDate(value) {
@@ -2482,6 +2544,25 @@ const SPACE = {
     if (order.branch_id !== storeId || order.supply_id !== supplyId || order.requested_qty !== qty || order.note !== note || order.requested_member_id !== me.id)
       return fail("request-conflict", 409);
     return order.live_store ? spOrderResult(order) : fail("not-found", 404);
+  },
+
+  // Only orders without any receipt are deleted, so stock and lots never change. Staff delete their own requests; admins any.
+  async "order/delete"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { storeId, id } = b;
+    if (!spStoreRecordId(storeId) || !spStoreRecordId(id)) return fail("bad-request");
+    const [before, , , after, version] = await db.batch([
+      spOrderRead(db, me.ws, storeId, id),
+      db.prepare(`DELETE FROM sp_purchase_order WHERE ws=?1 AND branch_id=?2 AND id=?3 AND status IN ('requested','ordered') AND received_qty=0
+        AND NOT EXISTS (SELECT 1 FROM sp_purchase_receipt r WHERE r.ws=?1 AND r.order_id=?3)
+        AND (?4=1 OR requested_member_id=?5) AND ${SP_ORDER_LIVE_STORE}`).bind(me.ws, storeId, id, Number(me.role === "admin"), me.id),
+      spBumpChanged(db, me.ws),
+      spOrderRead(db, me.ws, storeId, id), spVersion(db, me.ws)
+    ]);
+    const order = spFirst(before), left = spFirst(after);
+    if (!order?.live_store) return fail("not-found", 404);
+    if (left) return fail(left.received_qty > 0 || !["requested", "ordered"].includes(left.status) ? "has-receipts" : "forbidden", left.received_qty > 0 ? 409 : 403);
+    return json({ ok: true, v: Number(spFirst(version)?.v), deleted: id });
   },
 
   async "order/confirm"(db, me, b, req, url, env) {

@@ -109,6 +109,34 @@ test("production collaboration is enabled only for selected workspaces and retai
   await request("store-chat/list", { token: worker.token, query: { ...staffChannel, channel: "orders" }, status: 403 });
   await request("store-chat/list", { token: worker.token, query: { ...staffChannel, storeId: hiddenStore.id }, status: 404 });
 
+  // Store chat edit/delete: authors edit their own text; authors and admins soft-delete; reactions and quotes follow.
+  const change = (action, token, body, status) => request(`store-chat/${action}`, { token, body: { ...staffChannel, ...body }, status });
+  const postRequest = crypto.randomUUID();
+  const draft = (await request("store-chat/post", { token: worker.token, body: { ...staffChannel, text: "오타 있는 글", requestId: postRequest } })).message;
+  assert.equal(draft.mine, true);
+  assert.equal((await change("edit", owner.token, { id: draft.id, text: "남의 글 수정" }, 409)).error, "not-author");
+  const edited = (await change("edit", worker.token, { id: draft.id, text: "고친 글" })).message;
+  assert.deepEqual([edited.text, edited.edited, edited.deleted], ["고친 글", true, false]);
+  const retried = (await request("store-chat/post", { token: worker.token, body: { ...staffChannel, text: "오타 있는 글", requestId: postRequest } })).message;
+  assert.equal(retried.id, draft.id);
+  await request("store-chat/react", { token: owner.token, body: { ...staffChannel, id: draft.id, emoji: "👍", active: true } });
+  const quoting = (await request("store-chat/post", { token: owner.token, body: { ...staffChannel, text: "답장", quoteId: draft.id, requestId: crypto.randomUUID() } })).message;
+  assert.equal((await change("delete", otherStaff.token, { id: draft.id }, 409)).error, "not-author");
+  assert.equal((await change("delete", worker.token, { id: posted.message.id, channel: "orders" }, 403)).error, "forbidden");
+  const removed = (await change("delete", owner.token, { id: draft.id })).message;
+  assert.deepEqual([removed.text, removed.deleted, removed.edited, removed.reactions], ["", true, false, []]);
+  assert.equal((await change("delete", worker.token, { id: draft.id })).message.deleted, true);
+  assert.equal((await change("edit", worker.token, { id: draft.id, text: "되살리기" }, 409)).error, "message-deleted");
+  assert.deepEqual((await request("store-chat/react", { token: owner.token, body: { ...staffChannel, id: draft.id, emoji: "👍", active: true } })).message.reactions, []);
+  const listed = (await request("store-chat/list", { token: worker.token, query: staffChannel })).messages;
+  assert.equal(listed.find(m => m.id === draft.id).deleted, true);
+  assert.deepEqual(listed.find(m => m.id === quoting.id).quote, { id: draft.id, authorName: draft.authorName, text: "", deleted: true });
+  assert.equal(DB.raw.prepare("SELECT count(*) AS n FROM sp_store_chat_reaction WHERE message_id=?").get(draft.id).n, 0);
+  const own = (await request("store-chat/post", { token: worker.token, body: { ...staffChannel, text: "내가 지울 글", requestId: crypto.randomUUID() } })).message;
+  assert.equal((await change("delete", worker.token, { id: own.id })).message.deleted, true);
+  const outsideChat = await request("store-chat/delete", { token: outside.token, body: { ...staffChannel, id: own.id }, status: 403 });
+  assert.equal(outsideChat.error, "feature-disabled");
+
   const { room: direct } = await request("chat/create", { token: owner.token, body: { kind: "direct", memberId: teammate.id } });
   const { room: group } = await request("chat/create", {
     token: owner.token,
@@ -141,6 +169,28 @@ test("production collaboration is enabled only for selected workspaces and retai
   assert.equal((await request("chat/rooms", { token: owner.token })).enabled, false);
   env.MW_COLLAB_WORKSPACES = owner.workspace;
   assert.equal((await request("files/list", { token: owner.token })).files[0].id, file.id);
+  // Purchase orders: delete only before any receipt; staff only their own request, admins any.
+  env.MW_LAYOUT_WORKSPACES = owner.workspace;
+  const supply = (await request("sp/sup/save", { token: owner.token, body: { branch_id: store.id, name: "가상 소모품", qty: 3, min_qty: 1, unit: "개" } })).supply;
+  const orderRequest = (token, qty) => request("sp/order/request", { token, body: { storeId: store.id, supplyId: supply.id, qty, requestId: crypto.randomUUID() } });
+  const deleteOrder = (token, id, status) => request("sp/order/delete", { token, body: { storeId: store.id, id }, status });
+  const mine = (await orderRequest(teammate.token, 2)).order;
+  assert.equal(mine.requestedMemberId, teammate.id);
+  assert.equal((await deleteOrder(otherStaff.token, mine.id, 403)).error, "forbidden");
+  await deleteOrder(worker.token, mine.id, 403);
+  assert.equal((await deleteOrder(teammate.token, mine.id)).deleted, mine.id);
+  assert.equal((await deleteOrder(teammate.token, mine.id, 404)).error, "not-found");
+  const confirmed = (await orderRequest(teammate.token, 4)).order;
+  await request("sp/order/confirm", { token: owner.token, body: { storeId: store.id, id: confirmed.id } });
+  const received = (await orderRequest(teammate.token, 5)).order;
+  await request("sp/order/confirm", { token: owner.token, body: { storeId: store.id, id: received.id } });
+  await request("sp/order/receive", { token: owner.token, body: { storeId: store.id, id: received.id, qty: 2, requestId: crypto.randomUUID() } });
+  assert.equal((await deleteOrder(owner.token, received.id, 409)).error, "has-receipts");
+  assert.equal((await deleteOrder(owner.token, confirmed.id)).deleted, confirmed.id);
+  const orders = (await request("sp/orders", { token: owner.token, query: { storeId: store.id } })).orders;
+  assert.deepEqual(orders.map(order => order.id), [received.id]);
+  assert.equal(DB.raw.prepare("SELECT qty FROM sp_sup WHERE id=?").get(supply.id).qty, 5);
+  env.MW_LAYOUT_WORKSPACES = undefined;
   const status = await request("status");
   assert.equal(status.staging, undefined);
   assert.ok(DB.raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mw_file'").get());

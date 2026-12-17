@@ -319,4 +319,35 @@ test("standalone chat follows the staging gate and room membership", async t => 
     assert.deepEqual((await messages(staff, room.id)).members.map(member => member.id), [staff.id]);
     assert.equal((await chat("create", { actor: staff, body: { kind: "group", name: "나만", memberIds: [staff.id], requestId: crypto.randomUUID() }, status: 400 })).error, "bad-member");
   });
+
+  await t.test("authors edit their own messages and authors or admins soft-delete them", async () => {
+    const [owner, admin, staff, worker, outside] = await Promise.all(
+      ["chat-owner", "chat-admin", "chat-staff", "chat-worker", "chat-outside"].map(id => login(id)));
+    const change = (action, actor, body, status) => chat(action, { actor, body, status });
+    const { room } = await chat("create", { actor: staff, body: { kind: "group", name: "수정 시험방", memberIds: [admin.id, worker.id], requestId: crypto.randomUUID() } });
+    const requestId = crypto.randomUUID();
+    const original = (await post(worker, room.id, "처음 글", { requestId })).message;
+    await react(staff, room.id, original.id, "👍", true);
+    const reply = (await post(staff, room.id, "답장", { quoteId: original.id })).message;
+    await change("edit", staff, { roomId: room.id, id: original.id, text: "남의 글" }, 409);
+    await change("edit", worker, { roomId: room.id, id: original.id, text: " " }, 400);
+    for (const actor of [owner, outside]) await change("edit", actor, { roomId: room.id, id: original.id, text: "침입" }, 404);
+    const edited = (await change("edit", worker, { roomId: room.id, id: original.id, text: "고친 글" })).message;
+    assert.deepEqual([edited.text, edited.edited, edited.deleted, edited.mine], ["고친 글", true, false, true]);
+    assert.equal((await post(worker, room.id, "처음 글", { requestId })).message.id, original.id);
+    assert.equal((await messages(staff, room.id)).messages.find(m => m.id === reply.id).quote.text, "고친 글");
+
+    assert.equal((await change("delete", staff, { roomId: room.id, id: original.id }, 409)).error, "not-author");
+    for (const actor of [owner, outside]) await change("delete", actor, { roomId: room.id, id: original.id }, 404);
+    const removed = (await change("delete", admin, { roomId: room.id, id: original.id })).message;
+    assert.deepEqual([removed.text, removed.deleted, removed.edited, removed.reactions, removed.quote], ["", true, false, [], null]);
+    assert.equal((await change("edit", worker, { roomId: room.id, id: original.id, text: "복구" }, 409)).error, "message-deleted");
+    const seen = (await messages(worker, room.id)).messages;
+    assert.equal(seen.find(m => m.id === original.id).deleted, true);
+    assert.deepEqual(seen.find(m => m.id === reply.id).quote, { id: original.id, authorName: original.authorName, text: "", deleted: true });
+    const own = (await post(staff, room.id, "마지막 글")).message;
+    assert.equal((await change("delete", staff, { roomId: room.id, id: own.id })).message.deleted, true);
+    const preview = (await rooms(staff)).rooms.find(item => item.id === room.id).lastMessage;
+    assert.deepEqual([preview.id, preview.text, preview.deleted], [own.id, "", true]);
+  });
 });

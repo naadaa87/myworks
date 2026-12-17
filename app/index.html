@@ -761,6 +761,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .chat-reaction-options{display:flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line-soft);background:var(--card);border-radius:7px}
 .chat-reaction-options .chat-action{font-size:15px}
 .chat-message-actions>details{max-width:100%}
+.chat-deleted{color:var(--muted,#888);font-style:italic}.chat-edited{color:var(--muted,#888);font-size:.85em}.chat-action-danger{color:#b42318}.store-order-delete{color:#b42318;margin-inline-end:auto}
 .chat-message-actions>details[open]{flex-basis:100%}
 .chat-message-controls{margin-top:2px}
 .chat-compose-cancel{flex:none}
@@ -5372,6 +5373,8 @@ const STORE_ORDERS=(()=>{
   const requestId=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("ord");
   const failMessage=error=>({
     "bad-state":"발주 상태가 이미 바뀌었습니다. 상세를 다시 열어 확인하세요.",
+    "has-receipts":"입고 기록이 있는 발주는 재고와 연결되어 삭제할 수 없습니다.",
+    "forbidden":"내가 요청한 발주만 삭제할 수 있습니다. 다른 사람의 발주는 관리자가 삭제합니다.",
     "over-receipt":"남은 수량을 초과했습니다. 상세를 다시 열어 미입고 수량을 확인하세요.",
     "stock-unavailable":"이 매장의 재고 항목을 확인할 수 없습니다.",
     "stock-limit":"입고 후 재고가 최대 수량을 초과합니다.",
@@ -5500,6 +5503,8 @@ const STORE_ORDERS=(()=>{
     if(!panel.isConnected)return;
     const {order,receipts}=result,left=remaining(order);
     const canReceive=order.status==="ordered"||order.status==="partial";
+    // Orders with any receipt already changed stock, so only untouched requests or orders can be deleted.
+    const canDelete=(order.status==="requested"||order.status==="ordered")&&order.receivedQty===0&&(isAdmin()||order.requestedMemberId===ME?.id);
     const editor=showDialog(order.itemName,`<div class="store-order-title"><b>${esc(order.storeName)}</b>${stateBadge(order.status)}</div>
       <p class="store-order-note">요청 ${quantity(order.requestedQty,order.unit)} · 입고 ${quantity(order.receivedQty,order.unit)}${order.status==="requested"?"":` · 미입고 ${quantity(left,order.unit)}`}</p>
       <p class="store-order-meta">요청 ${orderDate(order.requestedAt)} ${esc(order.requestedBy||"")}${order.orderedAt?`<br>주문 ${orderDate(order.orderedAt)} ${esc(order.orderedBy||"")}`:""}</p>
@@ -5507,9 +5512,22 @@ const STORE_ORDERS=(()=>{
       ${receipts.length?`<ul class="store-order-history" aria-label="입고 이력">${receipts.map(receipt=>`<li><b>${quantity(receipt.qty,order.unit)}</b> · ${orderDate(receipt.at)} ${esc(receipt.by||"")}${receipt.expiresOn?" · 유통기한 "+fmtD(receipt.expiresOn):""}</li>`).join("")}</ul>`:""}
       ${order.status==="requested"?'<p class="hint store-order-note">거래처에 주문한 뒤 완료를 표시하세요.</p>':""}
       ${canReceive?`<div class="m-grid2"><div><label for="order-receive-qty">이번 입고 수량</label><input type="number" id="order-receive-qty" data-order-receive-qty min="1" max="${left}" step="1" required inputmode="numeric"></div><div><label for="order-receive-expiry">유통기한(선택)</label><input type="date" id="order-receive-expiry" data-order-receive-expiry></div></div><p class="hint">입고 수량은 매장 재고에 더해집니다. 유통기한이 다르면 날짜별로 나눠 입고하세요.</p>`:""}`,
+      (canDelete?'<button class="btn btn-ghost store-order-delete" data-order-delete>발주 삭제</button>':"")+(
       order.status==="requested"?'<button class="btn btn-pri" data-order-confirm>주문 완료</button>':
-        canReceive?'<button class="btn btn-pri" data-order-receive>입고 기록</button>':"");
+        canReceive?'<button class="btn btn-pri" data-order-receive>입고 기록</button>':""));
     const target={storeId:order.storeId,id:order.id};
+    const removeButton=editor.querySelector("[data-order-delete]");
+    if(removeButton)removeButton.onclick=async()=>{
+      if(!window.confirm(`“${order.itemName}” 발주를 삭제할까요? 재고에는 영향이 없고, 삭제한 발주는 되돌릴 수 없습니다.`))return;
+      removeButton.disabled=true;
+      const message=editor.querySelector(".store-order-error");message.textContent="";
+      try{
+        const result=await api("sp/order/delete",target);
+        if(!result.ok)throw new Error("invalid-response");
+        if(editor.isConnected)closeModal();
+        route();toast("발주를 삭제했습니다.");
+      }catch(error){if(editor.isConnected){message.textContent=failMessage(error);removeButton.disabled=false;}}
+    };
     if(order.status==="requested")bindMutation(editor,"[data-order-confirm]","confirm",()=>target,()=>{route();toast("주문 완료를 기록했습니다.");});
     if(canReceive){
       const key=requestId();
@@ -5670,10 +5688,16 @@ const CHAT_UI=(()=>{
   const palette=[["👍","좋아요"],["❤️","하트"],["😂","웃겨요"],["😮","놀랐어요"],["😢","슬퍼요"],["🙏","감사해요"]];
   const emojiLabels=new Map(palette);
   const excerpt=text=>String(text||"").replace(/\s+/g," ").trim();
+  const DELETED_TEXT="삭제된 메시지입니다";
+  const preview=message=>message.deleted?DELETED_TEXT:message.text;
+  function body(message){
+    return message.deleted?`<p class="store-chat-body chat-deleted" data-chat-deleted>${DELETED_TEXT}</p>`
+      :`<p class="store-chat-body">${esc(message.text)}${message.edited?' <span class="chat-edited" data-chat-edited>(수정됨)</span>':""}</p>`;
+  }
   function quoteMarkup(message){
     if(!message.quoted&&!message.quote)return "";
     const quote=message.quote;
-    return quote?`<blockquote class="chat-quote" aria-label="인용한 메시지"><b>${esc(quote.authorName||"구성원")}</b><span>${esc(excerpt(quote.text))}</span></blockquote>`
+    return quote?`<blockquote class="chat-quote" aria-label="인용한 메시지"><b>${esc(quote.authorName||"구성원")}</b><span>${quote.deleted?DELETED_TEXT:esc(excerpt(quote.text))}</span></blockquote>`
       :'<blockquote class="chat-quote">볼 수 없는 메시지</blockquote>';
   }
   function composer(field,label,attrs=""){
@@ -5724,10 +5748,13 @@ const CHAT_UI=(()=>{
       aria-label="${esc(label+(option?"":" "+count+"개"))}" aria-pressed="${Boolean(mine)}"><span aria-hidden="true">${esc(emoji)}</span>${option?"":`<span aria-hidden="true">${count}</span>`}</button>`;
   }
   function actions(message){
+    if(message.deleted)return "";
     const reactions=message.reactions||[];
     return `<div class="chat-message-actions">
       ${reactions.filter(item=>emojiLabels.has(item.emoji)).map(item=>reactButton(item.emoji,item.count,item.mine)).join("")}
       <button class="chat-action" type="button" data-chat-quote-action>답장</button>
+      ${message.mine?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
+      ${message.mine||isAdmin()?'<button class="chat-action chat-action-danger" type="button" data-chat-delete-action>삭제</button>':""}
       <details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu>☺</summary>
         <div class="chat-reaction-options" role="group" aria-label="이모지 반응 선택">${palette.map(([emoji])=>reactButton(emoji,0,reactions.some(item=>item.emoji===emoji&&item.mine),true)).join("")}</div>
       </details>
@@ -5749,20 +5776,22 @@ const CHAT_UI=(()=>{
             (!button.hasAttribute("data-chat-reaction-choice")||details.open));
           next||=details?.querySelector("summary");
         }else{
-          const selector=["data-chat-quote-action","data-chat-reaction-menu","data-chat-replies","data-chat-check"].find(attribute=>active.hasAttribute(attribute));
+          const selector=["data-chat-quote-action","data-chat-edit-action","data-chat-delete-action","data-chat-reaction-menu","data-chat-replies","data-chat-check"].find(attribute=>active.hasAttribute(attribute));
           if(selector)next=item.querySelector(`[${selector}]`);
         }
         next?.focus({preventScroll:true});
       }
     };
   }
-  function bindActions(list,{lookup,reply,react}){
+  function bindActions(list,{lookup,reply,react,change}){
     list.addEventListener("click",event=>{
-      const button=event.target.closest("[data-chat-quote-action],[data-chat-reaction]");
+      const button=event.target.closest("[data-chat-quote-action],[data-chat-reaction],[data-chat-edit-action],[data-chat-delete-action]");
       if(!button)return;
       const message=lookup(button.closest("[data-chat-item]")?.dataset.chatItem);
       if(!message)return;
       if(button.hasAttribute("data-chat-quote-action"))reply(message);
+      else if(button.hasAttribute("data-chat-edit-action"))change?.edit(message,button);
+      else if(button.hasAttribute("data-chat-delete-action"))change?.remove(message,button);
       else react(message,button.dataset.chatReaction,button);
     });
   }
@@ -5780,7 +5809,49 @@ const CHAT_UI=(()=>{
       finally{pending.delete(message.id);button.disabled=false;}
     };
   }
-  return {quoteMarkup,composer,bindComposer,actions,preserveActions,bindActions,reactionHandler};
+  // Edit opens a small dialog; delete asks first. Both reuse the reaction callbacks to merge the returned message.
+  function changeHandler({path,scope,live,onMessage,onError}){
+    const pending=new Set();
+    async function send(action,message,extra){
+      if(pending.has(message.id)||!live())return false;
+      pending.add(message.id);
+      try{
+        const result=await api(path+"/"+action,{...scope,id:message.id,...extra});
+        if(!result.ok||!result.message)throw new Error("invalid-response");
+        if(live())onMessage(result.message);
+        return true;
+      }catch(error){if(live())onError(error);return false;}
+      finally{pending.delete(message.id);}
+    }
+    return {
+      edit(message){
+        if(message.deleted||!message.mine)return;
+        openModal(`<section data-chat-edit-dialog role="dialog" aria-modal="true" aria-labelledby="chat-edit-title">
+          <h2 id="chat-edit-title">메시지 수정</h2><label class="sr-only" for="chat-edit-text">메시지</label>
+          <textarea id="chat-edit-text" data-chat-edit-text rows="4" maxlength="2000" required></textarea>
+          <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-chat-edit-save>저장</button></div></section>`);
+        const dialog=$("[data-chat-edit-dialog]"),field=dialog.querySelector("[data-chat-edit-text]"),save=dialog.querySelector("[data-chat-edit-save]");
+        field.value=message.text;field.focus();
+        save.onclick=async()=>{
+          const text=field.value.trim();
+          if(!text){field.reportValidity();return;}
+          if(text===message.text.trim()){closeModal();return;}
+          save.disabled=true;
+          const ok=await send("edit",message,{text});
+          if(ok&&dialog.isConnected)closeModal();
+          else save.disabled=false;
+        };
+      },
+      async remove(message,button){
+        if(message.deleted||!(message.mine||isAdmin()))return;
+        if(!window.confirm(message.mine?"이 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.":`${message.authorName||"구성원"} 님의 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.`))return;
+        if(button)button.disabled=true;
+        await send("delete",message,{});
+        if(button?.isConnected)button.disabled=false;
+      }
+    };
+  }
+  return {quoteMarkup,body,preview,composer,bindComposer,actions,preserveActions,bindActions,reactionHandler,changeHandler};
 })();
 
 /* ═══════════ 매장 채팅 ═══════════ */
@@ -5791,6 +5862,8 @@ const STORE_CHAT=(()=>{
   const container=()=>'<div id="store-chat-content" class="store-chat"></div>';
   const request=(path,params)=>api("store-chat/"+path+(params?"?"+new URLSearchParams(params):""));
   const errorText=error=>({
+    "message-deleted":"이미 삭제된 메시지입니다.",
+    "not-author":"내가 쓴 메시지만 수정할 수 있고, 다른 사람 메시지는 관리자만 삭제할 수 있습니다.",
     "forbidden":"이 채팅방을 볼 수 있는 권한이 없습니다.",
     "feature-disabled":"이 워크스페이스에서는 매장 채팅을 사용할 수 없습니다.",
     "not-found":"채팅방이나 메시지를 찾을 수 없습니다.",
@@ -5857,7 +5930,7 @@ const STORE_CHAT=(()=>{
   }
   function messageBody(message){
     return `<div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-      ${CHAT_UI.quoteMarkup(message)}<p class="store-chat-body">${esc(message.text)}</p>`;
+      ${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}`;
   }
   async function overview(view,params){
     const requested=params.get("channel"),channel=Object.hasOwn(STORE_CHAT_TOPICS,requested)?requested:"all";
@@ -5881,7 +5954,7 @@ const STORE_CHAT=(()=>{
     const live=()=>list.isConnected&&TOKEN===token;
     const row=message=>`<li><a class="store-chat-overview-row" href="${esc(storeChatUrl(message.storeId,message.channel,message.id))}">
       <div class="store-chat-meta"><strong>${esc(message.storeName)}</strong><span class="tag">${esc(STORE_CHAT_TOPICS[message.channel])}</span><span class="pill ${message.doneAt?"s-done":"s-wait"}">${message.doneAt?"처리 완료":"미처리"}</span></div>
-      <p class="store-chat-body">${esc(message.text)}</p>
+      ${CHAT_UI.body(message)}
       <div class="store-chat-meta"><span>${esc(message.authorName||"구성원")}</span><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time><span>댓글 ${message.replyCount}개</span></div>
       </a></li>`;
     async function load(){
@@ -6089,7 +6162,7 @@ const STORE_CHAT=(()=>{
         refreshRoom();refreshThread(thread);
       });
       CHAT_UI.bindActions(threadPanel.querySelector("[data-chat-reply-list]"),{
-        lookup:replyId=>thread.replies.get(replyId),reply:message=>thread.composer.replyTo(message,true),react
+        lookup:replyId=>thread.replies.get(replyId),reply:message=>thread.composer.replyTo(message,true),react,change
       });
       renderRoom();renderReplies(thread);refreshThread(thread);
       threadPanel.querySelector("[data-chat-close-thread]").focus({preventScroll:true});
@@ -6124,7 +6197,7 @@ const STORE_CHAT=(()=>{
     list.onclick=event=>{const button=event.target.closest("[data-chat-replies]");if(button)openThread(button.dataset.chatReplies);};
     list.onchange=event=>{if(event.target.matches("[data-chat-check]"))setDone(event.target);};
     filter.onchange=()=>renderRoom();more.onclick=()=>{if(cursor)refreshRoom(cursor);};
-    const react=CHAT_UI.reactionHandler({path:"store-chat/react",scope,live,
+    const chatEvents={scope,live,
       onMessage:message=>{
         mutation++;
         if(!message.parentId){mergeMessages(messages,[message]);renderRoom();}
@@ -6134,9 +6207,11 @@ const STORE_CHAT=(()=>{
         if(denied(error)&&error.status!==404)blocked(error);
         else feedback.textContent=errorText(error);
       }
-    });
+    };
+    const react=CHAT_UI.reactionHandler({path:"store-chat/react",...chatEvents});
+    const change=CHAT_UI.changeHandler({path:"store-chat",...chatEvents});
     const roomComposer=bindComposer(panel.querySelector("form"),null,message=>{mergeMessages(messages,[message]);renderRoom("end");refreshRoom();});
-    CHAT_UI.bindActions(list,{lookup:id=>messages.get(id),reply:message=>roomComposer.replyTo(message,true),react});
+    CHAT_UI.bindActions(list,{lookup:id=>messages.get(id),reply:message=>roomComposer.replyTo(message,true),react,change});
     if(initialMessage)openThread(initialMessage);
     else renderRoom();
     refreshRoom();
@@ -6164,6 +6239,8 @@ const WORKSPACE_CHAT=(()=>{
   const clock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const time=value=>Number.isFinite(Date.parse(value))?clock.format(new Date(value)):"";
   const errorText=error=>({
+    "message-deleted":"이미 삭제된 메시지입니다.",
+    "not-author":"내가 쓴 메시지만 수정할 수 있고, 다른 사람 메시지는 관리자만 삭제할 수 있습니다.",
     forbidden:"이 작업을 할 수 있는 권한이 없습니다.",
     "feature-disabled":"이 워크스페이스에서는 채팅을 사용할 수 없습니다.",
     "not-found":"대화방 또는 참여할 수 있는 구성원을 찾을 수 없습니다.",
@@ -6277,7 +6354,7 @@ const WORKSPACE_CHAT=(()=>{
             <div class="store-chat-meta"><strong>나와의 채팅</strong><span class="workspace-chat-kind">나</span></div>
             <span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
             <div class="store-chat-meta"><strong>${esc(room.name)}</strong><span class="workspace-chat-kind">${typeLabel(room)}</span></div>
-            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(room.lastMessage.text)}</span>`:""}
+            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(CHAT_UI.preview(room.lastMessage))}</span>`:""}
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
@@ -6343,7 +6420,7 @@ const WORKSPACE_CHAT=(()=>{
       const restoreActions=CHAT_UI.preserveActions(messages);
       messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
         <div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-        <div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}<p class="store-chat-body">${esc(message.text)}</p></div>
+        <div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}</div>
         ${CHAT_UI.actions(message)}</li>`).join("");
       restoreActions();
       if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
@@ -6394,11 +6471,13 @@ const WORKSPACE_CHAT=(()=>{
     inviteBtn.onclick=()=>choosePeople("invite",live,{room,members,done:result=>{
       invitationVersion++;members=result.members;showRoom();if(!floating)loadRooms();toast("구성원을 초대했습니다.");
     }});
-    const react=CHAT_UI.reactionHandler({path:"chat/react",scope:{roomId:id},live,
+    const chatEvents={scope:{roomId:id},live,
       onMessage:message=>{messageVersion++;if(merge([message]))showMessages();},
       onError:error=>{feedback.textContent=errorText(error);if(error.status===403||error.status===404)refresh();}
-    });
-    CHAT_UI.bindActions(messages,{lookup:messageId=>entries.get(messageId),reply:message=>editor.replyTo(message,true),react});
+    };
+    const react=CHAT_UI.reactionHandler({path:"chat/react",...chatEvents});
+    const change=CHAT_UI.changeHandler({path:"chat",...chatEvents});
+    CHAT_UI.bindActions(messages,{lookup:messageId=>entries.get(messageId),reply:message=>editor.replyTo(message,true),react,change});
     form.onsubmit=async event=>{
       event.preventDefault();
       const text=input.value.trim();
