@@ -104,6 +104,12 @@ async function seed() {
     const { supply } = await expect("sp/sup/save", { branch_id: store.id, name: store.supply, qty: store.quantity, min_qty: 5, unit: "개" }, owner.token);
     supplies[store.id] = supply;
   }
+  // 새 매장은 등록과 함께 마이스토어가 시작됩니다. C 지점은 '시작하지 않은 매장'을 검증하려고 끕니다
+  const storeCStarted = () => JSON.parse(DB.raw.prepare("SELECT d FROM sp_prof WHERE sid=?").get(STORE_C)?.d || "{}").on;
+  assert.equal(storeCStarted(), 1, "새로 등록한 매장은 마이스토어가 바로 시작됩니다");
+  await expect("sp/prof", { sid: STORE_C, on: 0 }, owner.token);
+  await expect("push", { ops: [{ kind: "store", id: STORE_C, data: { id: STORE_C, name: STORE_C_NAME, brand: "테스트", region: "건대", managerId: ownerState.me, memberIds: [ids.facility], status: "오픈준비", checkCycleDays: 7 } }] }, owner.token);
+  assert.equal(storeCStarted(), 0, "이미 있는 매장을 고쳐도 마이스토어 설정은 그대로입니다");
   supplies[STORE_C] = (await expect("sp/sup/save", { branch_id: STORE_C, name: STORE_C_SUPPLY, qty: 4, min_qty: 5, unit: "개" }, owner.token)).supply;
   supplies.common = (await expect("sp/sup/save", { name: "공통 보충품", qty: 12, min_qty: 5, unit: "개" }, owner.token)).supply;
   await expect("admin/settings", { op: "save", settings: { signup: "open" } }, owner.token);

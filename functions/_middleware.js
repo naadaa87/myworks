@@ -1528,10 +1528,18 @@ const PRIVATE = {
       const ntCmts = items.filter(x => x.kind === "comment" && !x.deleted && x.data && String(x.data.memberId || "") === me.id);
       const ntPrev = ntTasks.length ? (partner || field ? taskEx : await lookup("task", ntTasks.map(x => x.id))) : new Map();
       const ntCmtEx = ntCmts.length ? await lookup("comment", ntCmts.map(x => x.id)) : new Map();
+      // 새로 등록한 매장은 마이스토어를 바로 시작합니다 (이미 설정이 있는 매장은 그대로 둡니다)
+      const storeNew = items.filter(x => x.kind === "store" && !x.deleted).map(x => x.id);
+      const storeHad = storeNew.length && isMgr(me) ? await lookup("store", storeNew) : null;
+      const startIds = storeHad ? storeNew.filter(id => !storeHad.has(id)) : [];
       const now = ts();
       const stmts = upserts(db, me.ws, items, now);
       stmts.push(db.prepare("UPDATE workspaces SET last_active=?1" + (metaName ? ", name=?3" : "") + " WHERE id=?2").bind(...(metaName ? [iso(), me.ws, metaName] : [iso(), me.ws])));
       await db.batch(stmts);
+      if (startIds.length) {
+        const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0 });
+        await spRun(db, me, startIds.map(id => db.prepare("INSERT INTO sp_prof(ws,sid,d,ua) VALUES(?1,?2,?3,?4) ON CONFLICT(ws,sid) DO NOTHING").bind(me.ws, id, d, iso())));
+      }
       if (items.some(x => x.kind === "project" || x.kind === "store")) for (const k of VIS.keys()) if (k.startsWith(me.ws + "|")) VIS.delete(k);
       if (ntTasks.length || ntCmts.length) await pushNotes(db, me, ntTasks, ntPrev, ntCmts.filter(c => !ntCmtEx.has(c.id)), lookup);
     }

@@ -3279,7 +3279,8 @@ function projectLocation(){
 }
 const STORE_PAGES=[["my","마이스토어"],["overview","매장 정보"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
 const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
-const storeChatUrl=(id,channel,message="")=>storeUrl(id,"chat")+"?"+new URLSearchParams(message?{channel,message}:{channel});
+// 매장 마이스토어 안의 채팅 탭에서 채널을 바꾸면 그 화면에 머뭅니다
+const storeChatUrl=(id,channel,message="")=>(new RegExp("^#/store/"+encodeURIComponent(id).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"/my/chat(\\?|$)").test(location.hash)?"#/store/"+encodeURIComponent(id)+"/my/chat":storeUrl(id,"chat"))+"?"+new URLSearchParams(message?{channel,message}:{channel});
 function storeChatOverviewUrl(channel="all",status="all"){
   const params=new URLSearchParams();
   if(channel!=="all")params.set("channel",channel);
@@ -5276,7 +5277,7 @@ function vStoreHeader(st,page){
   const other=pages.filter(([key])=>!first.includes(key));
   const otherLabel=other.find(([key])=>key===page)?.[1]||"";
   const chatAction=pages.some(([key])=>key==="chat")?`<button type="button" class="btn btn-sm" data-g="store-chat-panel" aria-controls="global-chat-panel">매장 채팅</button>`:"";
-  const tab=([key,label])=>`<button type="button" data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${label}</button>`;
+  const tab=([key,label])=>`<button type="button" data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${key==="my"?esc(st.name):label}</button>`;
   const tabs=pages.length?`<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${primary.map(tab).join("")}
     ${other.length?`<details class="store-page-more" data-store-tabs-more><summary class="btn btn-sm" aria-label="${otherLabel?esc(otherLabel+" · 매장 탭 더보기"):"매장 탭 더보기"}" ${otherLabel?'aria-current="page"':""}>${otherLabel||"더보기"}</summary><div class="store-page-more-menu">${other.map(tab).join("")}</div></details>`:""}</nav>`:"";
   return `
@@ -8449,6 +8450,7 @@ function sfSave(id){
   else{
     const st={id:uid("s"),...vals,checks:[],notes:"",createdAt:new Date().toISOString(),source:"직접"};
     DB.stores.push(st);
+    if(MODE==="cloud"&&typeof SPACE!=="undefined")SPACE.markStarted(st.id);   // 새 매장은 서버에서 마이스토어가 바로 시작됩니다
     logAct(`매장 "${name}"을(를) 등록했습니다.`);
     if(F.stStatus!==st.status)F.stStatus="전체";
     if(F.stBrand!==(st.brand||"기타"))F.stBrand="전체";
@@ -8931,7 +8933,8 @@ function loadScript(src){
 const mgr=()=>!!ME&&(ME.role==="admin"||ME.role==="staff");
 const fieldRole=()=>!!ME&&(ME.role==="worker"||ME.role==="facility");
 const usable=()=>MODE==="cloud"&&!!ME&&ME.role!=="partner";
-let SCOPE="";   // 매장 상세 안에서 열면 그 매장 하나로 범위를 고정합니다
+let SCOPE="";
+const STORE_CHAT_ON=()=>storePages().some(([key])=>key==="chat");   // 매장 상세 안에서 열면 그 매장 하나로 범위를 고정합니다
 const onSpace=()=>/^#\/space(\/|$)/.test(location.hash)||(!!SCOPE&&/^#\/store\//.test(location.hash));
 
 /* ── 지점 = 매장 ── */
@@ -9179,7 +9182,7 @@ function tabsFor(){
   if(ME.role==="worker")return[];
   if(ME.role==="facility")return[["","현황"],["fac","시설 관리"],["clean","점검·청소 현황"]];
   const sp=spaceBr().length,dl=dailyBr().length;
-  return[["","현황"],["board","주간 보드"],["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],["day","일 마감"],["res","예약"],["fac","시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
+  return[["","현황"],["board","주간 보드"],["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],["day","일 마감"],...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac","시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
 }
 const workerTitle=()=>onlyDaily()?"오늘 할 일":dailyBr().length?"오늘 할 일":"오늘 청소";
 function shell(sub,inner,head){
@@ -10620,6 +10623,10 @@ function viewStore(id,arg){
   view(arg,true);
 }
 function unscope(){if(SCOPE){SCOPE="";BRC=null;}}
+function markStarted(id){
+  if(!SP.ready||SP.branches.some(b=>b.id===id))return;
+  SP.branches.push({id,on:1,alias:"",scode:"",worker:"",std:null,buf:null,mid:null,slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0});BRC=null;
+}
 function view(arg,scoped){
   if(!scoped)SCOPE="";
   BRC=null;
@@ -10635,6 +10642,11 @@ function view(arg,scoped){
   if(sub==="task")vTask(decodeURIComponent(parts.slice(1).join("/")));
   else if(ME.role==="worker")(sub==="fac"?vFac:vWorker)();
   else if(ME.role==="facility")(sub==="fac"?vFac:sub==="clean"?vClean:vDash)();
+  else if(sub==="chat"&&SCOPE&&STORE_CHAT_ON()){
+    const st=storeById(SCOPE),at=storeLocation();
+    shell("chat",STORE_CHAT.container());
+    if(st)STORE_CHAT.mount($("#store-chat-content"),st,at?.channel||"orders",false,at?.message||"");
+  }
   else({board:vBoard,clean:vClean,day:vDay,res:vRes,fac:vFac,mkt:vMkt,kpi:vKpi,set:vSet}[sub]||vDash)();
   U.lastHash=location.hash;
 }
@@ -10728,7 +10740,7 @@ function memberValues(){
   const r=$("#mf-rate").value.trim();
   return{spRate:r===""?"":Math.max(0,Math.round(+r||0)),spStores:$$("#mf-stores input:checked").map(c=>c.value)};
 }
-return{view,viewStore,storeLive,unscope,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
+return{view,viewStore,storeLive,unscope,markStarted,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
 })();
 
 /* ═══════════ 아웃소싱 — 프리랜서 외주 관리 (고객·안건 → 견적 → 진행·납품 → 청구·입금) ═══════════
