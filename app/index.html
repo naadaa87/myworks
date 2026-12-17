@@ -827,7 +827,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-empty .store-page-controls{justify-content:center}
 .workspace-chat-inbox{display:flex;flex-direction:column}
 .workspace-chat-inbox>[data-chat-room-list-note]{order:2}
-.workspace-chat-list-empty{text-align:start;padding:14px 4px;font-size:13px;color:var(--sub);line-height:1.6}
+.workspace-chat-list-empty{text-align:start;margin:6px 0 0;padding:12px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.6}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
 .workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
@@ -6369,7 +6369,7 @@ const WORKSPACE_CHAT=(()=>{
             <div class="store-chat-meta"><strong>나와의 채팅</strong><span class="workspace-chat-kind">나</span></div>
             <span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
             <div class="store-chat-meta"><strong>${esc(room.name)}</strong><span class="workspace-chat-kind">${typeLabel(room)}</span></div>
-            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(CHAT_UI.preview(room.lastMessage))}</span>`:""}
+            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(CHAT_UI.preview(room.lastMessage))}</span>`:room.self?`<span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span>`:""}
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
