@@ -846,7 +846,8 @@ const CHAT_VISIBLE_AFTER = `(SELECT self.visible_after ${CHAT_SELF})`;
 const CHAT_REACTIONS = chatReactionSQL("wc_reaction", "r.ws=msg.ws AND r.room_id=msg.room_id AND r.message_id=msg.id", "?2");
 const CHAT_QUOTE_JOIN = "LEFT JOIN wc_message q ON q.ws=msg.ws AND q.room_id=msg.room_id AND q.id=msg.quote_id";
 const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
-  CASE WHEN r.kind='direct' THEN COALESCE(NULLIF(peer.name,''), peer_member.joined_name, '구성원') ELSE r.name END AS room_name,
+  CASE WHEN r.kind='direct' AND r.first_key=r.second_key THEN '나와의 채팅'
+    WHEN r.kind='direct' THEN COALESCE(NULLIF(peer.name,''), peer_member.joined_name, '구성원') ELSE r.name END AS room_name,
   (SELECT count(*) FROM wc_member m JOIN accounts p ON p.ws=m.ws AND p.chat_identity=m.account_key
     WHERE m.ws=r.ws AND m.room_id=r.id AND ${chatActive("p")}) AS member_count,
   msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
@@ -883,13 +884,14 @@ function chatRoom(row, me) {
     author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at,
     quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text,
     reactions_json: row.last_reactions_json }, me) : null;
-  return { id: row.id, kind: row.kind, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
+  const self = row.kind === "direct" && row.first_key === me.chatIdentity && row.second_key === me.chatIdentity;
+  return { id: row.id, kind: row.kind, self, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
     createdAt: row.created_at, lastMessage, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
 }
 
 async function workspaceChatRooms(db, me, b, req, url, env) {
   const denied = workspaceChatGate(req, "GET", me, env, true); if (denied) return denied;
-  const { results } = await db.prepare(CHAT_ROOM_SELECT + " ORDER BY COALESCE(msg.created_at,r.created_at) DESC,r.id DESC").bind(...chatRoomArgs(me)).all();
+  const { results } = await db.prepare(CHAT_ROOM_SELECT + " ORDER BY (r.kind='direct' AND r.first_key=r.second_key) DESC,COALESCE(msg.created_at,r.created_at) DESC,r.id DESC").bind(...chatRoomArgs(me)).all();
   return json({ ok: true, enabled: true, rooms: results.map(row => chatRoom(row, me)) });
 }
 async function workspaceChatPeople(db, me, b, req, url, env) {
@@ -912,9 +914,12 @@ const chatAccountsStillActive = (keys, count) => `(SELECT count(*) FROM accounts
 async function workspaceChatCreate(db, me, b, req, url, env) {
   const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
   const direct = b.kind === "direct", group = b.kind === "group";
+  // A personal room ("나와의 채팅") is a direct room whose two keys are both the caller; it never takes other members.
+  const self = direct && b.self === true;
+  if (b.self !== undefined && (b.self !== true || !direct || b.memberId !== undefined)) return fail("bad-request");
   const name = group && typeof b.name === "string" ? b.name.trim() : "";
-  if (!direct && !group || direct && !spStoreRecordId(b.memberId) || group && (!name || name.length > 80 || !spStoreRecordId(b.requestId))) return fail("bad-request");
-  const ids = direct ? [b.memberId] : chatSelectedIds(b.memberIds);
+  if (!direct && !group || direct && !self && !spStoreRecordId(b.memberId) || group && (!name || name.length > 80 || !spStoreRecordId(b.requestId))) return fail("bad-request");
+  const ids = self ? [] : direct ? [b.memberId] : chatSelectedIds(b.memberIds);
   if (!ids) return fail("bad-member");
   const requestSpec = group ? JSON.stringify([name, ids]) : null;
   const groupRoom = () => db.prepare(CHAT_ROOM_SELECT + " AND r.creator_key=?2 AND r.request_id=?3").bind(...chatRoomArgs(me), b.requestId).first();
@@ -923,10 +928,10 @@ async function workspaceChatCreate(db, me, b, req, url, env) {
     const existing = await groupRoom();
     if (existing) return result(existing);
   }
-  const selected = await chatTargetKeys(db, me, ids);
+  const selected = self ? [] : await chatTargetKeys(db, me, ids);
   if (!selected) return fail("bad-member");
   const keys = [me.chatIdentity, ...selected].sort();
-  const [first, second] = direct ? keys : [null, null];
+  const [first, second] = self ? [me.chatIdentity, me.chatIdentity] : direct ? keys : [null, null];
   const roomId = crypto.randomUUID();
   const keyList = JSON.stringify(keys);
   await db.batch([

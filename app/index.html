@@ -787,6 +787,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .workspace-chat-list{max-height:min(66dvh,550px);overflow:auto}
 .workspace-chat-list li+li,.workspace-chat-people li+li{border-top:1px solid var(--line-soft)}
 .workspace-chat-room-link{display:block;padding:10px 8px;text-decoration:none;color:var(--ink);border-radius:7px}
+button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:none;font:inherit;cursor:pointer}
 .workspace-chat-room-link:hover,.workspace-chat-room-link[aria-current=page]{background:var(--paper);text-decoration:none}
 .workspace-chat-room-link[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
 .workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
@@ -6156,7 +6157,8 @@ const WORKSPACE_CHAT=(()=>{
   const read=(path,params)=>api("chat/"+path+(params?"?"+new URLSearchParams(params):""));
   const requestKey=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("chat");
   const roles={admin:"관리자",staff:"직원",worker:"알바·현장 근무자"};
-  const typeLabel=room=>room.kind==="group"?"단체":"1:1";
+  const typeLabel=room=>room.self?"나":room.kind==="group"?"단체":"1:1";
+  const SELF_CHOICE="__self__";
   const clock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const time=value=>Number.isFinite(Date.parse(value))?clock.format(new Date(value)):"";
   const errorText=error=>({
@@ -6190,7 +6192,8 @@ const WORKSPACE_CHAT=(()=>{
       people=(await read("people")).people.filter(person=>!selected.has(person.id));
     }catch(error){if(open())note.textContent=errorText(error);return;}
     if(!open())return;
-    list.innerHTML=people.map(person=>`<li data-chat-person="${esc(person.name.toLocaleLowerCase("ko-KR"))}"><label class="workspace-chat-person"><input name="person" type="${direct?"radio":"checkbox"}" value="${esc(person.id)}"><span>${esc(person.name)}</span></label><span class="tag">${esc(roles[person.role]||"구성원")}</span></li>`).join("");
+    if(direct)people=[{id:SELF_CHOICE,name:"나와의 채팅",role:"",self:true},...people];
+    list.innerHTML=people.map(person=>`<li data-chat-person="${esc(person.name.toLocaleLowerCase("ko-KR"))}"><label class="workspace-chat-person"><input name="person" type="${direct?"radio":"checkbox"}" value="${esc(person.id)}"><span>${esc(person.name)}</span></label><span class="tag">${person.self?"나":esc(roles[person.role]||"구성원")}</span></li>`).join("");
     search.disabled=!people.length;submit.disabled=!people.length;
     note.textContent=people.length?"":invite?"초대할 수 있는 구성원이 더 없습니다.":"대화할 수 있는 구성원이 없습니다.";
     (group?form.elements.roomName:search).focus();
@@ -6211,7 +6214,7 @@ const WORKSPACE_CHAT=(()=>{
       if(memberIds.length>100){note.textContent="한 번에 최대 100명을 선택할 수 있습니다.";return;}
       const signature=JSON.stringify([name,memberIds]);
       if(submission?.signature!==signature)submission={signature,requestId:requestKey()};
-      const body=invite?{roomId:room.id,memberIds}:direct?{kind,memberId:memberIds[0]}:{kind,name,memberIds,requestId:submission.requestId};
+      const body=invite?{roomId:room.id,memberIds}:direct?(memberIds[0]===SELF_CHOICE?{kind,self:true}:{kind,memberId:memberIds[0]}):{kind,name,memberIds,requestId:submission.requestId};
       submit.disabled=true;note.textContent=invite?"초대하는 중입니다.":"대화를 여는 중입니다.";
       try{
         const result=await api("chat/"+(invite?"invite":"create"),body);
@@ -6267,16 +6270,18 @@ const WORKSPACE_CHAT=(()=>{
         if(roomListKey!==key){
           const focus=list.contains(document.activeElement)?document.activeElement.dataset.chatRoom:undefined;
           roomListKey=key;
-          list.innerHTML=rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
+          const selfRoom=rooms.find(room=>room.self);
+          list.innerHTML=(selfRoom?"":`<li><button type="button" class="workspace-chat-room-link" data-chat-self-open>
+            <div class="store-chat-meta"><strong>나와의 채팅</strong><span class="workspace-chat-kind">나</span></div>
+            <span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
             <div class="store-chat-meta"><strong>${esc(room.name)}</strong><span class="workspace-chat-kind">${typeLabel(room)}</span></div>
             ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(room.lastMessage.text)}</span>`:""}
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
         list.removeAttribute("aria-busy");
-        if(!rooms.length)list.innerHTML="";
         listNote.className=rooms.length?"hint":"workspace-chat-list-empty";
-        listNote.textContent=rooms.length?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
+        listNote.textContent=rooms.some(room=>!room.self)?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
       }catch(error){if(live()&&(!quiet||roomListKey===null)){if(roomListKey===null)list.innerHTML="";list.removeAttribute("aria-busy");listNote.textContent=errorText(error);}}
       finally{loadingRooms=false;}
     }
@@ -6285,6 +6290,14 @@ const WORKSPACE_CHAT=(()=>{
       else if(floating)select(result.room.id);
       else go(url(result.room.id));
     };
+    list.addEventListener("click",async event=>{
+      const button=event.target.closest("[data-chat-self-open]");
+      if(!button||button.disabled)return;
+      button.disabled=true;
+      try{const result=await api("chat/create",{kind:"direct",self:true});if(live())openCreated(result);}
+      catch(error){if(live())listNote.textContent=errorText(error);}
+      finally{button.disabled=false;}
+    });
     el.querySelector("[data-chat-new-direct]").onclick=()=>choosePeople("direct",live,{done:openCreated});
     el.querySelector("[data-chat-new-group]").onclick=()=>choosePeople("group",live,{done:openCreated});
     el.querySelectorAll("[data-chat-empty]").forEach(b=>b.onclick=()=>choosePeople(b.dataset.chatEmpty,live,{done:openCreated}));
