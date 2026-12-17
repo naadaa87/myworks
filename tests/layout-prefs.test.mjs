@@ -690,8 +690,7 @@ async function checkReservationApi({ actors, workspace, otherWorkspace }) {
   await saveReservationPayment(admin, { ...initial, storeId: STORE_B }, 404);
   await saveReservationPayment(admin, { ...initial, id: "r_missing" }, 404);
   await expect("ws/modules", { modules: [] }, admin);
-  assert.equal((await readReservationOverview(admin, month, 403)).error, "module-off");
-  assert.equal((await saveReservationPayment(admin, initial, 403)).error, "module-off");
+  assert.equal((await readReservationOverview(admin, month)).ok, true);   // 마이스토어는 기본 모듈이라 확장판을 모두 꺼도 계속 켜져 있습니다
   await expect("ws/modules", { modules: ["space"] }, admin);
 
   env.MW_LAYOUT_WORKSPACES = `${workspace},${otherWorkspace}`;
