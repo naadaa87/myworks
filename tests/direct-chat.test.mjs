@@ -276,4 +276,47 @@ test("standalone chat follows the staging gate and room membership", async t => 
     assert.deepEqual((await rooms(restoredWorker)).rooms, []);
     await messages(restoredWorker, room.id, { status: 404 });
   });
+
+  await t.test("each member has one private self chat pinned first that nobody else can reach", async () => {
+    // The restore above ends existing sessions, so sign everyone in again.
+    const [owner, admin, staff, worker, partner, outside] = await Promise.all(
+      ["chat-owner", "chat-admin", "chat-staff", "chat-worker", "chat-partner", "chat-outside"].map(id => login(id)));
+    const selfChat = (actor, body = { kind: "direct", self: true }, status) => chat("create", { actor, body, status });
+    await selfChat(staff, { kind: "group", self: true, name: "x", memberIds: [admin.id], requestId: crypto.randomUUID() }, 400);
+    await selfChat(staff, { kind: "direct", self: "yes" }, 400);
+    await chat("create", { actor: partner, body: { kind: "direct", self: true }, status: 403 });
+    assert.equal((await direct(staff, staff.id, 400)).error, "bad-member");
+    await selfChat(staff, { kind: "direct", self: true, memberId: admin.id }, 400);
+    const [first, second] = await Promise.all([selfChat(staff), selfChat(staff)]);
+    const { room } = first;
+    assert.equal(second.room.id, room.id);
+    assert.deepEqual([room.kind, room.self, room.name, room.memberCount, room.canInvite], ["direct", true, "나와의 채팅", 1, false]);
+    const adminSelf = (await selfChat(admin)).room;
+    assert.notEqual(adminSelf.id, room.id);
+    const outsideSelf = (await selfChat(outside)).room;
+    assert.notEqual(outsideSelf.id, room.id);
+
+    await direct(staff, admin.id);
+    const note = (await post(staff, room.id, "내일 케이터링 입금 확인 https://example.invalid")).message;
+    assert.equal(note.mine, true);
+    const listed = (await rooms(staff)).rooms;
+    assert.equal(listed[0].id, room.id);
+    assert.equal(listed[0].self, true);
+    assert.equal(listed.filter(item => item.self).length, 1);
+    assert.equal(listed.find(item => item.kind === "direct" && !item.self).self, false);
+    const loaded = await messages(staff, room.id);
+    assert.deepEqual(loaded.members.map(member => member.id), [staff.id]);
+    assert.deepEqual(loaded.messages.map(message => message.id), [note.id]);
+
+    for (const actor of [owner, admin, worker, outside]) {
+      assert.equal((await rooms(actor)).rooms.some(item => item.id === room.id), false);
+      await messages(actor, room.id, { status: 404 });
+      await post(actor, room.id, "남의 메모장", { status: 404 });
+      await react(actor, room.id, note.id, "👍", true, 404);
+      await invite(actor, room.id, [actor.id], 404);
+    }
+    assert.equal((await invite(staff, room.id, [admin.id], 403)).error, "forbidden");
+    assert.deepEqual((await messages(staff, room.id)).members.map(member => member.id), [staff.id]);
+    assert.equal((await chat("create", { actor: staff, body: { kind: "group", name: "나만", memberIds: [staff.id], requestId: crypto.randomUUID() }, status: 400 })).error, "bad-member");
+  });
 });
