@@ -801,6 +801,8 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-bubble .store-chat-body{margin:0}
 .workspace-chat-message[data-mine] .workspace-chat-bubble{margin-left:auto;background:var(--accent-soft)}
 .workspace-chat-back{display:none}
+.store-my{margin-top:4px}
+.store-my-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .vendor-ask-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
 .vendor-ask-box b{display:block;font-size:16px;letter-spacing:.02em}
 .vendor-pay-dialog .m-foot{flex-wrap:wrap}
@@ -3275,7 +3277,7 @@ function projectLocation(){
   try{return {id:decodeURIComponent(encoded),tab:PROJECT_PAGES.some(([key,,visible])=>key===tab&&(!visible||visible()))?tab:"overview"};}
   catch(e){return null;}
 }
-const STORE_PAGES=[["overview","개요"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
+const STORE_PAGES=[["my","마이스토어"],["overview","매장 정보"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
 const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
 const storeChatUrl=(id,channel,message="")=>storeUrl(id,"chat")+"?"+new URLSearchParams(message?{channel,message}:{channel});
 function storeChatOverviewUrl(channel="all",status="all"){
@@ -3302,7 +3304,7 @@ function storeUrl(id,page="overview",month="",options={}){
   const recordParam={reservations:"reservationId",orders:"orderId",inventory:"supplyId"}[page];
   const record=recordParam?cleanStoreRecord(options[recordParam]):"";
   if(record)params.set(recordParam,record);
-  return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":"/"+page)+(params.size?"?"+params:"");
+  return "#/store/"+encodeURIComponent(id)+(page==="overview"?"":page==="info"?"/overview":"/"+page)+(params.size?"?"+params:"");
 }
 function storeLocation(){
   const h=location.hash.replace(/^#\/?/,"");
@@ -3314,7 +3316,7 @@ function storeLocation(){
   const params=new URLSearchParams(queryAt<0?"":path.slice(queryAt+1));
   const requestedDay=params.get("day")||"",day=page==="reservations"&&validStoreDay(requestedDay)?requestedDay:"";
   const month=day?day.slice(0,7):params.get("month")||"",channel=params.get("channel");
-  try{return {id:decodeURIComponent(encoded),page:rest.length?"":page,month:validStoreMonth(month)?month:"",day,
+  try{return {id:decodeURIComponent(encoded),page:rest.length&&page!=="my"?"":page,mySub:page==="my"?rest.join("/"):"",month:validStoreMonth(month)?month:"",day,
     reservationId:page==="reservations"?cleanStoreRecord(params.get("reservationId")):"",
     orderId:page==="orders"?cleanStoreRecord(params.get("orderId")):"",
     supplyId:page==="inventory"?cleanStoreRecord(params.get("supplyId")):"",
@@ -3323,7 +3325,7 @@ function storeLocation(){
 }
 function storePages(){
   if(!LAYOUT.enabled())return [];
-  const modules={staff:"people",payables:"outsourcing",reservations:"space",orders:"space",inventory:"space"};
+  const modules={my:"space",staff:"people",payables:"outsourcing",reservations:"space",orders:"space",inventory:"space"};
   return STORE_PAGES.filter(([page])=>!modules[page]||(LAYOUT.operationsEnabled()&&modOn(modules[page])));
 }
 const canUseStoreOperations=()=>LAYOUT.operationsEnabled()&&modOn("space");
@@ -3879,6 +3881,7 @@ function route(){
   const h=location.hash.replace(/^#\/?/,"");
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
+  if(typeof SPACE!=="undefined")SPACE.unscope();
   const directory=v.querySelector("[data-store-directory]");
   const active=document.activeElement;
   const storeFilterFocus=directory?.contains(active)&&active?.matches("select[data-act]")?active.dataset.act:"";
@@ -4067,11 +4070,22 @@ function route(){
     const selected=storeLocation(),st=selected&&storeById(selected.id);
     if(!st||!canSeeStore(st)){location.replace("#/stores");return;}
     setNav("stores");
-    const sub=selected.page,pages=storePages();
+    const pages=storePages();
+    let sub=selected.page;
+    // 매장 상세의 첫 화면은 그 매장으로 범위를 고정한 마이스토어입니다 (마이스토어를 시작한 매장만). 매장 정보는 /overview로 엽니다
+    if(sub==="overview"&&!/^#\/store\/[^/?]+\/overview(\?|$)/.test(location.hash)&&pages.some(([key])=>key==="my")&&SPACE.storeLive(st.id))sub="my";
     if(sub!=="overview"&&!pages.some(([key])=>key===sub)){
       if(!LAYOUT.ready()&&STORE_PAGES.some(([key])=>key===sub)){
         v.innerHTML=vStoreHeader(st,"overview")+ `<div class="card" role="status">매장 페이지를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>`;
       }else location.replace(storeUrl(st.id));
+      return;
+    }
+    if(sub==="my"){
+      const changedMy=v.querySelector("[data-store-header]")?.dataset.storeHeader!==st.id;
+      v.innerHTML=vStoreHeader(st,"my")+'<div id="store-my" class="store-my"></div>';
+      if(changedMy)window.scrollTo(0,0);
+      GLOBAL_CHAT.sync();LAYOUT.visit("");
+      SPACE.viewStore(st.id,selected.mySub||"");
       return;
     }
     const viewPage=sub==="overview"||sub==="work";
@@ -5257,7 +5271,7 @@ function vStoreHeader(st,page){
   const attentionOrigin=storeOriginalReturn?.href===location.hash&&storeOriginalReturn.origin.split("?")[0]===storeSummaryUrl;
   const back=attentionOrigin?`<a class="back" href="${esc(storeOriginalReturn.origin)}">← 오늘 확인할 일</a>`:'<button class="back" data-act="back-stores">← 매장 목록</button>';
   const switcher=pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:"";
-  const first=["overview","reservations","orders","chat"];
+  const first=["my","overview","reservations","orders","chat"];
   const primary=first.map(key=>pages.find(([id])=>id===key)).filter(Boolean);
   const other=pages.filter(([key])=>!first.includes(key));
   const otherLabel=other.find(([key])=>key===page)?.[1]||"";
@@ -8917,7 +8931,8 @@ function loadScript(src){
 const mgr=()=>!!ME&&(ME.role==="admin"||ME.role==="staff");
 const fieldRole=()=>!!ME&&(ME.role==="worker"||ME.role==="facility");
 const usable=()=>MODE==="cloud"&&!!ME&&ME.role!=="partner";
-const onSpace=()=>/^#\/space(\/|$)/.test(location.hash);
+let SCOPE="";   // 매장 상세 안에서 열면 그 매장 하나로 범위를 고정합니다
+const onSpace=()=>/^#\/space(\/|$)/.test(location.hash)||(!!SCOPE&&/^#\/store\//.test(location.hash));
 
 /* ── 지점 = 매장 ── */
 let BRC=null;
@@ -8928,7 +8943,7 @@ function branchList(){
   }
   return SP.branches;
 }
-const brs=()=>BRC||(BRC=branchList());
+const brs=()=>{const all=BRC||(BRC=branchList());return SCOPE?all.filter(b=>b.id===SCOPE):all;};
 const bById=id=>brs().find(b=>b.id===id)||null;
 const bName=id=>{const b=bById(id);if(b)return b.name;const s=DB&&DB.stores?DB.stores.find(x=>x.id===id):null;return s?s.name:"(삭제된 지점)";};
 const live=b=>!!b&&!!b.on&&b.status!=="종료"&&b.status!=="휴업";
@@ -9174,6 +9189,15 @@ function shell(sub,inner,head){
   const cnt={clean:pend,fac:openIss+low,day:dayPend,mkt:revTodo};
   const tabs=tabsFor();
   const h=head||{};
+  const scoped=SCOPE&&$("#store-my");
+  if(scoped){
+    scoped.innerHTML=`${h.actions?`<div class="store-my-actions">${h.actions}</div>`:""}
+    ${tabs.length?`<nav class="sp-tabs noprint">${tabs.map(([k,l])=>`<button class="${sub===k?"on":""}" data-sp-go="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>`:""}
+    <div class="spx">${inner}</div>`;
+    const sid=SCOPE;
+    $$("[data-sp-go]").forEach(b=>b.onclick=()=>go("#/store/"+encodeURIComponent(sid)+"/my"+(b.dataset.spGo?"/"+b.dataset.spGo:"")));
+    return;
+  }
   $("#view").innerHTML=`
   <div class="page-head">
     <div><h1><span class="bars"></span>${esc(h.title||(ME.role==="worker"?workerTitle():"마이스토어"))}</h1><div class="desc">${h.desc||(ME.role==="worker"?"배정된 청소·점검과 일 마감, 오늘 꼭 확인할 내용입니다.":"예약·영업 → 근무·점검 → 일 마감 → 지점별 손익을 한곳에서 관리합니다.")}</div></div>
@@ -10569,7 +10593,35 @@ async function legacyRun(){
 }
 
 /* ── 마이웍스 다른 화면과의 연결 ── */
-function view(arg){
+function storeLive(id){
+  if(MODE!=="cloud"||!usable()||!mgr())return false;
+  if(!SP.ready){if(!SP.loading)ensure().then(()=>{if(/^#\/store\//.test(location.hash))route();}).catch(()=>{});return false;}
+  const prev=SCOPE;SCOPE="";BRC=null;
+  const ok=live(bById(id));
+  SCOPE=prev;BRC=null;return ok;
+}
+function viewStore(id,arg){
+  const box=$("#store-my");
+  if(!SP.ready){
+    if(box)box.innerHTML='<div class="card is-loading" role="status">마이스토어를 불러오는 중입니다.</div>';
+    if(!SP.loading)ensure().then(()=>{if(/^#\/store\//.test(location.hash))route();}).catch(()=>{});
+    return;
+  }
+  if(!storeLive(id)){
+    if(box){
+      box.innerHTML=`<section class="card"><h2 class="store-section-title">마이스토어 <span class="pill p-gray">이 매장은 아직 시작 전</span></h2>
+        <p class="hint" style="margin:6px 0 14px">시작하면 이 매장에서 예약·청소 배정·오픈·마감 점검·일 마감·손익을 마이스토어 화면으로 관리합니다.</p>
+        <div class="store-page-controls"><button class="btn btn-pri" type="button" data-sp-store-start>이 매장에서 마이스토어 시작하기</button></div></section>`;
+      box.querySelector("[data-sp-store-start]").onclick=()=>openBranch(id);
+    }
+    return;
+  }
+  SCOPE=id;BRC=null;
+  view(arg,true);
+}
+function unscope(){if(SCOPE){SCOPE="";BRC=null;}}
+function view(arg,scoped){
+  if(!scoped)SCOPE="";
   BRC=null;
   const parts=String(arg||"").split("/"),sub=parts[0]||"";
   if(MODE!=="cloud"){$("#view").innerHTML=localNotice();return;}
@@ -10676,7 +10728,7 @@ function memberValues(){
   const r=$("#mf-rate").value.trim();
   return{spRate:r===""?"":Math.max(0,Math.round(+r||0)),spStores:$$("#mf-stores input:checked").map(c=>c.value)};
 }
-return{view,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
+return{view,viewStore,storeLive,unscope,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
 })();
 
 /* ═══════════ 아웃소싱 — 프리랜서 외주 관리 (고객·안건 → 견적 → 진행·납품 → 청구·입금) ═══════════
@@ -19935,7 +19987,7 @@ document.addEventListener("click",e=>{
     case"open-store":e.stopPropagation();go(storeUrl(id));break;
     case"open-store-page":{
       const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeShortcut;
-      go(storeUrl(id,page,current?.month,{day:current?.page==="reservations"?current.day:""}));break;
+      go(storeUrl(id,page==="overview"?"info":page,current?.month,{day:current?.page==="reservations"?current.day:""}));break;
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
     case"open-store-inbound":if(canUseStoreOperations())go("#/stores/inbound");break;

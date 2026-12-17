@@ -1553,7 +1553,7 @@ async function checkLaborBrowser({ admin, staff, mobile, worker, base, labor, ac
   }
   assert.match(await admin.locator("#view").innerText(), /100,000\s*원/);
 
-  await admin.goto(`${base}/app/#/store/${STORE_B}`);
+  await admin.goto(`${base}/app/#/store/${STORE_B}/overview`);
   await openMoreStoreTabs(admin);
   await admin.locator('[data-store-page="staff"]').click();
   await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_B}/staff`);
@@ -1628,7 +1628,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await admin.getByRole("button", { name: "전체", exact: true }).click();
   await row(admin, b).waitFor();
 
-  await admin.goto(`${base}/app/#/store/${STORE_B}`);
+  await admin.goto(`${base}/app/#/store/${STORE_B}/overview`);
   await openMoreStoreTabs(admin);
   await admin.locator('[data-store-page="payables"]').click();
   await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_B}/payables`);
@@ -1914,15 +1914,23 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   await admin.waitForURL(url => url.hash === `#/store/${storeA.id}`);
   const header = admin.locator("[data-store-header]");
   await header.getByRole("heading", { name: storeA.name, exact: true, level: 1 }).waitFor();
+  // 마이스토어를 시작한 매장은 상세의 첫 화면이 그 매장 범위의 마이스토어입니다
+  await admin.locator('#view [data-store-page="my"][aria-current="page"]').waitFor();
+  await admin.locator("#store-my .sp-tabs").waitFor();
+  await admin.locator('#view [data-store-page="overview"]').click();
+  await admin.waitForURL(url => url.hash === `#/store/${storeA.id}/overview`);
   const details = admin.locator("#view > .store-detail-section[data-store-section]");
+  await details.first().waitFor();
   assert.ok(await details.count() >= 5);
   const reply = admin.locator("#scmt-in + button");
   assert.equal(await reply.evaluate(button => getComputedStyle(button).whiteSpace), "nowrap");
   const metrics = admin.locator('[data-store-section="finance"] .store-detail-metrics');
   assert.equal(await metrics.locator("dd").count(), 4);
-  for (const tab of ["overview", "reservations", "orders", "chat"]) await header.locator(`[data-store-page="${tab}"]`).waitFor();
+  for (const tab of ["my", "overview", "reservations", "orders", "chat"]) await header.locator(`[data-store-page="${tab}"]`).waitFor();
   await header.locator("[data-store-tabs-more] summary").press("Enter");
   await header.locator('[data-store-page="inventory"]').waitFor();
+  await admin.goBack();
+  await admin.waitForURL(url => url.hash === `#/store/${storeA.id}`);
   await admin.goBack();
   await title.and(admin.locator(":focus")).waitFor();
 
@@ -2215,7 +2223,7 @@ async function checkFilesBrowser({ admin, staff, base, storeB, actors }) {
   await admin.goto(`${base}/app/#/project/${PROJECT_PRIVATE.id}`);
   await main(admin).getByRole("heading", { name: PROJECT_PRIVATE.name, exact: true }).waitFor();
   const project = await upload(main(admin).locator("[data-files-open-upload]"), projectFile, "project", PROJECT_PRIVATE.id);
-  await admin.goto(`${base}/app/#/store/${storeB.id}`);
+  await admin.goto(`${base}/app/#/store/${storeB.id}/overview`);
   const profile = main(admin).locator(".store-profile");
   await profile.locator("summary").click();
   const store = await upload(profile.locator("[data-files-open-upload]"), storeFile, "store", storeB.id);
@@ -2534,13 +2542,13 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const cancelSettings = page => page.locator("#m-box .m-foot [data-g='modal-close']");
     const storeTab = (page, tab) => page.locator(`#view [data-store-page="${tab}"]`);
     const storeRecord = (page, text) => page.locator("#view").getByText(text, { exact: true });
-    const atStorePage = (page, store, tab) => page.waitForURL(url => url.hash.split("?")[0] === `#/store/${store.id}${tab === "overview" ? "" : `/${tab}`}`);
+    const atStorePage = (page, store, tab) => page.waitForURL(url => url.hash.split("?")[0] === `#/store/${store.id}/${tab}`);
     async function saveLayout(page) {
       await editor(page).locator("[data-layout-save]").click();
       await editor(page).waitFor({ state: "hidden" });
     }
 
-    const admin = await login("owner", `/store/${STORE_A}`);
+    const admin = await login("owner", `/store/${STORE_A}/overview`);
     const defaultOrder = ["operations", "checks", "finance", "tasks", "notes", "comments"];
     const projectsNav = admin.locator("#nav-side [data-nav='projects']");
     await projectsNav.waitFor();
@@ -2576,7 +2584,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     assert.equal(await admin.locator("#workspace-nav a[data-workspace-project]").count(), 0);
     console.log("배치 브라우저 검증: 설정의 메뉴 목록, 취소와 저장, 매장 화면 유지, 기존 주소와 재접속");
 
-    await admin.goto(`${base}/app/#/store/${STORE_A}`);
+    await admin.goto(`${base}/app/#/store/${STORE_A}/overview`);
     await section(admin, "tasks").waitFor();
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
     await admin.locator("#sta-title").fill("저장 전 업무 입력");
@@ -2610,10 +2618,10 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await section(admin, "checks").waitFor({ state: "hidden" });
     assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, savedStoreLayout);
 
-    await admin.goto(`${base}/app/#/store/${STORE_B}`);
+    await admin.goto(`${base}/app/#/store/${STORE_B}/overview`);
     await admin.getByRole("heading", { name: "배치 B 지점", exact: true }).waitFor();
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
-    const staff = await login("staff", `/store/${STORE_A}`);
+    const staff = await login("staff", `/store/${STORE_A}/overview`);
     await section(staff, "checks").waitFor();
     assert.deepEqual(await sectionOrder(staff), defaultOrder);
     assert.equal(await staff.locator("#nav-side [data-nav='projects']").count(), 1);
@@ -2623,7 +2631,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await cancelSettings(staff).click();
     console.log("배치 브라우저 검증: 키보드와 드래그로 매장 섹션 이동, 숨김, 다른 지점·계정에 영향 없음");
 
-    const mobile = await login("owner", `/store/${STORE_A}`, true);
+    const mobile = await login("owner", `/store/${STORE_A}/overview`, true);
     const mobileMenu = mobile.locator("#tb-more");
     const mobileProjects = mobile.locator(".menu-grid [data-nav='projects']");
     const mobileSettings = mobile.locator(".menu-foot [data-g='settings']");
@@ -2652,7 +2660,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await mobileMenu.tap();
     await mobileProjects.tap();
     await mobile.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
-    await mobile.goto(`${base}/app/#/store/${STORE_A}`);
+    await mobile.goto(`${base}/app/#/store/${STORE_A}/overview`);
     await mobile.locator(".store-profile summary").tap();
     await mobile.locator("[data-act='layout-store']").tap();
     await editor(mobile).locator("[data-layout-reset]").tap();
