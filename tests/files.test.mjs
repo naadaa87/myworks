@@ -24,7 +24,7 @@ test("staging attachments preserve project access, file bytes and lifecycle rule
   const DB = makeD1();
   t.after(() => DB.raw.close());
   DB.raw.exec(await readFile(new URL("../.github/staging/initialize.sql", import.meta.url), "utf8"));
-  const env = { DB, MW_ENV: "staging" };
+  const env = { DB, MW_ENV: "staging", MW_LAYOUT_WORKSPACES: "off", MW_COLLAB_WORKSPACES: "off" };
 
   async function request(path, { token, json, bytes, query, headers, method, status = 200, download = false } = {}) {
     const url = new URL("/api/" + path, HOST);

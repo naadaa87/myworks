@@ -568,7 +568,14 @@ const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsou
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
-const workspaceListed = (me, value) => !!me.ws && String(value || "").split(",").some(id => id.trim() === me.ws);
+// 기능 스위치: 값이 비어 있거나 "*"이면 모든 워크스페이스에서 켜짐. 워크스페이스 ID 목록을 넣으면 그 곳만, "off"면 모두 끔
+const workspaceListed = (me, value) => {
+  const list = String(value ?? "").split(",").map(id => id.trim()).filter(Boolean);
+  if (!me.ws) return false;
+  if (!list.length || list.includes("*")) return true;
+  if (list.length === 1 && list[0].toLowerCase() === "off") return false;
+  return list.includes(me.ws);
+};
 const layoutPilotEnabled = (me, env) => workspaceListed(me, env.MW_LAYOUT_WORKSPACES);
 const collaborationEnabled = (me, env) => isStaging(env) ? layoutPilotEnabled(me, env) : workspaceListed(me, env.MW_COLLAB_WORKSPACES);
 const storeOperationsEnabled = (me, env) => isMgr(me) && layoutPilotEnabled(me, env);

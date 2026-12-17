@@ -17,7 +17,7 @@ test("production collaboration is enabled only for selected workspaces and retai
   const { onRequest } = await import(pathToFileURL(modulePath).href);
   const DB = makeD1();
   t.after(() => DB.raw.close());
-  const env = { DB };
+  const env = { DB, MW_LAYOUT_WORKSPACES: "off", MW_COLLAB_WORKSPACES: "off" };
 
   async function request(path, { token, query, body, bytes, headers, status = 200, binary = false } = {}) {
     const url = new URL(`/api/${path}`, HOST);
@@ -69,7 +69,7 @@ test("production collaboration is enabled only for selected workspaces and retai
     const result = await request("ui/prefs", { token });
     return [result.enabled, result.operationsEnabled, result.filesEnabled];
   };
-  for (const allowlist of [undefined, outside.workspace]) {
+  for (const allowlist of ["off", outside.workspace]) {
     env.MW_COLLAB_WORKSPACES = allowlist;
     assert.deepEqual(await flags(owner.token), [false, false, false]);
     assert.equal((await request("state", { token: owner.token })).chatEnabled, false);
@@ -164,7 +164,7 @@ test("production collaboration is enabled only for selected workspaces and retai
   assert.deepEqual((await request("files/list", { token: outside.token })).files, []);
   await request("files/download", { token: outside.token, query: { id: file.id }, status: 404 });
   await request("chat/messages", { token: outside.token, query: { roomId: group.id }, status: 404 });
-  env.MW_COLLAB_WORKSPACES = "";
+  env.MW_COLLAB_WORKSPACES = "off";
   await request("files/download", { token: owner.token, query: { id: file.id }, status: 403 });
   assert.equal((await request("chat/rooms", { token: owner.token })).enabled, false);
   env.MW_COLLAB_WORKSPACES = owner.workspace;
@@ -190,7 +190,7 @@ test("production collaboration is enabled only for selected workspaces and retai
   const orders = (await request("sp/orders", { token: owner.token, query: { storeId: store.id } })).orders;
   assert.deepEqual(orders.map(order => order.id), [received.id]);
   assert.equal(DB.raw.prepare("SELECT qty FROM sp_sup WHERE id=?").get(supply.id).qty, 5);
-  env.MW_LAYOUT_WORKSPACES = undefined;
+  env.MW_LAYOUT_WORKSPACES = "off";
   const status = await request("status");
   assert.equal(status.staging, undefined);
   assert.ok(DB.raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mw_file'").get());
