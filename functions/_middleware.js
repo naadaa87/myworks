@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "26";
+const SCHEMA = "27";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing"];          // 거래 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,24 +216,30 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
       catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     }
     await db.exec(CHAT_REACTION_DDL.join("\n"));
+  }
+  if (v !== SCHEMA) {
+    for (const col of OS_VENDOR_ASK_COLS) {
+      try { await db.prepare(`ALTER TABLE os_vendor_bill ADD COLUMN ${col} TEXT`).run(); }
+      catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
   }
   if (v !== SCHEMA) {
     await db.exec(FILES_DDL.join("\n"));
@@ -3649,12 +3655,14 @@ const OS_VENDOR_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_os_vendor_payment_bill ON os_vendor_payment(ws,bill_id)"
 ];
 const OS_VENDOR_TABLES = ["os_vendor_bill", "os_vendor_payment"];
+// 입금 요청: 계좌(은행·번호·예금주)와 누가 누구에게 언제 요청했는지
+const OS_VENDOR_ASK_COLS = ["bank", "account", "holder", "ask_to", "ask_by", "ask_at", "ask_note"];
 const OS_TABLES = ["os_job", "os_quote", "os_invoice", ...OS_VENDOR_TABLES];
 Object.assign(SPC, {
   os_job: ["id", "client_id", "client_name", "title", "status", "detail", "due", "amount", "terms", "source", "created_by", "created_at", "updated_at", "closed_at"],
   os_quote: ["id", "job_id", "no", "items", "vat", "supply", "tax", "total", "valid_until", "status", "note", "reply_note", "replied_at", "replied_by", "approved_at", "created_at", "updated_at"],
   os_invoice: ["id", "job_id", "no", "amount", "tax_mode", "tax", "net", "due_date", "status", "paid_at", "pay_link", "memo", "ack_at", "ack_by", "ack_note", "fin_id", "store_id", "created_at", "updated_at"],
-  os_vendor_bill: ["id", "store_id", "vendor_name", "contact_id", "title", "total", "bill_date", "due_date", "job_id", "revision", "request_id", "created_at", "updated_at"],
+  os_vendor_bill: ["id", "store_id", "vendor_name", "contact_id", "title", "total", "bill_date", "due_date", "job_id", "revision", "request_id", "created_at", "updated_at", ...OS_VENDOR_ASK_COLS],
   os_vendor_payment: ["id", "bill_id", "fin_id", "fin_store_id", "amount", "date", "memo", "linked_at"]
 });
 Object.assign(SPJ, { os_job: { terms: "null" }, os_quote: { items: "[]" } });
@@ -3762,7 +3770,9 @@ const osVendorById = (db, me, id) => db.prepare(osVendorSummary("b.ws=?1 AND b.i
 function osVendorView(row) {
   const { id, store_id, vendor_name, contact_id, title, total, bill_date, due_date, job_id, job_title, paid, issue_count, revision } = row;
   return { id, storeId: store_id, vendorName: vendor_name, contactId: contact_id, title, total, billDate: bill_date, dueDate: due_date,
-    jobId: job_id, jobTitle: job_title || "", paid, remaining: issue_count ? null : Math.max(0, total - paid), issueCount: issue_count, revision };
+    jobId: job_id, jobTitle: job_title || "", paid, remaining: issue_count ? null : Math.max(0, total - paid), issueCount: issue_count, revision,
+    bank: row.bank || "", account: row.account || "", holder: row.holder || "",
+    askTo: row.ask_to || "", askBy: row.ask_by || "", askAt: row.ask_at || "", askNote: row.ask_note || "" };
 }
 const osVendorDate = value => {
   if (typeof value !== "string" || !dOk(value)) return false;
@@ -4028,6 +4038,28 @@ const OUTS = {
     return conflict || osVendorResult(version, row);
   },
 
+  async "vendor/ask"(db, me, b, req, url, env) {
+    const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
+    const { id, to } = b, bank = clip(b.bank, 40).trim(), account = clip(b.account, 60).trim(), holder = clip(b.holder, 60).trim(), note = clip(b.note, 300).trim();
+    if (!spStoreRecordId(id) || typeof to !== "string" || !to || to.length > 80) return fail("bad-request");
+    const target = await db.prepare("SELECT member_id FROM accounts WHERE ws=?1 AND member_id=?2 AND status='active'").bind(me.ws, to).first();
+    if (!target) return fail("bad-member", 404);
+    const now = iso();
+    const [, , version, result] = await db.batch([
+      db.prepare(`UPDATE os_vendor_bill SET bank=?3,account=?4,holder=?5,ask_to=?6,ask_by=?7,ask_at=?8,ask_note=?9,revision=?10,updated_at=?8
+        WHERE ws=?1 AND id=?2 AND EXISTS(SELECT 1 FROM ent s WHERE s.ws=?1 AND s.kind='store' AND s.id=os_vendor_bill.store_id AND s.deleted=0)`)
+        .bind(me.ws, id, bank, account, holder, to, me.id, now, note, crypto.randomUUID()),
+      spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id)
+    ]);
+    const row = spFirst(result);
+    if (!row) return fail("not-found", 404);
+    const view = osVendorView(row);
+    if (to !== me.id) await notify(db, me.ws, to, { type: "money", title: `입금 요청: ${view.vendorName} ${Number(view.remaining ?? view.total).toLocaleString("ko-KR")}원`,
+      body: [view.title, [bank, account, holder].filter(Boolean).join(" "), view.dueDate ? "기한 " + view.dueDate : "", note].filter(Boolean).join(" · "),
+      url: "#/store/" + encodeURIComponent(view.storeId) + "/payables" });
+    return osVendorResult(version, row);
+  },
+
   async "vendor/record"(db, me, b, req, url, env) {
     const denied = spStorePageGate(req, "POST", me, env); if (denied) return denied;
     const { id, requestId, amount, date } = b, memo = clip(b.memo, 500);
@@ -4049,7 +4081,12 @@ const OUTS = {
     const row = spFirst(result), payment = spFirst(link), finance = spFirst(money), fin = finance && !finance.deleted ? parse(finance.data) : null;
     if (!row) return fail("not-found", 404);
     if (payment && payment.bill_id === id && payment.amount === amount && payment.date === date && payment.memo === memo &&
-        fin?.source === "vendor" && fin.vendorBillId === id && fin.amount === amount) return osVendorResult(version, row, { fin });
+        fin?.source === "vendor" && fin.vendorBillId === id && fin.amount === amount) {
+      if (row.ask_by && row.ask_by !== me.id && row.issue_count === 0 && row.total - row.paid === 0)
+        await notify(db, me.ws, row.ask_by, { type: "money", title: `입금 완료: ${row.vendor_name} ${Number(row.total).toLocaleString("ko-KR")}원`,
+          body: row.title, url: "#/store/" + encodeURIComponent(row.store_id) + "/payables", once: 60 * 24 * 30 });
+      return osVendorResult(version, row, { fin });
+    }
     if (payment || finance) return fail("request-conflict", 409);
     return fail(row.issue_count ? "payment-review" : "over-payment", 409);
   },
