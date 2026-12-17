@@ -799,16 +799,35 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .workspace-chat-bubble .store-chat-body{margin:0}
 .workspace-chat-message[data-mine] .workspace-chat-bubble{margin-left:auto;background:var(--accent-soft)}
 .workspace-chat-back{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skel{display:block;border-radius:6px;background:linear-gradient(90deg,var(--line-soft) 25%,var(--paper) 50%,var(--line-soft) 75%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.chat-skel-room{display:grid;gap:6px;padding:10px 8px}
+.chat-skel-msgs{display:grid;gap:12px;padding:10px 0}
+.chat-skel-msgs .skel{height:30px;border-radius:9px;width:min(55%,280px)}
+.chat-skel-msgs .skel:nth-child(2){width:min(38%,200px);margin-left:auto}
+.chat-skel-msgs .skel:nth-child(3){width:min(48%,240px)}
+.workspace-chat-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:260px;height:100%;padding:24px 12px;color:var(--sub)}
+.workspace-chat-empty-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--paper);color:var(--faint);margin-bottom:6px}
+.workspace-chat-empty h2{margin:0;font-size:16px;color:var(--ink)}
+.workspace-chat-empty p{margin:0 0 8px;font-size:13px}
+.workspace-chat-empty .store-page-controls{justify-content:center}
+.workspace-chat-list-empty{text-align:start;padding:14px 4px;font-size:13px;color:var(--sub);line-height:1.6}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
 .workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
 .m-box .workspace-chat-person{display:flex;align-items:center;gap:8px;flex:1;margin:0;color:var(--ink);cursor:pointer}
 .workspace-chat-person input{width:17px;height:17px;flex:none;margin:0;accent-color:var(--accent)}
 .workspace-chat-picker input[type=search]{margin-bottom:6px}
-#view :is(.workspace-chat,#store-chat-content.store-chat)>.card{padding:0;min-width:0;border:0;border-radius:0;background:transparent}
+#view .workspace-chat>.card,#view #store-chat-content.store-chat>.card{padding:0;min-width:0;border:0;border-radius:0;background:transparent}
+#view .workspace-chat{gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden;align-items:stretch;min-height:min(68dvh,600px)}
+#view .workspace-chat>.workspace-chat-inbox{padding:16px 12px;background:var(--paper)}
+#view .workspace-chat>.workspace-chat-inbox .workspace-chat-room-link:hover,#view .workspace-chat>.workspace-chat-inbox .workspace-chat-room-link[aria-current=page]{background:var(--card)}
+#view .workspace-chat>.workspace-chat-conversation{padding:16px 20px}
 #view :is(.workspace-chat,#store-chat-content.store-chat)>.card h2{margin-bottom:6px}
 @media (min-width:981px){
-  #view .workspace-chat>.workspace-chat-conversation,#view #store-chat-content.store-chat>[data-chat-thread]{align-self:stretch;border-left:1px solid var(--line);padding-left:14px}
+  #view .workspace-chat>.workspace-chat-conversation,#view #store-chat-content.store-chat>[data-chat-thread]{align-self:stretch;border-left:1px solid var(--line)}
 }
 @media (max-width:980px){
   .workspace-chat{grid-template-columns:minmax(0,1fr)}
@@ -816,6 +835,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .workspace-chat.has-room .workspace-chat-inbox,.workspace-chat:not(.has-room) .workspace-chat-conversation{display:none}
   .workspace-chat-back{display:inline-flex}
   .workspace-chat-list{max-height:none}
+  #view .workspace-chat{min-height:0}
   .store-chat.thread-open{grid-template-columns:minmax(0,1fr)}
   .store-chat.thread-open>[data-chat-room-panel]{display:none}
 }
@@ -6211,18 +6231,19 @@ const WORKSPACE_CHAT=(()=>{
         <section class="card workspace-chat-inbox" aria-label="내 대화">
           <div class="store-page-head"><h2 ${floating?'tabindex="-1" data-global-chat-focus':""}>내 대화</h2></div>
           ${floating?actions:""}
-          <p class="hint" role="status" data-chat-room-list-note>대화 목록을 불러오는 중입니다.</p>
-          <ul class="workspace-chat-list" data-chat-room-list></ul>
+          <p class="hint" role="status" data-chat-room-list-note><span class="sr-only">대화 목록을 불러오는 중입니다.</span></p>
+          <ul class="workspace-chat-list" data-chat-room-list aria-busy="true">${'<li class="chat-skel-room" aria-hidden="true"><span class="skel" style="height:13px;width:60%"></span><span class="skel" style="height:11px;width:85%"></span></li>'.repeat(4)}</ul>
         </section>
         <section class="card workspace-chat-conversation" aria-label="${id?"대화방":"대화 선택"}">
           ${id?`<a class="back workspace-chat-back" href="${url()}">← 내 대화</a>
           <div class="store-page-head"><h2 class="workspace-chat-room-name" data-chat-room-name ${floating?'tabindex="-1" data-global-chat-focus':""}>대화방</h2>
             <div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-members hidden>구성원</button><button class="btn btn-sm" type="button" data-chat-invite hidden>초대</button></div>
           </div>
-          <p class="hint" role="status" data-chat-history-note>메시지를 불러오는 중입니다.</p>
+          <p class="hint" role="status" data-chat-history-note><span class="sr-only">메시지를 불러오는 중입니다.</span></p>
+          <div class="chat-skel-msgs" data-chat-skel aria-hidden="true"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div>
           <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
           <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
-          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden")}`:'<div class="empty">대화를 선택하거나 새 채팅을 시작하세요.</div>'}
+          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden")}`:`<div class="workspace-chat-empty"><span class="workspace-chat-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><h2>대화를 선택하세요</h2><p>왼쪽 목록에서 대화를 고르거나 새 채팅을 시작해 보세요.</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-empty="direct">1:1 채팅</button><button class="btn btn-sm btn-pri" type="button" data-chat-empty="group">＋ 단체방 만들기</button></div></div>`}
         </section>
       </div></div>`;
     const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
@@ -6244,8 +6265,11 @@ const WORKSPACE_CHAT=(()=>{
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
-        listNote.textContent=rooms.length?"":"아직 참여한 대화가 없습니다.";
-      }catch(error){if(live()&&(!quiet||roomListKey===null))listNote.textContent=errorText(error);}
+        list.removeAttribute("aria-busy");
+        if(!rooms.length)list.innerHTML="";
+        listNote.className=rooms.length?"hint":"workspace-chat-list-empty";
+        listNote.textContent=rooms.length?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
+      }catch(error){if(live()&&(!quiet||roomListKey===null)){if(roomListKey===null)list.innerHTML="";list.removeAttribute("aria-busy");listNote.textContent=errorText(error);}}
       finally{loadingRooms=false;}
     }
     const openCreated=result=>{
@@ -6255,6 +6279,7 @@ const WORKSPACE_CHAT=(()=>{
     };
     el.querySelector("[data-chat-new-direct]").onclick=()=>choosePeople("direct",live,{done:openCreated});
     el.querySelector("[data-chat-new-group]").onclick=()=>choosePeople("group",live,{done:openCreated});
+    el.querySelectorAll("[data-chat-empty]").forEach(b=>b.onclick=()=>choosePeople(b.dataset.chatEmpty,live,{done:openCreated}));
     if(floating){
       el.onclick=event=>{
         const link=event.target.closest("a[data-chat-room],a.workspace-chat-back");
@@ -6328,7 +6353,7 @@ const WORKSPACE_CHAT=(()=>{
         if(initial||before||gap||!lastReadSequence)cursor=result.nextCursor;
         if(!before)lastReadSequence=newPage.at(-1)?.sequence||0;
         const changed=merge(newPage);
-        log.hidden=false;form.hidden=false;olderBtn.hidden=!cursor;
+        el.querySelector("[data-chat-skel]")?.remove();log.hidden=false;form.hidden=false;olderBtn.hidden=!cursor;
         if(initial)editor.resize();
         if(changed||initial)showMessages(before?"older":(initial||gap)?"end":"");
         note.textContent=entries.size?"":"아직 메시지가 없습니다.";
@@ -6336,7 +6361,7 @@ const WORKSPACE_CHAT=(()=>{
         if(!live())return;
         if(!before&&(error.status===403||error.status===404)){
           room=null;members=[];cursor=null;lastReadSequence=0;entries.clear();messages.replaceChildren();
-          title.textContent="대화방";olderBtn.hidden=log.hidden=form.hidden=membersBtn.hidden=inviteBtn.hidden=true;
+          el.querySelector("[data-chat-skel]")?.remove();title.textContent="대화방";olderBtn.hidden=log.hidden=form.hidden=membersBtn.hidden=inviteBtn.hidden=true;
         }
         if(!quiet||!room)note.textContent=errorText(error);
       }finally{reading=false;olderBtn.disabled=false;}
