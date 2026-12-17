@@ -29,7 +29,7 @@ const STORE_PAGE_FIXTURES = [
 const browserTest = process.argv.includes("--browser");
 const servePreview = process.argv.includes("--serve");
 const DB = makeD1();
-const env = { DB };
+const env = { DB, MW_LAYOUT_WORKSPACES: "off", MW_COLLAB_WORKSPACES: "off" };
 const dir = await mkdtemp(join(tmpdir(), "mw-layout-test-"));
 const middleware = join(dir, "middleware.mjs");
 let onRequest;
@@ -527,7 +527,7 @@ async function checkStoreChatApi({ actors, memberIds, workspace, otherWorkspace 
     ...(await chatQuery(admin, "thread", { ...orders, id: root.id })).message,
     ...orders, storeName: STORE_PAGE_FIXTURES[0].name,
   });
-  assert.deepEqual(all.find(row => row.id === cRoot.id), { ...cRoot, ...cRoom, storeName: STORE_C_NAME });
+  assert.deepEqual(all.find(row => row.id === cRoot.id), { ...cRoot, mine: false, ...cRoom, storeName: STORE_C_NAME });
   assert.deepEqual((await overview(staff, { channel: "orders", status: "open" })).messages.map(row => row.id), [root.id]);
   assert.deepEqual((await overview(staff, { channel: "staff", status: "open" })).messages.map(row => row.id), [cRoot.id]);
   assert.deepEqual((await overview(worker)).messages.map(row => row.id), [workerMessage.id]);
