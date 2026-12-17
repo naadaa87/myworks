@@ -838,7 +838,10 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 #view .workspace-chat{gap:0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden;align-items:stretch;min-height:min(68dvh,600px)}
 #view .workspace-chat>.workspace-chat-inbox{padding:16px 12px;background:var(--paper)}
 #view .workspace-chat>.workspace-chat-inbox .workspace-chat-room-link:hover,#view .workspace-chat>.workspace-chat-inbox .workspace-chat-room-link[aria-current=page]{background:var(--card)}
-#view .workspace-chat>.workspace-chat-conversation{padding:16px 20px}
+#view .workspace-chat>.workspace-chat-conversation{padding:16px 20px;display:flex;flex-direction:column;min-height:0}
+#view .workspace-chat>.workspace-chat-conversation>.store-chat-composer{margin-top:auto}
+#view .workspace-chat>.workspace-chat-conversation>.workspace-chat-empty{flex:1}
+#view .workspace-chat>.workspace-chat-conversation>:is(.workspace-chat-back,[data-chat-history-older]){align-self:flex-start}
 #view :is(.workspace-chat,#store-chat-content.store-chat)>.card h2{margin-bottom:6px}
 @media (min-width:981px){
   #view .workspace-chat>.workspace-chat-conversation,#view #store-chat-content.store-chat>[data-chat-thread]{align-self:stretch;border-left:1px solid var(--line)}
