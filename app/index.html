@@ -1369,6 +1369,16 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .card.sp-alert{border-color:#F3B9AE;background:var(--accent-soft);display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;font-size:13.5px;font-weight:700;color:var(--accent-deep);padding:14px 18px;margin-bottom:14px}
 .sp-box{border-radius:10px;padding:11px 14px;font-size:13.5px;line-height:1.7;margin-bottom:12px}
 .sp-box b{display:block;margin-bottom:2px}
+.sp-bar .filters{margin-bottom:0}
+.sp-fold summary{cursor:pointer;font-weight:600;list-style-position:inside}
+.sp-fold[open] summary{margin-bottom:4px}
+.stock-band{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.stock-band b{display:inline;margin:0}
+[data-order-dialog] label.stock-bulk-row{display:grid;grid-template-columns:auto 1fr 96px;gap:10px;align-items:center;margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink);font-weight:400}
+[data-order-dialog] label.stock-bulk-row:last-child{border-bottom:0}
+[data-order-dialog] .stock-bulk-row input[type=checkbox]{width:18px;height:18px;margin:0}
+[data-order-dialog] .stock-bulk-row input[type=number]{margin:0;width:96px}
+[data-order-dialog] .stock-bulk-row small{display:block}
 .sp-box.warn{background:var(--amber-soft);border:1px solid #F0DCB8;color:#6E4206}
 .sp-box.ok{background:var(--ok-soft);border:1px solid #C4E6D2;color:#14553A}
 .sp-box.info{background:var(--paper);border:1px solid var(--line);color:var(--sub)}
@@ -5532,7 +5542,8 @@ function vStoreSummaries(){
 
 /* ═══════════ 매장 상세 ═══════════ */
 // 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둡니다. 예약·채팅은 매장 페이지 쪽 하나만 둡니다
-const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my"]],["cust","예약·고객",["my:res","reservations","my:chat","chat","my:mkt"]],["stock","물품",["my:fac","orders","inventory"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
+// 물품은 재고·발주 둘만 둡니다. 시설 이슈는 운영 일이라 운영 묶음에 두고, 소모품은 재고와 같은 데이터라 재고 탭 하나로 봅니다
+const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my:fac","my"]],["cust","예약·고객",["my:res","reservations","my:chat","chat","my:mkt"]],["stock","물품",["inventory","orders"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
 function storePageNav(st,page,mySub="",myTabs){
   const pages=storePages();
   if(!pages.length)return "";
@@ -5715,7 +5726,7 @@ const STORE_ORDERS=(()=>{
       panel.dataset.version=result.v??"";
       panel.innerHTML=store?`<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2>
         <div class="store-page-controls"><button class="btn btn-sm" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
-        </div>${orders.length?renderRows(orders):'<div class="empty"><b>등록된 발주가 없습니다</b>매장 재고에서 품목을 선택해 발주를 요청하세요.</div>'}`:renderInbound(orders);
+        </div>${orders.length?renderRows(orders):'<div class="empty"><b>등록된 발주가 없습니다</b>＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있습니다.</div>'}`:renderInbound(orders);
       panel.querySelector("[data-order-new]")?.addEventListener("click",()=>request(store));
       panel.querySelectorAll("[data-order-open]").forEach(button=>button.onclick=()=>openDetail(orders[Number(button.dataset.orderIndex)],button,panel));
       if(store)focusStoreRecord(panel,"data-order-id",orderId,"[data-order-open]","선택한 발주 기록을 찾을 수 없습니다.");
@@ -5769,12 +5780,7 @@ const STORE_ORDERS=(()=>{
       items=(await api("sp/store-page?"+params)).items;
     }catch(error){if(panel?.isConnected)toast(failMessage(error));return;}
     if(!panel?.isConnected)return;
-    if(!items.length){
-      const editor=showDialog("발주 요청",'<p>발주할 품목을 이 매장의 재고에 먼저 등록하세요.</p>',
-        '<button class="btn btn-pri" data-order-go-stock>재고로 이동</button>');
-      editor.querySelector("[data-order-go-stock]").onclick=()=>{closeModal();go(storeUrl(store.id,"inventory"));};
-      return;
-    }
+    if(!items.length){requestNewItem(store);return;}
     const editor=showDialog("발주 요청",`<p class="hint">${esc(store.name)}</p>
       <label for="order-supply">재고 품목</label><select id="order-supply" data-order-supply>${items.map(item=>`<option value="${esc(item.id)}" ${item.id===preset?"selected":""}>${esc(item.name)} · 현재 ${quantity(item.qty,item.unit)}</option>`).join("")}</select>
       <label for="order-qty">요청 수량</label><input type="number" id="order-qty" data-order-qty min="1" max="1000000" step="1" value="1" required inputmode="numeric">
@@ -5785,11 +5791,76 @@ const STORE_ORDERS=(()=>{
       const qty=readQty(editor.querySelector("[data-order-qty]"));
       return qty==null?null:{storeId:store.id,supplyId:editor.querySelector("[data-order-supply]").value,qty,
         note:editor.querySelector("[data-order-note]").value.trim(),requestId:key};
-    },()=>{
-      const url=storeUrl(store.id,"orders");
-      if(location.hash===url)route();else go(url);
-      toast("발주 요청을 등록했습니다.");
-    });
+    },()=>afterRequest(store,"발주 요청을 등록했습니다."));
+  }
+  const afterRequest=(store,text)=>{
+    const url=storeUrl(store.id,"orders");
+    if(location.hash===url)route();else go(url);
+    toast(text);
+  };
+  // 재고에 품목이 하나도 없을 때 — 재고 탭으로 보내지 않고 이 자리에서 품목을 만들고 바로 발주합니다
+  function requestNewItem(store){
+    const editor=showDialog("발주 요청",`<p class="hint">${esc(store.name)} · 아직 등록한 품목이 없어 새 품목으로 발주합니다. 품목은 재고에도 함께 등록됩니다.</p>
+      <div class="m-grid2"><div><label for="order-new-name">품목 이름</label><input id="order-new-name" data-order-new-name maxlength="80" required placeholder="예) 원두 1kg"></div>
+      <div><label for="order-new-unit">단위</label><input id="order-new-unit" data-order-new-unit maxlength="20" value="개" placeholder="개 · 봉 · 박스"></div>
+      <div><label for="order-new-min">기준 수량 (이하면 부족)</label><input type="number" id="order-new-min" data-order-new-min min="0" max="1000000" step="1" value="1" inputmode="numeric"></div>
+      <div><label for="order-qty">요청 수량</label><input type="number" id="order-qty" data-order-qty min="1" max="1000000" step="1" value="1" required inputmode="numeric"></div></div>
+      <label for="order-note">메모</label><textarea id="order-note" data-order-note maxlength="300" placeholder="거래처나 요청 사항"></textarea>`,
+      '<button class="btn btn-pri" data-order-save>품목 추가하고 발주</button>');
+    const button=editor.querySelector("[data-order-save]"),message=editor.querySelector(".store-order-error");
+    const key=requestId();
+    let supplyId="";
+    button.onclick=async()=>{
+      const nameInput=editor.querySelector("[data-order-new-name]"),name=nameInput.value.trim();
+      if(!name){nameInput.value="";nameInput.reportValidity();return;}
+      const qty=readQty(editor.querySelector("[data-order-qty]"));if(qty==null)return;
+      button.disabled=true;message.textContent="";
+      try{
+        if(!supplyId){
+          const made=await api("sp/sup/save",{name,branch_id:store.id,qty:0,min_qty:Math.max(0,Math.floor(+editor.querySelector("[data-order-new-min]").value||0)),unit:editor.querySelector("[data-order-new-unit]").value.trim(),vendor:"",memo:""});
+          supplyId=made.supply.id;
+          editor.querySelectorAll("[data-order-new-name],[data-order-new-unit],[data-order-new-min]").forEach(field=>field.disabled=true);
+        }
+        const result=await api("sp/order/request",{storeId:store.id,supplyId,qty,note:editor.querySelector("[data-order-note]").value.trim(),requestId:key});
+        if(!result.ok)throw new Error("invalid-response");
+        if(editor.isConnected)closeModal();
+        afterRequest(store,"품목을 추가하고 발주 요청을 등록했습니다.");
+      }catch(error){if(editor.isConnected)message.textContent=failMessage(error);}
+      finally{button.disabled=false;}
+    };
+  }
+  // 재고에서 부족한 품목 여러 개를 한 창에서 발주합니다. 품목마다 요청 번호를 미리 정해 두어 다시 눌러도 겹치지 않습니다
+  function requestMany(store,items){
+    if(!canUseStoreOperations()||!store||!items.length)return;
+    const suggest=x=>Math.max(1,(+x.min_qty||0)*2-Math.max(0,Number.isFinite(x.usable_qty)?x.usable_qty:+x.qty||0));
+    const editor=showDialog("부족한 품목 발주",`<p class="hint">${esc(store.name)} · 기준 수량 이하인 품목입니다. 수량을 고치거나 뺄 품목의 체크를 풀어 주세요.</p>
+      <div>${items.map((x,i)=>`<label class="stock-bulk-row"><input type="checkbox" data-bulk-on="${i}" checked><span><b>${esc(x.name)}</b><small class="hint"> 현재 ${quantity(Number.isFinite(x.usable_qty)?x.usable_qty:x.qty,x.unit)} · 기준 ${quantity(x.min_qty,x.unit)}</small></span><input type="number" data-bulk-qty="${i}" aria-label="${esc(x.name)} 요청 수량" min="1" max="1000000" step="1" value="${suggest(x)}" required inputmode="numeric"></label>`).join("")}</div>`,
+      '<button class="btn btn-pri" data-order-save>발주 요청</button>');
+    const button=editor.querySelector("[data-order-save]"),message=editor.querySelector(".store-order-error");
+    const keys=items.map(()=>requestId()),done=new Set();
+    button.onclick=async()=>{
+      const picks=[];
+      for(const [i,x] of items.entries()){
+        if(done.has(i)||!editor.querySelector(`[data-bulk-on="${i}"]`).checked)continue;
+        const qty=readQty(editor.querySelector(`[data-bulk-qty="${i}"]`));if(qty==null)return;
+        picks.push([i,x,qty]);
+      }
+      if(!picks.length&&!done.size){message.textContent="발주할 품목을 하나 이상 고르세요.";return;}
+      button.disabled=true;message.textContent="";
+      let failed=null;
+      for(const [i,x,qty] of picks){
+        try{
+          const result=await api("sp/order/request",{storeId:store.id,supplyId:x.id,qty,note:"",requestId:keys[i]});
+          if(!result.ok)throw new Error("invalid-response");
+          done.add(i);
+          const row=editor.querySelector(`[data-bulk-on="${i}"]`);row.disabled=true;editor.querySelector(`[data-bulk-qty="${i}"]`).disabled=true;
+        }catch(error){failed=[x,error];break;}
+      }
+      button.disabled=false;
+      if(failed){if(editor.isConnected)message.textContent=`${failed[0].name}: ${failMessage(failed[1])}${done.size?` (${done.size}개는 요청했습니다)`:""}`;return;}
+      if(editor.isConnected)closeModal();
+      afterRequest(store,`${done.size}개 품목을 발주 요청했습니다.`);
+    };
   }
   async function openDetail(summary,button,panel){
     button.disabled=true;
@@ -5837,7 +5908,7 @@ const STORE_ORDERS=(()=>{
       },updated=>{route();toast(updated.status==="received"?"입고를 완료하고 재고에 반영했습니다.":"부분 입고를 재고에 반영했습니다.");});
     }
   }
-  return {loading,fill,request};
+  return {loading,fill,request,requestMany};
 })();
 
 /* ═══════════ 매장별 재고와 유통기한 ═══════════ */
@@ -5979,7 +6050,7 @@ const STORE_STOCK=(()=>{
       button.disabled=false;
     };
   }
-  return {loading,fill,open,expiryBadge,readAlerts};
+  return {loading,fill,open,expiryBadge,expiryState,readAlerts};
 })();
 
 /* ═══════════ 공통 채팅 조작 ═══════════ */
@@ -9566,18 +9637,22 @@ function issueCard(i){
   </div>`;
 }
 function bindIssues(root){(root||document).querySelectorAll("[data-sp-issue]").forEach(el=>el.onclick=()=>openIssue(el.dataset.spIssue));}
+// 매장 안에서 재고 탭을 쓸 수 있으면 소모품은 재고 탭에서만 보고, 시설 탭은 시설 이슈만 둡니다
+const facSupInStore=()=>!!SCOPE&&storePages().some(([page])=>page==="inventory");
+// 소모품 보기 — 매장 안에서는 그 매장의 재고 탭, 전체 화면에서는 시설·소모품의 소모품 탭으로 갑니다
+function goSupplies(){if(facSupInStore())go(storeUrl(SCOPE,"inventory"));else{U.facTab=1;go("#/space/fac");}}
 function tabsFor(){
   if(ME.role==="worker")return[];
   if(ME.role==="facility")return[["","현황"],["fac","시설 관리"],["clean","점검·청소 현황"]];
   const sp=spaceBr().length,dl=dailyBr().length;
-  return[["","현황"],["board","주간 보드"],["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],["day","일 마감"],...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac","시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
+  return[["","현황"],["board","주간 보드"],["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],["day","일 마감"],...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac",facSupInStore()?"시설 이슈":"시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
 }
 const workerTitle=()=>onlyDaily()?"오늘 할 일":dailyBr().length?"오늘 할 일":"오늘 청소";
 function shell(sub,inner,head){
   const pend=mgr()?SP.cln.filter(c=>c.status==="done").length:0;
   const openIss=SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length;
   const today=todayStr(),dayPend=mgr()?SP.days.filter(d=>d.status==="closed").length:0,low=SP.sup.filter(supLow).length,revTodo=SP.rev.filter(r=>r.status==="todo").length;
-  const cnt={clean:pend,fac:openIss+low,day:dayPend,mkt:revTodo};
+  const cnt={clean:pend,fac:openIss+(facSupInStore()?0:low),day:dayPend,mkt:revTodo};
   const tabs=tabsFor();
   const h=head||{};
   const scoped=SCOPE&&$("#store-my");
@@ -9632,6 +9707,7 @@ function bindGo2(){
   $$("[data-sp-btype]").forEach(b=>b.onclick=()=>pickType(b.dataset.spBtype));
   $$("[data-sp-dayopen]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [bid,d]=b.dataset.spDayopen.split("|");dayModal(bid,d);});
   $$("[data-sp-go2]").forEach(b=>b.onclick=()=>go("#/space/"+b.dataset.spGo2));
+  $$("#view [data-sp-sup]").forEach(b=>b.onclick=goSupplies);
   $$("[data-sp-legacy]").forEach(b=>b.onclick=()=>{U.setTab=3;go("#/space/set");});
 }
 function vDash(){
@@ -9657,7 +9733,7 @@ function vDash(){
   const noun=onlyDaily()?"점검":dl.length?"청소·점검":"청소";
   shell("",`
   ${mgr()&&!SP.settings.biz?`<div class="card sp-typecard"><h2><span class="bars"></span>업종을 골라 주세요</h2><p class="hint" style="margin:-6px 0 12px">업종에 맞춰 오픈·마감 점검 항목과 일 마감 결제수단이 준비됩니다. 지점마다 업종을 따로 정할 수도 있습니다.</p>${typePicker()}</div>`:""}
-  ${mgr()&&(un||urg||holds||low.length||revTodo||dayWait)?`<div class="card sp-alert"><span>운영 확인 필요</span>${un?`<span>담당 미정 ${un}건 · 7일 내</span>`:""}${urg?`<span>오늘 긴급 ${urg}건</span>`:""}${holds?`<span>확인 후 진행 ${holds}건</span>`:""}${dayWait?`<span data-sp-go2="day" class="sp-alink">마감 확인 대기 ${dayWait}건</span>`:""}${low.length?`<span data-sp-go2="fac" class="sp-alink">소모품 부족 ${low.length}개</span>`:""}${revTodo?`<span data-sp-go2="mkt" class="sp-alink">답할 리뷰·문의 ${revTodo}건</span>`:""}<span class="sp-sp"></span><button class="btn btn-sm" data-sp-go2="board">주간 보드에서 처리 →</button></div>`:""}
+  ${mgr()&&(un||urg||holds||low.length||revTodo||dayWait)?`<div class="card sp-alert"><span>운영 확인 필요</span>${un?`<span>담당 미정 ${un}건 · 7일 내</span>`:""}${urg?`<span>오늘 긴급 ${urg}건</span>`:""}${holds?`<span>확인 후 진행 ${holds}건</span>`:""}${dayWait?`<span data-sp-go2="day" class="sp-alink">마감 확인 대기 ${dayWait}건</span>`:""}${low.length?`<span data-sp-sup class="sp-alink">소모품 부족 ${low.length}개</span>`:""}${revTodo?`<span data-sp-go2="mkt" class="sp-alink">답할 리뷰·문의 ${revTodo}건</span>`:""}<span class="sp-sp"></span><button class="btn btn-sm" data-sp-go2="board">주간 보드에서 처리 →</button></div>`:""}
   <div class="sp-kpis">
     <div class="stat"><div class="s-num">${todayDone}<em>/ ${todayT.length}건</em></div><div class="s-lb">오늘 ${noun}</div><div class="s-sub">${md(today)} 기준</div></div>
     ${mgr()?`<div class="stat ${pend.length?"warn":""}"><div class="s-num">${pend.length}<em>건</em></div><div class="s-lb">확인 대기</div><div class="s-sub">근무자 제출 · 검토 필요</div></div>`:`<div class="stat ${overdue.length?"warn":""}"><div class="s-num">${overdue.length}<em>건</em></div><div class="s-lb">지난 미완료</div><div class="s-sub">대기·보완 요청</div></div>`}
@@ -9673,7 +9749,7 @@ function vDash(){
   ${openIss.length?`<div class="sp-sect">시설 이슈 <span class="cnt">${openIss.length}</span></div>${openIss.slice(0,4).map(issueCard).join("")}`:""}
   ${low.length?`<div class="sp-sect">소모품 부족 <span class="cnt">${low.length}</span></div><div class="card" style="padding:6px 18px">${low.slice(0,6).map(x=>`<div class="sup-line"><b>${esc(x.name)}</b><span class="hint">${x.branch_id?esc(bName(x.branch_id)):"공통"}</span><span class="sp-sp"></span><span class="pill p-red">남은 ${fmt(x.qty)}${esc(x.unit||"")} · 기준 ${fmt(x.min_qty)}</span></div>`).join("")}</div>`:""}`);
   bindTasks($("#view"));bindIssues($("#view"));bindGo2();
-  $$("#view .sp-alink").forEach(el=>el.onclick=()=>go("#/space/"+el.dataset.spGo2));
+  $$("#view .sp-alink[data-sp-go2]").forEach(el=>el.onclick=()=>go("#/space/"+el.dataset.spGo2));
 }
 
 /* ── 근무자 홈 ── */
@@ -9694,7 +9770,7 @@ function vWorker(){
   <div class="sp-sect${f()}">오늘 <span class="cnt">${todayT.length}</span></div>
   ${todayT.length?`<div class="sp-list">${todayT.map(t=>taskCard(t)).join("")}</div>`:empty(dailyBr().length?"오늘 배정된 점검·청소가 없습니다":"오늘 배정된 청소가 없습니다","새로 배정되면 여기에 바로 표시됩니다.")}
   ${dailyBr().length?`<div class="sp-sect">일 마감 <span class="cnt">${dailyBr().filter(b=>dayRec(b.id,today)).length}/${dailyBr().length}</span></div><div class="sp-list">${dailyBr().map(b=>dayCard(b.id,today)).join("")}</div>`:""}
-  ${SP.sup.length?`<div class="sp-sect">소모품 <span class="cnt">${SP.sup.filter(supLow).length?`부족 ${SP.sup.filter(supLow).length}`:SP.sup.length}</span><span class="sp-sp"></span><button class="btn btn-xs" data-sp-go2="fac">남은 수량 고치기</button></div>`:""}
+  ${SP.sup.length?`<div class="sp-sect">소모품 <span class="cnt">${SP.sup.filter(supLow).length?`부족 ${SP.sup.filter(supLow).length}`:SP.sup.length}</span><span class="sp-sp"></span><button class="btn btn-xs" data-sp-sup>남은 수량 고치기</button></div>`:""}
   ${next.length?`<div class="sp-sect">다가오는 일정 · 7일 <span class="cnt">${next.length}</span></div><div class="sp-list">${next.map(t=>taskCard(t,{date:true})).join("")}</div>`:""}
   ${myTasks.length?`<div class="sp-sect">배정된 업무 <span class="cnt">${myTasks.length}</span></div><div class="card" style="padding:6px 18px">${myTasks.map(t=>`<div class="today-item"><input type="checkbox" data-act="quick-done" data-id="${esc(t.id)}" aria-label="완료 처리"><span class="t-title">${esc(t.title)}</span>${dueTag(t.due)}</div>`).join("")}</div>`:""}
   <p class="hint" style="margin-top:16px">담당으로 배정됐거나 아직 담당이 없는 일만 보입니다. 카드를 누르면 체크리스트가 열립니다.</p>`);
@@ -10225,9 +10301,10 @@ function uploadPreview(){
 
 /* ── 시설 ── */
 function vFac(){
-  const seg=`<div class="seg" style="margin-bottom:14px"><button class="${U.facTab?"":"on"}" data-sp-ftab="0">시설 이슈</button><button class="${U.facTab?"on":""}" data-sp-ftab="1">소모품${SP.sup.filter(supLow).length?` <b class="nbadge">${SP.sup.filter(supLow).length}</b>`:""}</button></div>`;
+  const issuesOnly=facSupInStore();
+  const seg=issuesOnly?"":`<div class="seg" style="margin-bottom:14px"><button class="${U.facTab?"":"on"}" data-sp-ftab="0">시설 이슈</button><button class="${U.facTab?"on":""}" data-sp-ftab="1">소모품${SP.sup.filter(supLow).length?` <b class="nbadge">${SP.sup.filter(supLow).length}</b>`:""}</button></div>`;
   const head=ME.role==="worker"?{title:"시설 신고",desc:"고장·오염·구매 필요 사항과 소모품 남은 수량을 알려 주세요."}:ME.role==="facility"?{title:"시설 관리",desc:"신고된 이슈를 확인하고 처리 기록을 남깁니다."}:null;
-  if(U.facTab===1){shell("fac",seg+supView(),head);bindFtab();bindSup();return;}
+  if(U.facTab===1&&!issuesOnly){shell("fac",seg+supView(),head);bindFtab();bindSup();return;}
   vIssues(seg,head);
 }
 function bindFtab(){$$("[data-sp-ftab]").forEach(b=>b.onclick=()=>{U.facTab=+b.dataset.spFtab;route();});}
@@ -10239,8 +10316,8 @@ function vIssues(seg,head){
   const cnt=SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length;
   shell("fac",`${seg}
     ${isW?`<div class="sp-box info">일하다 발견한 고장·오염·구매 필요 사항을 신고하면 시설 담당과 관리자가 확인한 뒤 처리합니다.</div>`:""}
-    <div class="sp-bar"><div class="seg">${[["open",`진행 중 ${cnt}`],["mine","내 신고·담당"],["완료","완료"],["보류","보류"],["all","전체"]].map(([k,l])=>`<button class="${f===k?"on":""}" data-sp-ff="${k}">${l}</button>`).join("")}</div><span class="sp-sp"></span><button class="btn btn-pri btn-sm" id="iss-new">＋ 이슈 신고</button></div>
-    ${canManage?`<div class="sp-box info">정기 점검 기준 — <b style="display:inline">매일</b> 도어락·와이파이·조명 / <b style="display:inline">매주</b> 전자기기·음향·주방기기 작동 / <b style="display:inline">매월</b> 에어컨 필터·배수·방역 / <b style="display:inline">분기</b> 소방·전기 안전. 점검 중 발견한 사항은 이슈로 남겨 주세요.</div>`:""}
+    <div class="sp-bar"><div class="filters" role="group" aria-label="이슈 상태">${[["open",`진행 중 ${cnt}`],["mine","내 신고·담당"],["완료","완료"],["보류","보류"],["all","전체"]].map(([k,l])=>`<button type="button" class="fchip ${f===k?"on":""}" data-sp-ff="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div><span class="sp-sp"></span><button class="btn btn-pri btn-sm" id="iss-new">＋ 이슈 신고</button></div>
+    ${canManage?`<details class="sp-box info sp-fold"><summary>정기 점검 기준 보기</summary><div><b style="display:inline">매일</b> 도어락·와이파이·조명 / <b style="display:inline">매주</b> 전자기기·음향·주방기기 작동 / <b style="display:inline">매월</b> 에어컨 필터·배수·방역 / <b style="display:inline">분기</b> 소방·전기 안전. 점검 중 발견한 사항은 이슈로 남겨 주세요.</div></details>`:""}
     ${list.length?list.map(issueCard).join(""):empty("해당하는 이슈가 없습니다")}`,head);
   bindFtab();
   $$("[data-sp-ff]").forEach(b=>b.onclick=()=>{U.facFilter=b.dataset.spFf;route();});
@@ -10648,11 +10725,11 @@ function supView(){
   return`<div class="sp-bar"><span class="hint">${low?`<b class="d-late">부족 ${low}개</b> · `:""}남은 수량이 기준 이하이면 부족으로 표시하고 현황에 알립니다.</span><span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="su-add">＋ 소모품</button>`:""}</div>
   ${groups.length?groups.map(([id,nm,a])=>`<div class="sp-sect">${esc(nm)} <span class="cnt">${a.length}</span></div><div class="card" style="padding:4px 16px">${supplyRows(a)}</div>`).join(""):empty("등록한 소모품이 없습니다",mgr()?"원두·컵·휴지·세제처럼 떨어지면 곤란한 것을 넣어 두면, 근무자가 남은 수량을 고치고 부족하면 알려 줍니다.":"관리자가 소모품을 등록하면 여기서 남은 수량을 고칠 수 있습니다.")}`;
 }
-function supplyRows(items,store,today){
+function supplyRows(items,store,today,pending){
   return items.map(x=>{
-    const hasUsable=store&&Number.isFinite(x.usable_qty),low=hasUsable?x.usable_qty<=x.min_qty:supLow(x);
+    const hasUsable=store&&Number.isFinite(x.usable_qty),low=hasUsable?x.usable_qty<=x.min_qty:supLow(x),wait=pending?.get(x.id);
     return `<div class="sup-row ${low?"low":""}"${store?` data-supply-id="${esc(x.id)}"`:""}>
-    <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
+    <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
       ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
     <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
     ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-expiry="${esc(x.id)}">유통기한 관리</button><button class="btn btn-xs" data-sp-order="${esc(x.id)}">발주 요청</button>`:""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
@@ -10706,6 +10783,7 @@ async function fillStorePage(store,selected){
     params.set("from",from);params.set("to",to);
   }
   let result;
+  const pendingOrders=reservations?null:storePendingOrders(store);
   try{result=await api("sp/store-page?"+params);}
   catch(e){
     if(!panel.isConnected)return;
@@ -10719,12 +10797,42 @@ async function fillStorePage(store,selected){
   panel.dataset.version=result.v??"";
   if(reservations)renderStoreReservations(panel,store,month,result,selected);
   else{
-    const items=result.items;
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><div class="store-page-controls"><button class="btn btn-sm" data-act="open-stock-overview">전체 매장 재고·유통기한</button><button class="btn btn-sm btn-pri" id="su-add">＋ 소모품 추가</button></div></div>
-      ${items.length?supplyRows(items,store,result.today):empty("등록된 재고가 없습니다","이 매장에서 사용하는 소모품을 추가하세요.")}`;
-    bindSup(items,store);
-    focusStoreRecord(panel,"data-supply-id",selected.supplyId,"[data-sp-expiry]","선택한 재고 품목을 찾을 수 없습니다.");
+    const pending=await pendingOrders;
+    if(panel.isConnected)renderStoreStock(panel,store,result,selected,pending);
   }
+}
+// 진행 중 발주(요청·주문·부분 입고)의 남은 수량을 품목별로 모읍니다. 발주를 읽지 못해도 재고 화면은 그대로 보여 줍니다
+async function storePendingOrders(store){
+  try{
+    const {orders}=await api("sp/orders?"+new URLSearchParams({storeId:store.id}));
+    const pending=new Map();
+    orders.filter(o=>o.status!=="received").forEach(o=>pending.set(o.supplyId,(pending.get(o.supplyId)||0)+Math.max(0,o.requestedQty-o.receivedQty)));
+    return pending;
+  }catch(e){return null;}
+}
+// 매장 재고 — 부족·기한·입고 대기를 칩으로 거르고, 부족한데 발주하지 않은 품목은 위 띠에서 한 번에 발주합니다
+const STOCK_CHIPS=[["all","전체"],["low","부족"],["soon","기한 임박"],["wait","입고 대기"]];
+let storeStockFilter={store:"",key:"all"};
+function renderStoreStock(panel,store,result,selected,pending){
+  const items=result.items,today=result.today;
+  const isLow=x=>(Number.isFinite(x.usable_qty)?x.usable_qty:+x.qty||0)<=(+x.min_qty||0);
+  const has={all:()=>true,low:isLow,soon:x=>!!x.expiry_on&&!!STORE_STOCK.expiryState(x.expiry_on,today),wait:x=>!!pending?.get(x.id)};
+  if(storeStockFilter.store!==store.id)storeStockFilter={store:store.id,key:"all"};
+  if(selected.supplyId)storeStockFilter.key="all";
+  const chips=STOCK_CHIPS.filter(([k])=>k!=="wait"||pending);
+  const toOrder=pending?items.filter(x=>isLow(x)&&!pending.get(x.id)):[];
+  const draw=()=>{
+    const key=storeStockFilter.key,shown=items.filter(has[key]);
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><div class="store-page-controls"><button class="btn btn-sm" data-act="open-stock-overview">전체 매장 재고·유통기한</button><button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></div></div>
+      ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았습니다.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
+      ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.map(([k,l])=>{const n=k==="all"?items.length:items.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
+      ${items.length?(shown.length?supplyRows(shown,store,today,pending):empty("해당하는 품목이 없습니다")):empty("등록된 재고가 없습니다","이 매장에서 쓰는 소모품·식자재를 품목으로 추가하면, 부족할 때 바로 발주할 수 있습니다.")}`;
+    bindSup(items,store);
+    panel.querySelector("[data-stock-bulk]")?.addEventListener("click",()=>STORE_ORDERS.requestMany(store,toOrder));
+    panel.querySelectorAll("[data-stock-chip]").forEach(b=>b.onclick=()=>{storeStockFilter.key=b.dataset.stockChip;draw();panel.querySelector(`[data-stock-chip="${storeStockFilter.key}"]`)?.focus();});
+  };
+  draw();
+  focusStoreRecord(panel,"data-supply-id",selected.supplyId,"[data-sp-expiry]","선택한 재고 품목을 찾을 수 없습니다.");
 }
 function renderStoreReservations(panel,store,month,{reservations,booking},{day,reservationId}){
   const today=storeBookingToday(),prev=shiftYM(month,-1),next=shiftYM(month,1);
@@ -11016,7 +11124,7 @@ function storeTabs(id){
   if(!storeLive(id))return null;
   const prev=SCOPE;SCOPE=id;BRC=null;
   try{
-    const cnt={clean:mgr()?SP.cln.filter(c=>c.status==="done").length:0,fac:SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length+SP.sup.filter(supLow).length,day:mgr()?SP.days.filter(d=>d.status==="closed").length:0,mkt:SP.rev.filter(r=>r.status==="todo").length};
+    const cnt={clean:mgr()?SP.cln.filter(c=>c.status==="done").length:0,fac:SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length+(facSupInStore()?0:SP.sup.filter(supLow).length),day:mgr()?SP.days.filter(d=>d.status==="closed").length:0,mkt:SP.rev.filter(r=>r.status==="todo").length};
     return tabsFor().map(([k,l])=>[k,l,cnt[k]||0]);
   }finally{SCOPE=prev;BRC=null;}
 }
@@ -11064,8 +11172,8 @@ function fillDash(){
   const nts=SP.ntc.filter(n=>n.date===today).length;
   const dl=dailyBr(),dd=dl.filter(b=>dayRec(b.id,today)).length,low=SP.sup.filter(supLow).length,rv=SP.rev.filter(r=>r.status==="todo").length;
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>오늘의 매장 운영 <span class="cnt">${act.length}개 지점</span><button class="btn btn-sm btn-ghost" data-nav="space" style="margin-left:auto">마이스토어 열기 →</button></h2>
-    <div class="sp-today"><span class="bchip" data-sp-dgo=""><b>${done}/${tasks.length}</b>오늘 ${onlyDaily()?"점검":dl.length?"청소·점검":"청소"}</span>${dl.length?`<span class="bchip ${dd<dl.length?"warn":""}" data-sp-dgo="day"><b>${dd}/${dl.length}</b>일 마감</span>`:""}${urg?`<span class="bchip warn" data-sp-dgo=""><b>${urg}</b>긴급</span>`:""}<span class="bchip ${un?"warn":""}" data-sp-dgo="board"><b>${un}</b>담당 미정 · 7일</span><span class="bchip ${pend?"rev":""}" data-sp-dgo="clean" data-sp-review-tab><b>${pend}</b>확인 대기</span><span class="bchip ${iss?"warn":""}" data-sp-dgo="fac"><b>${iss}</b>시설 이슈</span>${low?`<span class="bchip warn" data-sp-dgo="fac"><b>${low}</b>소모품 부족</span>`:""}${rv?`<span class="bchip warn" data-sp-dgo="mkt"><b>${rv}</b>답할 리뷰</span>`:""}${nts?`<span class="bchip" data-sp-dgo="board"><b>${nts}</b>오늘 확인사항</span>`:""}</div></div>`;
-  el.querySelectorAll("[data-sp-dgo]").forEach(b=>b.onclick=()=>{if(b.hasAttribute("data-sp-review-tab"))U.cleanTab=1;go("#/space"+(b.dataset.spDgo?"/"+b.dataset.spDgo:""));});
+    <div class="sp-today"><span class="bchip" data-sp-dgo=""><b>${done}/${tasks.length}</b>오늘 ${onlyDaily()?"점검":dl.length?"청소·점검":"청소"}</span>${dl.length?`<span class="bchip ${dd<dl.length?"warn":""}" data-sp-dgo="day"><b>${dd}/${dl.length}</b>일 마감</span>`:""}${urg?`<span class="bchip warn" data-sp-dgo=""><b>${urg}</b>긴급</span>`:""}<span class="bchip ${un?"warn":""}" data-sp-dgo="board"><b>${un}</b>담당 미정 · 7일</span><span class="bchip ${pend?"rev":""}" data-sp-dgo="clean" data-sp-review-tab><b>${pend}</b>확인 대기</span><span class="bchip ${iss?"warn":""}" data-sp-dgo="fac"><b>${iss}</b>시설 이슈</span>${low?`<span class="bchip warn" data-sp-dgo="fac" data-sp-sup-tab><b>${low}</b>소모품 부족</span>`:""}${rv?`<span class="bchip warn" data-sp-dgo="mkt"><b>${rv}</b>답할 리뷰</span>`:""}${nts?`<span class="bchip" data-sp-dgo="board"><b>${nts}</b>오늘 확인사항</span>`:""}</div></div>`;
+  el.querySelectorAll("[data-sp-dgo]").forEach(b=>b.onclick=()=>{if(b.hasAttribute("data-sp-review-tab"))U.cleanTab=1;if(b.hasAttribute("data-sp-sup-tab"))U.facTab=1;go("#/space"+(b.dataset.spDgo?"/"+b.dataset.spDgo:""));});
 }
 async function fillStore(sid){
   const el=$("#sp-store-slot");
