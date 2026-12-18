@@ -4037,6 +4037,7 @@ function route(){
   const storeFilterFocus=directory?.contains(active)&&active?.matches("select[data-act]")?active.dataset.act:"";
   const selectedTabFocus=v.contains(active)&&Boolean(active?.matches("[data-store-page]"));
   if(directory&&(page!=="stores"||arg)){
+    STORE_ATTENTION.forget();   // 다른 화면에 다녀오면 오늘 확인할 일을 새로 불러옵니다
     storeDirectoryScroll=window.scrollY;
     storeDirectoryReturn=active?.closest("[data-store-id]")?.dataset.storeId||"";
   }
@@ -5466,7 +5467,7 @@ const STORE_ATTENTION=(()=>{
       if(!section.isConnected||TOKEN!==token||!ME)return;
       loading=false;
       results=settled.map((result,index)=>({label:sources[index][0],rows:result.status==="fulfilled"?result.value:null}));
-      cache={token,at:Date.now(),results};
+      cache={token,results};
       body.setAttribute("aria-busy","false");
       draw();
     }
@@ -5476,11 +5477,12 @@ const STORE_ATTENTION=(()=>{
       scope=button.dataset.storeAttentionFilter;
       draw();
     });
-    if(cache&&cache.token===token&&Date.now()-cache.at<60000&&cache.results.every(result=>result.rows)){results=cache.results;draw();}
+    // 전체 매장 화면에 머무는 동안(검색·필터로 다시 그릴 때)은 받은 결과를 다시 씁니다
+    if(cache&&cache.token===token&&cache.results.every(result=>result.rows)){results=cache.results;draw();}
     else{draw();load();}
   }
 
-  return {mount};
+  return {mount,forget:()=>{cache=null;}};
 })();
 
 function vStoreSummaries(){
@@ -9790,7 +9792,7 @@ function cleanSchedule(){
   return`
   <div class="sp-bar"><input type="date" id="sch-from" value="${U.cleanFrom}"><span class="hint">~</span><input type="date" id="sch-to" value="${U.cleanTo}">
     <select id="sch-b"><option value="">전체 지점</option>${activeBr().map(b=>`<option value="${esc(b.id)}" ${fb===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select>
-    <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 수동 청소 추가</button>`:""}</div>
+    <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 청소 추가</button>`:""}</div>
   ${overdue.length?`<div class="sp-sect warn first">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.map(t=>taskCard(t,{assign:mgr(),date:true})).join("")}</div>`:""}
   ${Object.keys(byDate).length?Object.keys(byDate).sort().map((d,i)=>`<div class="sp-sect ${!overdue.length&&!i?"first":""}"><span class="daychip ${d===today?"today":""}">${md(d)}${d===today?" · 오늘":""}</span><span class="cnt">${byDate[d].length}건</span></div><div class="sp-list">${byDate[d].map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`).join("")
     :empty("해당 기간에 일정이 없습니다",spaceBr().length?"예약 탭에서 예약을 넣으면 청소 일정이 자동으로 만들어집니다.":"체크리스트 항목에서 오픈·마감 점검 항목을 넣으면 매일 점검 일정이 생깁니다.")}`;
@@ -9803,14 +9805,14 @@ function bindSchedule(){
   const mb=$("#sch-manual");
   if(mb)mb.onclick=()=>{
     if(!activeBr().length)return toast("먼저 설정 → 운영 지점에서 마이스토어를 켜 주세요.");
-    modal("수동 청소 추가",`<label>지점</label><select id="mc-b">${activeBr().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>
+    modal("청소 추가",`<label>지점</label><select id="mc-b">${activeBr().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>
       <div class="m-grid2"><div><label>날짜</label><input type="date" id="mc-d" value="${todayStr()}"></div><div><label>시간 안내 (선택)</label><input id="mc-w" placeholder="예) 15:00 이후" maxlength="60"></div></div>
       <label>담당 (선택)</label><select id="mc-a">${peopleOpts("","미배정")}</select>
       <p class="hint" style="margin-top:10px">예약과 상관없는 정기 점검 청소나 특별 청소를 넣을 때 씁니다.</p>`,
       `<button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" id="mc-go">추가</button>`);
     $("#mc-go").onclick=async()=>{
       const bid=$("#mc-b").value,d=$("#mc-d").value;if(!d)return toast("날짜를 선택하세요.");
-      try{await saveClean({task_key:`${bid}|${d}|m${Date.now().toString(36)}`,branch_id:bid,clean_date:d,kind:"etc",manual:1,window_label:$("#mc-w").value.trim(),assignee:$("#mc-a").value});closeModal();toast("수동 청소를 추가했습니다.");route();}
+      try{await saveClean({task_key:`${bid}|${d}|m${Date.now().toString(36)}`,branch_id:bid,clean_date:d,kind:"etc",manual:1,window_label:$("#mc-w").value.trim(),assignee:$("#mc-a").value});closeModal();toast("청소를 추가했습니다.");route();}
       catch(e){failToast(e);}
     };
   };
