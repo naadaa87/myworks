@@ -5146,7 +5146,7 @@ async function propApply(db, me, prop) {   // 제안을 실제 데이터로 — 
   if (prop.kind === "update-status") {
     const t = await findEnt(db, me.ws, "task", p.task);
     if (!t) return { error: "not-found", hint: "업무를 찾지 못했습니다." };
-    const d = { ...t.d, updatedAt: now }; if (p.status) d.status = p.status; if (p.due) d.due = p.due;
+    const d = { ...t.d, updatedAt: now }; if (p.status) d.status = p.status; if (p.due) d.due = p.due; if (p.status && p.status !== t.d.status) { if (p.status === "완료") d.doneAt = now; else delete d.doneAt; }
     items.push({ kind: "task", id: t.id, data: d }, actRow(me, `AI 제안으로 "${d.title}"을(를) ${p.status ? p.status + "(으)로 바꿨습니다" : "마감 " + p.due + "로 옮겼습니다"}.`));
     return { items, applied: { taskId: t.id, title: d.title, status: d.status, due: d.due } };
   }
@@ -7030,7 +7030,7 @@ const LINK_KINDS = {
     act: async (db, l, action, note, by) => {
       const t = await entData(db, l.ws, "task", l.target); if (!t) return { error: "not-found" };
       if (t.review === "approved" || (l.used_at && t.review !== "requested")) return { error: "bad-state" };   // 보낸 쪽이 다시 검수 요청해야 같은 링크로 또 답할 수 있습니다
-      const now = iso(), d = { ...t, review: action === "approve" ? "approved" : "redo", reviewNote: clip(note, 500), reviewBy: clip(by, 40) || "고객", status: action === "approve" ? "완료" : (t.status === "완료" ? "완료" : "진행중"), updatedAt: now };
+      const now = iso(), d = { ...t, review: action === "approve" ? "approved" : "redo", reviewNote: clip(note, 500), reviewBy: clip(by, 40) || "고객", status: action === "approve" ? "완료" : (t.status === "완료" ? "완료" : "진행중"), updatedAt: now }; if (d.status === "완료" && t.status !== "완료") d.doneAt = now; else if (d.status !== "완료") delete d.doneAt;
       await db.batch([...upserts(db, l.ws, [{ kind: "task", id: t.id, data: d }, { kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: clip(by, 40) || "고객", by: "", createdAt: now, text: josa(`납품 "${t.title}"을(를) ${action === "approve" ? "확인했습니다" : "수정 요청했습니다"}.${note ? " — " + clip(note, 120) : ""}`) } }], ts())]);
       return { ok: true, status: action === "approve" ? "approved" : "changed" };
     }
