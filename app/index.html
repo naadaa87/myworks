@@ -1039,6 +1039,37 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .file-library > .file-section h2{margin-bottom:7px}
 .file-library [data-files-note]:empty{display:none}
 .file-rows{list-style:none}
+.file-section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.file-section-head h2{margin:0}
+.file-count{font-size:12px;font-weight:500;color:var(--sub);margin-left:4px}
+.file-group-switch{display:inline-flex;padding:2px;border-radius:9px;background:var(--line-soft)}
+.file-group-switch button{margin:0;min-height:28px;padding:3px 11px;border:0;border-radius:7px;background:none;font:inherit;font-size:12.5px;color:var(--sub);cursor:pointer}
+.file-group-switch button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.file-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.file-table{width:100%;border-collapse:collapse;font-size:13px}
+.file-table thead th{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);text-align:left;font-weight:500;padding:0}
+.file-table thead th button{display:flex;align-items:center;gap:4px;width:100%;margin:0;min-height:32px;padding:6px 10px;border:0;background:none;font:inherit;font-size:12px;color:var(--sub);cursor:pointer;white-space:nowrap}
+.file-table thead th button:hover{color:var(--ink);background:var(--paper)}
+.file-table thead th[aria-sort=ascending] button,.file-table thead th[aria-sort=descending] button{color:var(--ink);font-weight:600}
+.file-sort-arrow{font-size:9px}
+.file-table td{padding:7px 10px;border-top:1px solid var(--line-soft);vertical-align:middle;white-space:nowrap;color:var(--sub)}
+.file-table tbody tr[data-file-row]:nth-child(even) td{background:color-mix(in srgb,var(--paper) 45%,transparent)}
+.file-table tbody tr[data-file-row]:hover td{background:var(--accent-soft)}
+.file-table .file-col-name{white-space:normal;min-width:220px;color:var(--ink)}
+.file-col-size,.file-table th.file-col-size button{text-align:right;justify-content:flex-end}
+.file-col-actions{text-align:right;width:1%}
+.file-col-actions .btn{min-height:30px;margin:0 0 0 4px}
+.file-name-cell{display:flex;align-items:center;gap:9px;min-width:0}
+.file-name-cell>span{display:flex;flex-direction:column;min-width:0}
+.file-name-cell strong{font-weight:500;overflow-wrap:anywhere}
+.file-name-cell small{font-size:11px;color:var(--sub)}
+.file-kind-icon{flex:none;display:grid;place-items:center;width:30px;height:34px;border-radius:5px;font-size:8.5px;font-weight:800;letter-spacing:.02em;color:#fff;background:#8b95a1}
+.file-kind-icon[data-kind=image]{background:#3b82c4}.file-kind-icon[data-kind=pdf]{background:#d9483b}.file-kind-icon[data-kind=doc]{background:#2b5fb4}
+.file-kind-icon[data-kind=sheet]{background:#1f7a4a}.file-kind-icon[data-kind=slide]{background:#c4602a}
+.file-group-row th{padding:12px 10px 5px;border-top:1px solid var(--line);text-align:left;font-size:12px;font-weight:700;color:var(--ink);background:var(--card)}
+.file-group-row:first-child th{border-top:0}
+.file-group-row th span{font-weight:500;color:var(--sub);margin-left:4px}
+@media (max-width:720px){.file-table .file-col-kind,.file-table .file-col-source{display:none}}
 .file-rows li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:11px 0;border-top:1px solid var(--line-soft);overflow-wrap:anywhere}
 .file-rows li:first-child{border-top:0}
 .file-row-info{flex:1 1 200px;min-width:0}
@@ -4990,20 +5021,60 @@ const APP_FILES=(()=>{
     }
     return results.sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
   }
+  // Finder-style list: one table of workspace and chat attachments, sorted by a clicked column and grouped by date or kind.
+  const KINDS=[["image","사진",/\.(png|jpe?g|webp)$/i],["pdf","PDF",/\.pdf$/i],["doc","문서",/\.docx$/i],["sheet","스프레드시트",/\.xlsx$/i],["slide","프레젠테이션",/\.pptx$/i]];
+  const kindOf=name=>(KINDS.find(([, ,test])=>test.test(name))||["other","기타"])[0];
+  const kindName=key=>(KINDS.find(([id])=>id===key)||[0,"기타"])[1];
+  const KIND_ORDER=Object.fromEntries([...KINDS.map(([id],i)=>[id,i]),["other",KINDS.length]]);
+  const SORTS={name:"이름",kind:"종류",source:"위치",size:"크기",date:"날짜"};
+  const prefKey="mw.files.view";
+  const loadPrefs=()=>{try{const v=JSON.parse(localStorage.getItem(prefKey)||"{}");return {sort:SORTS[v.sort]?v.sort:"date",dir:v.dir==="asc"?"asc":"desc",group:["date","kind","none"].includes(v.group)?v.group:"date"};}catch(e){return {sort:"date",dir:"desc",group:"date"};}};
+  const savePrefs=prefs=>{try{localStorage.setItem(prefKey,JSON.stringify(prefs));}catch(e){}};
+  const dayStart=date=>{const d=new Date(date);d.setHours(0,0,0,0);return d.getTime();};
+  function dateGroup(iso){
+    const time=Date.parse(iso);if(!Number.isFinite(time))return ["0","날짜 없음"];
+    const today=dayStart(Date.now()),day=dayStart(time),diff=Math.round((today-day)/86400000),d=new Date(time);
+    if(diff<=0)return ["9-4","오늘"];
+    if(diff===1)return ["9-3","어제"];
+    if(diff<7)return ["9-2","지난 7일"];
+    if(diff<30)return ["9-1","지난 30일"];
+    return [`5-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`,`${d.getFullYear()}년 ${d.getMonth()+1}월`];
+  }
+  const shortDate=iso=>{
+    const time=Date.parse(iso);if(!Number.isFinite(time))return "";
+    const d=new Date(time),today=dayStart(Date.now()),day=dayStart(time);
+    const clock=d.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit"});
+    if(day===today)return "오늘 "+clock;
+    if(today-day===86400000)return "어제 "+clock;
+    return d.toLocaleDateString("ko-KR",{year:"numeric",month:"short",day:"numeric"})+" "+clock;
+  };
+  const kindIcon=key=>`<span class="file-kind-icon" data-kind="${key}" aria-hidden="true">${{image:"IMG",pdf:"PDF",doc:"DOC",sheet:"XLS",slide:"PPT",other:"FILE"}[key]}</span>`;
+  function normalize(file,chat){
+    return chat
+      ?{key:"c:"+file.id,id:file.id,chat:true,roomId:file.roomId,name:file.name,size:file.size,uploadedAt:file.uploadedAt,kind:kindOf(file.name),
+        source:"채팅 · "+(file.roomName||"대화"),sourceUrl:WORKSPACE_CHAT.url(file.roomId),by:file.uploadedBy||"",canDelete:false}
+      :{key:"f:"+file.id,id:file.id,chat:false,name:file.name,size:file.size,uploadedAt:file.uploadedAt,kind:kindOf(file.name),
+        source:`${scopeNames[file.scope]} · ${file.sourceName||"워크스페이스"}`,sourceUrl:targetUrl(file.scope,file.targetId),by:file.uploadedBy||"",canDelete:file.canDelete};
+  }
+  function compare(sort,dir){
+    const sign=dir==="asc"?1:-1,text=(a,b)=>a.localeCompare(b,"ko",{numeric:true});
+    const by={name:(a,b)=>text(a.name,b.name),kind:(a,b)=>KIND_ORDER[a.kind]-KIND_ORDER[b.kind]||text(a.name,b.name),
+      source:(a,b)=>text(a.source,b.source),size:(a,b)=>a.size-b.size,date:(a,b)=>Date.parse(a.uploadedAt)-Date.parse(b.uploadedAt)}[sort];
+    return (a,b)=>sign*by(a,b)||Date.parse(b.uploadedAt)-Date.parse(a.uploadedAt);
+  }
   function fileRow(file){
-    const source=targetUrl(file.scope,file.targetId);
-    const meta=`${scopeNames[file.scope]} · ${file.sourceName||"워크스페이스"} · ${sizeLabel(file.size)}`;
-    const date=fmtD(file.uploadedAt?.slice(0,10));
-    return `<li data-file-row="${esc(file.id)}"><div class="file-row-info"><strong>${esc(file.name)}</strong>
-      <p class="hint">${esc(meta)}${date?" · "+date:""}</p></div>
-      <div class="file-row-actions">
-        ${source?`<a class="btn btn-sm btn-ghost" href="${esc(source)}">원본 화면</a>`:""}
-        <button class="btn btn-sm" type="button" data-file-download="${esc(file.id)}" aria-label="${esc(file.name)} 다운로드">다운로드</button>
-        ${file.canDelete?`<button class="btn btn-sm btn-ghost" type="button" data-file-delete="${esc(file.id)}" aria-label="${esc(file.name)} 삭제">삭제</button>`:""}
-      </div></li>`;
+    return `<tr data-file-row="${esc(file.key)}">
+      <td class="file-col-name"><div class="file-name-cell">${kindIcon(file.kind)}<span><strong>${esc(file.name)}</strong>${file.by?`<small>${esc(file.by)}</small>`:""}</span></div></td>
+      <td class="file-col-kind">${kindName(file.kind)}</td>
+      <td class="file-col-source">${file.sourceUrl?`<a href="${esc(file.sourceUrl)}">${esc(file.source)}</a>`:esc(file.source)}</td>
+      <td class="file-col-size">${sizeLabel(file.size)}</td>
+      <td class="file-col-date"><time datetime="${esc(file.uploadedAt||"")}">${esc(shortDate(file.uploadedAt))}</time></td>
+      <td class="file-col-actions"><button class="btn btn-sm" type="button" data-file-download="${esc(file.key)}" aria-label="${esc(file.name)} 다운로드">받기</button>
+        ${file.canDelete?`<button class="btn btn-sm btn-ghost" type="button" data-file-delete="${esc(file.key)}" aria-label="${esc(file.name)} 삭제">삭제</button>`:""}</td></tr>`;
   }
   async function download(file,token){
-    const blob=await api("files/download?"+new URLSearchParams({id:file.id}),null,{download:true});
+    const path=file.chat?"chat/file?"+new URLSearchParams({roomId:file.roomId,id:file.id}):"files/download?"+new URLSearchParams({id:file.id});
+    const blob=await api(path,null,{download:true});
     if(TOKEN!==token||!enabled())return;
     const objectUrl=URL.createObjectURL(blob);
     const anchor=document.createElement("a");
@@ -5013,31 +5084,38 @@ const APP_FILES=(()=>{
   }
   function view(root){
     const params=new URLSearchParams(location.hash.split("?")[1]),requested=params.get("scope");
-    const scope=Object.hasOwn(scopeNames,requested)?requested:"";
+    const scope=Object.hasOwn(scopeNames,requested)||requested==="chat"?requested:"";
     const targetId=scope==="store"||scope==="project"?params.get("targetId")||"":"";
     const query=(params.get("q")||"").trim().slice(0,100);
-    const token=TOKEN;
-    const canAttach=!targetId||targets(scope,true).some(target=>target.id===targetId);
+    const token=TOKEN,prefs=loadPrefs();
+    const canAttach=scope!=="chat"&&(!targetId||targets(scope,true).some(target=>target.id===targetId));
+    const withChat=WORKSPACE_CHAT.enabled()&&(scope===""||scope==="chat");
     root.innerHTML=`<section class="file-library" data-files-library>
-      <div class="page-head"><div><h1><span class="bars"></span>파일</h1><p class="desc">매장·프로젝트의 첨부 파일과 자료 링크</p></div>
-      ${canAttach?uploadButton(scope,targetId):""}</div>
+      <div class="page-head"><div><h1><span class="bars"></span>파일</h1><p class="desc">매장·프로젝트 첨부, 채팅에서 주고받은 파일과 자료 링크</p></div>
+      ${canAttach?uploadButton(scope==="chat"?"":scope,targetId):""}</div>
       <form class="file-filters" data-files-filters>
         <label>구분<select name="scope" data-files-scope><option value="">전체</option>${Object.entries(scopeNames).map(([value,label])=>
-          `<option value="${value}" ${scope===value?"selected":""}>${label}</option>`).join("")}</select></label>
+          `<option value="${value}" ${scope===value?"selected":""}>${label}</option>`).join("")}${WORKSPACE_CHAT.enabled()?`<option value="chat" ${scope==="chat"?"selected":""}>채팅</option>`:""}</select></label>
         <label data-files-target-box>출처<select name="targetId" data-files-target></select></label>
         <label class="file-search">파일 이름 또는 자료 이름<input name="q" type="search" value="${esc(query)}" maxlength="100" data-files-search></label>
         <button class="btn btn-sm" type="submit">검색</button>
       </form>
-      <section class="file-section" aria-label="첨부 파일"><h2>첨부 파일</h2><p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
-        <ul class="file-rows" data-files-rows></ul><button class="btn btn-sm" type="button" data-files-more hidden>더 보기</button></section>
+      <section class="file-section" aria-label="첨부 파일">
+        <div class="file-section-head"><h2>첨부 파일 <span class="file-count" data-files-count></span></h2>
+          <div class="file-group-switch" role="group" aria-label="묶어 보기">${[["date","날짜별"],["kind","종류별"],["none","묶지 않기"]].map(([value,label])=>
+            `<button type="button" data-files-group="${value}" aria-pressed="${prefs.group===value}">${label}</button>`).join("")}</div></div>
+        <p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
+        <div class="file-table-wrap" data-files-table hidden><table class="file-table">
+          <thead><tr>${Object.entries(SORTS).map(([key,label])=>`<th class="file-col-${key==="date"?"date":key}" scope="col" aria-sort="none"><button type="button" data-files-sort="${key}">${label}<span class="file-sort-arrow" aria-hidden="true"></span></button></th>`).join("")}<th class="file-col-actions"><span class="sr-only">작업</span></th></tr></thead>
+          <tbody data-files-rows></tbody></table></div></section>
       <section class="file-section" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
     </section>`;
     const panel=root.firstElementChild,form=panel.querySelector("[data-files-filters]");
-    const rows=panel.querySelector("[data-files-rows]"),note=panel.querySelector("[data-files-note]"),more=panel.querySelector("[data-files-more]");
+    const rows=panel.querySelector("[data-files-rows]"),note=panel.querySelector("[data-files-note]"),table=panel.querySelector("[data-files-table]"),count=panel.querySelector("[data-files-count]");
     const live=()=>panel.isConnected&&TOKEN===token&&enabled();
     const records=new Map();
-    let cursor="",busy=false;
-    targetOptions(form.elements.targetId,scope,targetId,false);
+    if(scope==="chat"){form.elements.targetId.parentNode.hidden=true;form.elements.targetId.disabled=true;}
+    else targetOptions(form.elements.targetId,scope,targetId,false);
     form.elements.scope.onchange=()=>go(url(form.elements.scope.value,"",form.elements.q.value.trim()));
     form.elements.targetId.onchange=()=>go(url(form.elements.scope.value,form.elements.targetId.value,form.elements.q.value.trim()));
     form.onsubmit=event=>{
@@ -5047,39 +5125,88 @@ const APP_FILES=(()=>{
     };
     function renderLinks(){
       const section=panel.querySelector("[data-files-links]");
-      const links=relatedLinks(scope,targetId,query);
+      const links=scope==="chat"?[]:relatedLinks(scope,targetId,query);
       section.hidden=!links.length;
       section.querySelector("ul").innerHTML=links.map(item=>`<li data-file-link>
         <div class="file-row-info"><strong>${esc(item.name)}</strong><p class="hint"><a href="${esc(item.sourceUrl)}">${esc(item.source)}</a></p></div>
         <a class="btn btn-sm" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">자료 열기 ↗</a></li>`).join("");
     }
-    async function load(reset=false){
-      if(busy)return;
-      busy=true;more.disabled=true;
+    function render(){
+      const list=[...records.values()].sort(compare(prefs.sort,prefs.dir));
+      for(const th of panel.querySelectorAll("thead th[aria-sort]")){
+        const key=th.querySelector("button").dataset.filesSort,on=key===prefs.sort;
+        th.setAttribute("aria-sort",on?(prefs.dir==="asc"?"ascending":"descending"):"none");
+        th.querySelector(".file-sort-arrow").textContent=on?(prefs.dir==="asc"?"▲":"▼"):"";
+      }
+      for(const button of panel.querySelectorAll("[data-files-group]"))button.setAttribute("aria-pressed",String(button.dataset.filesGroup===prefs.group));
+      count.textContent=list.length?`${list.length}개`:"";
+      table.hidden=!list.length;
+      if(prefs.group==="none"){rows.innerHTML=list.map(fileRow).join("");return;}
+      const groups=new Map();
+      for(const file of list){
+        const [key,label]=prefs.group==="date"?dateGroup(file.uploadedAt):[String(KIND_ORDER[file.kind]).padStart(2,"0"),kindName(file.kind)];
+        if(!groups.has(key))groups.set(key,{label,items:[]});
+        groups.get(key).items.push(file);
+      }
+      // Sections follow the sorted column when it is the grouping one; otherwise newest/first section on top.
+      const order=[...groups.keys()].sort((a,b)=>a.localeCompare(b));
+      const reverse=prefs.group==="date"?!(prefs.sort==="date"&&prefs.dir==="asc"):prefs.sort==="kind"&&prefs.dir==="desc";
+      if(reverse)order.reverse();
+      rows.innerHTML=order.map(key=>{const group=groups.get(key);
+        return `<tr class="file-group-row"><th colspan="6" scope="colgroup">${esc(group.label)} <span>${group.items.length}</span></th></tr>${group.items.map(fileRow).join("")}`;}).join("");
+    }
+    panel.querySelector("thead").onclick=event=>{
+      const button=event.target.closest("[data-files-sort]");if(!button)return;
+      const key=button.dataset.filesSort;
+      if(prefs.sort===key)prefs.dir=prefs.dir==="asc"?"desc":"asc";
+      else{prefs.sort=key;prefs.dir=key==="date"||key==="size"?"desc":"asc";}
+      savePrefs(prefs);render();
+    };
+    panel.querySelector(".file-group-switch").onclick=event=>{
+      const button=event.target.closest("[data-files-group]");if(!button)return;
+      prefs.group=button.dataset.filesGroup;savePrefs(prefs);render();
+    };
+    async function load(){
       try{
-        const request=new URLSearchParams();
-        if(scope)request.set("scope",scope);
-        if(targetId)request.set("targetId",targetId);
-        if(query)request.set("q",query);
-        if(!reset&&cursor)request.set("cursor",cursor);
-        const data=await api("files/list?"+request);
+        const needle=query.toLocaleLowerCase("ko-KR");
+        const workspaceFiles=async()=>{
+          if(scope==="chat")return [];
+          const out=[];let cursor="";
+          for(let page=0;page<30;page++){
+            const request=new URLSearchParams();
+            if(scope)request.set("scope",scope);
+            if(targetId)request.set("targetId",targetId);
+            if(query)request.set("q",query);
+            if(cursor)request.set("cursor",cursor);
+            const data=await api("files/list?"+request);
+            out.push(...data.files);
+            cursor=data.nextCursor||"";
+            if(!cursor)break;
+          }
+          return out;
+        };
+        const chatFiles=async()=>{
+          if(!withChat)return [];
+          try{return (await api("chat/files")).files||[];}catch(error){if(scope==="chat")throw error;return [];}
+        };
+        const [mine,chats]=await Promise.all([workspaceFiles(),chatFiles()]);
         if(!live())return;
-        if(reset){records.clear();rows.replaceChildren();}
-        for(const file of data.files){
-          if(records.has(file.id))continue;
-          records.set(file.id,file);rows.insertAdjacentHTML("beforeend",fileRow(file));
+        records.clear();
+        for(const file of mine){const item=normalize(file,false);records.set(item.key,item);}
+        for(const file of chats){
+          if(needle&&!file.name.toLocaleLowerCase("ko-KR").includes(needle))continue;
+          const item=normalize(file,true);records.set(item.key,item);
         }
-        cursor=data.nextCursor||"";
-        more.hidden=!cursor;
+        note.classList.remove("is-loading");
         note.textContent=records.size?"":query?"검색 결과가 없습니다.":"첨부된 파일이 없습니다.";
-        if(reset)renderLinks();
+        render();renderLinks();
       }catch(error){
         if(!live())return;
+        note.classList.remove("is-loading");
         note.textContent=errorText(error);
-        if(error.status===403||error.status===404){records.clear();rows.replaceChildren();more.hidden=true;}
-      }finally{busy=false;more.disabled=false;}
+        records.clear();render();
+      }
     }
-    more.onclick=()=>load();
     rows.onclick=async event=>{
       const button=event.target.closest("[data-file-download],[data-file-delete]");
       const file=button&&records.get(button.dataset.fileDownload||button.dataset.fileDelete);
@@ -5095,7 +5222,7 @@ const APP_FILES=(()=>{
       }catch(error){if(live())toast(errorText(error));}
       finally{button.disabled=false;}
     };
-    load(true);
+    load();
   }
   function upload(trigger){
     if(!enabled())return;
