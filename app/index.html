@@ -558,13 +558,13 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-page-nav .nbadge{margin-left:1px}
 .store-page-nav>button[aria-current=true]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-page-nav:has(+.store-subnav){margin-bottom:10px}
-.store-subnav{display:flex;gap:6px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.store-subnav{display:flex;width:fit-content;max-width:100%;gap:2px;margin:0 0 18px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#EFEBE3;overflow-x:auto;scrollbar-width:none}
 .store-subnav::-webkit-scrollbar{display:none}
-.store-subnav>button{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--sub);font-size:13.5px;font-weight:600;white-space:nowrap}
-.store-subnav>button:hover{color:var(--ink);background:var(--paper)}
-.store-subnav>button[aria-current=page]{border-color:var(--ink);background:var(--ink);color:#fff}
-.store-subnav>button[aria-current=page] .nbadge{background:#fff;color:var(--ink)}
-@media (max-width:600px){.store-page-nav{justify-content:space-between}.store-page-nav>[data-store-page]{padding-inline:6px;font-size:14px}.store-subnav>button{min-height:38px}}
+.store-subnav>button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;padding:5px 14px;border-radius:7px;color:var(--sub);font-size:13.5px;font-weight:600;white-space:nowrap}
+.store-subnav>button:hover{color:var(--ink)}
+.store-subnav>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
+.store-subnav>button:focus-visible{outline-offset:-2px}
+@media (max-width:600px){.store-page-nav{justify-content:space-between}.store-page-nav>[data-store-page]{padding-inline:6px;font-size:14px}.store-subnav{width:100%}.store-subnav>button{flex:1 0 auto;min-height:36px;padding-inline:10px}}
 .store-page-nav>[data-store-page]{padding-inline:9px}
 .store-page-more{margin-left:auto}
 .store-page-more>summary{padding:5px 8px;max-width:100%;font-size:13px;font-weight:600;color:var(--sub);overflow-wrap:anywhere}
