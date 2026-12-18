@@ -554,7 +554,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-profile-content .store-page-controls{grid-column:1/-1;align-self:start}
 .store-page-nav{align-items:center;flex-wrap:nowrap;overflow-x:auto;gap:0 2px;margin:8px 0 18px;scrollbar-width:none}
 .store-page-nav::-webkit-scrollbar{display:none}
-.store-page-nav>[data-store-page]{display:inline-flex;align-items:center;gap:5px}
+.store-page-nav>button{display:inline-flex;align-items:center;gap:5px}
 .store-page-nav .nbadge{margin-left:1px}
 .store-page-nav>button[aria-current=true]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-page-nav:has(+.store-subnav){margin-bottom:10px}
@@ -564,8 +564,8 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-subnav>button:hover{color:var(--ink)}
 .store-subnav>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
 .store-subnav>button:focus-visible{outline-offset:-2px}
-@media (max-width:600px){.store-page-nav{justify-content:space-between}.store-page-nav>[data-store-page]{padding-inline:6px;font-size:14px}.store-subnav{width:100%}.store-subnav>button{flex:1 0 auto;min-height:36px;padding-inline:10px}}
-.store-page-nav>[data-store-page]{padding-inline:9px}
+@media (max-width:600px){.store-page-nav{justify-content:space-between}.store-page-nav>button{padding-inline:6px;font-size:14px}.store-subnav{width:100%}.store-subnav>button{flex:1 0 auto;min-height:36px;padding-inline:10px}}
+.store-page-nav>button{padding-inline:9px}
 .store-page-more{margin-left:auto}
 .store-page-more>summary{padding:5px 8px;max-width:100%;font-size:13px;font-weight:600;color:var(--sub);overflow-wrap:anywhere}
 .store-page-more[open]>summary,.store-page-more:has([aria-current=page])>summary{color:var(--accent-deep)}
@@ -611,7 +611,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .store-header-actions:has(.store-profile[open]){flex-basis:100%;margin-left:0}
   .store-profile[open]{width:100%}
   .store-profile-content{position:static;width:100%;max-height:none;box-shadow:none}
-  .store-page-nav>[data-store-page]{padding-inline:7px;font-size:13px}
+  .store-page-nav>button{padding-inline:7px;font-size:13px}
   .store-page-nav .store-page-more>summary{padding-inline:6px}
   .store-page-more-menu button,.store-page-more-menu a{min-height:44px}
 }
@@ -5359,29 +5359,31 @@ function vStoreSummaries(){
 }
 
 /* ═══════════ 매장 상세 ═══════════ */
-// 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둡니다. 예약·채팅은 마이스토어 쪽 하나만 둡니다
+// 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둡니다. 예약·채팅은 매장 페이지 쪽 하나만 둡니다
 const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my"]],["cust","예약·고객",["my:res","reservations","my:chat","chat","my:mkt"]],["stock","물품",["my:fac","orders","inventory"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
 function storePageNav(st,page,mySub="",myTabs){
   const pages=storePages();
   if(!pages.length)return "";
   if(myTabs===undefined)myTabs=pages.some(([key])=>key==="my")?SPACE.storeTabs(st.id):null;
-  const dupe={chat:"chat",reservations:"res"},id=esc(st.id),items=[];
-  if(myTabs?.length)myTabs.forEach(([key,label,n])=>items.push({k:"my:"+key,label,n,attr:`data-store-page="my" data-store-sub="${esc(key)}"`}));
+  const dupe={chat:"chat",res:"reservations"},id=esc(st.id),items=[];
+  if(myTabs?.length)myTabs.forEach(([key,label,n])=>{if(!pages.some(([p])=>p===dupe[key]))items.push({k:"my:"+key,label,n,page:"my",sub:key});});
   pages.forEach(([key,label])=>{
     if(key==="my"&&myTabs?.length)return;
-    if(myTabs?.some(([k])=>k===dupe[key]))return;
-    items.push({k:key,label:key==="my"?"마이스토어":label,n:0,attr:`data-store-page="${key}"`});
+    items.push({k:key,label:key==="my"?"마이스토어":label,n:0,page:key});
   });
-  const cur=page==="my"&&myTabs?.length?"my:"+mySub:page;
+  let cur=page==="my"&&myTabs?.length?"my:"+mySub:page;
+  if(!items.some(x=>x.k===cur)&&page==="my"&&dupe[mySub])cur=dupe[mySub];
   const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gk,gl,keys.map(k=>items.find(x=>x.k===k)).filter(Boolean)]);
   const rest=items.filter(x=>!groups.some(([,,list])=>list.includes(x)));
   if(rest.length)groups[0][2].push(...rest);
   const shown=groups.filter(([,,list])=>list.length);
   const active=shown.find(([,,list])=>list.some(x=>x.k===cur))||shown[0];
   const badge=n=>n?`<b class="nbadge">${n}</b>`:"";
-  const btn=(x,label,current,n)=>`<button type="button" data-act="open-store-page" data-id="${id}" ${x.attr} ${current}>${esc(label)}${badge(n)}</button>`;
-  return `<div class="store-tabs-wrap"><nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${shown.map(([gk,gl,list])=>btn(list[0],gl,gk===active[0]?'aria-current="true"':"",list.reduce((a,x)=>a+x.n,0)).replace("<button ",`<button data-store-group="${gk}" `)).join("")}</nav>
-    ${active[2].length>1?`<nav class="store-subnav" aria-label="${esc(active[1])} 세부 메뉴">${active[2].map(x=>btn(x,x.label,x.k===cur?'aria-current="page"':"",x.n)).join("")}</nav>`:""}</div>`;
+  const target=(x,attr)=>`data-${attr}="${x.page}"${x.sub!==undefined?` data-store-sub="${esc(x.sub)}"`:""}`;
+  const btn=(x,label,current,n,extra="")=>`<button type="button" data-act="open-store-page" data-id="${id}" ${extra}${current}>${esc(label)}${badge(n)}</button>`;
+  // 세부 탭이 하나뿐인 묶음은 1단 버튼이 그 탭 자체입니다(2단을 그리지 않음)
+  return `<div class="store-tabs-wrap"><nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${shown.map(([gk,gl,list])=>btn(list[0],gl,gk===active[0]?(list.length>1?'aria-current="true"':'aria-current="page"'):"",list.reduce((a,x)=>a+x.n,0),`data-store-group="${gk}" data-store-group-keys="${list.map(x=>x.page==="my"?"my"+(x.sub?":"+x.sub:""):x.page).join(" ")}" ${target(list[0],list.length>1?"store-group-page":"store-page")} `)).join("")}</nav>
+    ${active[2].length>1?`<nav class="store-subnav" aria-label="${esc(active[1])} 세부 메뉴">${active[2].map(x=>btn(x,x.label,x.k===cur?'aria-current="page"':"",x.n,target(x,"store-page")+" ")).join("")}</nav>`:""}</div>`;
 }
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
@@ -20212,7 +20214,7 @@ document.addEventListener("click",e=>{
     case"del-store":{const st=storeById(id);if(!st||!isAdmin())break;if(!confirm(`"${st.name}" 매장과 소속 업무·의견을 모두 삭제할까요?`))break;DB.stores=DB.stores.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.storeId!==id);DB.comments=DB.comments.filter(c=>c.storeId!==id);logAct(`매장 "${st.name}"을(를) 삭제했습니다.`);saveDB();go("#/stores");break;}
     case"open-store":e.stopPropagation();go(storeUrl(id));break;
     case"open-store-page":{
-      const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeShortcut;
+      const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeGroupPage||b.dataset.storeShortcut;
       if(page==="my"&&b.dataset.storeSub!==undefined){go("#/store/"+encodeURIComponent(id)+"/my"+(b.dataset.storeSub?"/"+b.dataset.storeSub:""));break;}
       go(storeUrl(id,page==="overview"?"info":page,current?.month,{day:current?.page==="reservations"?current.day:""}));break;
     }
