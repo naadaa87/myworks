@@ -3025,6 +3025,7 @@ function applyRemote(rows){
     if(i>-1)arr[i]=r.data;else{arr.push(r.data);if(partner&&(r.kind==="project"||r.kind==="store"))full=true;}
     if(partner&&r.kind==="task"&&r.data.assigneeId===ME.id&&r.data.projectId&&!projectById(r.data.projectId))full=true;
     SNAP[key]=cur;changed++;
+    if(r.kind==="task"&&TASK_SEEN_DB===DB)TASK_SEEN.set(r.id,r.data.status);
   });
   if(changed){sortActs();try{localStorage.setItem(CKEY,JSON.stringify(DB));}catch(e){}}
   return{changed,full};
@@ -3134,7 +3135,17 @@ function cloudSignOut(reason){
 }
 function upsertLocal(kind,data){const ent=KINDS.find(x=>x[0]===kind);if(!ent||!data)return;const arr=DB[ent[1]];const i=arr.findIndex(x=>x.id===data.id);if(i>-1)arr[i]=data;else arr.push(data);SNAP[kname(kind,data.id)]=JSON.stringify(data);if(kind==="member"&&ME&&data.id===ME.id){ME=data;sideUser();}}
 function removeLocal(kind,id){const ent=KINDS.find(x=>x[0]===kind);if(!ent)return;DB[ent[1]]=DB[ent[1]].filter(x=>x.id!==id);delete SNAP[kname(kind,id)];}
-function saveDB(){if(!DB)return;DB.meta.updatedAt=new Date().toISOString();try{localStorage.setItem(MODE==="cloud"?CKEY:KEY,JSON.stringify(DB));}catch(e){toast("저장 공간이 부족합니다. 백업 후 오래된 데이터를 정리하세요.");}if(MODE==="cloud"){queuePush();NT.touch();}}
+/* 업무 완료 시각(doneAt): 이 기기에서 상태가 '완료'로 바뀐 순간을 기록합니다. 처음 보거나 서버에서 받은 업무는 기준만 기억합니다. */
+const TASK_SEEN=new Map();let TASK_SEEN_DB=null;
+function seenTasks(){TASK_SEEN.clear();TASK_SEEN_DB=DB;(DB&&DB.tasks||[]).forEach(t=>TASK_SEEN.set(t.id,t.status));}
+function stampTaskDone(){
+  if(TASK_SEEN_DB!==DB)return seenTasks();
+  const now=new Date().toISOString();
+  DB.tasks.forEach(t=>{const prev=TASK_SEEN.get(t.id);if(prev!==undefined&&prev!==t.status){if(t.status==="완료"){if(!t.doneAt)t.doneAt=now;}else if(t.doneAt)delete t.doneAt;}TASK_SEEN.set(t.id,t.status);});
+}
+const localDay=iso=>{const ms=Date.parse(iso||"");return isNaN(ms)?"":todayStr(new Date(ms));};
+const taskDoneDay=t=>localDay(t.doneAt||t.updatedAt);   // 예전 업무는 doneAt이 없어 마지막 수정 시각으로 대신합니다
+function saveDB(){if(!DB)return;stampTaskDone();DB.meta.updatedAt=new Date().toISOString();try{localStorage.setItem(MODE==="cloud"?CKEY:KEY,JSON.stringify(DB));}catch(e){toast("저장 공간이 부족합니다. 백업 후 오래된 데이터를 정리하세요.");}if(MODE==="cloud"){queuePush();NT.touch();}}
 function logAct(text){text=josa(text);DB.activity.unshift({id:uid("a"),ts:nowHM(),who:ME?ME.name:"시스템",by:ME?ME.id:"",createdAt:new Date().toISOString(),text});if(DB.activity.length>300)DB.activity.length=300;}
 function memberById(id){return DB.members.find(m=>m.id===id)||null;}
 function memberName(id){const m=memberById(id);return m?m.name:"미배정";}
@@ -4035,6 +4046,7 @@ function menuSheet(){   // 휴대폰 ‘전체’ — 모든 메뉴를 한 장�
 }
 function route(){
   if(!ME){const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);if(lm)linkPage(lm[1]);const im=location.hash.match(/^#\/invite\/([0-9a-f]{32})$/);if(im)PPL.invitePage(im[1]);return;}
+  if(DB&&TASK_SEEN_DB!==DB)seenTasks();
   const h=location.hash.replace(/^#\/?/,"");
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
@@ -4769,7 +4781,7 @@ function vPlan(){
     </section>`;
   }else{
     const inMon=t=>t.due&&monKey(t.due)===F.plM;
-    const doneCnt=DB.tasks.filter(t=>t.status==="완료"&&monKey((t.updatedAt||"").slice(0,10)||"0000-00")===F.plM).length;
+    const doneCnt=visTasks().filter(t=>t.status==="완료"&&monKey(taskDoneDay(t)||"0000-00")===F.plM).length;
     const dueCnt=visTasks().filter(t=>inMon(t)&&t.status!=="완료").length;
     const fin=canFinance()?finSum(DB.finance.filter(f=>monKey(f.date)===F.plM)):null;
     auto=`<section class="plan-section"><h2>이달 요약</h2>
@@ -8708,7 +8720,7 @@ function buildWeekReport(offsetWeeks){
   const sun=new Date(mon);sun.setDate(mon.getDate()+6);
   const ds=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const s0=ds(mon),s1=ds(sun);
-  const inRange=t=>{const u=(t.updatedAt||"").slice(0,10);return u>=s0&&u<=s1;};
+  const inRange=t=>{const u=taskDoneDay(t);return u>=s0&&u<=s1;};
   const label=t=>{if(t.storeId){const x=storeById(t.storeId);return x?"[▣ "+x.name+"] ":"";}const p=projectById(t.projectId);return p?"["+p.name+"] ":"";};
   const done=DB.tasks.filter(t=>t.status==="완료"&&inRange(t));
   const late=DB.tasks.filter(t=>t.status!=="완료"&&t.due&&t.due<todayStr());
