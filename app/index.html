@@ -106,14 +106,15 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 #tabbar .n-ico svg{width:20px;height:20px;margin:0 auto}.menu-grid .n-ico svg{width:22px;height:22px}
 #nav-side .nbadge{position:absolute;top:4px;right:3px;font-size:9px;padding-inline:4px}
 .side-nav-label{font-size:10px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#topbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
+#topbar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,480px) minmax(max-content,1fr);align-items:center;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);height:var(--topbar-height);margin-left:var(--rail-width);padding:0 var(--app-main-gutter);background:var(--card);border-bottom:1px solid var(--line);z-index:35}
 .app-toolbar-context{display:flex;align-items:center;gap:inherit;min-width:0}
 .tb-logo{display:none;align-items:center;gap:7px;font-size:15px;font-weight:800;white-space:nowrap}
 .app-context-trigger{display:none}
 .app-workspace-name{min-width:0;max-width:min(30vw,330px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px;font-weight:650}
-.app-search{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:13px;white-space:nowrap}
+.app-search{display:flex;align-items:center;gap:8px;width:100%;min-width:0;min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--sub);font-size:13px;white-space:nowrap}
 .app-search svg{width:17px;height:17px;flex:none}
-.app-search kbd{margin-left:8px;font:11px var(--mono);color:var(--sub)}
+.app-search-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.app-search kbd{margin-left:auto;padding-left:8px;font:11px var(--mono);color:var(--sub)}
 .tb-user{justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;max-width:100%}
 .tb-user .tb-ico{height:36px}
 .tb-user .tb-ico.on{background:var(--accent-soft);color:var(--accent-deep)}
@@ -1154,7 +1155,8 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   .m-box{margin-top:6vh}
 }
 @media (max-width:520px){
-  #topbar{gap:6px}
+  #topbar{gap:6px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .app-search{width:auto}
   .tb-user{gap:4px}
   .tb-user .tb-ico{width:34px}
   .app-search{padding:0 8px}
