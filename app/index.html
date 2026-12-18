@@ -787,19 +787,42 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .workspace-chat-list,.workspace-chat-people{list-style:none;margin:0;padding:0}
 .workspace-chat-list{max-height:min(66dvh,550px);overflow:auto}
 .workspace-chat-list li+li,.workspace-chat-people li+li{border-top:1px solid var(--line-soft)}
-.workspace-chat-room-link{display:block;padding:10px 8px;text-decoration:none;color:var(--ink);border-radius:7px}
+.workspace-chat-room-link{display:flex;align-items:center;gap:11px;padding:9px 10px;text-decoration:none;color:var(--ink);border-radius:12px;transition:background .12s}
+.workspace-chat-avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:15px;background:#e8eef7;color:#3b5b8c;font-size:15px;font-weight:700}
+.workspace-chat-avatar[data-kind=self]{background:var(--accent-soft);color:var(--accent)}
+.workspace-chat-avatar[data-kind=group]{background:#e6f2ea;color:#2f6b45}
+.workspace-chat-room-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.workspace-chat-room-top{display:flex;align-items:center;gap:6px;min-width:0}
+.workspace-chat-room-top strong{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:none;font:inherit;cursor:pointer}
 .workspace-chat-room-link:hover,.workspace-chat-room-link[aria-current=page]{background:var(--paper);text-decoration:none}
-.workspace-chat-room-link[aria-current=page]{box-shadow:inset 3px 0 var(--accent)}
+.workspace-chat-room-link[aria-current=page]{background:var(--line-soft)!important}
 .workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
-.workspace-chat-room-preview{display:block;margin-top:3px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.workspace-chat-kind{font-size:11px;color:var(--sub);font-weight:500}
+.workspace-chat-room-preview{display:block;font-size:12.5px;color:var(--sub);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.workspace-chat-kind{flex:none;font-size:10.5px;color:var(--sub);font-weight:600;padding:1px 6px;border-radius:999px;background:var(--line-soft)}
 .workspace-chat-log{min-height:120px;max-height:clamp(140px,calc(100dvh - 350px),520px)}
 .workspace-chat-message{text-align:start;padding:6px 0}
 .workspace-chat-message[data-mine] .store-chat-meta,.workspace-chat-message[data-mine] .chat-message-actions{justify-content:flex-end}
 .workspace-chat-bubble{width:fit-content;max-width:min(88%,58ch);background:var(--paper);padding:6px 9px;border-radius:9px;margin:3px 0 0}
 .workspace-chat-bubble .store-chat-body{margin:0}
-.workspace-chat-message[data-mine] .workspace-chat-bubble{margin-left:auto;background:var(--accent-soft)}
+.workspace-chat-row{display:flex;align-items:center;gap:2px;margin-top:3px}
+.workspace-chat-message[data-mine] .workspace-chat-row{justify-content:flex-end}
+.workspace-chat-message[data-mine] .workspace-chat-bubble{background:var(--accent-soft)}
+.workspace-chat-row .workspace-chat-bubble{position:relative;margin:0}
+.workspace-chat-bubble:has(.chat-reaction-picker){margin-bottom:10px}
+.workspace-chat-bubble .chat-reaction-picker{position:absolute;right:-8px;bottom:-12px;z-index:2}
+.workspace-chat-bubble .chat-reaction-picker>summary{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.workspace-chat-bubble .chat-reaction-options{position:absolute;right:0;top:calc(100% + 4px);flex-wrap:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.chat-more-menu{position:relative;flex:none}
+.chat-more-menu>summary{list-style:none;cursor:pointer;min-width:26px;padding:3px;border-radius:50%;opacity:.55}
+.chat-more-menu>summary::-webkit-details-marker{display:none}
+.workspace-chat-message:hover .chat-more-menu>summary,.chat-more-menu[open]>summary,.chat-more-menu>summary:focus-visible{opacity:1}
+.chat-more-menu:not([open]) .chat-more-options{display:none}
+.chat-more-options{position:absolute;top:calc(100% + 2px);left:0;z-index:5;display:flex;flex-direction:column;min-width:96px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.workspace-chat-message[data-mine] .chat-more-options{left:auto;right:0}
+.chat-more-options .chat-action{justify-content:flex-start;width:100%;margin:0;min-height:0;box-sizing:border-box;font-size:13px;padding:8px 10px;color:var(--ink);background:none;border:0;border-radius:7px}
+.chat-more-options .chat-action:hover,.chat-more-options .chat-action:focus-visible{background:var(--paper)}
+.chat-more-options .chat-action-danger{color:#b42318}
 .workspace-chat-back{display:none}
 .store-my{margin-top:4px}
 .store-my-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px}
@@ -827,7 +850,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-empty .store-page-controls{justify-content:center}
 .workspace-chat-inbox{display:flex;flex-direction:column}
 .workspace-chat-inbox>[data-chat-room-list-note]{order:2}
-.workspace-chat-list-empty{text-align:start;margin:6px 0 0;padding:12px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.6}
+.workspace-chat-list-empty{text-align:start;margin:14px 4px 0;padding:16px 6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.6}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
 .workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
@@ -5765,6 +5788,28 @@ const CHAT_UI=(()=>{
     return `<button class="chat-action ${option?"":"chat-reaction-chip"}" type="button" data-chat-reaction="${esc(emoji)}" ${option?"data-chat-reaction-choice":""}
       aria-label="${esc(label+(option?"":" "+count+"개"))}" aria-pressed="${Boolean(mine)}"><span aria-hidden="true">${esc(emoji)}</span>${option?"":`<span aria-hidden="true">${count}</span>`}</button>`;
   }
+  function chips(message){
+    if(message.deleted)return "";
+    const shown=(message.reactions||[]).filter(item=>emojiLabels.has(item.emoji));
+    return shown.length?`<div class="chat-message-actions">${shown.map(item=>reactButton(item.emoji,item.count,item.mine)).join("")}</div>`:"";
+  }
+  function picker(message){
+    if(message.deleted)return "";
+    const reactions=message.reactions||[];
+    return `<details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu>☺</summary>
+        <div class="chat-reaction-options" role="group" aria-label="이모지 반응 선택">${palette.map(([emoji])=>reactButton(emoji,0,reactions.some(item=>item.emoji===emoji&&item.mine),true)).join("")}</div>
+      </details>`;
+  }
+  // The ⋮ menu holds reply, edit and delete; a <details> keeps it keyboard-reachable without extra state.
+  function menu(message){
+    if(message.deleted)return "";
+    return `<details class="chat-more-menu"><summary class="chat-action chat-more" aria-label="메시지 메뉴" title="메시지 메뉴" data-chat-more-menu><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary>
+      <div class="chat-more-options" role="group" aria-label="메시지 메뉴">
+        <button class="chat-action" type="button" data-chat-quote-action>답장</button>
+        ${message.mine?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
+        ${message.mine||isAdmin()?'<button class="chat-action chat-action-danger" type="button" data-chat-delete-action>삭제</button>':""}
+      </div></details>`;
+  }
   function actions(message){
     if(message.deleted)return "";
     const reactions=message.reactions||[];
@@ -5773,9 +5818,7 @@ const CHAT_UI=(()=>{
       <button class="chat-action" type="button" data-chat-quote-action>답장</button>
       ${message.mine?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
       ${message.mine||isAdmin()?'<button class="chat-action chat-action-danger" type="button" data-chat-delete-action>삭제</button>':""}
-      <details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu>☺</summary>
-        <div class="chat-reaction-options" role="group" aria-label="이모지 반응 선택">${palette.map(([emoji])=>reactButton(emoji,0,reactions.some(item=>item.emoji===emoji&&item.mine),true)).join("")}</div>
-      </details>
+      ${picker(message)}
     </div>`;
   }
   function preserveActions(list){
@@ -5794,19 +5837,24 @@ const CHAT_UI=(()=>{
             (!button.hasAttribute("data-chat-reaction-choice")||details.open));
           next||=details?.querySelector("summary");
         }else{
-          const selector=["data-chat-quote-action","data-chat-edit-action","data-chat-delete-action","data-chat-reaction-menu","data-chat-replies","data-chat-check"].find(attribute=>active.hasAttribute(attribute));
+          const selector=["data-chat-quote-action","data-chat-edit-action","data-chat-delete-action","data-chat-reaction-menu","data-chat-more-menu","data-chat-replies","data-chat-check"].find(attribute=>active.hasAttribute(attribute));
           if(selector)next=item.querySelector(`[${selector}]`);
         }
         next?.focus({preventScroll:true});
       }
     };
   }
+  // One document listener closes any open ⋮ menu or emoji picker when a click lands outside it.
+  document.addEventListener("click",event=>{
+    for(const open of document.querySelectorAll(".chat-more-menu[open],.workspace-chat-bubble .chat-reaction-picker[open]"))if(!open.contains(event.target))open.open=false;
+  });
   function bindActions(list,{lookup,reply,react,change}){
     list.addEventListener("click",event=>{
       const button=event.target.closest("[data-chat-quote-action],[data-chat-reaction],[data-chat-edit-action],[data-chat-delete-action]");
       if(!button)return;
       const message=lookup(button.closest("[data-chat-item]")?.dataset.chatItem);
       if(!message)return;
+      const more=button.closest(".chat-more-menu");if(more)more.open=false;
       if(button.hasAttribute("data-chat-quote-action"))reply(message);
       else if(button.hasAttribute("data-chat-edit-action"))change?.edit(message,button);
       else if(button.hasAttribute("data-chat-delete-action"))change?.remove(message,button);
@@ -5869,7 +5917,7 @@ const CHAT_UI=(()=>{
       }
     };
   }
-  return {quoteMarkup,body,preview,composer,bindComposer,actions,preserveActions,bindActions,reactionHandler,changeHandler};
+  return {quoteMarkup,body,preview,composer,bindComposer,actions,chips,picker,menu,preserveActions,bindActions,reactionHandler,changeHandler};
 })();
 
 /* ═══════════ 매장 채팅 ═══════════ */
@@ -6368,11 +6416,13 @@ const WORKSPACE_CHAT=(()=>{
           const focus=list.contains(document.activeElement)?document.activeElement.dataset.chatRoom:undefined;
           roomListKey=key;
           const selfRoom=rooms.find(room=>room.self);
-          list.innerHTML=(selfRoom?"":`<li><button type="button" class="workspace-chat-room-link" data-chat-self-open>
-            <div class="store-chat-meta"><strong>나와의 채팅</strong><span class="workspace-chat-kind">나</span></div>
-            <span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>
-            <div class="store-chat-meta"><strong>${esc(room.name)}</strong><span class="workspace-chat-kind">${typeLabel(room)}</span></div>
-            ${room.lastMessage?`<span class="workspace-chat-room-preview hint">${esc(CHAT_UI.preview(room.lastMessage))}</span>`:room.self?`<span class="workspace-chat-room-preview hint">메모와 링크를 나에게 보내 보세요.</span>`:""}
+          const avatar=room=>`<span class="workspace-chat-avatar" data-kind="${room.self?"self":room.kind==="group"?"group":"direct"}" aria-hidden="true">${room.self?"나":esc([...String(room.name||"?").trim()][0]||"?")}</span>`;
+          const selfHint="메모와 링크를 나에게 보내 보세요.";
+          list.innerHTML=(selfRoom?"":`<li><button type="button" class="workspace-chat-room-link" data-chat-self-open>${avatar({self:true})}
+            <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>나와의 채팅</strong></span>
+            <span class="workspace-chat-room-preview">${selfHint}</span></span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>${avatar(room)}
+            <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>${esc(room.name)}</strong>${room.self?"":`<span class="workspace-chat-kind">${typeLabel(room)}</span>`}</span>
+            <span class="workspace-chat-room-preview">${room.lastMessage?esc(CHAT_UI.preview(room.lastMessage)):room.self?selfHint:"새 대화를 시작해 보세요."}</span></span>
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
@@ -6438,8 +6488,8 @@ const WORKSPACE_CHAT=(()=>{
       const restoreActions=CHAT_UI.preserveActions(messages);
       messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
         <div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-        <div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}</div>
-        ${CHAT_UI.actions(message)}</li>`).join("");
+        <div class="workspace-chat-row"><div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>${CHAT_UI.menu(message)}</div>
+        ${CHAT_UI.chips(message)}</li>`).join("");
       restoreActions();
       if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
@@ -6678,7 +6728,7 @@ const GLOBAL_CHAT=(()=>{
       };
       pane.onkeydown=event=>{
         if(event.key!=="Escape"||event.isComposing||event.defaultPrevented)return;
-        const reaction=event.target.closest(".chat-reaction-picker[open]");
+        const reaction=event.target.closest(".chat-reaction-picker[open],.chat-more-menu[open]");
         const thread=pane.querySelector("[data-chat-close-thread]");
         if(reaction){reaction.open=false;reaction.querySelector("summary").focus();}
         else if(thread)thread.click();
