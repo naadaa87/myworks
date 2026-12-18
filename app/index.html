@@ -3420,7 +3420,7 @@ function storeChatOverviewUrl(channel="all",status="all"){
   const params=new URLSearchParams();
   if(channel!=="all")params.set("channel",channel);
   if(status!=="all")params.set("status",status);
-  return "#/stores/chat"+(params.size?"?"+params:"");
+  return (/^#\/chat(\/|$)/.test(location.hash)?"#/chat/stores":"#/stores/chat")+(params.size?"?"+params:"");
 }
 const workerChatUrl=id=>"#/store-chat"+(id?"/"+encodeURIComponent(id):"");
 const validStoreMonth=month=>/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month);
@@ -3889,9 +3889,9 @@ const WORKSPACE_NAV=(()=>{
     }
     if(source==="chat"||source==="store-chat"){
       const links=[];
-      if(has("chat"))links.push(["#/chat","개인·단체 채팅",page==="chat"]);
+      if(has("chat"))links.push(["#/chat","개인·단체 채팅",page==="chat"&&parts[0]!=="stores"]);
       if(has("store-chat"))links.push([workerChatUrl(),"내 매장 채팅",page==="store-chat"]);
-      else if(has("stores")&&LAYOUT.enabled())links.push([storeChatOverviewUrl(),"전체 매장 채팅"]);
+      else if(has("stores")&&LAYOUT.enabled())links.push(["#/chat/stores","전체 매장 채팅",page==="chat"&&parts[0]==="stores"]);
       return links.length>1?[["",links]]:[];
     }
     if(source==="space"&&canFinance()&&has("stores")){
@@ -4046,6 +4046,7 @@ function route(){
   if(page==="link"){WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();linkPage(arg);return;}
   if(page==="invite"){WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();PPL.invitePage(arg);return;}
   GLOBAL_CHAT.sync();
+  if(page==="chat"&&arg.split("?")[0]==="stores"&&LAYOUT.enabled()){setNav("chat");STORE_CHAT.overview(v,new URLSearchParams(arg.split("?")[1]));return;}
   if(page==="chat"&&MODE==="cloud"){
     if(WORKSPACE_CHAT.enabled()){setNav("chat");WORKSPACE_CHAT.view(v,arg);return;}
     if(CLOUD.chatEnabled===undefined){v.innerHTML='<div class="is-loading card" role="status">채팅을 불러오는 중입니다.</div>';return;}
@@ -6247,7 +6248,7 @@ const STORE_CHAT=(()=>{
     const status=params.get("status")==="open"?"open":"all",token=TOKEN;
     const focus=document.activeElement?.dataset.chatOverviewFilter;
     const topics=[["all","전체"],...Object.entries(STORE_CHAT_TOPICS)];
-    view.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 채팅</h1></div>
+    view.innerHTML=`${/^#\/chat\//.test(location.hash)?"":`<a class="back" href="#/stores">← 매장 목록</a>`}<div class="page-head"><h1><span class="bars"></span>전체 매장 채팅</h1></div>
       <section aria-label="전체 매장 메시지">
         <div class="store-chat-overview-filters">
           <nav class="store-chat-rooms" aria-label="채팅 주제">${topics.map(([id,label])=>`<a href="${storeChatOverviewUrl(id,status)}" class="btn btn-sm" data-chat-overview-filter="${id}" ${channel===id?'aria-current="page"':""}>${label}</a>`).join("")}</nav>
