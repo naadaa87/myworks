@@ -69,7 +69,15 @@ async function fixture(t) {
   } });
   const outside = await login("chat-outside");
 
-  return { request, login, env, owner, admin, staff, worker, otherWorker, partner, facility, disabled, outside };
+  async function raw(path, { actor, query, bytes, headers = {} } = {}) {
+    const url = new URL(`/api/${path}`, HOST);
+    if (query) url.search = new URLSearchParams(query);
+    const h = new Headers(headers);
+    if (actor) h.set("authorization", `Bearer ${actor.token}`);
+    return onRequest({ request: new Request(url, { method: bytes ? "POST" : "GET", headers: h, body: bytes }), env, next: () => new Response(null, { status: 404 }) });
+  }
+
+  return { request, raw, login, env, owner, admin, staff, worker, otherWorker, partner, facility, disabled, outside };
 }
 
 test("standalone chat follows the staging gate and room membership", async t => {
@@ -350,4 +358,45 @@ test("standalone chat follows the staging gate and room membership", async t => 
     const preview = (await rooms(staff)).rooms.find(item => item.id === room.id).lastMessage;
     assert.deepEqual([preview.id, preview.text, preview.deleted], [own.id, "", true]);
   });
+});
+
+test("chat attachments stay inside the room and follow message deletion", async t => {
+  const { request, raw, env, owner, staff, worker, otherWorker } = await fixture(t);
+  env.MW_LAYOUT_WORKSPACES = owner.workspace;
+  const { room } = await request("chat/create", { actor: staff, body: { kind: "direct", memberId: worker.id } });
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("synthetic image bytes")]);
+  const attach = (actor, name, bytes, requestId = "attach-" + name.replace(/\W/g, "")) => raw("chat/attach", {
+    actor, query: { roomId: room.id, requestId }, bytes, headers: { "x-myworks-file-name": encodeURIComponent(name) }
+  });
+
+  const posted = await attach(staff, "매장 사진.png", png);
+  assert.equal(posted.status, 200, await posted.clone().text());
+  const { message } = await posted.json();
+  assert.deepEqual([message.text, message.file.name, message.file.image, message.file.size], ["매장 사진.png", "매장 사진.png", true, png.length]);
+  // A retried request returns the same message instead of posting twice.
+  const again = await (await attach(staff, "매장 사진.png", png)).json();
+  assert.equal(again.message.id, message.id);
+
+  const bad = await attach(staff, "가짜.png", Buffer.from("not a png"), "attach-fake");
+  assert.equal(bad.status, 415);
+  const script = await attach(staff, "run.html", Buffer.from("<script>"), "attach-html");
+  assert.equal(script.status, 415);
+  assert.equal((await attach(otherWorker, "남의 방.png", png, "attach-outsider")).status, 404);
+
+  const read = actor => raw("chat/file", { actor, query: { roomId: room.id, id: message.file.id } });
+  const fetched = await read(worker);
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.headers.get("content-type"), "image/png");
+  assert.match(fetched.headers.get("content-disposition"), /^inline;/);
+  assert.equal(fetched.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(Buffer.from(await fetched.arrayBuffer()), png);
+  assert.equal((await read(otherWorker)).status, 404);
+
+  const { messages } = await request("chat/messages", { actor: worker, query: { roomId: room.id } });
+  assert.equal(messages.at(-1).file.id, message.file.id);
+  await request("chat/edit", { actor: staff, body: { roomId: room.id, id: message.id, text: "바꾼 이름" }, status: 400 });
+
+  await request("chat/delete", { actor: staff, body: { roomId: room.id, id: message.id } });
+  assert.equal((await read(worker)).status, 404);
+  assert.equal((await read(staff)).status, 404);
 });

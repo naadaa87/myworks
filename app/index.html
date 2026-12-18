@@ -820,6 +820,24 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-bubble .chat-reaction-picker{position:absolute;right:-7px;bottom:-9px;z-index:2}
 .workspace-chat-bubble .chat-reaction-picker>summary{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .workspace-chat-bubble .chat-reaction-options{position:absolute;right:0;top:calc(100% + 4px);flex-wrap:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.workspace-chat-bubble .chat-reaction-picker>summary{display:grid;place-items:center;line-height:0}
+.workspace-chat-log{scrollbar-width:none;-ms-overflow-style:none}
+.workspace-chat-log::-webkit-scrollbar{display:none}
+.chat-attach-buttons{display:flex;align-items:center;gap:2px;flex:none;align-self:center}
+.chat-attach-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--sub);cursor:pointer}
+.chat-attach-btn:hover,.chat-attach-btn:focus-within{background:var(--paper);color:var(--ink)}
+.chat-attach-btn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.chat-attach-btn.is-busy{opacity:.4;pointer-events:none}
+.workspace-chat-bubble.is-image{padding:0;background:none!important;overflow:visible}
+.chat-image{display:block;margin:0;padding:0;border:0;background:var(--line-soft);border-radius:12px;cursor:zoom-in;overflow:hidden}
+.chat-image-holder{display:grid;place-items:center;min-width:120px;min-height:90px;font-size:12px;color:var(--sub)}
+.chat-image img{display:block;max-width:min(260px,60vw);max-height:280px;width:auto;height:auto;border-radius:12px}
+.chat-image-holder:has(img){min-width:0;min-height:0}
+.chat-file{display:flex;align-items:center;gap:10px;margin:0;padding:2px 4px 2px 0;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;max-width:260px}
+.chat-file-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--card);color:var(--accent);font-size:10px;font-weight:800;letter-spacing:.02em}
+.chat-file-text{display:flex;flex-direction:column;min-width:0}
+.chat-file-text b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-file-text small{font-size:11.5px;color:var(--sub)}
 .chat-more-menu{position:relative;flex:none}
 .chat-more-menu>summary{list-style:none;cursor:pointer;min-width:26px;padding:3px;border-radius:50%;opacity:.55}
 .chat-more-menu>summary::-webkit-details-marker{display:none}
@@ -5737,7 +5755,7 @@ const CHAT_UI=(()=>{
   const emojiLabels=new Map(palette);
   const excerpt=text=>String(text||"").replace(/\s+/g," ").trim();
   const DELETED_TEXT="삭제된 메시지입니다";
-  const preview=message=>message.deleted?DELETED_TEXT:message.text;
+  const preview=message=>message.deleted?DELETED_TEXT:message.file?(message.file.image?"사진":"파일: "+message.file.name):message.text;
   function body(message){
     return message.deleted?`<p class="store-chat-body chat-deleted" data-chat-deleted>${DELETED_TEXT}</p>`
       :`<p class="store-chat-body">${esc(message.text)}${message.edited?' <span class="chat-edited" data-chat-edited>(수정됨)</span>':""}</p>`;
@@ -5748,11 +5766,15 @@ const CHAT_UI=(()=>{
     return quote?`<blockquote class="chat-quote" aria-label="인용한 메시지"><b>${esc(quote.authorName||"구성원")}</b><span>${quote.deleted?DELETED_TEXT:esc(excerpt(quote.text))}</span></blockquote>`
       :'<blockquote class="chat-quote">볼 수 없는 메시지</blockquote>';
   }
-  function composer(field,label,attrs=""){
+  const CLIP='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>';
+  const PHOTO='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>';
+  function composer(field,label,attrs="",{attach=false}={}){
     const sendLabel=label==="댓글"?"댓글 등록":"보내기";
     return `<form class="store-chat-composer" ${attrs}><label class="chat-compose-label" for="${field}">${label}</label>
       <div class="chat-compose-quote" data-compose-quote hidden><div><b data-compose-quote-author></b><span data-compose-quote-text></span></div><button class="chat-action chat-compose-cancel" type="button" data-compose-clear>답장 취소</button></div>
-      <div class="chat-compose-field"><textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
+      <div class="chat-compose-field">${attach?`<div class="chat-attach-buttons">
+        <label class="chat-attach-btn" title="사진 보내기"><input type="file" accept="image/png,image/jpeg,image/webp" data-chat-attach="image" class="sr-only">${PHOTO}<span class="sr-only">사진 보내기</span></label>
+        <label class="chat-attach-btn" title="파일 보내기"><input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp" data-chat-attach="file" class="sr-only">${CLIP}<span class="sr-only">파일 보내기</span></label></div>`:""}<textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
         <button class="btn btn-pri chat-send-icon" type="submit" aria-label="${sendLabel}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <div class="store-chat-composer-footer"><span class="chat-compose-shortcuts">Enter 전송 · Shift+Enter 줄바꿈</span><span class="store-chat-feedback" role="status"></span></div></form>`;
   }
@@ -5803,7 +5825,7 @@ const CHAT_UI=(()=>{
   function picker(message){
     if(message.deleted)return "";
     const reactions=message.reactions||[];
-    return `<details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu>☺</summary>
+    return `<details class="chat-reaction-picker"><summary class="chat-action" aria-label="이모지 반응" title="이모지 반응" data-chat-reaction-menu><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg></summary>
         <div class="chat-reaction-options" role="group" aria-label="이모지 반응 선택">${palette.map(([emoji])=>reactButton(emoji,0,reactions.some(item=>item.emoji===emoji&&item.mine),true)).join("")}</div>
       </details>`;
   }
@@ -5813,7 +5835,7 @@ const CHAT_UI=(()=>{
     return `<details class="chat-more-menu"><summary class="chat-action chat-more" aria-label="메시지 메뉴" title="메시지 메뉴" data-chat-more-menu><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary>
       <div class="chat-more-options" role="group" aria-label="메시지 메뉴">
         <button class="chat-action" type="button" data-chat-quote-action>답장</button>
-        ${message.mine?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
+        ${message.mine&&!message.file?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
         ${message.mine||isAdmin()?'<button class="chat-action chat-action-danger" type="button" data-chat-delete-action>삭제</button>':""}
       </div></details>`;
   }
@@ -6309,6 +6331,7 @@ const WORKSPACE_CHAT=(()=>{
   const roles={admin:"관리자",staff:"직원",worker:"알바·현장 근무자"};
   const typeLabel=room=>room.self?"나":room.kind==="group"?"단체":"1:1";
   const SELF_CHOICE="__self__";
+  const chatFileCache=new Map();
   const clock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const time=value=>Number.isFinite(Date.parse(value))?clock.format(new Date(value)):"";
   // Messenger-style grouping: same author within the same minute shares one name (top) and one time (bottom).
@@ -6317,6 +6340,9 @@ const WORKSPACE_CHAT=(()=>{
   const shortClock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"numeric",minute:"2-digit"});
   const stamp=(fmt,value)=>Number.isFinite(Date.parse(value))?fmt.format(new Date(value)):"";
   const errorText=error=>({
+    "file-type":"보낼 수 없는 파일 형식이에요. 사진(PNG·JPG·WEBP)과 PDF·워드·엑셀·파워포인트만 보낼 수 있어요.",
+    "file-too-large":"5MB 이하 파일만 보낼 수 있어요.",
+    "file-quota":"이 대화방의 첨부 저장 공간이 가득 찼어요.",
     "message-deleted":"이미 삭제된 메시지입니다.",
     "not-author":"내가 쓴 메시지만 수정할 수 있고, 다른 사람 메시지는 관리자만 삭제할 수 있습니다.",
     forbidden:"이 작업을 할 수 있는 권한이 없습니다.",
@@ -6411,7 +6437,7 @@ const WORKSPACE_CHAT=(()=>{
           <div class="chat-skel-msgs" data-chat-skel aria-hidden="true"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div>
           <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
           <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
-          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden")}`:`<div class="workspace-chat-empty"><span class="workspace-chat-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><h2>대화를 선택하세요</h2><p>왼쪽 목록에서 대화를 고르거나 새 채팅을 시작해 보세요.</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-empty="direct">1:1 채팅</button><button class="btn btn-sm btn-pri" type="button" data-chat-empty="group">＋ 단체방 만들기</button></div></div>`}
+          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden",{attach:true})}`:`<div class="workspace-chat-empty"><span class="workspace-chat-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><h2>대화를 선택하세요</h2><p>왼쪽 목록에서 대화를 고르거나 새 채팅을 시작해 보세요.</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-empty="direct">1:1 채팅</button><button class="btn btn-sm btn-pri" type="button" data-chat-empty="group">＋ 단체방 만들기</button></div></div>`}
         </section>
       </div></div>`;
     const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
@@ -6486,6 +6512,52 @@ const WORKSPACE_CHAT=(()=>{
     const editor=CHAT_UI.bindComposer(form,quote=>{if(quote)quoteDrafts.set(id,quote);else quoteDrafts.delete(id);});
     const {input,send,notice:feedback}=editor;
     const entries=new Map();
+    const sizeText=bytes=>bytes>=1048576?(bytes/1048576).toFixed(1)+"MB":Math.max(1,Math.round(bytes/1024))+"KB";
+    const fileMarkup=file=>file.image
+      ?`<button type="button" class="chat-image" data-chat-file="${esc(file.id)}" data-chat-file-name="${esc(file.name)}" aria-label="사진 ${esc(file.name)} 열기"><span class="chat-image-holder" data-chat-image="${esc(file.id)}"></span></button>`
+      :`<button type="button" class="chat-file" data-chat-file="${esc(file.id)}" data-chat-file-name="${esc(file.name)}"><span class="chat-file-icon" aria-hidden="true">${esc((file.name.split(".").pop()||"").toUpperCase().slice(0,4))}</span><span class="chat-file-text"><b>${esc(file.name)}</b><small>${sizeText(file.size)} · 받기</small></span></button>`;
+    const fetchFile=fileId=>{
+      if(!chatFileCache.has(fileId))chatFileCache.set(fileId,api("chat/file?"+new URLSearchParams({roomId:id,id:fileId}),null,{download:true})
+        .then(blob=>URL.createObjectURL(blob)).catch(error=>{chatFileCache.delete(fileId);throw error;}));
+      return chatFileCache.get(fileId);
+    };
+    function hydrateImages(){
+      for(const holder of messages.querySelectorAll("[data-chat-image]:not([data-loaded])")){
+        holder.dataset.loaded="1";
+        fetchFile(holder.dataset.chatImage).then(src=>{
+          if(!holder.isConnected)return;
+          const img=new Image();img.alt="";img.decoding="async";
+          img.onload=()=>{const near=log.scrollHeight-log.scrollTop-log.clientHeight<200;holder.replaceChildren(img);if(near)log.scrollTop=log.scrollHeight;};
+          img.src=src;
+        }).catch(()=>{if(holder.isConnected)holder.textContent="사진을 불러오지 못했습니다";});
+      }
+    }
+    messages.addEventListener("click",async event=>{
+      const target=event.target.closest("[data-chat-file]");
+      if(!target)return;
+      try{
+        const src=await fetchFile(target.dataset.chatFile);
+        if(target.classList.contains("chat-image")){window.open(src,"_blank","noopener");return;}
+        const link=document.createElement("a");link.href=src;link.download=target.dataset.chatFileName||"file";document.body.append(link);link.click();link.remove();
+      }catch(error){feedback.textContent=errorText(error);}
+    });
+    for(const picker of form.querySelectorAll("[data-chat-attach]"))picker.addEventListener("change",async()=>{
+      const file=picker.files?.[0];picker.value="";
+      if(!file||!room)return;
+      if(file.size>5*1048576){feedback.textContent="5MB 이하 파일만 보낼 수 있어요.";return;}
+      const ext=(file.name.split(".").pop()||"").toLowerCase();
+      if(!["pdf","docx","xlsx","pptx","png","jpg","jpeg","webp"].includes(ext)){feedback.textContent="사진(PNG·JPG·WEBP)과 PDF·워드·엑셀·파워포인트 파일만 보낼 수 있어요.";return;}
+      const labels=form.querySelectorAll(".chat-attach-btn");labels.forEach(label=>label.classList.add("is-busy"));
+      feedback.textContent=(["png","jpg","jpeg","webp"].includes(ext)?"사진":"파일")+"을 보내는 중…";
+      try{
+        const {message}=await api("chat/attach?"+new URLSearchParams({roomId:id,requestId:requestKey()}),null,{file});
+        if(!live())return;
+        feedback.textContent="";messageVersion++;
+        if(merge([message]))showMessages("end");
+        if(!floating)loadRooms();
+      }catch(error){if(live())feedback.textContent=errorText(error);}
+      finally{labels.forEach(label=>label.classList.remove("is-busy"));}
+    });
     let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,messageVersion=0,reading=false;
     input.value=drafts.get(id)||"";
     editor.replyTo(quoteDrafts.get(id));
@@ -6507,10 +6579,11 @@ const WORKSPACE_CHAT=(()=>{
         const first=!sameGroup(prev,message)||Boolean(divider),last=!sameGroup(message,next);
         return `${divider}<li class="workspace-chat-message${first?" is-first":""}${last?" is-last":""}" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
         ${first&&!message.mine?`<div class="workspace-chat-author">${esc(message.authorName||"구성원")}</div>`:""}
-        <div class="workspace-chat-row"><div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>
+        <div class="workspace-chat-row"><div class="workspace-chat-bubble${message.file&&!message.deleted?(message.file.image?" is-image":" is-file"):""}">${CHAT_UI.quoteMarkup(message)}${message.file&&!message.deleted?fileMarkup(message.file):CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>
           ${last?`<time class="workspace-chat-time" datetime="${esc(message.createdAt)}" title="${esc(time(message.createdAt))}">${esc(stamp(shortClock,message.createdAt))}</time>`:""}${CHAT_UI.menu(message)}</div>
         ${CHAT_UI.chips(message)}</li>`;}).join("");
       restoreActions();
+      hydrateImages();
       if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
     }
