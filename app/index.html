@@ -753,7 +753,10 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .chat-message-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:3px}
 .chat-action{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:30px;padding:3px 7px;border:1px solid transparent;border-radius:6px;color:var(--sub);font-size:12px;white-space:nowrap}
 .chat-action:hover,.chat-action:focus-visible,.chat-reaction-picker[open]>summary{background:var(--paper);color:var(--ink)}
-.chat-reaction-chip{border-color:var(--line)}
+.chat-reaction-chip{border-color:transparent}
+.workspace-chat-message .chat-reaction-chip,.workspace-chat-message .chat-reaction-chip[aria-pressed=true]{min-height:26px;padding:2px 9px;border:0;border-radius:999px;background:var(--line-soft);color:var(--ink);font-size:12.5px;gap:4px}
+.workspace-chat-message .chat-reaction-chip:hover,.workspace-chat-message .chat-reaction-chip:focus-visible{background:var(--line-soft);filter:brightness(.97)}
+.workspace-chat-message .chat-reaction-chip[aria-pressed=true] span:last-child{font-weight:700}
 .chat-action[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
 .chat-reaction-picker>summary{cursor:pointer;list-style:none;font-size:15px}
 .chat-reaction-picker>summary::-webkit-details-marker{display:none}
@@ -825,8 +828,9 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-log::-webkit-scrollbar{display:none}
 .chat-attach-buttons{display:flex;align-items:center;gap:2px;flex:none;align-self:center}
 .chat-attach-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--sub);cursor:pointer}
-.chat-attach-btn:hover,.chat-attach-btn:focus-within{background:var(--paper);color:var(--ink)}
-.chat-attach-btn:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.chat-attach-btn:hover{background:var(--paper);color:var(--ink)}
+.chat-attach-btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.workspace-chat-message.is-sending{opacity:.6}
 .chat-attach-btn.is-busy{opacity:.4;pointer-events:none}
 .workspace-chat-bubble.is-image{padding:0;background:none!important;overflow:visible}
 .chat-image{display:block;margin:0;padding:0;border:0;background:var(--line-soft);border-radius:12px;cursor:zoom-in;overflow:hidden}
@@ -839,6 +843,14 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .chat-file-text b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-file-text small{font-size:11.5px;color:var(--sub)}
 .chat-more-menu{position:relative;flex:none}
+.chat-hover-tools{display:inline-flex;align-items:center;gap:1px;flex:none}
+.chat-quick-reply{min-height:0;min-width:0;width:26px;height:26px;padding:0;margin:0;border-radius:50%;color:var(--sub)}
+.workspace-chat-message[data-mine] .chat-hover-tools{order:-2}
+@media (hover:hover){
+  .workspace-chat-message .chat-hover-tools,.workspace-chat-bubble .chat-reaction-picker{opacity:0;transition:opacity .12s}
+  .workspace-chat-message:hover .chat-hover-tools,.workspace-chat-message:focus-within .chat-hover-tools,.chat-hover-tools:has(details[open]),
+  .workspace-chat-message:hover .workspace-chat-bubble .chat-reaction-picker,.workspace-chat-message:focus-within .workspace-chat-bubble .chat-reaction-picker,.workspace-chat-bubble .chat-reaction-picker[open]{opacity:1}
+}
 .chat-more-menu>summary{list-style:none;cursor:pointer;min-width:26px;padding:3px;border-radius:50%;opacity:.55}
 .chat-more-menu>summary::-webkit-details-marker{display:none}
 .workspace-chat-message:hover .chat-more-menu>summary,.chat-more-menu[open]>summary,.chat-more-menu>summary:focus-visible{opacity:1}
@@ -5966,12 +5978,13 @@ const CHAT_UI=(()=>{
   // The ⋮ menu holds reply, edit and delete; a <details> keeps it keyboard-reachable without extra state.
   function menu(message){
     if(message.deleted)return "";
-    return `<details class="chat-more-menu"><summary class="chat-action chat-more" aria-label="메시지 메뉴" title="메시지 메뉴" data-chat-more-menu><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary>
+    const reply=`<button class="chat-action chat-quick-reply" type="button" data-chat-quote-action aria-label="답장" title="답장"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v7a4 4 0 0 0 4 4h10"/><path d="m15 11 4 4-4 4"/></svg></button>`;
+    return `<span class="chat-hover-tools">${reply}<details class="chat-more-menu"><summary class="chat-action chat-more" aria-label="메시지 메뉴" title="메시지 메뉴" data-chat-more-menu><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary>
       <div class="chat-more-options" role="group" aria-label="메시지 메뉴">
         <button class="chat-action" type="button" data-chat-quote-action>답장</button>
         ${message.mine&&!message.file?'<button class="chat-action" type="button" data-chat-edit-action>수정</button>':""}
         ${message.mine||isAdmin()?'<button class="chat-action chat-action-danger" type="button" data-chat-delete-action>삭제</button>':""}
-      </div></details>`;
+      </div></details></span>`;
   }
   function actions(message){
     if(message.deleted)return "";
@@ -6681,16 +6694,24 @@ const WORKSPACE_CHAT=(()=>{
       if(file.size>5*1048576){feedback.textContent="5MB 이하 파일만 보낼 수 있어요.";return;}
       const ext=(file.name.split(".").pop()||"").toLowerCase();
       if(!["pdf","docx","xlsx","pptx","png","jpg","jpeg","webp"].includes(ext)){feedback.textContent="사진(PNG·JPG·WEBP)과 PDF·워드·엑셀·파워포인트 파일만 보낼 수 있어요.";return;}
-      const labels=form.querySelectorAll(".chat-attach-btn");labels.forEach(label=>label.classList.add("is-busy"));
-      feedback.textContent=(["png","jpg","jpeg","webp"].includes(ext)?"사진":"파일")+"을 보내는 중…";
+      document.activeElement?.blur?.();
+      // Show the photo or file at once from the local copy; the server's message replaces it when the upload ends.
+      const image=["png","jpg","jpeg","webp"].includes(ext),local=image?URL.createObjectURL(file):"";
+      const pending=document.createElement("li");
+      pending.className="workspace-chat-message is-first is-last is-sending";pending.setAttribute("data-mine","");
+      pending.innerHTML=`<div class="workspace-chat-row"><div class="workspace-chat-bubble ${image?"is-image":"is-file"}">${image
+        ?`<span class="chat-image"><span class="chat-image-holder"><img alt="" src="${local}"></span></span>`
+        :fileMarkup({id:"",name:file.name,size:file.size,image:false})}</div><span class="workspace-chat-time">보내는 중</span></div>`;
+      messages.append(pending);log.hidden=false;log.scrollTop=log.scrollHeight;
       try{
         const {message}=await api("chat/attach?"+new URLSearchParams({roomId:id,requestId:requestKey()}),null,{file});
         if(!live())return;
+        if(image&&message.file?.id)chatFileCache.set(message.file.id,Promise.resolve(local));
         feedback.textContent="";messageVersion++;
+        pending.remove();
         if(merge([message]))showMessages("end");
         if(!floating)loadRooms();
-      }catch(error){if(live())feedback.textContent=errorText(error);}
-      finally{labels.forEach(label=>label.classList.remove("is-busy"));}
+      }catch(error){pending.remove();if(local)URL.revokeObjectURL(local);if(live())feedback.textContent=errorText(error);}
     });
     let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,messageVersion=0,reading=false;
     input.value=drafts.get(id)||"";
