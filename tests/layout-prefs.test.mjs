@@ -1305,10 +1305,11 @@ async function serveLocalPreview() {
   }
 }
 
+// 매장 모아보기는 전체 매장 화면에 합쳤습니다
 async function openStoreSummary(page, base) {
   await page.goto(`${base}/app/#/stores`);
-  await page.locator("[data-store-directory]").getByRole("link", { name: "매장 모아보기", exact: true }).click();
-  await page.waitForURL(url => url.hash === "#/stores/summary");
+  await page.waitForURL(url => url.hash === "#/stores");
+  await page.locator("#view [data-store-summaries]").waitFor();
 }
 
 // 매장 탭은 5개 묶음(1단)과 세부 탭(2단)입니다 — 고를 탭이 다른 묶음에 있으면 그 묶음을 먼저 엽니다
@@ -1909,12 +1910,12 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   await search.fill("");
   await row(admin, storeA).waitFor();
 
-  await view(admin).getByRole("link", { name: "매장 모아보기", exact: true }).press("Enter");
-  await admin.waitForURL(url => url.hash === "#/stores/summary");
+  assert.equal(await view(admin).getByRole("link", { name: "매장 모아보기", exact: true }).count(), 0);
+  assert.equal(await admin.locator("#workspace-nav").getByRole("link", { name: "매장 모아보기", exact: true }).count(), 0);
+  assert.equal(await admin.locator("#workspace-nav").getByRole("link", { name: "마이스토어", exact: true }).count(), 0);
   await admin.getByRole("region", { name: "예약·현장", exact: true }).getByRole("button", { name: "전체 매장 예약·수납", exact: true }).waitFor();
   await admin.getByRole("region", { name: "근무·소통", exact: true }).getByRole("link", { name: "전체 매장 채팅", exact: true }).waitFor();
   await admin.getByRole("region", { name: "정산·관리", exact: true }).getByRole("link", { name: "매장 입출금", exact: true }).waitFor();
-  await admin.goBack();
   await row(admin, storeA).waitFor();
 
   const title = row(admin, storeA).getByRole("link", { name: storeA.name, exact: true });
@@ -2406,7 +2407,7 @@ async function checkTodayAttentionBrowser({ admin, mobile, worker, base, actors,
   await expect("sp/order/confirm", orderRef, actors.admin);
   await expect("sp/order/receive", { ...orderRef, qty: 2, requestId: crypto.randomUUID() }, actors.admin);
 
-  const summary = "#/stores/summary";
+  const summary = "#/stores";
   const panel = page => page.locator("#store-attention");
   const row = (page, type, name) => panel(page)
     .locator(`[data-store-attention-item][data-store-attention-type="${type}"]`)
@@ -2472,7 +2473,7 @@ async function checkTodayAttentionBrowser({ admin, mobile, worker, base, actors,
 
   const mine = panel(admin).locator('[data-store-attention-filter="mine"]');
   await mine.click();
-  await atHash(admin, `${summary}?scope=mine`);
+  assert.equal(new URL(admin.url()).hash, summary);
   await lowStock.waitFor({ state: "hidden" });
   await row(admin, "booking", zero.customer).waitFor();
   await follow(zeroRow, `#/store/${STORE_A}/reservations`, { month, day: today, reservationId: zero.id }, { attr: "data-booking-id", id: zero.id });
@@ -2498,7 +2499,7 @@ async function checkTodayAttentionBrowser({ admin, mobile, worker, base, actors,
   await retry.tap();
   await row(mobile, "stock", expiry.stock.name).waitFor();
   await retry.waitFor({ state: "hidden" });
-  await worker.goto(`${base}/app/${summary}?scope=mine`);
+  await worker.goto(`${base}/app/#/stores/summary`);
   await worker.waitForFunction(() => location.hash.startsWith("#/space"));
   assert.equal(await panel(worker).count(), 0);
   console.log("오늘 확인할 일 브라우저 검증 통과: 오늘 범위, 수납 상태, 부분 입고, 재고 부족·기한, 원본과 뒤로 가기, 담당 범위, 320px, 일부 실패 재시도와 현장 권한");
@@ -2740,6 +2741,8 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await (await showStoreTab(mobile, "work")).tap();
     await atStorePage(mobile, storeB, "work");
     await storeRecord(mobile, storeB.task).waitFor();
+    // 다른 묶음의 탭은 묶음 첫 화면을 거쳐 열리므로 두 번 돌아갑니다
+    await mobile.goBack();
     await mobile.goBack();
     await atStorePage(mobile, storeB, "inventory");
     await storeRecord(mobile, storeB.supply).waitFor();

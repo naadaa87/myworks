@@ -484,6 +484,8 @@ details.schema pre{margin-top:10px}
 .store-summary-links>.btn+.btn{border-top:1px solid var(--line-soft)}
 .store-summary-links>.btn:hover{color:var(--accent-deep)}
 .store-attention{min-width:0;margin-bottom:24px;container-type:inline-size}
+.store-directory~.store-attention{margin-top:36px}
+.store-summary-title{margin:36px 0 8px;font-size:16px;font-weight:800}
 .store-attention-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:6px}
 .store-attention-head h2{font-size:17px;line-height:1.4;font-weight:750;letter-spacing:-.02em}
 .store-attention-filters{display:flex;gap:3px;flex-wrap:wrap}
@@ -3486,7 +3488,7 @@ const canUseStoreOperations=()=>LAYOUT.operationsEnabled()&&modOn("space");
 const canUseStoreLabor=()=>LAYOUT.operationsEnabled()&&modOn("people");
 const canUseVendorPayables=()=>LAYOUT.operationsEnabled()&&modOn("outsourcing");
 const canUseStoreVault=()=>STAGING&&LAYOUT.enabled();
-const storeSummaryUrl="#/stores/summary";
+const storeSummaryUrl="#/stores";   // 매장 모아보기는 전체 매장 화면에 합쳤습니다 (#/stores/summary는 이리로 옮깁니다)
 let storeDirectoryScroll=0,storeDirectoryReturn="",focusedStoreRecordRoute="";
 let storeOriginalReturn=null;
 function focusStoreRecord(panel,attribute,id,action,missing){
@@ -3892,8 +3894,6 @@ const WORKSPACE_NAV=(()=>{
       const current=storeLocation();
       const stores=visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true}));
       const links=[["#/stores","전체 매장",page==="stores"&&!sub]];
-      if(MODE==="cloud"&&modOn("space"))links.unshift(["#/space","마이스토어",page==="space"&&!sub]);
-      if(LAYOUT.enabled())links.push([storeSummaryUrl,"매장 모아보기",page==="stores"&&sub==="summary"]);
       return [["",links],["매장 목록",stores.map(store=>[
         current?.page==="chat"?storeChatUrl(store.id,current.channel):storeUrl(store.id,current?.page||"overview",current?.month,{day:current?.day}),
         store.name,current?.id===store.id,"store",store.id
@@ -3913,7 +3913,7 @@ const WORKSPACE_NAV=(()=>{
       return links.length>1?[["",links]]:[];
     }
     if(source==="space"&&canFinance()&&has("stores")){
-      return [["",[["#/space","운영 현황",!sub],["#/stores","전체 매장"],...(LAYOUT.enabled()?[[storeSummaryUrl,"매장 모아보기"]]:[])]]];
+      return [["",[["#/space","운영 현황",!sub],["#/stores","전체 매장"]]]];
     }
     if(source==="money"&&has("stores")&&LAYOUT.operationsEnabled()){   // 매장 입출금·업체 대금은 매장과 돈에서만 엽니다(거래에서는 뺐습니다)
       const links=[["#/money","입출금 기록",true]];
@@ -4056,6 +4056,7 @@ function route(){
   const storeFilterFocus=directory?.contains(active)&&active?.matches("select[data-act]")?active.dataset.act:"";
   const selectedTabFocus=v.contains(active)&&Boolean(active?.matches("[data-store-page]"));
   if(directory&&(page!=="stores"||arg)){
+    STORE_ATTENTION.forget();   // 다른 화면에 다녀오면 오늘 확인할 일을 새로 불러옵니다
     storeDirectoryScroll=window.scrollY;
     storeDirectoryReturn=active?.closest("[data-store-id]")?.dataset.storeId||"";
   }
@@ -4154,16 +4155,7 @@ function route(){
     if(selected.tab==="overview")PPL.fillProject(project.id);
     return;
   }
-  if(page==="stores"&&arg.split("?")[0]==="summary"){
-    setNav("stores");
-    if(LAYOUT.enabled()){
-      v.innerHTML=vStoreSummaries();
-      STORE_ATTENTION.mount(v.querySelector("#store-attention"));
-    }
-    else if(!LAYOUT.ready())v.innerHTML='<div class="card" role="status">매장 모아보기를 준비하는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
-    else location.replace("#/stores");
-    return;
-  }
+  if(page==="stores"&&arg.split("?")[0]==="summary"){location.replace("#/stores");return;}
   if(page==="stores"&&arg.split("?")[0]==="accounts"){
     setNav("stores");
     if(canUseStoreVault())STORE_VAULT.view(v,new URLSearchParams(arg.split("?")[1]).get("storeId")||"");
@@ -4291,6 +4283,7 @@ function route(){
   }
   v.innerHTML=VIEWS[pg]();
   if(pg==="stores"){
+    if(LAYOUT.enabled())STORE_ATTENTION.mount(v.querySelector("#store-attention"));
     const filter=v.querySelector("[data-store-list-filters]");
     filter.ontoggle=()=>{if(filter.isConnected)F.stFiltersOpen=filter.open;};
     if(storeFilterFocus)v.querySelector(`[data-act="${CSS.escape(storeFilterFocus)}"]`)?.focus({preventScroll:true});
@@ -5344,7 +5337,6 @@ function vStores(){
   <div class="page-head store-list-head">
     <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
     <div class="store-page-controls">
-      ${LAYOUT.enabled()?`<a class="btn" href="${storeSummaryUrl}">매장 모아보기</a>`:""}
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
@@ -5382,7 +5374,8 @@ function vStores(){
       </tr>`;
     }).join("")}</tbody></table></div>`
   :`<div class="store-list-empty"><b>표시할 매장이 없습니다</b><p>${filtered?"선택한 조건에 해당하는 매장이 없습니다.":canCreate?"첫 매장을 등록하면 예약·점검·마감·손익을 매장별로 관리합니다. 지점이 많으면 연동·데이터 메뉴에서 파일로 한 번에 가져올 수 있습니다.":"배정된 매장이 생기면 여기에 표시됩니다."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?'<button class="btn btn-pri" type="button" data-act="new-store">＋ 첫 매장 등록하기</button>':""}</div>`}
-  </section>`;
+  </section>
+  ${LAYOUT.enabled()?vStoreSummaries():""}`;
 }
 
 function vStoreAttention(){
@@ -5449,12 +5442,12 @@ const STORE_ATTENTION=(()=>{
     });
   }
 
+  let scope="all",cache=null;
   function mount(section){
     if(!section)return;
     const token=TOKEN;
     const body=section.querySelector("[data-store-attention-body]");
     const filters=[...section.querySelectorAll("[data-store-attention-filter]")];
-    let scope=new URLSearchParams(location.hash.split("?")[1]).get("scope")==="mine"?"mine":"all";
     let results=null,loading=false;
 
     function draw(){
@@ -5494,6 +5487,7 @@ const STORE_ATTENTION=(()=>{
       if(!section.isConnected||TOKEN!==token||!ME)return;
       loading=false;
       results=settled.map((result,index)=>({label:sources[index][0],rows:result.status==="fulfilled"?result.value:null}));
+      cache={token,results};
       body.setAttribute("aria-busy","false");
       draw();
     }
@@ -5501,14 +5495,14 @@ const STORE_ATTENTION=(()=>{
     for(const button of filters)button.addEventListener("click",()=>{
       if(scope===button.dataset.storeAttentionFilter)return;
       scope=button.dataset.storeAttentionFilter;
-      history.replaceState(history.state,"",storeSummaryUrl+(scope==="mine"?"?scope=mine":""));
       draw();
     });
-    draw();
-    load();
+    // 전체 매장 화면에 머무는 동안(검색·필터로 다시 그릴 때)은 받은 결과를 다시 씁니다
+    if(cache&&cache.token===token&&cache.results.every(result=>result.rows)){results=cache.results;draw();}
+    else{draw();load();}
   }
 
-  return {mount};
+  return {mount,forget:()=>{cache=null;}};
 })();
 
 function vStoreSummaries(){
@@ -5525,8 +5519,8 @@ function vStoreSummaries(){
       canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">전체 매장 업체 대금</button>':"",
       canUseStoreVault()?`<a class="btn" href="${storeVaultUrl()}">매장 계정</a>`:""].filter(Boolean)]
   ];
-  return `<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>매장 모아보기</h1></div>
-    ${canUseStoreOperations()?vStoreAttention():""}
+  return `${canUseStoreOperations()?vStoreAttention():""}
+    <h2 class="store-summary-title">전체 매장 기능</h2>
     <div class="store-list-summaries" data-store-summaries>${groups.filter(([,links])=>links.length).map(([title,links])=>
       `<section class="store-summary-group" aria-label="${title}"><h2>${title}</h2><div class="store-summary-links">${links.join("")}</div></section>`).join("")}</div>`;
 }
@@ -9818,7 +9812,7 @@ function cleanSchedule(){
   return`
   <div class="sp-bar"><input type="date" id="sch-from" value="${U.cleanFrom}"><span class="hint">~</span><input type="date" id="sch-to" value="${U.cleanTo}">
     <select id="sch-b"><option value="">전체 지점</option>${activeBr().map(b=>`<option value="${esc(b.id)}" ${fb===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select>
-    <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 수동 청소 추가</button>`:""}</div>
+    <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 청소 추가</button>`:""}</div>
   ${overdue.length?`<div class="sp-sect warn first">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.map(t=>taskCard(t,{assign:mgr(),date:true})).join("")}</div>`:""}
   ${Object.keys(byDate).length?Object.keys(byDate).sort().map((d,i)=>`<div class="sp-sect ${!overdue.length&&!i?"first":""}"><span class="daychip ${d===today?"today":""}">${md(d)}${d===today?" · 오늘":""}</span><span class="cnt">${byDate[d].length}건</span></div><div class="sp-list">${byDate[d].map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`).join("")
     :empty("해당 기간에 일정이 없습니다",spaceBr().length?"예약 탭에서 예약을 넣으면 청소 일정이 자동으로 만들어집니다.":"체크리스트 항목에서 오픈·마감 점검 항목을 넣으면 매일 점검 일정이 생깁니다.")}`;
@@ -9831,14 +9825,14 @@ function bindSchedule(){
   const mb=$("#sch-manual");
   if(mb)mb.onclick=()=>{
     if(!activeBr().length)return toast("먼저 설정 → 운영 지점에서 마이스토어를 켜 주세요.");
-    modal("수동 청소 추가",`<label>지점</label><select id="mc-b">${activeBr().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>
+    modal("청소 추가",`<label>지점</label><select id="mc-b">${activeBr().map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select>
       <div class="m-grid2"><div><label>날짜</label><input type="date" id="mc-d" value="${todayStr()}"></div><div><label>시간 안내 (선택)</label><input id="mc-w" placeholder="예) 15:00 이후" maxlength="60"></div></div>
       <label>담당 (선택)</label><select id="mc-a">${peopleOpts("","미배정")}</select>
       <p class="hint" style="margin-top:10px">예약과 상관없는 정기 점검 청소나 특별 청소를 넣을 때 씁니다.</p>`,
       `<button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" id="mc-go">추가</button>`);
     $("#mc-go").onclick=async()=>{
       const bid=$("#mc-b").value,d=$("#mc-d").value;if(!d)return toast("날짜를 선택하세요.");
-      try{await saveClean({task_key:`${bid}|${d}|m${Date.now().toString(36)}`,branch_id:bid,clean_date:d,kind:"etc",manual:1,window_label:$("#mc-w").value.trim(),assignee:$("#mc-a").value});closeModal();toast("수동 청소를 추가했습니다.");route();}
+      try{await saveClean({task_key:`${bid}|${d}|m${Date.now().toString(36)}`,branch_id:bid,clean_date:d,kind:"etc",manual:1,window_label:$("#mc-w").value.trim(),assignee:$("#mc-a").value});closeModal();toast("청소를 추가했습니다.");route();}
       catch(e){failToast(e);}
     };
   };
