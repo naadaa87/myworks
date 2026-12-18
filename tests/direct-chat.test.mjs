@@ -396,10 +396,16 @@ test("chat attachments stay inside the room and follow message deletion", async 
   assert.equal(messages.at(-1).file.id, message.file.id);
   await request("chat/edit", { actor: staff, body: { roomId: room.id, id: message.id, text: "바꾼 이름" }, status: 400 });
 
+  const library = await request("chat/files", { actor: worker });
+  assert.deepEqual(library.files.map(file => [file.id, file.roomId, file.name, file.image, file.mine]), [[message.file.id, room.id, "매장 사진.png", true, false]]);
+  assert.equal(library.files[0].roomName, "내부 직원");
+  assert.deepEqual((await request("chat/files", { actor: otherWorker })).files, []);
+
   const checked = await request("chat/react", { actor: worker, body: { roomId: room.id, id: message.id, emoji: "✅", active: true } });
   assert.deepEqual(checked.message.reactions, [{ emoji: "✅", count: 1, mine: true }]);
 
   await request("chat/delete", { actor: staff, body: { roomId: room.id, id: message.id } });
   assert.equal((await read(worker)).status, 404);
   assert.equal((await read(staff)).status, 404);
+  assert.deepEqual((await request("chat/files", { actor: staff })).files, []);
 });

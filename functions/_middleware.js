@@ -1083,6 +1083,23 @@ async function workspaceChatAttach(db, me, b, req, url, env) {
   if (message.room_id !== roomId || !message.file_id) return fail("request-conflict", 409);
   return json({ ok: true, message: chatMessage(message, me) });
 }
+// Every attachment the viewer can still open, across their rooms, for the files page. Metadata only, newest first.
+async function workspaceChatFiles(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env, true); if (denied) return denied.status === 200 ? json({ ok: true, enabled: false, files: [] }) : denied;
+  const { results } = await db.prepare(`SELECT f.id,f.room_id,f.name,f.type,f.size,f.created_at,m.author_name,m.author_key,
+    CASE WHEN r.kind='direct' AND r.first_key=r.second_key THEN '나와의 채팅'
+      WHEN r.kind='direct' THEN COALESCE((SELECT NULLIF(p.name,'') FROM accounts p WHERE p.ws=r.ws
+        AND p.chat_identity=CASE WHEN r.first_key=?2 THEN r.second_key ELSE r.first_key END),'1:1 대화') ELSE r.name END AS room_name
+    FROM wc_member self
+    JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
+    JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
+    JOIN wc_message m ON m.ws=self.ws AND m.room_id=self.room_id AND m.deleted_at IS NULL AND m.sequence>self.visible_after
+    JOIN wc_file f ON f.ws=m.ws AND f.room_id=m.room_id AND f.id=m.file_id
+    WHERE self.ws=?1 AND self.account_key=?2 ORDER BY f.created_at DESC,f.id DESC LIMIT 2000`).bind(...chatRoomArgs(me)).all();
+  return json({ ok: true, enabled: true, files: results.map(row => ({ id: row.id, roomId: row.room_id, name: row.name, type: row.type, size: row.size,
+    uploadedAt: row.created_at, uploadedBy: row.author_name, mine: row.author_key === me.chatIdentity, roomName: row.room_name,
+    image: CHAT_FILE_IMAGES.has(row.name.slice(row.name.lastIndexOf(".") + 1).toLowerCase()) })) });
+}
 // Members of the room read an attachment while its message stands. Images are served inline for previews.
 async function workspaceChatFile(db, me, b, req, url, env) {
   const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
@@ -1458,6 +1475,7 @@ const PRIVATE = {
   "chat/react": workspaceChatReact,
   "chat/attach": workspaceChatAttach,
   "chat/file": workspaceChatFile,
+  "chat/files": workspaceChatFiles,
   "chat/edit": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, false),
   "chat/delete": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, true),
   "chat/invite": workspaceChatInvite,
