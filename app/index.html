@@ -789,6 +789,13 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .chat-message-actions>details[open]{flex-basis:100%}
 .chat-message-controls{margin-top:2px}
 .chat-compose-cancel{flex:none}
+.chat-compose-quote{border:0;background:#fff;border-radius:12px;padding:8px 8px 8px 12px;gap:10px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px rgba(0,0,0,.06);justify-content:flex-start}
+.chat-compose-quote>div{flex:1;display:flex;flex-direction:column;gap:1px}
+.chat-compose-quote b{font-size:12px;font-weight:600;color:var(--ink)}
+.chat-compose-quote [data-compose-quote-text]{font-size:12.5px;color:var(--sub)}
+.chat-compose-quote-icon{flex:none;color:var(--accent)}
+.chat-compose-cancel{width:28px;height:28px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--sub);display:grid;place-items:center;cursor:pointer}
+.chat-compose-cancel:hover{background:rgba(0,0,0,.06);color:var(--ink)}
 .store-chat-feedback{color:var(--late);font-size:12px}
 .store-chat-feedback:empty{display:none}
 .store-chat-thread-context{background:var(--paper);border-radius:8px;padding:7px 9px;margin-top:7px;max-height:112px;overflow:auto}
@@ -5986,7 +5993,7 @@ const CHAT_UI=(()=>{
   function composer(field,label,attrs="",{attach=false}={}){
     const sendLabel=label==="댓글"?"댓글 등록":"보내기";
     return `<form class="store-chat-composer" ${attrs}><label class="chat-compose-label" for="${field}">${label}</label>
-      <div class="chat-compose-quote" data-compose-quote hidden><div><b data-compose-quote-author></b><span data-compose-quote-text></span></div><button class="chat-action chat-compose-cancel" type="button" data-compose-clear>답장 취소</button></div>
+      <div class="chat-compose-quote" data-compose-quote hidden><svg class="chat-compose-quote-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b data-compose-quote-author></b><span data-compose-quote-text></span></div><button class="chat-compose-cancel" type="button" data-compose-clear aria-label="답장 취소" title="답장 취소"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
       <div class="chat-compose-field">${attach?`<div class="chat-attach-buttons">
         <label class="chat-attach-btn" title="사진 보내기"><input type="file" accept="image/png,image/jpeg,image/webp" data-chat-attach="image" class="sr-only">${PHOTO}<span class="sr-only">사진 보내기</span></label>
         <label class="chat-attach-btn" title="파일 보내기"><input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp" data-chat-attach="file" class="sr-only">${CLIP}<span class="sr-only">파일 보내기</span></label></div>`:""}<textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
@@ -6008,7 +6015,7 @@ const CHAT_UI=(()=>{
       if(focus&&input.readOnly)return;
       quote=message?{id:message.id,authorName:message.authorName,text:message.text}:null;
       header.hidden=!quote;
-      header.querySelector("[data-compose-quote-author]").textContent=quote?(quote.authorName||"구성원")+" 님에게 답장":"";
+      header.querySelector("[data-compose-quote-author]").textContent=quote?(quote.authorName||"구성원")+"에게 답장":"";
       header.querySelector("[data-compose-quote-text]").textContent=excerpt(quote?.text);
       onQuote(quote);
       if(focus){
