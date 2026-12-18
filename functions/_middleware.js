@@ -253,6 +253,19 @@ async function ensure(db) {
     try { await db.prepare("ALTER TABLE wc_message ADD COLUMN file_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_FILE_DDL.join("\n"));
+    // 30: ✅ joins the reaction set. SQLite cannot change a CHECK, so each reaction table is rebuilt once with its rows.
+    for (const ddl of CHAT_REACTION_DDL) {
+      const table = ddl.match(/EXISTS (\w+)\(/)[1];
+      const current = await db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1").bind(table).first();
+      if (!current || current.sql.includes("✅")) continue;
+      await db.batch([
+        db.prepare(`DROP TABLE IF EXISTS ${table}_next`),
+        db.prepare(ddl.replace(`EXISTS ${table}(`, `EXISTS ${table}_next(`)),
+        db.prepare(`INSERT INTO ${table}_next SELECT * FROM ${table}`),
+        db.prepare(`DROP TABLE ${table}`),
+        db.prepare(`ALTER TABLE ${table}_next RENAME TO ${table}`)
+      ]);
+    }
   }
   if (v !== SCHEMA) {
     // 29: 기존 매장 모두 마이스토어 켜기 — 한 번만 (mw_meta 표시). 이후 매장별로 끈 설정은 다시 켜지 않습니다
@@ -820,7 +833,7 @@ async function filesDelete(db, me, b, request) {
 }
 
 /* ───────── 채팅 인용과 리액션 ───────── */
-const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "✅"];
 const CHAT_EMOJI_CHECK = `CHECK(emoji IN (${CHAT_EMOJIS.map(emoji => "'" + emoji + "'").join(",")}))`;
 const CHAT_REACTION_DDL = [
   `CREATE TABLE IF NOT EXISTS wc_reaction(ws TEXT NOT NULL,room_id TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,room_id,message_id,reactor_key,emoji),FOREIGN KEY(ws,room_id,message_id) REFERENCES wc_message(ws,room_id,id) ON DELETE CASCADE)`,
