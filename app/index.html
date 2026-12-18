@@ -850,7 +850,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-empty .store-page-controls{justify-content:center}
 .workspace-chat-inbox{display:flex;flex-direction:column}
 .workspace-chat-inbox>[data-chat-room-list-note]{order:2}
-.workspace-chat-list-empty{text-align:start;margin:14px 4px 0;padding:16px 6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.6}
+.workspace-chat-list-empty{text-align:start;margin:16px 4px 0;padding:16px 6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.45}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
 .workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
@@ -6427,7 +6427,7 @@ const WORKSPACE_CHAT=(()=>{
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
         list.removeAttribute("aria-busy");
-        listNote.className=rooms.length?"hint":"workspace-chat-list-empty";
+        listNote.className=rooms.some(room=>!room.self)?"hint":"workspace-chat-list-empty";
         listNote.textContent=rooms.some(room=>!room.self)?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
       }catch(error){if(live()&&(!quiet||roomListKey===null)){if(roomListKey===null)list.innerHTML="";list.removeAttribute("aria-busy");listNote.textContent=errorText(error);}}
       finally{loadingRooms=false;}
