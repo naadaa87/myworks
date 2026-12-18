@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
 
-const SCHEMA = "29";
+const SCHEMA = "30";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·마이피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,18 +216,18 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25", "26", "27", "28"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26", "27", "28", "29"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
@@ -246,6 +246,25 @@ async function ensure(db) {
     for (const col of OS_VENDOR_ASK_COLS) {
       try { await db.prepare(`ALTER TABLE os_vendor_bill ADD COLUMN ${col} TEXT`).run(); }
       catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    }
+  }
+  if (v !== SCHEMA) {
+    // 30: chat attachments. The bytes live in wc_file; a message points at one by file_id.
+    try { await db.prepare("ALTER TABLE wc_message ADD COLUMN file_id TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    await db.exec(WORKSPACE_CHAT_FILE_DDL.join("\n"));
+    // 30: ✅ joins the reaction set. SQLite cannot change a CHECK, so each reaction table is rebuilt once with its rows.
+    for (const ddl of CHAT_REACTION_DDL) {
+      const table = ddl.match(/EXISTS (\w+)\(/)[1];
+      const current = await db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1").bind(table).first();
+      if (!current || current.sql.includes("✅")) continue;
+      await db.batch([
+        db.prepare(`DROP TABLE IF EXISTS ${table}_next`),
+        db.prepare(ddl.replace(`EXISTS ${table}(`, `EXISTS ${table}_next(`)),
+        db.prepare(`INSERT INTO ${table}_next SELECT * FROM ${table}`),
+        db.prepare(`DROP TABLE ${table}`),
+        db.prepare(`ALTER TABLE ${table}_next RENAME TO ${table}`)
+      ]);
     }
   }
   if (v !== SCHEMA) {
@@ -814,7 +833,7 @@ async function filesDelete(db, me, b, request) {
 }
 
 /* ───────── 채팅 인용과 리액션 ───────── */
-const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const CHAT_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "✅"];
 const CHAT_EMOJI_CHECK = `CHECK(emoji IN (${CHAT_EMOJIS.map(emoji => "'" + emoji + "'").join(",")}))`;
 const CHAT_REACTION_DDL = [
   `CREATE TABLE IF NOT EXISTS wc_reaction(ws TEXT NOT NULL,room_id TEXT NOT NULL,message_id TEXT NOT NULL,reactor_key TEXT NOT NULL,emoji TEXT NOT NULL ${CHAT_EMOJI_CHECK},PRIMARY KEY(ws,room_id,message_id,reactor_key,emoji),FOREIGN KEY(ws,room_id,message_id) REFERENCES wc_message(ws,room_id,id) ON DELETE CASCADE)`,
@@ -839,7 +858,7 @@ function chatExtras(row) {
 /* ───────── 워크스페이스 채팅 ───────── */
 // Account identity survives a renamed account or a restored public member ID. Private
 // conversations stay outside the workspace export so admins cannot export other rooms.
-const WORKSPACE_CHAT_TABLES = ["wc_reaction", "wc_message", "wc_member", "wc_room"];
+const WORKSPACE_CHAT_TABLES = ["wc_reaction", "wc_file", "wc_message", "wc_member", "wc_room"];
 const WORKSPACE_CHAT_IDENTITY_TRIGGER = `CREATE TRIGGER IF NOT EXISTS account_chat_identity AFTER INSERT ON accounts
   WHEN NEW.chat_identity IS NULL BEGIN
     UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE login_id=NEW.login_id;
@@ -851,6 +870,14 @@ const WORKSPACE_CHAT_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_wc_member_rooms ON wc_member(ws,account_key,room_id)",
   "CREATE TABLE IF NOT EXISTS wc_message(ws TEXT NOT NULL,room_id TEXT NOT NULL,id TEXT NOT NULL,sequence INTEGER NOT NULL,body TEXT NOT NULL,author_key TEXT NOT NULL,author_name TEXT NOT NULL,created_at TEXT NOT NULL,request_id TEXT NOT NULL,PRIMARY KEY(ws,room_id,sequence),UNIQUE(ws,room_id,id),UNIQUE(ws,author_key,request_id))"
 ];
+const WORKSPACE_CHAT_FILE_DDL = [
+  `CREATE TABLE IF NOT EXISTS wc_file(ws TEXT NOT NULL,room_id TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,type TEXT NOT NULL,
+    size INTEGER NOT NULL CHECK(size BETWEEN 1 AND ${FILE_MAX_BYTES * 5}),content BLOB NOT NULL CHECK(length(content)=size),
+    sha256 TEXT NOT NULL,uploader_key TEXT NOT NULL,request_id TEXT NOT NULL,created_at TEXT NOT NULL,
+    PRIMARY KEY(ws,id),UNIQUE(ws,uploader_key,request_id))`.replace(/\s+/g, " ")
+];
+// Chat attachments: images show inline, other allowed documents download. Same type rules as project files, five times the size.
+const CHAT_FILE_MAX_BYTES = FILE_MAX_BYTES * 5, CHAT_FILE_ROOM_BYTES = 200 * FILE_MAX_BYTES, CHAT_FILE_IMAGES = new Set(["png", "jpg", "jpeg", "webp"]);
 const WORKSPACE_CHAT_ROLES = ["admin", "staff", "worker"];
 const WORKSPACE_CHAT_PAGE_SIZE = 40;
 const workspaceChatEnabled = (me, env) => collaborationEnabled(me, env) && WORKSPACE_CHAT_ROLES.includes(me.role);
@@ -883,7 +910,7 @@ const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
   msg.id AS last_id,msg.body AS last_body,msg.sequence-self.visible_after AS last_sequence,msg.created_at AS last_at,
   msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id,
   msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,q.deleted_at AS last_quoted_deleted,
-  msg.edited_at AS last_edited_at,msg.deleted_at AS last_deleted_at,
+  msg.edited_at AS last_edited_at,msg.deleted_at AS last_deleted_at,msg.file_id AS last_file_id,
   ${CHAT_REACTIONS} AS last_reactions_json
   FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
   JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
@@ -902,19 +929,22 @@ const CHAT_MEMBER_LIST = `SELECT p.member_id,p.name,p.role FROM wc_member m
   ORDER BY p.name COLLATE NOCASE,p.member_id`;
 const CHAT_MESSAGE_SELECT = `SELECT msg.*,msg.sequence-${CHAT_VISIBLE_AFTER} AS visible_sequence,
   author.member_id AS author_id,q.id AS quoted_id,q.author_name AS quoted_author,q.body AS quoted_text,q.deleted_at AS quoted_deleted,
-  ${CHAT_REACTIONS} AS reactions_json FROM wc_message msg
+  ${CHAT_REACTIONS} AS reactions_json,file.name AS file_name,file.type AS file_type,file.size AS file_size FROM wc_message msg
+  LEFT JOIN wc_file file ON file.ws=msg.ws AND file.room_id=msg.room_id AND file.id=msg.file_id
   LEFT JOIN accounts author ON author.ws=msg.ws AND author.chat_identity=msg.author_key AND ${chatActive("author")}
   ${CHAT_QUOTE_JOIN} AND q.sequence>${CHAT_VISIBLE_AFTER}`;
 
 function chatMessage(row, me) {
   return { id: row.id, sequence: row.visible_sequence, text: row.body, authorId: row.author_id || "", authorName: row.author_name,
-    createdAt: row.created_at, mine: row.author_key === me.chatIdentity, ...chatExtras(row) };
+    createdAt: row.created_at, mine: row.author_key === me.chatIdentity, ...chatExtras(row),
+    ...(row.file_id && row.file_name ? { file: { id: row.file_id, name: row.file_name, type: row.file_type || "", size: row.file_size || 0,
+      image: CHAT_FILE_IMAGES.has(row.file_name.slice(row.file_name.lastIndexOf(".") + 1).toLowerCase()) } } : {}) };
 }
 function chatRoom(row, me) {
   const lastMessage = row.last_id ? chatMessage({ id: row.last_id, visible_sequence: row.last_sequence, body: row.last_body,
     author_id: row.last_author_id, author_key: row.last_author_key, author_name: row.last_author_name, created_at: row.last_at,
     quote_id: row.last_quote_id, quoted_id: row.last_quoted_id, quoted_author: row.last_quoted_author, quoted_text: row.last_quoted_text, quoted_deleted: row.last_quoted_deleted,
-    edited_at: row.last_edited_at, deleted_at: row.last_deleted_at,
+    edited_at: row.last_edited_at, deleted_at: row.last_deleted_at, file_id: row.last_file_id, file_name: row.last_file_id ? row.last_body : null,
     reactions_json: row.last_reactions_json }, me) : null;
   const self = row.kind === "direct" && row.first_key === me.chatIdentity && row.second_key === me.chatIdentity;
   return { id: row.id, kind: row.kind, self, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
@@ -1020,6 +1050,57 @@ async function workspaceChatPost(db, me, b, req, url, env) {
   return json({ ok: true, message: chatMessage(message, me) });
 }
 
+// Upload one attachment and post it as its own message, the way messengers send a photo.
+async function workspaceChatAttach(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
+  const query = url.searchParams, roomId = query.get("roomId"), requestId = query.get("requestId"), name = fileName(req, query);
+  if (!spStoreRecordId(roomId) || !spStoreRecordId(requestId) || !name || !name.includes(".")) return fail("bad-request");
+  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+  if (!Object.hasOwn(FILE_TYPES, ext)) return fail("file-type", 415);
+  const args = [...chatRoomArgs(me), roomId];
+  if (!await db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args).first()) return fail("not-found", 404);
+  const bytes = await filesReadBody(req, CHAT_FILE_MAX_BYTES);
+  if (bytes instanceof Response) return bytes;
+  if (!bytes.byteLength || !fileMatches(bytes, ext)) return fail("file-type", 415);
+  const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
+  const uploaded = "(SELECT f.id FROM wc_file f WHERE f.ws=?1 AND f.room_id=?3 AND f.uploader_key=?2 AND f.request_id=?7)";
+  const [, , membership, repeated] = await db.batch([
+    db.prepare(`INSERT INTO wc_file(ws,room_id,id,name,type,size,content,sha256,uploader_key,request_id,created_at)
+      SELECT ?1,?3,?4,?5,?6,?8,?9,?10,?2,?7,?11 WHERE EXISTS(SELECT 1 ${CHAT_SELF})
+      AND (SELECT COALESCE(SUM(size),0)+?8 FROM wc_file WHERE ws=?1 AND room_id=?3)<=${CHAT_FILE_ROOM_BYTES}
+      ON CONFLICT(ws,uploader_key,request_id) DO NOTHING`)
+      .bind(...args, "file_" + rand(16), name, FILE_TYPES[ext], requestId, bytes.byteLength, bytes, digest, iso()),
+    db.prepare(`INSERT INTO wc_message(ws,room_id,id,sequence,body,author_key,author_name,created_at,request_id,file_id)
+      SELECT ?1,?3,?4,COALESCE((SELECT max(sequence) FROM wc_message WHERE ws=?1 AND room_id=?3),0)+1,
+        ?5,?2,COALESCE(NULLIF(viewer.name,''),'구성원'),?6,?7,${uploaded} ${CHAT_SELF} AND ${uploaded} IS NOT NULL
+      ON CONFLICT(ws,author_key,request_id) DO NOTHING`).bind(...args, crypto.randomUUID(), name, iso(), requestId),
+    db.prepare(`SELECT 1 ${CHAT_SELF}`).bind(...args),
+    db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.author_key=?2 AND msg.request_id=?4 AND EXISTS(SELECT 1 ${CHAT_SELF})`).bind(...args, requestId)
+  ]);
+  const message = spFirst(repeated);
+  if (!spFirst(membership)) return fail("not-found", 404);
+  if (!message) return fail("file-quota", 413);
+  if (message.room_id !== roomId || !message.file_id) return fail("request-conflict", 409);
+  return json({ ok: true, message: chatMessage(message, me) });
+}
+// Members of the room read an attachment while its message stands. Images are served inline for previews.
+async function workspaceChatFile(db, me, b, req, url, env) {
+  const denied = workspaceChatGate(req, "GET", me, env); if (denied) return denied;
+  const roomId = url.searchParams.get("roomId"), id = url.searchParams.get("id") || "";
+  if (!spStoreRecordId(roomId) || !FILE_ID.test(id)) return fail("not-found", 404);
+  const row = await db.prepare(`SELECT f.name,f.content,f.size FROM wc_file f
+    JOIN wc_message m ON m.ws=f.ws AND m.room_id=f.room_id AND m.file_id=f.id AND m.deleted_at IS NULL AND m.sequence>${CHAT_VISIBLE_AFTER}
+    WHERE f.ws=?1 AND f.room_id=?3 AND f.id=?4`).bind(...chatRoomArgs(me), roomId, id).first();
+  if (!row) return fail("not-found", 404);
+  const ext = row.name.slice(row.name.lastIndexOf(".") + 1).toLowerCase(), image = CHAT_FILE_IMAGES.has(ext);
+  const name = encodeURIComponent(row.name).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  return new Response(new Uint8Array(row.content), { headers: {
+    "content-type": image ? FILE_TYPES[ext] : "application/octet-stream", "content-length": String(row.size), "x-content-type-options": "nosniff",
+    "content-disposition": `${image ? "inline" : "attachment"}; filename="myworks-file"; filename*=UTF-8''${name}`,
+    "cache-control": "private, no-store", "content-security-policy": "default-src 'none'; sandbox"
+  } });
+}
+
 async function workspaceChatReact(db, me, b, req, url, env) {
   const denied = workspaceChatGate(req, "POST", me, env); if (denied) return denied;
   const { roomId, id, emoji, active } = b;
@@ -1045,8 +1126,10 @@ async function workspaceChatChange(db, me, b, req, url, env, remove) {
   const target = `ws=?1 AND room_id=?3 AND id=?4 AND deleted_at IS NULL AND sequence>${CHAT_VISIBLE_AFTER}`;
   const write = remove
     ? db.prepare(`UPDATE wc_message SET body='',quote_id=NULL,deleted_at=?5 WHERE ${target} AND (author_key=?2 OR ?6=1)`).bind(...args, iso(), Number(me.role === "admin"))
-    : db.prepare(`UPDATE wc_message SET body=?5,edited_at=?6 WHERE ${target} AND author_key=?2 AND body<>?5`).bind(...args, text, iso());
-  const [, , result] = await db.batch([write,
+    : db.prepare(`UPDATE wc_message SET body=?5,edited_at=?6 WHERE ${target} AND author_key=?2 AND file_id IS NULL AND body<>?5`).bind(...args, text, iso());
+  const [, , , result] = await db.batch([write,
+    db.prepare(`DELETE FROM wc_file WHERE ws=?1 AND room_id=?3 AND id=(SELECT m.file_id FROM wc_message m
+      WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.deleted_at IS NOT NULL)`).bind(...args),
     db.prepare(`DELETE FROM wc_reaction WHERE ws=?1 AND room_id=?3 AND message_id=?4
       AND EXISTS(SELECT 1 FROM wc_message m WHERE m.ws=?1 AND m.room_id=?3 AND m.id=?4 AND m.deleted_at IS NOT NULL)`).bind(...args),
     db.prepare(`${CHAT_MESSAGE_SELECT} WHERE msg.ws=?1 AND msg.room_id=?3 AND msg.id=?4 AND msg.sequence>${CHAT_VISIBLE_AFTER}`).bind(...args)
@@ -1054,6 +1137,7 @@ async function workspaceChatChange(db, me, b, req, url, env, remove) {
   const message = spFirst(result);
   if (!message) return fail("not-found", 404);
   if (remove ? !message.deleted_at : message.author_key !== me.chatIdentity) return fail("not-author", 409);
+  if (!remove && message.file_id) return fail("bad-request");
   if (!remove && (message.deleted_at || message.body !== text)) return fail("message-deleted", 409);
   return json({ ok: true, message: chatMessage(message, me) });
 }
@@ -1372,6 +1456,8 @@ const PRIVATE = {
   "chat/messages": workspaceChatMessages,
   "chat/post": workspaceChatPost,
   "chat/react": workspaceChatReact,
+  "chat/attach": workspaceChatAttach,
+  "chat/file": workspaceChatFile,
   "chat/edit": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, false),
   "chat/delete": (db, me, b, req, url, env) => workspaceChatChange(db, me, b, req, url, env, true),
   "chat/invite": workspaceChatInvite,
@@ -9576,7 +9662,7 @@ async function route(context, wait) {
   const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
   let body = {};
-  if (request.method === "POST" && !vaultPath && !filesPath) { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
+  if (request.method === "POST" && !vaultPath && !filesPath && path !== "chat/attach") { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
   try {
     await ensure(db);
     if (Object.prototype.hasOwnProperty.call(PUBLIC, path)) return await PUBLIC[path](db, body, request, url, env);
