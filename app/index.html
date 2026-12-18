@@ -552,7 +552,10 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-profile-content{position:absolute;top:100%;right:0;z-index:24;width:min(440px,calc(100vw - 32px));max-height:min(65dvh,440px);overflow:auto;box-shadow:0 4px 14px #0002}
 .store-profile-content .pd-meta,.store-profile-content .pd-members{margin:0}
 .store-profile-content .store-page-controls{grid-column:1/-1;align-self:start}
-.store-page-nav{align-items:center;flex-wrap:wrap;overflow:visible;gap:0 3px;margin:8px 0 14px}
+.store-page-nav{align-items:center;flex-wrap:nowrap;overflow-x:auto;gap:0 2px;margin:8px 0 18px;scrollbar-width:none}
+.store-page-nav::-webkit-scrollbar{display:none}
+.store-page-nav>[data-store-page]{display:inline-flex;align-items:center;gap:5px}
+.store-page-nav .nbadge{margin-left:1px}
 .store-page-nav>[data-store-page]{padding-inline:9px}
 .store-page-more{margin-left:auto}
 .store-page-more>summary{padding:5px 8px;max-width:100%;font-size:13px;font-weight:600;color:var(--sub);overflow-wrap:anywhere}
@@ -962,6 +965,19 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
   #workspace-nav:not([hidden]){display:block;position:fixed;inset:var(--topbar-end) auto 0 var(--rail-width);z-index:20;width:var(--context-width);padding:18px 10px;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--line);background:#F8F8F6;scrollbar-width:thin}
   #app:has(#workspace-nav:not([hidden])) #workspace-frame{margin-left:calc(var(--rail-width) + var(--context-width))}
   #workspace-nav [data-workspace-nav-close]{display:none}
+  #workspace-nav{transition:width .16s ease,padding .16s ease}
+  #app[data-nav-folded] #workspace-nav:not([hidden]){width:48px;padding:14px 8px;overflow:hidden}
+  #app[data-nav-folded] #workspace-nav :is(.workspace-nav-title,.workspace-nav-links){display:none}
+  #app[data-nav-folded] #workspace-nav .workspace-nav-head{justify-content:center;padding:0}
+  #app[data-nav-folded]:has(#workspace-nav:not([hidden])) #workspace-frame{margin-left:calc(var(--rail-width) + 48px)}
+}
+.workspace-nav-fold{display:none}
+@media (min-width:1024px){
+  .workspace-nav-fold{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--sub);cursor:pointer}
+  .workspace-nav-fold:hover{background:#EEEAE2;color:var(--ink)}
+  .workspace-nav-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .workspace-nav-fold>span{width:7px;height:7px;border-left:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateX(1.5px) rotate(45deg)}
+  #app[data-nav-folded] .workspace-nav-fold>span{transform:translateX(-1.5px) rotate(225deg)}
 }
 @media (max-width:1023.98px){
   .app-context-trigger:not([hidden]){display:inline-flex;flex:none;min-height:36px}
@@ -3772,6 +3788,18 @@ const WORKSPACE_NAV=(()=>{
   const wide=matchMedia("(min-width: 1024px)");
   const panel=()=>$("#workspace-nav");
   let routeHash="",scope="",rendered="",trigger=null;
+  // 넓은 화면에서 세부 메뉴를 접어 둘 수 있습니다 — 이 브라우저에만 기억합니다
+  const FOLD_KEY="mw.workspaceNavFolded";
+  const folded=()=>$("#app")?.hasAttribute("data-nav-folded");
+  function setFolded(on){
+    const app=$("#app");if(!app)return;
+    app.toggleAttribute("data-nav-folded",on);
+    try{on?localStorage.setItem(FOLD_KEY,"1"):localStorage.removeItem(FOLD_KEY);}catch(e){}
+    const b=panel()?.querySelector("[data-workspace-nav-fold]");
+    if(b){const t=on?"세부 메뉴 펼치기":"세부 메뉴 접기";b.setAttribute("aria-expanded",String(!on));b.setAttribute("aria-label",t);b.title=t;}
+    rendered="";
+  }
+  try{if(localStorage.getItem(FOLD_KEY)==="1")$("#app")?.setAttribute("data-nav-folded","");}catch(e){}
 
   function groups(source,has){
     const path=location.hash.replace(/^#\/?/,"").split("?")[0];
@@ -3843,6 +3871,7 @@ const WORKSPACE_NAV=(()=>{
     if(side.hidden)close();
     const next=side.hidden?"":`<div class="workspace-nav-head">
       <h2 class="workspace-nav-title" id="workspace-nav-title">${esc(label)}</h2>
+      <button type="button" class="workspace-nav-fold" data-workspace-nav-fold aria-expanded="${folded()?"false":"true"}" aria-label="${folded()?"세부 메뉴 펼치기":"세부 메뉴 접기"}" title="${folded()?"세부 메뉴 펼치기":"세부 메뉴 접기"}"><span aria-hidden="true"></span></button>
       <button type="button" class="btn btn-sm btn-ghost" data-workspace-nav-close aria-label="세부 메뉴 닫기">닫기</button>
     </div><nav class="workspace-nav-links" aria-labelledby="workspace-nav-title">${sections.map(([title,links,empty])=>`
       <div class="workspace-nav-group">${title?`<h3 class="workspace-nav-group-title">${esc(title)}</h3>`:""}
@@ -3878,6 +3907,7 @@ const WORKSPACE_NAV=(()=>{
   }
   wide.addEventListener("change",()=>close());
   document.addEventListener("click",event=>{
+    if(event.target.closest("[data-workspace-nav-fold]")){setFolded(!folded());return;}
     const side=panel();
     if(!side?.hasAttribute("data-expanded"))return;
     if(event.target.closest('[data-workspace-nav-close]')){close(true);return;}
@@ -5320,19 +5350,28 @@ function vStoreSummaries(){
 }
 
 /* ═══════════ 매장 상세 ═══════════ */
+// 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 한 줄로 둡니다. 예약·채팅은 마이스토어 쪽 하나만 둡니다
+function storePageNav(st,page,mySub="",myTabs){
+  const pages=storePages();
+  if(!pages.length)return "";
+  if(myTabs===undefined)myTabs=pages.some(([key])=>key==="my")?SPACE.storeTabs(st.id):null;
+  const dupe={chat:"chat",reservations:"res"};
+  const id=esc(st.id),items=[];
+  if(myTabs?.length)myTabs.forEach(([key,label,n])=>items.push(`<button type="button" data-act="open-store-page" data-id="${id}" data-store-page="my" data-store-sub="${esc(key)}" ${page==="my"&&mySub===key?'aria-current="page"':""}>${esc(label)}${n?`<b class="nbadge">${n}</b>`:""}</button>`));
+  pages.forEach(([key,label])=>{
+    if(key==="my"&&myTabs?.length)return;
+    if(myTabs?.some(([k])=>k===dupe[key]))return;
+    items.push(`<button type="button" data-act="open-store-page" data-id="${id}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${key==="my"?"마이스토어":esc(label)}</button>`);
+  });
+  return `<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${items.join("")}</nav>`;
+}
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
   const attentionOrigin=storeOriginalReturn?.href===location.hash&&storeOriginalReturn.origin.split("?")[0]===storeSummaryUrl;
   const back=attentionOrigin?`<a class="back" href="${esc(storeOriginalReturn.origin)}">← 오늘 확인할 일</a>`:'<button class="back" data-act="back-stores">← 매장 목록</button>';
   const switcher=pages.length?`<div class="store-switch"><select aria-label="매장 전환" data-act="switch-store-page">${visibleStores().map(store=>`<option value="${esc(store.id)}" ${store.id===st.id?"selected":""}>${esc(store.name)}</option>`).join("")}</select></div>`:"";
-  const first=["my","overview","reservations","orders","chat"];
-  const primary=first.map(key=>pages.find(([id])=>id===key)).filter(Boolean);
-  const other=pages.filter(([key])=>!first.includes(key));
-  const otherLabel=other.find(([key])=>key===page)?.[1]||"";
   const chatAction=pages.some(([key])=>key==="chat")?`<button type="button" class="btn btn-sm" data-g="store-chat-panel" aria-controls="global-chat-panel">매장 채팅</button>`:"";
-  const tab=([key,label])=>`<button type="button" data-act="open-store-page" data-id="${esc(st.id)}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${key==="my"?esc(st.name):label}</button>`;
-  const tabs=pages.length?`<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${primary.map(tab).join("")}
-    ${other.length?`<details class="store-page-more" data-store-tabs-more><summary class="btn btn-sm" aria-label="${otherLabel?esc(otherLabel+" · 매장 탭 더보기"):"매장 탭 더보기"}" ${otherLabel?'aria-current="page"':""}>${otherLabel||"더보기"}</summary><div class="store-page-more-menu">${other.map(tab).join("")}</div></details>`:""}</nav>`:"";
+  const loc=storeLocation(),tabs=storePageNav(st,page,page==="my"?(loc?.mySub||"").split("/")[0]:"");
   return `
   <header class="store-detail-header" data-store-header="${esc(st.id)}">
     <div class="store-detail-tools" data-sid="${esc(st.id)}">${back}${chatAction}${switcher}</div>
@@ -9343,9 +9382,9 @@ function shell(sub,inner,head){
   const scoped=SCOPE&&$("#store-my");
   if(scoped){
     scoped.innerHTML=`${h.actions?`<div class="store-my-actions">${h.actions}</div>`:""}
-    ${tabs.length?`<nav class="sp-tabs noprint">${tabs.map(([k,l])=>`<button class="${sub===k?"on":""}" data-sp-go="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>`:""}
     <div class="spx">${inner}</div>`;
-    const sid=SCOPE;
+    const sid=SCOPE,hnav=document.querySelector(`[data-store-header="${CSS.escape(sid)}"] .store-page-nav`),hst=storeById(sid);
+    if(hnav&&hst)hnav.outerHTML=storePageNav(hst,"my",sub,tabs.map(([k,l])=>[k,l,cnt[k]||0]));
     $$("[data-sp-go]").forEach(b=>b.onclick=()=>go("#/store/"+encodeURIComponent(sid)+"/my"+(b.dataset.spGo?"/"+b.dataset.spGo:"")));
     return;
   }
@@ -10771,6 +10810,15 @@ function viewStore(id,arg){
   view(arg,true);
 }
 function unscope(){if(SCOPE){SCOPE="";BRC=null;}}
+// 매장 상세 상단 탭에 마이스토어 탭을 같은 줄로 펼칠 때 씁니다 — [키, 이름, 배지 수]
+function storeTabs(id){
+  if(!storeLive(id))return null;
+  const prev=SCOPE;SCOPE=id;BRC=null;
+  try{
+    const cnt={clean:mgr()?SP.cln.filter(c=>c.status==="done").length:0,fac:SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length+SP.sup.filter(supLow).length,day:mgr()?SP.days.filter(d=>d.status==="closed").length:0,mkt:SP.rev.filter(r=>r.status==="todo").length};
+    return tabsFor().map(([k,l])=>[k,l,cnt[k]||0]);
+  }finally{SCOPE=prev;BRC=null;}
+}
 function markStarted(id){
   if(!SP.ready||SP.branches.some(b=>b.id===id))return;
   SP.branches.push({id,on:1,alias:"",scode:"",worker:"",std:null,buf:null,mid:null,slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0});BRC=null;
@@ -10888,7 +10936,7 @@ function memberValues(){
   const r=$("#mf-rate").value.trim();
   return{spRate:r===""?"":Math.max(0,Math.round(+r||0)),spStores:$$("#mf-stores input:checked").map(c=>c.value)};
 }
-return{view,viewStore,storeLive,unscope,markStarted,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
+return{view,viewStore,storeLive,storeTabs,unscope,markStarted,fillDash,fillStore,fillStorePage,onVersion,reset,weekText,prefetch,memberFields,memberValues,refresh,openIssueNew};
 })();
 
 /* ═══════════ 아웃소싱 — 프리랜서 외주 관리 (고객·안건 → 견적 → 진행·납품 → 청구·입금) ═══════════
@@ -20147,6 +20195,7 @@ document.addEventListener("click",e=>{
     case"open-store":e.stopPropagation();go(storeUrl(id));break;
     case"open-store-page":{
       const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeShortcut;
+      if(page==="my"&&b.dataset.storeSub!==undefined){go("#/store/"+encodeURIComponent(id)+"/my"+(b.dataset.storeSub?"/"+b.dataset.storeSub:""));break;}
       go(storeUrl(id,page==="overview"?"info":page,current?.month,{day:current?.page==="reservations"?current.day:""}));break;
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
