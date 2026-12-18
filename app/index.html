@@ -1102,6 +1102,30 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .file-name-cell>span{display:flex;flex-direction:column;min-width:0}
 .file-name-cell strong{font-weight:500;overflow-wrap:anywhere}
 .file-name-cell small{font-size:11px;color:var(--sub)}
+.file-head-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.file-sort-select{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;color:var(--sub);margin:0}.file-sort-select[hidden]{display:none}
+.file-sort-select select{margin:0;min-height:30px;padding:3px 8px;font-size:12.5px}
+.file-layout-switch button{display:grid;place-items:center;padding:3px 8px}
+.file-grid-wrap[hidden]{display:none}
+.file-grid-group{font-size:13px;font-weight:600;margin:16px 0 8px}.file-grid-group:first-child{margin-top:0}.file-grid-group span{color:var(--sub);font-weight:400;margin-left:2px}
+.file-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.file-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;margin:0;transition:box-shadow .15s}
+.file-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.07)}
+.file-card-visual{aspect-ratio:4/3;display:grid;place-items:center;background:var(--paper);border-bottom:1px solid var(--line-soft)}
+.file-card .file-card-visual.file-thumb{width:100%;height:auto;border-radius:0;border:0;border-bottom:1px solid var(--line-soft)}
+.file-card-visual .file-kind-icon{width:44px;height:52px;font-size:11px;border-radius:7px}
+.file-card .file-thumb .file-kind-icon{width:44px}
+.file-card-body{display:flex;flex-direction:column;gap:2px;padding:9px 11px 4px;min-width:0;font-size:12px;color:var(--sub)}
+.file-card-body strong{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-card-source{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-card-actions{display:flex;gap:6px;padding:6px 11px 11px}.file-card-actions .btn{margin:0}
+.file-thumb{flex:none;display:block;width:34px;height:34px;padding:0;margin:0;min-height:0;border:0;border-radius:6px;overflow:hidden;background:none;cursor:zoom-in}
+.file-thumb .file-kind-icon{width:34px}
+.file-thumb img{display:block;width:100%;height:100%;object-fit:cover;background:#eee}
+.file-thumb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.file-preview{position:relative}.file-preview-close{position:absolute;top:-6px;right:-6px;z-index:1;width:30px;height:30px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.file-preview img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:8px;object-fit:contain}
+.file-preview-meta{display:flex;flex-direction:column;gap:2px;margin-top:10px;font-size:13px}.file-preview-meta small{color:var(--sub)}
 .file-kind-icon{flex:none;display:grid;place-items:center;width:30px;height:34px;border-radius:5px;font-size:8.5px;font-weight:800;letter-spacing:.02em;color:#fff;background:#8b95a1}
 .file-kind-icon[data-kind=image]{background:#3b82c4}.file-kind-icon[data-kind=pdf]{background:#d9483b}.file-kind-icon[data-kind=doc]{background:#2b5fb4}
 .file-kind-icon[data-kind=sheet]{background:#1f7a4a}.file-kind-icon[data-kind=slide]{background:#c4602a}
@@ -5082,7 +5106,7 @@ const APP_FILES=(()=>{
   const KIND_ORDER=Object.fromEntries([...KINDS.map(([id],i)=>[id,i]),["other",KINDS.length]]);
   const SORTS={name:"이름",kind:"종류",source:"위치",size:"크기",date:"날짜"};
   const prefKey="mw.files.view";
-  const loadPrefs=()=>{try{const v=JSON.parse(localStorage.getItem(prefKey)||"{}");return {sort:SORTS[v.sort]?v.sort:"date",dir:v.dir==="asc"?"asc":"desc",group:["date","kind","none"].includes(v.group)?v.group:"date"};}catch(e){return {sort:"date",dir:"desc",group:"date"};}};
+  const loadPrefs=()=>{try{const v=JSON.parse(localStorage.getItem(prefKey)||"{}");return {sort:SORTS[v.sort]?v.sort:"date",dir:v.dir==="asc"?"asc":"desc",group:["date","kind","none"].includes(v.group)?v.group:"date",layout:v.layout==="grid"?"grid":"list"};}catch(e){return {sort:"date",dir:"desc",group:"date",layout:"list"};}};
   const savePrefs=prefs=>{try{localStorage.setItem(prefKey,JSON.stringify(prefs));}catch(e){}};
   const dayStart=date=>{const d=new Date(date);d.setHours(0,0,0,0);return d.getTime();};
   function dateGroup(iso){
@@ -5118,7 +5142,7 @@ const APP_FILES=(()=>{
   }
   function fileRow(file){
     return `<tr data-file-row="${esc(file.key)}">
-      <td class="file-col-name"><div class="file-name-cell">${kindIcon(file.kind)}<span><strong>${esc(file.name)}</strong>${file.by?`<small>${esc(file.by)}</small>`:""}</span></div></td>
+      <td class="file-col-name"><div class="file-name-cell">${file.kind==="image"?`<button type="button" class="file-thumb" data-file-preview="${esc(file.key)}" aria-label="${esc(file.name)} 미리보기">${kindIcon(file.kind)}</button>`:kindIcon(file.kind)}<span><strong>${esc(file.name)}</strong>${file.by?`<small>${esc(file.by)}</small>`:""}</span></div></td>
       <td class="file-col-kind">${kindName(file.kind)}</td>
       <td class="file-col-source">${file.sourceUrl?`<a href="${esc(file.sourceUrl)}">${esc(file.source)}</a>`:esc(file.source)}</td>
       <td class="file-col-size">${sizeLabel(file.size)}</td>
@@ -5126,9 +5150,25 @@ const APP_FILES=(()=>{
       <td class="file-col-actions"><button class="btn btn-sm" type="button" data-file-download="${esc(file.key)}" aria-label="${esc(file.name)} 다운로드">받기</button>
         ${file.canDelete?`<button class="btn btn-sm btn-ghost" type="button" data-file-delete="${esc(file.key)}" aria-label="${esc(file.name)} 삭제">삭제</button>`:""}</td></tr>`;
   }
+  const filePath=file=>file.chat?"chat/file?"+new URLSearchParams({roomId:file.roomId,id:file.id}):"files/download?"+new URLSearchParams({id:file.id});
+  const thumbCache=new Map();
+  const thumbUrl=file=>{
+    if(!thumbCache.has(file.key))thumbCache.set(file.key,api(filePath(file),null,{download:true}).then(blob=>URL.createObjectURL(blob)).catch(error=>{thumbCache.delete(file.key);throw error;}));
+    return thumbCache.get(file.key);
+  };
+  function fileCard(file){
+    const visual=file.kind==="image"
+      ?`<button type="button" class="file-card-visual file-thumb" data-file-preview="${esc(file.key)}" aria-label="${esc(file.name)} 미리보기">${kindIcon(file.kind)}</button>`
+      :`<div class="file-card-visual">${kindIcon(file.kind)}</div>`;
+    return `<li class="file-card" data-file-row="${esc(file.key)}">${visual}
+      <div class="file-card-body"><strong title="${esc(file.name)}">${esc(file.name)}</strong>
+        <small>${sizeLabel(file.size)} · ${esc(shortDate(file.uploadedAt))}</small>
+        <small class="file-card-source">${file.sourceUrl?`<a href="${esc(file.sourceUrl)}">${esc(file.source)}</a>`:esc(file.source)}</small></div>
+      <div class="file-card-actions"><button class="btn btn-sm" type="button" data-file-download="${esc(file.key)}" aria-label="${esc(file.name)} 다운로드">받기</button>
+        ${file.canDelete?`<button class="btn btn-sm btn-ghost" type="button" data-file-delete="${esc(file.key)}" aria-label="${esc(file.name)} 삭제">삭제</button>`:""}</div></li>`;
+  }
   async function download(file,token){
-    const path=file.chat?"chat/file?"+new URLSearchParams({roomId:file.roomId,id:file.id}):"files/download?"+new URLSearchParams({id:file.id});
-    const blob=await api(path,null,{download:true});
+    const blob=await api(filePath(file),null,{download:true});
     if(TOKEN!==token||!enabled())return;
     const objectUrl=URL.createObjectURL(blob);
     const anchor=document.createElement("a");
@@ -5156,16 +5196,19 @@ const APP_FILES=(()=>{
       </form>
       <section class="file-section" aria-label="첨부 파일">
         <div class="file-section-head"><h2>첨부 파일 <span class="file-count" data-files-count></span></h2>
+          <div class="file-head-tools"><label class="file-sort-select" data-files-sort-box>정렬<select data-files-sort-select>${[["date:desc","최신순"],["date:asc","오래된순"],["name:asc","이름순"],["kind:asc","종류순"],["size:desc","큰 파일순"],["size:asc","작은 파일순"],["source:asc","위치순"]].map(([value,label])=>`<option value="${value}">${label}</option>`).join("")}</select></label>
           <div class="file-group-switch" role="group" aria-label="묶어 보기">${[["date","날짜별"],["kind","종류별"],["none","묶지 않기"]].map(([value,label])=>
-            `<button type="button" data-files-group="${value}" aria-pressed="${prefs.group===value}">${label}</button>`).join("")}</div></div>
+            `<button type="button" data-files-group="${value}" aria-pressed="${prefs.group===value}">${label}</button>`).join("")}</div>
+          <div class="file-group-switch file-layout-switch" role="group" aria-label="보기 방식">${[["list","목록",'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],["grid","격자",'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>']].map(([value,label,icon])=>
+            `<button type="button" data-files-layout="${value}" aria-pressed="${prefs.layout===value}" aria-label="${label}으로 보기" title="${label}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${icon}</svg></button>`).join("")}</div></div></div>
         <p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중입니다.</p>
         <div class="file-table-wrap" data-files-table hidden><table class="file-table">
           <thead><tr>${Object.entries(SORTS).map(([key,label])=>`<th class="file-col-${key==="date"?"date":key}" scope="col" aria-sort="none"><button type="button" data-files-sort="${key}">${label}<span class="file-sort-arrow" aria-hidden="true"></span></button></th>`).join("")}<th class="file-col-actions"><span class="sr-only">작업</span></th></tr></thead>
-          <tbody data-files-rows></tbody></table></div></section>
+          <tbody data-files-rows></tbody></table></div><div class="file-grid-wrap" data-files-grid hidden></div></section>
       <section class="file-section" aria-label="자료 링크" data-files-links hidden><h2>자료 링크</h2><ul class="file-rows"></ul></section>
     </section>`;
     const panel=root.firstElementChild,form=panel.querySelector("[data-files-filters]");
-    const rows=panel.querySelector("[data-files-rows]"),note=panel.querySelector("[data-files-note]"),table=panel.querySelector("[data-files-table]"),count=panel.querySelector("[data-files-count]");
+    const rows=panel.querySelector("[data-files-rows]"),grid=panel.querySelector("[data-files-grid]"),note=panel.querySelector("[data-files-note]"),table=panel.querySelector("[data-files-table]"),count=panel.querySelector("[data-files-count]");
     const live=()=>panel.isConnected&&TOKEN===token&&enabled();
     const records=new Map();
     if(scope==="chat"){form.elements.targetId.parentNode.hidden=true;form.elements.targetId.disabled=true;}
@@ -5194,8 +5237,18 @@ const APP_FILES=(()=>{
       }
       for(const button of panel.querySelectorAll("[data-files-group]"))button.setAttribute("aria-pressed",String(button.dataset.filesGroup===prefs.group));
       count.textContent=list.length?`${list.length}개`:"";
-      table.hidden=!list.length;
-      if(prefs.group==="none"){rows.innerHTML=list.map(fileRow).join("");return;}
+      for(const button of panel.querySelectorAll("[data-files-layout]"))button.setAttribute("aria-pressed",String(button.dataset.filesLayout===prefs.layout));
+      const isGrid=prefs.layout==="grid";
+      panel.querySelector("[data-files-sort-box]").hidden=!isGrid;
+      {const select=panel.querySelector("[data-files-sort-select]");select.value=prefs.sort+":"+prefs.dir;if(!select.value)select.selectedIndex=-1;}
+      table.hidden=isGrid||!list.length;grid.hidden=!isGrid||!list.length;
+      if(isGrid){rows.innerHTML="";}else grid.innerHTML="";
+      const paint=sections=>{
+        if(isGrid)grid.innerHTML=sections.map(([label,items])=>`${label!=null?`<h3 class="file-grid-group">${esc(label)} <span>${items.length}</span></h3>`:""}<ul class="file-grid">${items.map(fileCard).join("")}</ul>`).join("");
+        else rows.innerHTML=sections.map(([label,items])=>`${label!=null?`<tr class="file-group-row"><th colspan="6" scope="colgroup">${esc(label)} <span>${items.length}</span></th></tr>`:""}${items.map(fileRow).join("")}`).join("");
+        thumbs();
+      };
+      if(prefs.group==="none"){paint([[null,list]]);return;}
       const groups=new Map();
       for(const file of list){
         const [key,label]=prefs.group==="date"?dateGroup(file.uploadedAt):[String(KIND_ORDER[file.kind]).padStart(2,"0"),kindName(file.kind)];
@@ -5206,9 +5259,24 @@ const APP_FILES=(()=>{
       const order=[...groups.keys()].sort((a,b)=>a.localeCompare(b));
       const reverse=prefs.group==="date"?!(prefs.sort==="date"&&prefs.dir==="asc"):prefs.sort==="kind"&&prefs.dir==="desc";
       if(reverse)order.reverse();
-      rows.innerHTML=order.map(key=>{const group=groups.get(key);
-        return `<tr class="file-group-row"><th colspan="6" scope="colgroup">${esc(group.label)} <span>${group.items.length}</span></th></tr>${group.items.map(fileRow).join("")}`;}).join("");
+      paint(order.map(key=>[groups.get(key).label,groups.get(key).items]));
     }
+    const thumbWatch=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(!entry.isIntersecting)continue;
+        const el=entry.target;thumbWatch.unobserve(el);
+        const file=records.get(el.dataset.filePreview);if(!file)continue;
+        thumbUrl(file).then(src=>{if(!el.isConnected)return;const img=new Image();img.alt="";img.src=src;img.onload=()=>{el.replaceChildren(img);el.classList.add("is-loaded");};}).catch(()=>{});
+      }
+    },{rootMargin:"200px"});
+    function thumbs(){for(const el of panel.querySelectorAll("[data-file-preview]:not(.is-loaded)"))thumbWatch.observe(el);}
+    panel.querySelector(".file-layout-switch").onclick=event=>{
+      const button=event.target.closest("[data-files-layout]");if(!button)return;
+      prefs.layout=button.dataset.filesLayout;savePrefs(prefs);render();
+    };
+    panel.querySelector("[data-files-sort-select]").onchange=event=>{
+      const [sort,dir]=event.target.value.split(":");prefs.sort=sort;prefs.dir=dir;savePrefs(prefs);render();
+    };
     panel.querySelector("thead").onclick=event=>{
       const button=event.target.closest("[data-files-sort]");if(!button)return;
       const key=button.dataset.filesSort;
@@ -5261,7 +5329,16 @@ const APP_FILES=(()=>{
         records.clear();render();
       }
     }
-    rows.onclick=async event=>{
+    rows.onclick=grid.onclick=async event=>{
+      const preview=event.target.closest("[data-file-preview]");
+      if(preview){
+        const file=records.get(preview.dataset.filePreview);if(!file)return;
+        try{
+          const src=await thumbUrl(file);if(!live())return;
+          openModal(`<div class="file-preview" data-file-preview-box><button type="button" class="file-preview-close" data-g="modal-close" aria-label="닫기">×</button><img src="${esc(src)}" alt="${esc(file.name)}"><div class="file-preview-meta"><b>${esc(file.name)}</b><small>${sizeLabel(file.size)} · ${esc(shortDate(file.uploadedAt))}</small></div></div>`);
+        }catch(error){if(live())toast(errorText(error));}
+        return;
+      }
       const button=event.target.closest("[data-file-download],[data-file-delete]");
       const file=button&&records.get(button.dataset.fileDownload||button.dataset.fileDelete);
       if(!file||button.disabled)return;
@@ -7205,6 +7282,7 @@ const STORE_VAULT=(()=>{
   document.addEventListener("visibilitychange",()=>{if(document.hidden)closeVaultDialog();});
   document.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&$("#m-box [data-store-vault-dialog]")){event.preventDefault();closeModal();}
+    if(event.key==="Escape"&&$("#m-box [data-file-preview-box]")){event.preventDefault();closeModal();}
   });
 
   function reveal(entry,live){
