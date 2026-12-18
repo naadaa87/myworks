@@ -801,16 +801,23 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-room-preview{display:block;font-size:12.5px;color:var(--sub);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .workspace-chat-kind{flex:none;font-size:10.5px;color:var(--sub);font-weight:600;padding:1px 6px;border-radius:999px;background:var(--line-soft)}
 .workspace-chat-log{min-height:120px;max-height:clamp(140px,calc(100dvh - 350px),520px)}
-.workspace-chat-message{text-align:start;padding:6px 0}
+.workspace-chat-message{text-align:start;padding:2px 0;margin:0;border:0}
+.workspace-chat-row .chat-more-menu>summary{min-height:0;min-width:0;width:24px;height:24px;padding:0}
+.workspace-chat-message.is-first{padding-top:10px}
+.workspace-chat-author{font-size:12.5px;font-weight:600;color:var(--sub);margin:0 0 2px 2px}
+.workspace-chat-time{flex:none;align-self:flex-end;font-size:11px;color:var(--sub);white-space:nowrap;margin:0 4px 1px}
+.workspace-chat-day{display:flex;justify-content:center;margin:14px 0 4px;list-style:none}
+.workspace-chat-day span{font-size:11.5px;color:var(--sub);background:var(--line-soft);padding:3px 12px;border-radius:999px}
 .workspace-chat-message[data-mine] .store-chat-meta,.workspace-chat-message[data-mine] .chat-message-actions{justify-content:flex-end}
 .workspace-chat-bubble{width:fit-content;max-width:min(88%,58ch);background:var(--paper);padding:6px 9px;border-radius:9px;margin:3px 0 0}
 .workspace-chat-bubble .store-chat-body{margin:0}
 .workspace-chat-row{display:flex;align-items:center;gap:2px;margin-top:3px}
 .workspace-chat-message[data-mine] .workspace-chat-row{justify-content:flex-end}
+.workspace-chat-message[data-mine] .workspace-chat-time{order:-1}
 .workspace-chat-message[data-mine] .workspace-chat-bubble{background:var(--accent-soft)}
 .workspace-chat-row .workspace-chat-bubble{position:relative;margin:0}
-.workspace-chat-bubble:has(.chat-reaction-picker){margin-bottom:10px}
-.workspace-chat-bubble .chat-reaction-picker{position:absolute;right:-8px;bottom:-12px;z-index:2}
+.workspace-chat-bubble:has(.chat-reaction-picker){margin-bottom:7px}
+.workspace-chat-bubble .chat-reaction-picker{position:absolute;right:-7px;bottom:-9px;z-index:2}
 .workspace-chat-bubble .chat-reaction-picker>summary{min-height:22px;min-width:22px;width:22px;height:22px;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .workspace-chat-bubble .chat-reaction-options{position:absolute;right:0;top:calc(100% + 4px);flex-wrap:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .chat-more-menu{position:relative;flex:none}
@@ -850,7 +857,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-empty .store-page-controls{justify-content:center}
 .workspace-chat-inbox{display:flex;flex-direction:column}
 .workspace-chat-inbox>[data-chat-room-list-note]{order:2}
-.workspace-chat-list-empty{text-align:start;margin:14px 4px 0;padding:16px 6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.6}
+.workspace-chat-list-empty{text-align:start;margin:16px 4px 0;padding:16px 6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub);line-height:1.45}
 .workspace-chat-people{max-height:260px;overflow:auto}
 .workspace-chat-people li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;overflow-wrap:anywhere}
 .workspace-chat-people li[hidden],.workspace-chat [hidden],.workspace-chat-picker [hidden]{display:none}
@@ -6304,6 +6311,11 @@ const WORKSPACE_CHAT=(()=>{
   const SELF_CHOICE="__self__";
   const clock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const time=value=>Number.isFinite(Date.parse(value))?clock.format(new Date(value)):"";
+  // Messenger-style grouping: same author within the same minute shares one name (top) and one time (bottom).
+  const minuteKey=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const dayKey=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"long",day:"numeric",weekday:"long"});
+  const shortClock=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",hour:"numeric",minute:"2-digit"});
+  const stamp=(fmt,value)=>Number.isFinite(Date.parse(value))?fmt.format(new Date(value)):"";
   const errorText=error=>({
     "message-deleted":"이미 삭제된 메시지입니다.",
     "not-author":"내가 쓴 메시지만 수정할 수 있고, 다른 사람 메시지는 관리자만 삭제할 수 있습니다.",
@@ -6427,7 +6439,7 @@ const WORKSPACE_CHAT=(()=>{
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
         list.removeAttribute("aria-busy");
-        listNote.className=rooms.length?"hint":"workspace-chat-list-empty";
+        listNote.className=rooms.some(room=>!room.self)?"hint":"workspace-chat-list-empty";
         listNote.textContent=rooms.some(room=>!room.self)?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
       }catch(error){if(live()&&(!quiet||roomListKey===null)){if(roomListKey===null)list.innerHTML="";list.removeAttribute("aria-busy");listNote.textContent=errorText(error);}}
       finally{loadingRooms=false;}
@@ -6486,10 +6498,18 @@ const WORKSPACE_CHAT=(()=>{
     function showMessages(pin){
       const top=log.scrollTop,height=log.scrollHeight,atEnd=height-top-log.clientHeight<40;
       const restoreActions=CHAT_UI.preserveActions(messages);
-      messages.innerHTML=[...entries.values()].sort((a,b)=>a.sequence-b.sequence).map(message=>`<li class="workspace-chat-message" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
-        <div class="store-chat-meta"><b>${esc(message.authorName||"구성원")}</b><time datetime="${esc(message.createdAt)}">${time(message.createdAt)}</time></div>
-        <div class="workspace-chat-row"><div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>${CHAT_UI.menu(message)}</div>
-        ${CHAT_UI.chips(message)}</li>`).join("");
+      const sorted=[...entries.values()].sort((a,b)=>a.sequence-b.sequence);
+      const who=message=>message.mine?"\u0000me":message.authorId||message.authorName||"";
+      const sameGroup=(a,b)=>Boolean(a&&b)&&who(a)===who(b)&&stamp(minuteKey,a.createdAt)===stamp(minuteKey,b.createdAt);
+      messages.innerHTML=sorted.map((message,index)=>{
+        const prev=sorted[index-1],next=sorted[index+1],day=stamp(dayKey,message.createdAt);
+        const divider=day&&day!==stamp(dayKey,prev?.createdAt)?`<li class="workspace-chat-day" role="separator"><span>${esc(day)}</span></li>`:"";
+        const first=!sameGroup(prev,message)||Boolean(divider),last=!sameGroup(message,next);
+        return `${divider}<li class="workspace-chat-message${first?" is-first":""}${last?" is-last":""}" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
+        ${first&&!message.mine?`<div class="workspace-chat-author">${esc(message.authorName||"구성원")}</div>`:""}
+        <div class="workspace-chat-row"><div class="workspace-chat-bubble">${CHAT_UI.quoteMarkup(message)}${CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>
+          ${last?`<time class="workspace-chat-time" datetime="${esc(message.createdAt)}" title="${esc(time(message.createdAt))}">${esc(stamp(shortClock,message.createdAt))}</time>`:""}${CHAT_UI.menu(message)}</div>
+        ${CHAT_UI.chips(message)}</li>`;}).join("");
       restoreActions();
       if(pin==="older")log.scrollTop=top+log.scrollHeight-height;
       else if(pin==="end"||atEnd)log.scrollTop=log.scrollHeight;
