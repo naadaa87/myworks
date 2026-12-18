@@ -556,6 +556,15 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-page-nav::-webkit-scrollbar{display:none}
 .store-page-nav>[data-store-page]{display:inline-flex;align-items:center;gap:5px}
 .store-page-nav .nbadge{margin-left:1px}
+.store-page-nav>button[aria-current=true]{border-bottom-color:var(--accent);color:var(--accent-deep)}
+.store-page-nav:has(+.store-subnav){margin-bottom:10px}
+.store-subnav{display:flex;gap:6px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.store-subnav::-webkit-scrollbar{display:none}
+.store-subnav>button{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--sub);font-size:13.5px;font-weight:600;white-space:nowrap}
+.store-subnav>button:hover{color:var(--ink);background:var(--paper)}
+.store-subnav>button[aria-current=page]{border-color:var(--ink);background:var(--ink);color:#fff}
+.store-subnav>button[aria-current=page] .nbadge{background:#fff;color:var(--ink)}
+@media (max-width:600px){.store-page-nav{justify-content:space-between}.store-page-nav>[data-store-page]{padding-inline:6px;font-size:14px}.store-subnav>button{min-height:38px}}
 .store-page-nav>[data-store-page]{padding-inline:9px}
 .store-page-more{margin-left:auto}
 .store-page-more>summary{padding:5px 8px;max-width:100%;font-size:13px;font-weight:600;color:var(--sub);overflow-wrap:anywhere}
@@ -4177,7 +4186,7 @@ function route(){
     v.innerHTML=vStoreHeader(st,sub)+(viewPage?vStoreDetail(st,sub):sub==="orders"?STORE_ORDERS.loading():sub==="staff"?STORE_LABOR.loading():sub==="payables"?VENDOR_PAYABLES.loading():sub==="chat"?STORE_CHAT.container():`<section class="card" id="store-page-data" aria-busy="true"><p class="hint" role="status">${sub==="reservations"?"예약을":"재고를"} 불러오는 중입니다.</p></section>`);
     if(changed)window.scrollTo(0,0);
     GLOBAL_CHAT.sync();
-    if(selectedTabFocus)v.querySelector('.store-page-nav > button[aria-current="page"],.store-page-more > summary[aria-current="page"]')?.focus({preventScroll:true});
+    if(selectedTabFocus)v.querySelector('.store-subnav > button[aria-current="page"],.store-page-nav > button[aria-current]')?.focus({preventScroll:true});
     if(sub==="overview"){LAYOUT.applyStore(st.id);LAYOUT.visit(st.id);}
     else{
       LAYOUT.visit("");
@@ -5350,20 +5359,29 @@ function vStoreSummaries(){
 }
 
 /* ═══════════ 매장 상세 ═══════════ */
-// 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 한 줄로 둡니다. 예약·채팅은 마이스토어 쪽 하나만 둡니다
+// 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둡니다. 예약·채팅은 마이스토어 쪽 하나만 둡니다
+const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my"]],["cust","예약·고객",["my:res","reservations","my:chat","chat","my:mkt"]],["stock","물품",["my:fac","orders","inventory"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
 function storePageNav(st,page,mySub="",myTabs){
   const pages=storePages();
   if(!pages.length)return "";
   if(myTabs===undefined)myTabs=pages.some(([key])=>key==="my")?SPACE.storeTabs(st.id):null;
-  const dupe={chat:"chat",reservations:"res"};
-  const id=esc(st.id),items=[];
-  if(myTabs?.length)myTabs.forEach(([key,label,n])=>items.push(`<button type="button" data-act="open-store-page" data-id="${id}" data-store-page="my" data-store-sub="${esc(key)}" ${page==="my"&&mySub===key?'aria-current="page"':""}>${esc(label)}${n?`<b class="nbadge">${n}</b>`:""}</button>`));
+  const dupe={chat:"chat",reservations:"res"},id=esc(st.id),items=[];
+  if(myTabs?.length)myTabs.forEach(([key,label,n])=>items.push({k:"my:"+key,label,n,attr:`data-store-page="my" data-store-sub="${esc(key)}"`}));
   pages.forEach(([key,label])=>{
     if(key==="my"&&myTabs?.length)return;
     if(myTabs?.some(([k])=>k===dupe[key]))return;
-    items.push(`<button type="button" data-act="open-store-page" data-id="${id}" data-store-page="${key}" ${key===page?'aria-current="page"':""}>${key==="my"?"마이스토어":esc(label)}</button>`);
+    items.push({k:key,label:key==="my"?"마이스토어":label,n:0,attr:`data-store-page="${key}"`});
   });
-  return `<nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${items.join("")}</nav>`;
+  const cur=page==="my"&&myTabs?.length?"my:"+mySub:page;
+  const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gk,gl,keys.map(k=>items.find(x=>x.k===k)).filter(Boolean)]);
+  const rest=items.filter(x=>!groups.some(([,,list])=>list.includes(x)));
+  if(rest.length)groups[0][2].push(...rest);
+  const shown=groups.filter(([,,list])=>list.length);
+  const active=shown.find(([,,list])=>list.some(x=>x.k===cur))||shown[0];
+  const badge=n=>n?`<b class="nbadge">${n}</b>`:"";
+  const btn=(x,label,current,n)=>`<button type="button" data-act="open-store-page" data-id="${id}" ${x.attr} ${current}>${esc(label)}${badge(n)}</button>`;
+  return `<div class="store-tabs-wrap"><nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${shown.map(([gk,gl,list])=>btn(list[0],gl,gk===active[0]?'aria-current="true"':"",list.reduce((a,x)=>a+x.n,0)).replace("<button ",`<button data-store-group="${gk}" `)).join("")}</nav>
+    ${active[2].length>1?`<nav class="store-subnav" aria-label="${esc(active[1])} 세부 메뉴">${active[2].map(x=>btn(x,x.label,x.k===cur?'aria-current="page"':"",x.n)).join("")}</nav>`:""}</div>`;
 }
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
@@ -9383,7 +9401,7 @@ function shell(sub,inner,head){
   if(scoped){
     scoped.innerHTML=`${h.actions?`<div class="store-my-actions">${h.actions}</div>`:""}
     <div class="spx">${inner}</div>`;
-    const sid=SCOPE,hnav=document.querySelector(`[data-store-header="${CSS.escape(sid)}"] .store-page-nav`),hst=storeById(sid);
+    const sid=SCOPE,hnav=document.querySelector(`[data-store-header="${CSS.escape(sid)}"] .store-tabs-wrap`),hst=storeById(sid);
     if(hnav&&hst)hnav.outerHTML=storePageNav(hst,"my",sub,tabs.map(([k,l])=>[k,l,cnt[k]||0]));
     $$("[data-sp-go]").forEach(b=>b.onclick=()=>go("#/store/"+encodeURIComponent(sid)+"/my"+(b.dataset.spGo?"/"+b.dataset.spGo:"")));
     return;
