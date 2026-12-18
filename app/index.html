@@ -299,6 +299,15 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .project-detail-page .cmt-add input,.plan-page .pl-add input{flex:1 1 auto;min-width:0}
 .project-detail-page .cmt-add .btn,.plan-page .pl-add .btn{flex:none;white-space:nowrap}
 .project-detail-section > .empty,.plan-section > .empty,.money-section > .empty{padding:8px 0;text-align:start;color:var(--sub)}
+/* 플랜: 섹션마다 넉넉한 자리를 주고, 비어 있어도 화면을 채웁니다 */
+.plan-page{display:flex;flex-direction:column;min-height:calc(100dvh - var(--plan-top,130px))}
+.plan-page > .plan-section{padding:22px 0 26px}
+.plan-page > .plan-section:has(> .empty),.plan-page > .plan-section:has(> #pl-note){display:flex;flex-direction:column;flex:1 1 auto}
+.plan-page > .plan-section h2{margin-bottom:16px}
+.plan-section > .empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:72px;padding:20px 16px;border:1px dashed var(--line);border-radius:12px;background:var(--card);text-align:center}
+.plan-page .pl-add{margin-top:16px;padding-top:0;border-top:0}
+.plan-page #pl-note{flex:1 1 auto;min-height:140px;resize:vertical}
+@media (max-width:720px){.plan-page{--plan-top:161px}.plan-page > .plan-section{padding:14px 0 16px}.plan-page > .plan-section h2{margin-bottom:12px}.plan-section > .empty{min-height:44px;padding:12px}.plan-page .pl-add{margin-top:12px}.plan-page #pl-note{min-height:80px}}
 .work-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:8px 18px;margin-block:6px 13px;padding-block:10px;border-block:1px solid var(--line-soft)}
 .work-summary .f{background:transparent;border:0;border-radius:0;padding:0;min-width:0}
 .work-summary .v{font-size:clamp(17px,2.1vw,23px);font-weight:700;font-family:var(--mono);line-height:1.35;overflow-wrap:anywhere}
