@@ -1528,6 +1528,19 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13.5px;min-width:560px}
 .bday>.bh{display:flex;align-items:center;gap:8px;padding:11px 15px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--paper)}
 .bday>.bh b{font-size:15px;margin-right:4px}
 .bday.today>.bh{background:var(--accent-soft)}
+.bday.quiet{margin-bottom:8px}
+.bday.quiet>.bh{border-bottom:0;background:var(--card);padding-block:8px}
+.bday.quiet>.bh b{font-size:14px;color:var(--sub)}
+.bday.quiet.today>.bh{background:var(--accent-soft)}
+.bday>.bh [data-sp-ntadd]{color:var(--sub)}
+.sp-fold-hint{margin:-4px 0 14px;font-size:12.5px;color:var(--sub);line-height:1.6}
+.sp-fold-hint>summary{cursor:pointer;width:fit-content;font-weight:600}
+.sp-typefold{padding:0}
+.sp-typefold>summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 16px;list-style:none;cursor:pointer;font-size:13.5px;color:var(--sub)}
+.sp-typefold>summary::-webkit-details-marker{display:none}
+.sp-typefold>summary b{color:var(--ink)}
+.sp-typefold[open]>summary .btn{display:none}
+.sp-typefold-body{padding:0 16px 14px}
 .regline{display:flex;gap:8px;flex-wrap:wrap;padding:10px 15px;border-bottom:1px dashed var(--line);align-items:center}
 .regchip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:3px 5px 3px 12px;font-size:12.5px;background:var(--card)}
 .regchip .nm{color:var(--sub)}
@@ -9789,6 +9802,14 @@ function branchList(){
   return SP.branches;
 }
 const brs=()=>{const all=BRC||(BRC=branchList());return SCOPE?all.filter(b=>b.id===SCOPE):all;};
+// 매장 상세(SCOPE) 화면을 그리는 동안에는 지점별 기록을 그 매장 것만 보이게 합니다. 그리는 중에 새로 받은 배열은 그대로 둡니다
+const SCOPED_LISTS=["res","iss","sup","cln","days","rev"];
+function withScopeData(fn){
+  if(!SCOPE)return fn();
+  const saved=SCOPED_LISTS.map(k=>{const all=SP[k];if(!Array.isArray(all))return null;const mine=all.filter(x=>x&&x.branch_id===SCOPE);SP[k]=mine;return [k,all,mine];}).filter(Boolean);
+  try{return fn();}
+  finally{for(const [k,all,mine] of saved)if(SP[k]===mine)SP[k]=all;}
+}
 const bById=id=>brs().find(b=>b.id===id)||null;
 const bName=id=>{const b=bById(id);if(b)return b.name;const s=DB&&DB.stores?DB.stores.find(x=>x.id===id):null;return s?s.name:"(삭제된 지점)";};
 const live=b=>!!b&&!!b.on&&b.status!=="종료"&&b.status!=="휴업";
@@ -10028,7 +10049,8 @@ function tabsFor(){
   if(ME.role==="worker")return[];
   if(ME.role==="facility")return[["","현황"],["fac","시설 관리"],["clean","점검·청소 현황"]];
   const sp=spaceBr().length,dl=dailyBr().length;
-  return[["","현황"],["board","주간 보드"],["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],["day","일 마감"],...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac",facSupInStore()?"시설 이슈":"시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
+  // 매장 안에서는 그 매장이 쓰지 않는 일 마감 탭을 빼고, 청소가 없는 매장(공간대여 아님)은 주간 보드를 뺍니다
+  return[["","현황"],...(SCOPE&&!sp?[]:[["board","주간 보드"]]),["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],...(SCOPE&&!dl?[]:[["day","일 마감"]]),...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac",facSupInStore()?"시설 이슈":"시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
 }
 const workerTitle=()=>onlyDaily()?"오늘 할 일":dailyBr().length?"오늘 할 일":"오늘 청소";
 function shell(sub,inner,head){
@@ -10067,7 +10089,7 @@ function localNotice(){
 function metaOf(c,tasks){return(tasks||deriveTasks()).find(x=>x.key===c.task_key)||{key:c.task_key,branch_id:c.branch_id,clean_date:c.clean_date,kind:c.kind||"etc",window_label:c.window_label||"",after_label:"",skipAllowed:false};}
 /* 업종 고르기 카드는 '나중에 정하기'를 누르면 이 브라우저에서 숨깁니다(설정 탭에서 언제든 고를 수 있음) */
 function spTypeSkipped(){try{return localStorage.getItem("mw.spTypeSkip")==="1";}catch(e){return false;}}
-document.addEventListener("click",e=>{if(!e.target.closest("[data-sp-typeskip]"))return;try{localStorage.setItem("mw.spTypeSkip","1");}catch(x){}e.target.closest(".sp-typecard")?.remove();toast("업종은 설정 탭에서 언제든 고를 수 있습니다.");});
+document.addEventListener("click",e=>{if(!e.target.closest("[data-sp-typeskip]"))return;try{localStorage.setItem("mw.spTypeSkip","1");}catch(x){}e.target.closest(".sp-typecard,.sp-typefold")?.remove();toast("업종은 설정 탭에서 언제든 고를 수 있습니다.");});
 function typePicker(){
   const cur=SP.settings.biz||"";
   return`<div class="bt-grid">${Object.entries(BTYPE).map(([k,t])=>`<button class="bt-card ${cur===k?"on":""}" data-sp-btype="${k}"><span class="bt-ico" aria-hidden="true">${t.ico}</span><b>${t.name}</b><em>${t.ex}</em><span>${t.desc}</span></button>`).join("")}</div>`;
@@ -10118,7 +10140,8 @@ function vDash(){
   const resRev=SP.res.filter(r=>resActive(r)&&r.res_date.slice(0,7)===ym&&isSpaceBr(r.branch_id)).reduce((s,r)=>s+(+r.amount||0),0);
   const noun=onlyDaily()?"점검":dl.length?"청소·점검":"청소";
   shell("",`
-  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()?`<div class="card sp-typecard"><h2><span class="bars"></span>업종을 골라 주세요<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip style="margin-left:auto">나중에 정하기</button></h2><p class="hint" style="margin:-6px 0 12px">업종에 맞춰 오픈·마감 점검 항목과 일 마감 결제수단이 준비됩니다. 지점마다 업종을 따로 정할 수도 있습니다.</p>${typePicker()}</div>`:""}
+  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&SCOPE?`<details class="card sp-typefold"><summary><b>업종을 정하면</b> 오픈·마감 점검 항목과 일 마감 결제수단이 준비됩니다.<span class="sp-sp"></span><span class="btn btn-sm">업종 고르기</span></summary><div class="sp-typefold-body">${typePicker()}<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip>나중에 정하기</button></div></details>`:""}
+  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&!SCOPE?`<div class="card sp-typecard"><h2><span class="bars"></span>업종을 골라 주세요<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip style="margin-left:auto">나중에 정하기</button></h2><p class="hint" style="margin:-6px 0 12px">업종에 맞춰 오픈·마감 점검 항목과 일 마감 결제수단이 준비됩니다. 지점마다 업종을 따로 정할 수도 있습니다.</p>${typePicker()}</div>`:""}
   ${mgr()&&(un||urg||holds||low.length||revTodo||dayWait)?`<div class="card sp-alert"><span>운영 확인 필요</span>${un?`<span>담당 미정 ${un}건 · 7일 내</span>`:""}${urg?`<span>오늘 긴급 ${urg}건</span>`:""}${holds?`<span>확인 후 진행 ${holds}건</span>`:""}${dayWait?`<span data-sp-go2="day" class="sp-alink">마감 확인 대기 ${dayWait}건</span>`:""}${low.length?`<span data-sp-sup class="sp-alink">소모품 부족 ${low.length}개</span>`:""}${revTodo?`<span data-sp-go2="mkt" class="sp-alink">답할 리뷰·문의 ${revTodo}건</span>`:""}<span class="sp-sp"></span><button class="btn btn-sm" data-sp-go2="board">주간 보드에서 처리 →</button></div>`:""}
   <div class="sp-kpis">
     <div class="stat"><div class="s-num">${todayDone}<em>/ ${todayT.length}건</em></div><div class="s-lb">오늘 ${noun}</div><div class="s-sub">${md(today)} 기준</div></div>
@@ -10197,16 +10220,18 @@ function vBoard(){
       return`<div class="brow"><div class="bl">${left}</div><div class="br" data-sp-task="${esc(t.key)}">${right}</div></div>`;
     }).join("");
     const nts=SP.ntc.filter(n=>n.date===d);
-    const nt=`<div class="ntbox"><div style="display:flex;align-items:center;gap:8px;margin-bottom:${nts.length?"4px":"0"}"><b style="font-size:13px">필수 확인사항</b><span class="sp-sp"></span><button class="btn btn-xs noprint" data-sp-ntadd="${d}">＋ 추가</button></div>
-      ${nts.map(n=>{const rd=readsOf(n.id);return`<div class="nt"><span>·</span><div class="tx">${esc(n.body)}<div class="rd">읽음 ${rd.length}명${rd.length?" · "+rd.map(x=>esc(x.member_name||who(x.member_id))).join(", "):""}</div></div><button class="btn btn-xs btn-ghost noprint" data-sp-ntdel="${esc(n.id)}" style="color:var(--late)">삭제</button></div>`;}).join("")||`<div class="hint" style="font-size:12.5px">등록된 확인사항이 없습니다. 등록하면 그날 근무자 화면 맨 위에 표시됩니다.</div>`}</div>`;
-    return`<div class="bday ${d===today?"today":""}"><div class="bh"><b>${md(d)}${d===today?" · 오늘":""}</b><span class="pill p-line">청소 ${ts.length}건</span>
-      ${simul?`<span class="pill ${simul>=warnN?"p-urgent":"p-gray"}">동시 ${simul}개 지점${simul>=warnN?" · 인력 확인 필요":""}</span>`:""}${un?`<span class="pill p-red">미배정 ${un}건</span>`:""}${urg?`<span class="pill p-urgent">긴급 ${urg}건</span>`:""}</div>
+    // 확인사항은 있을 때만 상자로 보이고, 추가 버튼은 날짜 줄에 둡니다. 청소도 확인사항도 없는 날은 한 줄로 접습니다
+    const nt=nts.length?`<div class="ntbox"><b style="font-size:13px;display:block;margin-bottom:4px">필수 확인사항</b>
+      ${nts.map(n=>{const rd=readsOf(n.id);return`<div class="nt"><span>·</span><div class="tx">${esc(n.body)}<div class="rd">읽음 ${rd.length}명${rd.length?" · "+rd.map(x=>esc(x.member_name||who(x.member_id))).join(", "):""}</div></div><button class="btn btn-xs btn-ghost noprint" data-sp-ntdel="${esc(n.id)}" style="color:var(--late)">삭제</button></div>`;}).join("")}</div>`:"";
+    const quiet=!ts.length&&!nts.length;
+    return`<div class="bday ${d===today?"today":""} ${quiet?"quiet":""}"><div class="bh"><b>${md(d)}${d===today?" · 오늘":""}</b>${ts.length?`<span class="pill p-line">청소 ${ts.length}건</span>`:'<span class="hint">예정된 청소 없음</span>'}
+      ${simul>1?`<span class="pill ${simul>=warnN?"p-urgent":"p-gray"}">동시 ${simul}개 지점${simul>=warnN?" · 인력 확인 필요":""}</span>`:""}${un?`<span class="pill p-red">미배정 ${un}건</span>`:""}${urg?`<span class="pill p-urgent">긴급 ${urg}건</span>`:""}<span class="sp-sp"></span><button class="btn btn-xs btn-ghost noprint" data-sp-ntadd="${d}" title="그날 근무자 화면 맨 위에 표시됩니다">＋ 확인사항</button></div>
       ${chips?`<div class="regline"><span class="hint" style="font-size:12px">일괄 배정</span>${chips}</div>`:""}
-      ${rows||`<div class="hint" style="padding:14px 15px">예정된 청소가 없습니다.</div>`}${nt}</div>`;
+      ${rows}${nt}</div>`;
   }).join("");
   shell("board",`
     <div class="sp-bar noprint"><button class="btn btn-sm" id="bd-prev">〈 이전 주</button><b>${md(mon)} ~ ${md(end)}</b><button class="btn btn-sm" id="bd-next">다음 주 〉</button><button class="btn btn-sm btn-ghost" id="bd-today">이번 주</button><span class="sp-sp"></span><button class="btn btn-sm" id="bd-print">인쇄·PDF</button><button class="btn btn-sm" id="bd-img">이미지 저장</button></div>
-    <p class="hint noprint" style="margin:-4px 0 14px">권역(매장 지역) 단위로 일괄 배정을 걸면 그날 해당 청소 전체에 담당이 적용되고, 카드에서 따로 지정한 담당이 있으면 그쪽이 우선합니다. 같은 날 동시에 도는 지점이 ${warnN}곳 이상이면 인력 확인 표시가 붙습니다.</p>
+    <details class="sp-fold-hint noprint"><summary>배정 규칙</summary>권역(매장 지역) 단위로 일괄 배정을 걸면 그날 해당 청소 전체에 담당이 적용되고, 카드에서 따로 지정한 담당이 있으면 그쪽이 우선합니다. 같은 날 동시에 도는 지점이 ${warnN}곳 이상이면 인력 확인 표시가 붙습니다.</details>
     <div id="sp-board-cap">${dayHtml}</div>`);
   const mv=m=>{U.boardMon=m;route();};
   $("#bd-prev").onclick=()=>mv(addD(mon,-7));
@@ -10278,7 +10303,7 @@ function cleanSchedule(){
   const byDate={};tasks.forEach(t=>{(byDate[t.clean_date]=byDate[t.clean_date]||[]).push(t);});
   return`
   <div class="sp-bar"><input type="date" id="sch-from" value="${U.cleanFrom}"><span class="hint">~</span><input type="date" id="sch-to" value="${U.cleanTo}">
-    <select id="sch-b"><option value="">전체 지점</option>${activeBr().map(b=>`<option value="${esc(b.id)}" ${fb===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select>
+    ${activeBr().length>1?`<select id="sch-b"><option value="">전체 지점</option>${activeBr().map(b=>`<option value="${esc(b.id)}" ${fb===b.id?"selected":""}>${esc(b.name)}</option>`).join("")}</select>`:""}
     <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 청소 추가</button>`:""}</div>
   ${overdue.length?`<div class="sp-sect warn first">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.map(t=>taskCard(t,{assign:mgr(),date:true})).join("")}</div>`:""}
   ${Object.keys(byDate).length?Object.keys(byDate).sort().map((d,i)=>`<div class="sp-sect ${!overdue.length&&!i?"first":""}"><span class="daychip ${d===today?"today":""}">${md(d)}${d===today?" · 오늘":""}</span><span class="cnt">${byDate[d].length}건</span></div><div class="sp-list">${byDate[d].map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`).join("")
@@ -10287,7 +10312,7 @@ function cleanSchedule(){
 function bindSchedule(){
   const rf=()=>{let f=$("#sch-from").value,t=$("#sch-to").value;if(!f||!t)return;if(f>t)[f,t]=[t,f];if(daySpan(f,t)>92){t=addD(f,92);toast("한 번에 최대 3개월까지 볼 수 있습니다.");}U.cleanFrom=f;U.cleanTo=t;route();};
   $("#sch-from").onchange=rf;$("#sch-to").onchange=rf;
-  $("#sch-b").onchange=e=>{U.cleanBranch=e.target.value;route();};
+  const sb=$("#sch-b");if(sb)sb.onchange=e=>{U.cleanBranch=e.target.value;route();};
   bindTasks($("#view"));
   const mb=$("#sch-manual");
   if(mb)mb.onclick=()=>{
@@ -11502,17 +11527,17 @@ function viewStore(id,arg){
     return;
   }
   SCOPE=id;BRC=null;
-  view(arg,true);
+  withScopeData(()=>view(arg,true));
 }
 function unscope(){if(SCOPE){SCOPE="";BRC=null;}}
 // 매장 상세 상단 탭에 마이스토어 탭을 같은 줄로 펼칠 때 씁니다 — [키, 이름, 배지 수]
 function storeTabs(id){
   if(!storeLive(id))return null;
   const prev=SCOPE;SCOPE=id;BRC=null;
-  try{
+  try{return withScopeData(()=>{
     const cnt={clean:mgr()?SP.cln.filter(c=>c.status==="done").length:0,fac:SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length+(facSupInStore()?0:SP.sup.filter(supLow).length),day:mgr()?SP.days.filter(d=>d.status==="closed").length:0,mkt:SP.rev.filter(r=>r.status==="todo").length};
     return tabsFor().map(([k,l])=>[k,l,cnt[k]||0]);
-  }finally{SCOPE=prev;BRC=null;}
+  });}finally{SCOPE=prev;BRC=null;}
 }
 function markStarted(id){
   if(!SP.ready||SP.branches.some(b=>b.id===id))return;

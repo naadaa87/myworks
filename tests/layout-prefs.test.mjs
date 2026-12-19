@@ -2085,7 +2085,8 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   });
   assert.equal(await globalTrigger(admin).getAttribute("aria-expanded"), "true");
   assert.equal(await storeLink(admin, storeA).getAttribute("aria-current"), "page");
-  assert.equal(await storeLink(admin, storeB).getAttribute("href"), `#/store/${storeB.id}/orders`);
+  // 사이드바 매장 링크는 탭 이동 직후 곧바로 따라 바뀝니다 — 바뀔 때까지 기다립니다
+  await nav(admin).locator(`a[href="#/store/${storeB.id}/orders"]`).filter({ hasText: storeB.name }).waitFor();
   await nav(admin).getByRole("link", { name: "전체 매장", exact: true }).waitFor();
   await rail(admin).getByRole("button", { name: "매장", exact: true }).waitFor();
 
