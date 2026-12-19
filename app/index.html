@@ -738,6 +738,9 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-res-toolbar input[type=date]{width:auto;min-height:34px;margin:0;padding-block:4px;font-size:13px}
 .store-booking-brief{width:100%;margin:-2px 0 0;color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
 .store-booking-warn{color:var(--late);font-weight:600}
+.store-inline-facts{margin:2px 0 10px;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+.store-inline-links{display:flex;flex-wrap:wrap;gap:4px;margin:10px -8px 0;padding-top:8px;border-top:1px solid var(--line-soft)}
+.vendor-payment-line{margin:0;color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
 .store-bookings-overview{container-type:inline-size}
 @container (min-width:760px){
@@ -8267,7 +8270,38 @@ const STORE_LABOR=(()=>{
       </li>`;
     }).join("")}</ul>`;
   }
-  function render(panel,store,month,{shifts,pays}){
+  // 매장 한 곳: 카드 하나에 월 이동 · 요약 한 줄 · 근무표/급여 목록 · 바로가기를 둡니다
+  function renderStore(panel,store,month,{shifts,pays}){
+    const now=monKey(),nav=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${value}" data-id="${esc(store.id)}" aria-label="${label}">${text}</button>`:"";
+    const shiftsHere=shifts.filter(shift=>shift.store_id===store.id),paysHere=pays?.filter(pay=>pay.store_id===store.id);
+    const outOfStore=pays?.some(pay=>pay.scope!=="store"&&pay.store_ids.includes(store.id));
+    const people=new Set(shiftsHere.map(shift=>shift.staff_id)).size;
+    const sum=status=>(paysHere||[]).filter(pay=>pay.status===status).reduce((total,pay)=>total+pay.net,0);
+    const facts=[`근무 ${shiftsHere.length}건 · ${people}명`];
+    if(paysHere){
+      facts.push(`지급 완료 ${fmtWon(sum("paid"))}`);
+      if(sum("confirmed"))facts.push(`<span class="store-booking-warn">미지급 ${fmtWon(sum("confirmed"))}</span>`);
+      if(sum("draft"))facts.push(`미확정 ${fmtWon(sum("draft"))}`);
+    }
+    panel.innerHTML=`<section class="card" data-labor-store="${esc(store.id)}">
+      <div class="store-page-head"><h2>${pays?"근무·급여":"근무"}</h2>
+        <div class="store-res-month">${nav(monShift(month,-1),"이전 달","〈")}<b class="store-month">${monLabel(month)}</b>${nav(monShift(month,1),"다음 달","〉")}${month!==now?nav(now,"이번 달","이번 달"):""}</div></div>
+      <p class="store-inline-facts">${facts.join(" · ")}</p>
+      <div class="store-labor-grid">
+        <section><h3>근무표 <span class="cnt">${shiftsHere.length}건</span></h3>${shiftsHtml(shiftsHere)}</section>
+        ${paysHere?`<section><h3>급여 <span class="cnt">${paysHere.length}건</span></h3>${paysHtml(paysHere)}</section>`:""}
+      </div>
+      ${outOfStore?'<p class="store-summary-note">이 매장 근무와 함께 기록된 여러 매장 급여는 전체 매장 화면에서 확인하세요.</p>':""}
+      <div class="store-inline-links">
+        <button class="btn btn-sm btn-ghost" data-act="open-people-from-store" data-page="sched" data-month="${month}">근무표 열기</button>
+        <a class="btn btn-sm btn-ghost" href="#/people/staff">근무자 관리</a>
+        ${pays&&month<=now?`<button class="btn btn-sm btn-ghost" data-act="open-people-from-store" data-page="pay" data-month="${month}">급여 열기</button>`:""}
+      </div>
+    </section>`;
+  }
+  function render(panel,store,month,data){
+    if(store)return renderStore(panel,store,month,data);
+    const {shifts,pays}=data;
     const now=monKey(),monthControls=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${value}" data-id="${esc(store?.id||"")}" aria-label="${label}">${text}</button>`:"";
     const stores=(store?[store]:visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")));
     const visible=new Set(stores.map(s=>s.id));
@@ -8364,7 +8398,7 @@ const VENDOR_PAYABLES=(()=>{
     return `<li class="vendor-payment-row" data-vendor-bill="${esc(bill.id)}" data-vendor-status="${state(bill)}">
       <div><b>${esc(bill.vendorName)}</b><span class="pill ${color}">${label}</span>${asking(bill)?`<span class="pill p-blue">입금 요청 → ${esc(memberName(bill.askTo))}</span>`:""}<div>${esc(bill.title)}</div>
         <div class="hint">청구 ${dateText(bill.billDate)}${bill.dueDate?` · <span ${late?'class="d-late"':""}>기한 ${dateText(bill.dueDate)}${late?" 지남":""}</span>`:""}${job?" · "+job:""}</div></div>
-      ${amountGrid(bill.total,bill.paid,bill.remaining)}<button type="button" class="btn btn-sm" data-vendor-detail="${esc(bill.id)}">상세</button>
+      <p class="vendor-payment-line">총 ${fmtWon(bill.total)} · 지급 ${fmtWon(bill.paid)} · ${bill.remaining==null?'<span class="store-booking-warn">남은 금액 확인 필요</span>':bill.remaining>0?`<span class="store-booking-warn">남은 ${fmtWon(bill.remaining)}</span>`:"완납"}</p><button type="button" class="btn btn-sm" data-vendor-detail="${esc(bill.id)}">상세</button>
     </li>`;
   }
   function render(panel,store,jobId,bills){
@@ -8374,6 +8408,16 @@ const VENDOR_PAYABLES=(()=>{
     let filter="all";
     const draw=()=>{
       const all=[...groups.values()].flat(),title=all[0]?.jobTitle;
+      // 매장 한 곳: 카드 하나에 요약 한 줄 · 상태 칩 · 목록
+      if(store&&!jobId){
+        const rows=groups.get(store.id),shown=rows.filter(bill=>shows(bill,filter));
+        const sum=rows.reduce((o,bill)=>{o.total+=bill.total;o.paid+=bill.paid;if(bill.remaining==null)o.review++;else o.left+=bill.remaining;return o;},{total:0,paid:0,left:0,review:0});
+        panel.innerHTML=`<section class="card" data-vendor-store="${esc(store.id)}"><div class="store-page-head"><h2>업체 대금 <span class="cnt">${rows.length}건</span></h2>
+          <button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button></div>
+          ${rows.length?`<p class="store-inline-facts">총 ${fmtWon(sum.total)} · 지급 ${fmtWon(sum.paid)} · ${sum.left?`<span class="store-booking-warn">남은 ${fmtWon(sum.left)}</span>`:"남은 0원"}${sum.review?` · 연결 확인 ${sum.review}건`:""}</p>
+          <div class="filters" style="margin:6px 0 4px">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>`:""}
+          ${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없습니다.":"등록된 업체 대금이 없습니다. 거래처에 줄 돈을 등록하면 지급·남은 금액을 여기서 챙길 수 있습니다."}</p>`}</section>`;
+      }else{
       panel.innerHTML=`<section class="card"><div class="store-page-head"><h2>${jobId?esc(title||"안건에 연결된 대금"):"업체 대금 요약"}</h2>
         <div class="store-page-controls">${store||jobId?'<button class="btn btn-sm" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
           ${stores.length?'<button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button>':""}</div></div>
@@ -8385,6 +8429,7 @@ const VENDOR_PAYABLES=(()=>{
           ${store||jobId?"":`<a class="btn btn-sm" href="${esc(storeUrl(s.id,"payables"))}" aria-label="${esc(s.name)} 업체 대금 보기">매장 보기</a>`}</div>
           ${rows.length?totals(rows):""}${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없습니다.":"등록된 업체 대금이 없습니다."}</p>`}</section>`;
       }).join("");
+      }
       panel.querySelector("[data-vendor-new]")?.addEventListener("click",()=>editBill(null,store?.id||"",jobId,panel));
       panel.querySelectorAll("[data-vendor-detail]").forEach(button=>button.onclick=()=>detail(button.dataset.vendorDetail,panel,button));
       panel.querySelectorAll("[data-vendor-filter]").forEach(button=>button.onclick=()=>{filter=button.dataset.vendorFilter;draw();panel.querySelector(`[data-vendor-filter="${filter}"]`).focus();});
@@ -10901,10 +10946,10 @@ function spaceStats(ym){
     <div class="stat"><div class="s-num">${rs.length}<em>건</em></div><div class="s-lb">예약 건수</div><div class="s-sub">올데이 1건 기준</div></div>
     <div class="stat"><div class="s-num">${pct(rate)}</div><div class="s-lb">전체 예약률</div><div class="s-sub">낮·밤 ${fmt(cap)}회 기준</div></div>
     <div class="stat"><div class="s-num" style="font-size:21px">${fmt(avg)}<em>원</em></div><div class="s-lb">평균 객단가</div><div class="s-sub">건당 결제금액</div></div></div>
-  <div class="card"><h2>지점별 실적</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>지점</th><th class="r">건수</th><th class="r">매출</th><th class="r">예약률</th><th class="r">평균 단가</th></tr></thead><tbody>
+  ${byB.length>1?`<div class="card"><h2>지점별 실적</h2><div class="tblwrap"><table class="tbl"><thead><tr><th>지점</th><th class="r">건수</th><th class="r">매출</th><th class="r">예약률</th><th class="r">평균 단가</th></tr></thead><tbody>
     ${byB.map(x=>`<tr><td style="font-weight:700">${esc(bName(x.id))}</td><td class="r num">${x.cnt}</td><td class="r num">${fmt(x.rev)}</td><td class="r num">${pct(x.rate)}</td><td class="r num">${x.cnt?fmt(x.avg):"-"}</td></tr>`).join("")}
     <tr class="sum"><td>합계</td><td class="r num">${rs.length}</td><td class="r num">${fmt(rev)}</td><td class="r num">${pct(rate)}</td><td class="r num">${fmt(avg)}</td></tr></tbody></table></div>
-    <div style="margin-top:14px">${byB.map(x=>`<div class="barrow"><span class="lb">${esc(bName(x.id))}</span><span class="tr"><i style="width:${Math.round(x.rev/maxRev*100)}%"></i></span><span class="vl">${fmt(x.rev)}원</span></div>`).join("")}</div></div>
+    <div style="margin-top:14px">${byB.map(x=>`<div class="barrow"><span class="lb">${esc(bName(x.id))}</span><span class="tr"><i style="width:${Math.round(x.rev/maxRev*100)}%"></i></span><span class="vl">${fmt(x.rev)}원</span></div>`).join("")}</div></div>`:""}
   <div class="sp-grid2" style="margin-top:14px"><div class="card"><h2>요일별 예약</h2>${byDow.map(x=>`<div class="barrow"><span class="lb" style="width:30px">${x.d}</span><span class="tr"><i class="${["토","일"].includes(x.d)?"":"blue"}" style="width:${Math.round(x.cnt/maxDow*100)}%"></i></span><span class="vl" style="width:52px">${x.cnt}건</span></div>`).join("")}</div>
     <div class="card"><h2>채널 · 이용 타임</h2><div class="sp-sect first" style="margin-top:0">예약 채널</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><span class="pill p-green">네이버 ${src.naver}건 · ${fmt(srcRev.naver)}원</span><span class="pill p-blue">자체(BF) ${src.self}건 · ${fmt(srcRev.self)}원</span>${src.etc?`<span class="pill p-gray">기타·직접 ${src.etc}건 · ${fmt(srcRev.etc)}원</span>`:""}</div>
       <div class="sp-sect" style="margin-top:4px">이용 타임</div><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill p-line">낮타임 ${sl.day||0}건</span><span class="pill p-line">밤타임 ${sl.night||0}건</span><span class="pill p-amber">올데이 ${sl.allday||0}건</span>${sl.etc?`<span class="pill p-gray">기타 ${sl.etc}건</span>`:""}</div>
