@@ -865,6 +865,16 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .chat-attach-btn:hover{background:var(--paper);color:var(--ink)}
 .chat-attach-btn:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
 .workspace-chat-message.is-sending{opacity:.6}
+.chat-compose-files{list-style:none;display:flex;gap:8px;overflow-x:auto;margin:0 0 8px;padding:2px 2px 4px;scrollbar-width:none}
+.chat-compose-files[hidden]{display:none}.chat-compose-files::-webkit-scrollbar{display:none}
+.chat-compose-file{position:relative;flex:none;display:flex;align-items:center;gap:8px;max-width:220px;margin:0;padding:6px 28px 6px 6px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.chat-compose-file-thumb{flex:none;width:36px;height:36px;border-radius:7px;object-fit:cover;background:var(--paper)}
+.chat-compose-file-thumb.is-doc{display:grid;place-items:center;font-size:9.5px;font-weight:800;color:var(--accent)}
+.chat-compose-file-text{display:flex;flex-direction:column;min-width:0;font-size:12px}
+.chat-compose-file-text b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-compose-file-text small{color:var(--sub);font-size:11px}
+.chat-compose-file-remove{position:absolute;top:5px;right:5px;width:20px;height:20px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.06);color:var(--sub);display:grid;place-items:center;cursor:pointer}
+.chat-compose-file-remove:hover{background:rgba(0,0,0,.12);color:var(--ink)}
 .chat-attach-btn.is-busy{opacity:.4;pointer-events:none}
 .workspace-chat-bubble.is-image{padding:0;background:none!important;overflow:visible}
 .chat-image{display:block;margin:0;padding:0;border:0;background:var(--line-soft);border-radius:12px;cursor:zoom-in;overflow:hidden}
@@ -6153,9 +6163,10 @@ const CHAT_UI=(()=>{
     const sendLabel=label==="댓글"?"댓글 등록":"보내기";
     return `<form class="store-chat-composer" ${attrs}><label class="chat-compose-label" for="${field}">${label}</label>
       <div class="chat-compose-quote" data-compose-quote hidden><svg class="chat-compose-quote-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b data-compose-quote-author></b><span data-compose-quote-text></span></div><button class="chat-compose-cancel" type="button" data-compose-clear aria-label="답장 취소" title="답장 취소"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+      ${attach?'<ul class="chat-compose-files" data-compose-files aria-label="보낼 파일" hidden></ul>':""}
       <div class="chat-compose-field">${attach?`<div class="chat-attach-buttons">
-        <label class="chat-attach-btn" title="사진 보내기"><input type="file" accept="image/png,image/jpeg,image/webp" data-chat-attach="image" class="sr-only">${PHOTO}<span class="sr-only">사진 보내기</span></label>
-        <label class="chat-attach-btn" title="파일 보내기"><input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp" data-chat-attach="file" class="sr-only">${CLIP}<span class="sr-only">파일 보내기</span></label></div>`:""}<textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
+        <label class="chat-attach-btn" title="사진 보내기"><input type="file" accept="image/png,image/jpeg,image/webp" data-chat-attach="image" multiple class="sr-only">${PHOTO}<span class="sr-only">사진 보내기</span></label>
+        <label class="chat-attach-btn" title="파일 보내기"><input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp" data-chat-attach="file" multiple class="sr-only">${CLIP}<span class="sr-only">파일 보내기</span></label></div>`:""}<textarea id="${field}" rows="1" maxlength="2000" required enterkeyhint="send" placeholder="${label==="댓글"?"댓글을":"메시지를"} 입력하세요"></textarea>
         <button class="btn btn-pri chat-send-icon" type="submit" aria-label="${sendLabel}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <div class="store-chat-composer-footer"><span class="chat-compose-shortcuts">Enter 전송 · Shift+Enter 줄바꿈</span><span class="store-chat-feedback" role="status"></span></div></form>`;
   }
@@ -6189,7 +6200,7 @@ const CHAT_UI=(()=>{
     input.addEventListener("keydown",event=>{
       if(event.key!=="Enter"||event.shiftKey||event.altKey||event.ctrlKey||event.metaKey||event.isComposing||composing||event.keyCode===229||(touchKeyboard&&!event.code))return;
       event.preventDefault();
-      if(!event.repeat&&!send.disabled&&input.value.trim())form.requestSubmit(send);
+      if(!event.repeat&&!send.disabled&&(input.value.trim()||form.querySelector("[data-compose-files]:not([hidden])")))form.requestSubmit(send);
     });
     return {input,send,notice,replyTo,quoteId:()=>quote?.id||"",resize};
   }
@@ -6923,15 +6934,40 @@ const WORKSPACE_CHAT=(()=>{
         const link=document.createElement("a");link.href=src;link.download=target.dataset.chatFileName||"file";document.body.append(link);link.click();link.remove();
       }catch(error){feedback.textContent=errorText(error);}
     });
-    for(const picker of form.querySelectorAll("[data-chat-attach]"))picker.addEventListener("change",async()=>{
-      const file=picker.files?.[0];picker.value="";
-      if(!file||!room)return;
-      if(file.size>5*1048576){feedback.textContent="5MB 이하 파일만 보낼 수 있어요.";return;}
-      const ext=(file.name.split(".").pop()||"").toLowerCase();
-      if(!["pdf","docx","xlsx","pptx","png","jpg","jpeg","webp"].includes(ext)){feedback.textContent="사진(PNG·JPG·WEBP)과 PDF·워드·엑셀·파워포인트 파일만 보낼 수 있어요.";return;}
-      document.activeElement?.blur?.();
+    // Picked files wait above the input as small cards; they go out with the next send, and × takes one back out.
+    const tray=form.querySelector("[data-compose-files]");
+    let staged=[];
+    function renderTray(){
+      if(!tray)return;
+      tray.hidden=!staged.length;input.required=!staged.length;
+      tray.innerHTML=staged.map((item,index)=>`<li class="chat-compose-file">${item.local
+        ?`<img class="chat-compose-file-thumb" alt="" src="${item.local}">`
+        :`<span class="chat-compose-file-thumb is-doc" aria-hidden="true">${esc((item.file.name.split(".").pop()||"").toUpperCase().slice(0,4))}</span>`}
+        <span class="chat-compose-file-text"><b title="${esc(item.file.name)}">${esc(item.file.name)}</b><small>${sizeText(item.file.size)}</small></span>
+        <button type="button" class="chat-compose-file-remove" data-compose-file-remove="${index}" aria-label="${esc(item.file.name)} 빼기" title="빼기"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></li>`).join("");
+    }
+    tray?.addEventListener("click",event=>{
+      const button=event.target.closest("[data-compose-file-remove]");if(!button)return;
+      const [item]=staged.splice(Number(button.dataset.composeFileRemove),1);
+      if(item?.local)URL.revokeObjectURL(item.local);
+      renderTray();input.focus({preventScroll:true});
+    });
+    for(const picker of form.querySelectorAll("[data-chat-attach]"))picker.addEventListener("change",()=>{
+      const files=[...(picker.files||[])];picker.value="";
+      if(!room)return;
+      for(const file of files){
+        if(staged.length>=10){feedback.textContent="한 번에 10개까지 보낼 수 있어요.";break;}
+        if(file.size>5*1048576){feedback.textContent="5MB 이하 파일만 보낼 수 있어요.";continue;}
+        const ext=(file.name.split(".").pop()||"").toLowerCase();
+        if(!["pdf","docx","xlsx","pptx","png","jpg","jpeg","webp"].includes(ext)){feedback.textContent="사진(PNG·JPG·WEBP)과 PDF·워드·엑셀·파워포인트 파일만 보낼 수 있어요.";continue;}
+        feedback.textContent="";
+        staged.push({file,local:["png","jpg","jpeg","webp"].includes(ext)?URL.createObjectURL(file):""});
+      }
+      renderTray();input.focus({preventScroll:true});
+    });
+    async function uploadFile({file,local}){
       // Show the photo or file at once from the local copy; the server's message replaces it when the upload ends.
-      const image=["png","jpg","jpeg","webp"].includes(ext),local=image?URL.createObjectURL(file):"";
+      const image=Boolean(local);
       const pending=document.createElement("li");
       pending.className="workspace-chat-message is-first is-last is-sending";pending.setAttribute("data-mine","");
       pending.innerHTML=`<div class="workspace-chat-row"><div class="workspace-chat-bubble ${image?"is-image":"is-file"}">${image
@@ -6942,12 +6978,16 @@ const WORKSPACE_CHAT=(()=>{
         const {message}=await api("chat/attach?"+new URLSearchParams({roomId:id,requestId:requestKey()}),null,{file});
         if(!live())return;
         if(image&&message.file?.id)chatFileCache.set(message.file.id,Promise.resolve(local));
-        feedback.textContent="";messageVersion++;
+        messageVersion++;
         pending.remove();
         if(merge([message]))showMessages("end");
-        if(!floating)loadRooms();
       }catch(error){pending.remove();if(local)URL.revokeObjectURL(local);if(live())feedback.textContent=errorText(error);}
-    });
+    }
+    async function sendStaged(){
+      const queue=staged;staged=[];renderTray();
+      for(const item of queue){if(!live())return;await uploadFile(item);}
+      if(queue.length&&live()&&!floating)loadRooms();
+    }
     let room=null,members=[],cursor=null,lastReadSequence=0,invitationVersion=0,messageVersion=0,reading=false;
     input.value=drafts.get(id)||"";
     editor.replyTo(quoteDrafts.get(id));
@@ -7032,7 +7072,9 @@ const WORKSPACE_CHAT=(()=>{
     form.onsubmit=async event=>{
       event.preventDefault();
       const text=input.value.trim();
-      if(!text||send.disabled||!room)return;
+      if(send.disabled||!room)return;
+      if(staged.length){feedback.textContent="";await sendStaged();if(!text)return;}
+      if(!text)return;
       const routeAtSubmit=location.hash,hadFormFocus=form.contains(document.activeElement);
       const quoteId=editor.quoteId();
       let pending=pendingPosts.get(id);
