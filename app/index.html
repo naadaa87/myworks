@@ -1225,6 +1225,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .mon-nav button[data-act="pl-today"]{width:auto;flex:none;white-space:nowrap}
 .mon-nav b{font-family:var(--mono);font-size:13.5px}
 .pl-tabs .mon-nav b{min-width:8.6em;text-align:center}
+.pl-tabs .mon-nav b.pl-lbl-w{min-width:12.6em}
 .bar6{display:flex;align-items:flex-end;gap:10px;height:86px;margin-top:14px;padding-top:8px}
 .bar6 .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
 .bar6 .b i{width:100%;max-width:44px;background:var(--accent);border-radius:5px 5px 0 0;min-height:3px;opacity:.9}
@@ -4798,7 +4799,7 @@ function plItems(){return DB.plans.filter(p=>p.memberId===ME.id&&p.scope===F.plM
 function plNote(){return DB.plans.find(p=>p.memberId===ME.id&&p.scope===F.plMode&&p.key===plKey()&&p.type==="note");}
 function plLabel(){
   if(F.plMode==="d"){const dn=["일","월","화","수","목","금","토"][new Date(F.plD).getDay()];return fmtD(F.plD)+" ("+dn+")";}
-  if(F.plMode==="w"){const e=addDaysStr(F.plW,6);return fmtD(F.plW)+" ~ "+fmtD(e)+(F.plW===mondayOf(todayStr())?" · 이번 주":"");}
+  if(F.plMode==="w"){const e=addDaysStr(F.plW,6);return fmtD(F.plW)+" ~ "+fmtD(e);}
   return monLabel(F.plM)+(F.plM===monKey()?" · 이번 달":"");
 }
 function plNav(d){
@@ -4850,7 +4851,7 @@ function vPlan(){
   </div>
   <div class="pl-tabs">
     ${[["d","일일"],["w","주간"],["m","월간"]].map(([k,l])=>`<button class="fchip ${F.plMode===k?"on":""}" data-act="pl-mode" data-v="${k}">${l}</button>`).join("")}
-    <span class="mon-nav"><button data-act="pl-nav" data-d="-1">◀</button><b>${plLabel()}</b><button data-act="pl-nav" data-d="1">▶</button><button class="btn btn-sm btn-ghost" data-act="pl-today">오늘</button></span>
+    <span class="mon-nav"><button data-act="pl-nav" data-d="-1">◀</button><b class="pl-lbl-${F.plMode}">${plLabel()}</b><button data-act="pl-nav" data-d="1">▶</button><button class="btn btn-sm btn-ghost" data-act="pl-today">오늘</button></span>
   </div>
   <section class="plan-section">
     <h2><span class="bars"></span>${goalWord} <span class="cnt">${done}/${items.length}</span></h2>
