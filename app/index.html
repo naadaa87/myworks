@@ -2804,6 +2804,29 @@ a.linkbtn{display:inline-block;margin-top:6px}
   .ed-g-les{flex-direction:column;gap:2px}.ed-g-les .d{width:auto}
   .ed-ck-d,.ed-ck-a,.ed-ck-t{margin-left:0}
 }
+/* ── 공통 기준 (UI 2단계) ─────────────────────────
+   글자 5단계: 12 · 14 · 16 · 20 · 26px
+   조작 높이: 기본 38px, 작은 버튼 32px
+   탭 두 가지: 페이지 안 이동 = 밑줄 탭, 하위 구분·거르기 = 칩
+   주황은 주요 버튼과 현재 메뉴에만 */
+:root{--fs-xs:12px;--fs-s:14px;--fs-m:16px;--fs-l:20px;--fs-xl:26px;--ctl-h:38px;--ctl-h-sm:32px}
+.page-head h1,.store-heading-title h1{font-size:var(--fs-xl);letter-spacing:-.03em}
+.page-head .desc{font-size:var(--fs-s)}
+.hint{font-size:13px}
+.btn{min-height:var(--ctl-h);padding-block:0;text-decoration:none}
+.btn-sm{min-height:var(--ctl-h-sm);padding-block:0}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select{min-height:var(--ctl-h)}
+/* 밑줄 탭 */
+.sp-tabs{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:2px;margin:-6px 0 20px}
+.sp-tabs button{border-radius:0;padding:10px 12px;margin-bottom:-1px;border-bottom:2px solid transparent}
+.sp-tabs button:hover{background:transparent;color:var(--ink)}
+.sp-tabs button.on{background:transparent;color:var(--ink);border-bottom-color:var(--ink)}
+.store-pages button[aria-current=page],.store-page-nav>button[aria-current=true]{border-bottom-color:var(--ink);color:var(--ink)}
+/* 칩 (하위 구분) */
+.store-subnav{padding:0;border:0;background:transparent;gap:6px}
+.store-subnav>button{min-height:var(--ctl-h-sm);padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
+.store-subnav>button[aria-current=page]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
+
 </style>
 </head>
 <body>
@@ -4977,7 +5000,7 @@ function vMoney(){
   </div>
   <div class="mn-month"><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="1" aria-label="다음 달">›</button>${ym!==monKey()?`<button class="btn btn-sm btn-ghost" data-act="mn-ym" data-d="0">이번 달</button>`:""}</div>
   <section class="work-summary" aria-label="월간 손익 요약">
-    <div class="f plus"><div class="l">수입</div><div class="v">${fmtWon(s.inc)}</div></div>
+    <div class="f ${s.inc?"plus":""}"><div class="l">수입</div><div class="v">${fmtWon(s.inc)}</div></div>
     <div class="f"><div class="l">지출</div><div class="v">${fmtWon(s.exp)}</div></div>
     <div class="f ${s.net<0?"minus":""}"><div class="l">손익</div><div class="v">${(s.net>0?"+":"")+fmtWon(s.net)}</div></div>
     <div class="f"><div class="l">${yr}년 누적 손익</div><div class="v">${(ys.net>0?"+":"")+fmtWon(ys.net)}</div><div class="money-summary-note">수입 ${fmtWon(ys.inc)} · 지출 ${fmtWon(ys.exp)}</div></div>
