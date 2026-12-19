@@ -1786,7 +1786,8 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   const text = "브라우저 발주 수량 확인 <em>텍스트</em>";
 
   await admin.goto(storesPage);
-  await openStoreTabFromList(admin, STORE_A, "chat");
+  // 매장 채팅은 탭 줄에 없고 머리의 '매장 채팅' 버튼(옆 패널)이나 채팅 주소로 엽니다
+  await admin.goto(chatPage(STORE_A, "orders"));
   await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${STORE_A}/chat`);
   await composer(admin).fill(text);
   await composer(admin).press("End");
@@ -1961,7 +1962,9 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   const metrics = admin.locator('[data-store-section="finance"] .store-detail-metrics');
   assert.equal(await metrics.locator("dd").count(), 4);
   assert.deepEqual((await header.locator(".store-page-nav > button").allInnerTexts()).map(text => text.split("\n")[0]), ["운영", "예약·고객", "물품", "사람·돈", "매장"]);
-  for (const tab of ["my", "reservations", "orders", "chat", "inventory", "work"]) await header.locator(`.store-page-nav [data-store-group-keys~="${tab}"]`).waitFor();
+  for (const tab of ["my", "reservations", "orders", "inventory", "work"]) await header.locator(`.store-page-nav [data-store-group-keys~="${tab}"]`).waitFor();
+  assert.equal(await header.locator('.store-page-nav [data-store-group-keys~="chat"]').count(), 0);
+  await header.locator('[data-g="store-chat-panel"]').waitFor();
   await admin.goBack();
   await admin.waitForURL(url => url.hash === `#/store/${storeA.id}`);
   await admin.goBack();

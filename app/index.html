@@ -667,9 +667,6 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-res-row:hover{background:var(--paper)}
 .store-res-title{display:block;overflow-wrap:anywhere}
 .store-res-time{white-space:nowrap}
-.store-res-period{margin-top:8px}
-.store-res-period label{display:inline-flex;align-items:center;gap:6px;max-width:100%}
-.store-res-period input{width:auto;min-height:36px}
 .store-order-group{margin-top:17px}
 .store-order-group h3{font-size:14px;line-height:1.5}
 .store-order-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto) auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line-soft)}
@@ -736,6 +733,11 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .store-cashflow-row time{grid-column:1/-1}
 }
 .store-booking-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 0}
+.store-res-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 8px}
+.store-res-month{display:inline-flex;align-items:center;gap:4px;margin-right:4px}
+.store-res-toolbar input[type=date]{width:auto;min-height:34px;margin:0;padding-block:4px;font-size:13px}
+.store-booking-brief{width:100%;margin:-2px 0 0;color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
+.store-booking-warn{color:var(--late);font-weight:600}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
 .store-bookings-overview{container-type:inline-size}
 @container (min-width:760px){
@@ -5853,7 +5855,7 @@ function vStoreHub(){
 /* ═══════════ 매장 상세 ═══════════ */
 // 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둡니다. 예약·채팅은 매장 페이지 쪽 하나만 둡니다
 // 물품은 재고·발주 둘만 둡니다. 시설 이슈는 운영 일이라 운영 묶음에 두고, 소모품은 재고와 같은 데이터라 재고 탭 하나로 봅니다
-const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my:fac","my"]],["cust","예약·고객",["my:res","reservations","my:chat","chat","my:mkt"]],["stock","물품",["inventory","orders"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
+const STORE_TAB_GROUPS=[["ops","운영",["my:","my:board","my:clean","my:day","work","my:fac","my"]],["cust","예약·고객",["my:res","reservations","my:mkt","my:chat","chat"]],["stock","물품",["inventory","orders"]],["people","사람·돈",["staff","payables","my:kpi"]],["store","매장",["overview","my:set"]]];
 function storePageNav(st,page,mySub="",myTabs){
   const pages=storePages();
   if(!pages.length)return "";
@@ -5867,8 +5869,9 @@ function storePageNav(st,page,mySub="",myTabs){
   let cur=page==="my"&&myTabs?.length?"my:"+mySub:page;
   if(!items.some(x=>x.k===cur)&&page==="my"&&dupe[mySub])cur=dupe[mySub];
   // 내가 숨긴 탭은 빼고 그립니다. 매장 정보와 지금 보고 있는 탭은 남겨 둡니다
-  const hiddenTabs=new Set(LAYOUT.storeTabHidden());
-  if(hiddenTabs.size)for(let i=items.length-1;i>=0;i--)if(hiddenTabs.has(items[i].k)&&items[i].k!==cur&&items[i].k!=="overview")items.splice(i,1);
+  // 채팅은 머리의 '매장 채팅' 버튼으로 엽니다. 탭 줄에는 지금 채팅 화면을 보고 있을 때만 둡니다
+  const hiddenTabs=new Set([...LAYOUT.storeTabHidden(),"chat","my:chat"]);
+  for(let i=items.length-1;i>=0;i--)if(hiddenTabs.has(items[i].k)&&items[i].k!==cur&&items[i].k!=="overview")items.splice(i,1);
   const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gk,gl,keys.map(k=>items.find(x=>x.k===k)).filter(Boolean)]);
   const rest=items.filter(x=>!groups.some(([,,list])=>list.includes(x)));
   if(rest.length)groups[0][2].push(...rest);
@@ -5897,8 +5900,8 @@ function storeTabsEditor(st){
   if(!LAYOUT.enabled()||!isAdmin()||!st)return;
   const pages=storePages(),dupe={chat:"chat",res:"reservations"},items=[];
   const myTabs=pages.some(([key])=>key==="my")?SPACE.storeTabs(st.id):null;
-  if(myTabs?.length)myTabs.forEach(([key,label])=>{if(!pages.some(([p])=>p===dupe[key]))items.push([key?"my:"+key:"my:",key?label:"현황"]);});
-  pages.forEach(([key,label])=>{if(key==="my"&&myTabs?.length)return;if(key!=="my")items.push([key,label]);});
+  if(myTabs?.length)myTabs.forEach(([key,label])=>{if(key!=="chat"&&!pages.some(([p])=>p===dupe[key]))items.push([key?"my:"+key:"my:",key?label:"현황"]);});
+  pages.forEach(([key,label])=>{if(key==="my"&&myTabs?.length)return;if(key!=="my"&&key!=="chat")items.push([key,label]);});
   const hidden=new Set(LAYOUT.storeTabHidden());
   const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gl,keys.map(k=>items.find(([x])=>x===k)).filter(Boolean)]).filter(([,list])=>list.length);
   const rest=items.filter(([k])=>!STORE_TAB_GROUPS.some(([, ,keys])=>keys.includes(k)));
@@ -6749,7 +6752,7 @@ const STORE_CHAT=(()=>{
     const fieldPrefix=floating?"store-global-chat":"store-chat";
     if(draftToken!==token){drafts.clear();quoteDrafts.clear();pendingPosts.clear();draftToken=token;}
     panel.innerHTML=`<section class="card" aria-label="${topic} 채팅방" data-chat-room-panel>
-      ${worker||floating?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}<a href="${storeChatOverviewUrl()}" class="btn btn-sm">전체 매장 채팅</a></nav>`}
+      ${worker||floating?"":`<nav class="store-chat-rooms" aria-label="채팅방">${Object.entries(STORE_CHAT_TOPICS).map(([id,label])=>`<a href="${esc(storeChatUrl(store.id,id))}" class="btn btn-sm" ${id===channel?'aria-current="page"':""}>${label}</a>`).join("")}</nav>`}
       <div class="store-page-head"><h2>${topic} 채팅방</h2><label class="hint">메시지 상태 <select aria-label="메시지 상태" data-chat-filter><option value="all">전체</option><option value="open">미처리</option><option value="done">처리 완료</option></select></label></div>
       ${!worker&&channel==="staff"?'<p class="store-summary-note">이 매장에 배정된 현장 근무자도 이 방에 참여할 수 있습니다.</p>':""}
       <button class="btn btn-sm" type="button" data-chat-older hidden>이전 메시지</button><div role="status" class="store-chat-feedback" data-chat-feedback></div>
@@ -8094,6 +8097,21 @@ const STORE_BOOKINGS=(()=>{
     else if(missing(r))note="수납 일부 미기록";
     return `<dl class="store-booking-amounts">${values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>${note?`<p class="store-summary-note">${note}</p>`:""}`;
   }
+  // 매장 예약 목록용 한 줄 요약 — 예약 금액 · 받은 금액 · 남은 금액만, 확인할 점이 있으면 강조합니다
+  function brief(r){
+    const left=remaining(r),p=r.payment,paid=(p?.deposit??0)+(p?.balance??0);
+    const none=p?.deposit==null&&p?.balance==null;
+    const parts=[r.amount>0?fmtWon(r.amount):"금액 미기록"];
+    if(none)parts.push('<span class="store-booking-warn">수납 미기록</span>');
+    else{
+      parts.push("받은 "+fmtWon(paid));
+      if(left!=null)parts.push(left>0?`<span class="store-booking-warn">남은 ${fmtWon(left)}</span>`:"완납");
+      if(missing(r))parts.push('<span class="store-booking-warn">일부 미기록</span>');
+    }
+    if(cancelled(r)&&paid>0)parts.push('<span class="store-booking-warn">취소 · 환불 확인</span>');
+    else if(r.amount>0&&paid>r.amount)parts.push('<span class="store-booking-warn">예약 금액 초과</span>');
+    return `<p class="store-booking-brief">${parts.join(" · ")}</p>`;
+  }
   const paymentButton=(r,index)=>`<button type="button" class="btn btn-sm" data-booking-payment="${index}">${r.payment?.deposit!=null||r.payment?.balance!=null?"수납 수정":"수납 기록"}</button>`;
 
   function bindPayments(panel,rows){
@@ -8199,7 +8217,7 @@ const STORE_BOOKINGS=(()=>{
       panel.querySelector("[data-booking-retry]").onclick=route;
     }finally{if(panel.isConnected)panel.setAttribute("aria-busy","false");}
   }
-  return {fill,paymentButton,amounts,bindPayments,attention};
+  return {fill,paymentButton,amounts,brief,bindPayments,attention};
 })();
 
 /* ═══════════ 매장별 근무표·급여 현황 ═══════════ */
@@ -9803,7 +9821,7 @@ function branchList(){
 }
 const brs=()=>{const all=BRC||(BRC=branchList());return SCOPE?all.filter(b=>b.id===SCOPE):all;};
 // 매장 상세(SCOPE) 화면을 그리는 동안에는 지점별 기록을 그 매장 것만 보이게 합니다. 그리는 중에 새로 받은 배열은 그대로 둡니다
-const SCOPED_LISTS=["res","iss","sup","cln","days","rev"];
+const SCOPED_LISTS=["res","iss","sup","cln","days","rev","chn"];
 function withScopeData(fn){
   if(!SCOPE)return fn();
   const saved=SCOPED_LISTS.map(k=>{const all=SP[k];if(!Array.isArray(all))return null;const mine=all.filter(x=>x&&x.branch_id===SCOPE);SP[k]=mine;return [k,all,mine];}).filter(Boolean);
@@ -10793,11 +10811,11 @@ function vMkt(){
   const bid=U.mktBranch,chs=SP.chn.filter(c=>c.branch_id===bid).sort((a,b)=>(a.sort||0)-(b.sort||0));
   const dc=s=>({"운영중":"g","점검필요":"a","중단":"r"}[s]||"x");
   shell("mkt",`${seg}
-    <div class="card"><h2>지점별 채널 현황<span class="hint" style="margin-left:auto;font-weight:500"><span class="dot g"></span> 운영중 <span class="dot a" style="margin-left:6px"></span> 점검 필요 <span class="dot r" style="margin-left:6px"></span> 중단 <span class="dot x" style="margin-left:6px"></span> 등록 필요</span></h2>
+    ${act.length>1?`<div class="card"><h2>지점별 채널 현황<span class="hint" style="margin-left:auto;font-weight:500"><span class="dot g"></span> 운영중 <span class="dot a" style="margin-left:6px"></span> 점검 필요 <span class="dot r" style="margin-left:6px"></span> 중단 <span class="dot x" style="margin-left:6px"></span> 등록 필요</span></h2>
       <div class="tblwrap"><table class="tbl" style="min-width:420px"><thead><tr><th>지점</th><th>채널 상태</th><th class="c">운영중</th></tr></thead><tbody>
       ${act.map(b=>{const bc=SP.chn.filter(c=>c.branch_id===b.id).sort((x,y)=>(x.sort||0)-(y.sort||0));return`<tr data-sp-mb="${esc(b.id)}" class="${b.id===bid?"sel":""}"><td style="font-weight:700">${esc(b.name)}</td><td><div class="dotrow">${bc.map(c=>`<span class="dot ${chStale(c)?"a":dc(c.status)}" title="${esc(c.channel)} · ${esc(c.status)}"></span>`).join("")||`<span class="hint">채널 없음</span>`}</div></td><td class="c num">${bc.filter(c=>c.status==="운영중").length}/${bc.length}</td></tr>`;}).join("")}
       </tbody></table></div>
-      <p class="hint" style="margin-top:10px">지점을 누르면 아래에서 채널별 상태를 관리합니다. 운영중 채널도 마지막 점검이 30일을 넘으면 점검 필요로 표시됩니다.</p></div>
+      <p class="hint" style="margin-top:10px">지점을 누르면 아래에서 채널별 상태를 관리합니다. 운영중 채널도 마지막 점검이 30일을 넘으면 점검 필요로 표시됩니다.</p></div>`:""}
     <div class="sp-sect">${esc(bName(bid))} 채널 <span class="cnt">${chs.length}</span><span class="sp-sp"></span><button class="btn btn-xs" id="mk-ensure">기본 채널 채우기</button><button class="btn btn-xs" id="mk-add">＋ 채널 추가</button></div>
     ${chs.map(c=>`<div class="chcard"><div class="l1"><span class="nm">${esc(c.channel)}</span><span class="pill ${chStale(c)?"p-amber":CH_PILL[c.status]||"p-gray"}">${chStale(c)?"점검 필요(30일 경과)":esc(c.status)}</span><span class="sp-sp"></span>${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener" class="btn btn-xs">바로가기 ↗</a>`:""}<button class="btn btn-xs btn-ghost" data-sp-mce="${esc(c.id)}">관리</button></div>
       <div class="l2"><span>담당 ${esc(c.owner||"-")}</span><span>마지막 점검 ${c.last_check?esc(c.last_check):"기록 없음"}</span>${c.memo?`<span>${esc(c.memo)}</span>`:""}<span class="sp-sp"></span><button class="btn btn-xs btn-ok" data-sp-mck="${esc(c.id)}">오늘 점검 완료</button></div></div>`).join("")||empty("채널이 없습니다","\"기본 채널 채우기\"로 네이버·인스타그램 등 자주 쓰는 채널을 한 번에 넣을 수 있습니다.")}`);
@@ -11250,16 +11268,14 @@ function renderStoreReservations(panel,store,month,{reservations,booking},{day,r
   const usableStore=!["종료","휴업"].includes(store.status);
   const canAdd=usableStore&&booking.enabled&&booking.kind!=="retail";
   const monthButton=(value,text,label)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="store-page-month" data-month="${value}" aria-label="${label}">${text}</button>`:"";
-  panel.innerHTML=`<div class="store-page-head"><h2>예약 현황 <span class="cnt">${reservations.length}건</span></h2>
-    <div class="store-page-controls">${monthButton(prev,"〈","이전 달")}<b class="store-month">${monLabel(month)}</b>${monthButton(next,"〉","다음 달")}
-      ${month!==ymNow()?monthButton(ymNow(),"이번 달","이번 달"):""}
-      <button class="btn btn-sm" data-act="open-store-reservations" data-month="${month}">전체 매장 예약·수납</button>
-      ${canAdd?'<button class="btn btn-sm btn-pri" data-store-res-add>＋ 예약 추가</button>':!booking.enabled&&usableStore?'<button class="btn btn-sm" data-store-booking-settings>운영 설정</button>':""}
-    </div></div>
-    <div class="store-res-period store-page-controls">
-      <label class="hint">이용일 <input type="date" data-act="store-reservation-date" aria-label="예약 이용일" value="${day}"></label>
-      ${day!==today?`<button class="btn btn-sm" type="button" data-act="store-page-day" data-day="${today}">오늘</button>`:""}
-      ${day?monthButton(month,"월 전체","월 전체"):""}
+  // 한 줄 도구: 월 이동 · 날짜 고르기 · 오늘 | 예약 추가. 전체 매장 예약·수납은 매장 목록의 '모든 매장'에서 엽니다
+  panel.innerHTML=`<div class="store-page-head"><h2>예약 <span class="cnt">${reservations.length}건</span></h2>
+    ${canAdd?'<button class="btn btn-sm btn-pri" data-store-res-add>＋ 예약 추가</button>':!booking.enabled&&usableStore?'<button class="btn btn-sm" data-store-booking-settings>운영 설정</button>':""}</div>
+    <div class="store-res-toolbar">
+      <div class="store-res-month">${monthButton(prev,"〈","이전 달")}<b class="store-month">${monLabel(month)}</b>${monthButton(next,"〉","다음 달")}</div>
+      <input type="date" data-act="store-reservation-date" aria-label="예약 이용일" value="${day}" title="이용일로 보기">
+      ${day!==today?`<button class="btn btn-sm btn-ghost" type="button" data-act="store-page-day" data-day="${today}">오늘</button>`:""}
+      ${day?monthButton(month,"월 전체","월 전체"):month!==ymNow()?monthButton(ymNow(),"이번 달","이번 달"):""}
     </div>
     ${reservations.length?`<ol class="store-records">${reservations.map((r,index)=>{
       const title=r.customer||r.service||SLOT_LABEL[r.slot]||"예약";
@@ -11270,7 +11286,7 @@ function renderStoreReservations(panel,store,month,{reservations,booking},{day,r
         <span class="store-res-time mono">${esc(fmtD(r.res_date))}</span>
         <span><b class="store-res-title">${esc(title)}</b>${info?`<small class="hint">${info}</small>`:""}</span>
         <span class="pill ${status.includes("취소")?"p-gray":status==="노쇼"?"p-amber":"p-line"}">${esc(status)}</span>
-      </button>${STORE_BOOKINGS.paymentButton(r,index)}${STORE_BOOKINGS.amounts(r)}</li>`;
+      </button>${STORE_BOOKINGS.paymentButton(r,index)}${STORE_BOOKINGS.brief(r)}</li>`;
     }).join("")}</ol>`:empty(day?"이 날짜에 예약이 없습니다":"이 달 예약이 없습니다",!booking.enabled&&usableStore?"운영 설정에서 마이스토어를 켜면 새 예약을 추가할 수 있습니다.":day?"날짜를 바꾸거나 월 전체를 확인할 수 있습니다.":"월을 바꾸면 다른 달의 예약을 볼 수 있습니다.")}`;
 
   function afterSave(date){
