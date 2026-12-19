@@ -561,10 +561,33 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-heading h1{display:flex;align-items:center;gap:8px;min-width:0;font-size:clamp(20px,2.5vw,26px);line-height:1.3;letter-spacing:-.02em}
 .store-header-actions{min-width:0;margin-left:auto}
 .store-profile{position:relative;min-width:0}
-.store-profile>summary{padding:2px 5px;font-size:13px;font-weight:600;color:var(--sub)}
-.store-profile-content{position:absolute;top:100%;right:0;z-index:24;width:min(440px,calc(100vw - 32px));max-height:min(65dvh,440px);overflow:auto;box-shadow:0 4px 14px #0002}
-.store-profile-content .pd-meta,.store-profile-content .pd-members{margin:0}
-.store-profile-content .store-page-controls{grid-column:1/-1;align-self:start}
+.store-profile>summary.store-profile-btn{min-height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;transition:background .15s,border-color .15s}
+.store-profile>summary.store-profile-btn:hover,.store-profile[open]>summary.store-profile-btn{background:var(--paper);border-color:var(--sub)}
+.store-profile-content{position:absolute;top:calc(100% + 6px);right:0;z-index:24;display:flex!important;flex-direction:column;gap:12px;box-sizing:border-box;width:min(340px,calc(100vw - 32px));max-height:min(70dvh,520px);overflow:auto;margin:0;padding:14px;border-radius:14px;box-shadow:0 12px 32px #0000001f,0 2px 6px #00000014}
+.store-profile:not([open]) .store-profile-content{display:none!important}
+.store-profile-content .pd-members{margin:0}
+.spp-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:13px;color:var(--sub)}
+.spp-org{font-weight:700;color:var(--ink)}
+.spp-dot{color:var(--line)}
+.spp-claude{margin-left:auto;color:var(--accent-deep);border-color:#F6C9B8}
+.spp-info{display:grid;gap:7px;margin:0;font-size:13px}
+.spp-info>div{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:baseline}
+.spp-info dt{color:var(--sub);font-weight:500}
+.spp-info dd{margin:0;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.spp-links{display:flex;flex-direction:column;gap:3px}
+.spp-links a{color:var(--accent-deep);text-decoration:none;font-weight:600}
+.spp-links a:hover{text-decoration:underline}
+.spp-status{display:flex;align-items:center;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);font-weight:500}
+.spp-status>span{flex:none;width:40px}
+.spp-status select{flex:1;min-width:0;margin:0;padding-block:6px;font-size:13px}
+.spp-menu{display:flex;flex-direction:column;gap:2px;margin:0;padding-top:8px;border-top:1px solid var(--line)}
+.spp-menu:empty{display:none}
+.spp-menu>.btn{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:calc(100% + 16px);min-height:36px;margin:0 -8px;padding:0 8px;border:0;border-radius:8px;background:transparent;box-shadow:none;font-size:13.5px;font-weight:500;color:var(--ink);text-align:left;text-decoration:none}
+.spp-menu>.btn:hover,.spp-menu>.btn:focus-visible{background:var(--paper)}
+.spp-menu>.btn.hidden{display:none}
+.spp-menu>.btn-danger{position:relative;margin-top:9px;color:var(--late)}
+.spp-menu>.btn-danger::before{content:"";position:absolute;left:8px;right:8px;top:-6px;border-top:1px solid var(--line)}
+.spp-menu>.btn-danger:hover{background:#FBEDEC}
 .store-page-nav{align-items:center;flex-wrap:nowrap;overflow-x:auto;gap:0 2px;margin:8px 0 18px;scrollbar-width:none}
 .store-page-nav::-webkit-scrollbar{display:none}
 .store-page-nav>button{display:inline-flex;align-items:center;gap:5px}
@@ -623,7 +646,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .store-detail-header .store-detail-tools{flex-wrap:wrap}
   .store-header-actions:has(.store-profile[open]){flex-basis:100%;margin-left:0}
   .store-profile[open]{width:100%}
-  .store-profile-content{position:static;width:100%;max-height:none;box-shadow:none}
+  .store-profile-content{position:static;width:100%;max-width:100%;max-height:none;margin-top:8px;box-shadow:0 4px 14px #00000014}
   .store-page-nav>button{padding-inline:7px;font-size:13px}
   .store-page-nav .store-page-more>summary{padding-inline:6px}
   .store-page-more-menu button,.store-page-more-menu a{min-height:44px}
@@ -5672,21 +5695,22 @@ function vStoreHeader(st,page){
     <div class="store-heading">
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
-        <details class="store-profile"><summary class="btn btn-sm">매장 정보·설정</summary><div class="store-profile-content">
-        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span class="tag">${esc(st.brand||"기타")}</span><span class="tag">${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag" style="color:var(--accent-deep);border-color:#F6C9B8">클로드 연동</span>`:""}</div>
-        <div class="pd-meta">
-          <span>담당 <b>${esc(memberName(st.managerId))}</b></span>
-          ${st.openDate?`<span>오픈 <b class="mono" style="font-size:12.5px">${fmtD(st.openDate)}</b></span>`:""}
-          ${st.address?`<span>${esc(st.address)}</span>`:""}
-        </div>
+        <details class="store-profile"><summary class="store-profile-btn">매장 정보·설정</summary><div class="store-profile-content">
+        <div class="spp-head"><span class="spp-org">${esc(st.brand||"기타")}</span><span class="spp-dot" aria-hidden="true">·</span><span>${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag spp-claude">클로드 연동</span>`:""}</div>
+        <dl class="spp-info">
+          <div><dt>담당</dt><dd>${esc(memberName(st.managerId))}</dd></div>
+          ${st.openDate?`<div><dt>오픈</dt><dd class="mono">${fmtD(st.openDate)}</dd></div>`:""}
+          ${st.address?`<div><dt>주소</dt><dd>${esc(st.address)}</dd></div>`:""}
+          ${(st.links||[]).length?`<div><dt>링크</dt><dd class="spp-links">${st.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||l.url)} ↗</a>`).join("")}</dd></div>`:""}
+        </dl>
         ${(st.memberIds||[]).length?`<div class="pd-members">${st.memberIds.map(memChip).join("")}</div>`:""}
-        ${(st.links||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${st.links.map(l=>`<a class="tag" href="${esc(l.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-deep)">${esc(l.title||l.url)} ↗</a>`).join("")}</div>`:""}
-        <div class="store-page-controls">
-          ${editable?`<select data-act="store-status" data-id="${esc(st.id)}" aria-label="매장 상태">${stOpts(STORE_ST,st.status)}</select><button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">수정</button>`:""}
+        ${editable?`<label class="spp-status"><span>상태</span><select data-act="store-status" data-id="${esc(st.id)}" aria-label="매장 상태">${stOpts(STORE_ST,st.status)}</select></label>`:""}
+        <div class="spp-menu">
+          ${editable?`<button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">매장 정보 수정</button>`:""}
           ${editable?APP_FILES.uploadButton("store",st.id):""}${APP_FILES.link("store",st.id)}
           ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}">개요 카드 설정</button>`:""}
           ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
-          ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">삭제</button>`:""}
+          ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">매장 삭제</button>`:""}
         </div></div></details>
       </div>
     </div>
