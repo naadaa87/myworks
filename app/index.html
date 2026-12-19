@@ -2827,6 +2827,52 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .store-subnav>button{min-height:var(--ctl-h-sm);padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
 .store-subnav>button[aria-current=page]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
 
+/* ── 한 단 사이드바 (UI 3단계, 넓은 화면) ─────────── */
+.side-fold{display:none}
+@media (min-width:1024px){
+  #app{--rail-width:232px}
+  #app[data-nav-folded]{--rail-width:64px}
+  #sidebar{background:#F2EFE8;color:var(--ink);border-right:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top,0px)) 10px 10px;gap:6px}
+  .side-logo{display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:0 6px;min-height:40px}
+  .side-logo .bars{width:30px;height:30px;border-radius:8px}
+  .side-logo .bars::before,.side-logo .bars::after{left:7px}.side-logo .bars::before{top:9px;width:16px}.side-logo .bars::after{bottom:9px;width:11px}
+  .side-logo::after{content:"마이웍스";font-size:15px;font-weight:800;letter-spacing:-.02em}
+  #nav-side{gap:1px}
+  #nav-side>button,.side-compact-menu{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:34px;padding:0 10px;border-radius:7px;color:#4A463F;font-weight:600}
+  #nav-side .side-nav-label,.side-compact-menu .side-nav-label{font-size:14px;line-height:1.2;max-width:none}
+  #nav-side .n-ico svg,.side-compact-menu .n-ico svg{width:18px;height:18px}
+  #nav-side>button:hover,.side-compact-menu:hover{background:#E8E4DB;color:var(--ink)}
+  #nav-side>button.on{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 1px 2px #2620140f}
+  #nav-side>button.on .n-ico{color:var(--accent)}
+  #nav-side>button.on::before{display:none}
+  #nav-side>button:focus-visible,.side-compact-menu:focus-visible{outline-color:var(--accent)}
+  #nav-side>button .nbadge{position:static;margin-left:auto;font-size:11px}
+  .nav-sep{width:auto;height:auto;background:none;margin:14px 10px 4px}
+  .nav-sep::before{content:attr(data-label);font-size:12px;font-weight:600;color:var(--faint)}
+  /* 세부 메뉴: 현재 메뉴 아래 들여쓰기 */
+  #nav-side #workspace-nav:not([hidden]){display:block;position:static;inset:auto;width:auto;padding:2px 0 8px 19px;border:0;background:none;overflow:visible;z-index:auto;box-shadow:none}
+  #nav-side #workspace-nav .workspace-nav-head{display:none}
+  #nav-side .workspace-nav-links{gap:4px;border-left:1px solid var(--line);padding-left:6px}
+  #nav-side .workspace-nav-group-title{margin:6px 8px 2px;font-size:11.5px;color:var(--faint)}
+  #nav-side .workspace-nav-link{min-height:30px;padding:4px 8px;font-size:13.5px;color:#55514A;border-radius:6px}
+  #nav-side .workspace-nav-link:hover{background:#E8E4DB}
+  #nav-side .workspace-nav-link[aria-current=page]{background:#E8E4DB;color:var(--ink);font-weight:700}
+  #nav-side .workspace-nav-empty{font-size:12.5px;padding:4px 8px}
+  #app:has(#workspace-nav:not([hidden])) #workspace-frame,#app[data-nav-folded]:has(#workspace-nav:not([hidden])) #workspace-frame{margin-left:var(--rail-width)}
+  .side-fold{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:2px 0 0 auto;border-radius:7px;color:var(--sub)}
+  .side-fold:hover{background:#E8E4DB;color:var(--ink)}
+  .side-fold>span{width:7px;height:7px;border-left:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:translateX(1.5px) rotate(45deg)}
+  /* 접힌 사이드바: 아이콘만 */
+  #app[data-nav-folded] #sidebar{padding-inline:8px}
+  #app[data-nav-folded] .side-logo{justify-content:center;padding:0}
+  #app[data-nav-folded] .side-logo::after,#app[data-nav-folded] #nav-side .side-nav-label,#app[data-nav-folded] .side-compact-menu .side-nav-label,#app[data-nav-folded] .nav-sep::before,#app[data-nav-folded] #nav-side #workspace-nav{display:none}
+  #app[data-nav-folded] #nav-side>button,#app[data-nav-folded] .side-compact-menu{justify-content:center;padding:0;min-height:38px}
+  #app[data-nav-folded] #nav-side>button .nbadge{position:absolute;top:2px;right:2px}
+  #app[data-nav-folded] .nav-sep{width:24px;height:1px;background:var(--line);margin:8px auto}
+  #app[data-nav-folded] .side-fold{margin:2px auto 0}
+  #app[data-nav-folded] .side-fold>span{transform:translateX(-1.5px) rotate(225deg)}
+}
+
 </style>
 </head>
 <body>
@@ -2949,6 +2995,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
     <div class="side-logo" title="마이웍스"><span class="bars" aria-hidden="true"></span></div>
     <nav id="nav-side" aria-label="주 메뉴"></nav>
     <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" id="side-menu-icon" aria-hidden="true"></span><span class="side-nav-label" aria-hidden="true">전체</span></button>
+    <button class="side-fold" type="button" data-workspace-nav-fold aria-label="사이드바 접고 펼치기" title="사이드바 접고 펼치기"><span aria-hidden="true"></span></button>
   </aside>
   <header id="topbar">
     <div class="app-toolbar-context">
@@ -3990,6 +4037,13 @@ function navList(){
   return L;
 }
 function navBadge(key){if(MODE!=="cloud")return 0;if(key==="admin")return(CLOUD.badges.pendingWs||0)+(CLOUD.badges.fbNew||0);if(key==="members"&&isAdmin())return CLOUD.badges.joinReq||0;return 0;}
+/* 넓은 화면에서는 세부 메뉴를 사이드바의 현재 메뉴 바로 아래에 펼쳐 한 단 사이드바로 보입니다 */
+function placeWorkspaceNav(){
+  const side=$("#workspace-nav"),frame=$("#workspace-frame");if(!side||!frame)return;
+  const btn=matchMedia("(min-width: 1024px)").matches&&!side.hidden&&$("#nav-side>button.on");
+  if(btn){if(btn.nextElementSibling!==side)btn.after(side);}
+  else if(side.nextElementSibling!==frame)frame.before(side);
+}
 const WORKSPACE_NAV=(()=>{
   const wide=matchMedia("(min-width: 1024px)");
   const panel=()=>$("#workspace-nav");
@@ -4091,6 +4145,7 @@ const WORKSPACE_NAV=(()=>{
         if(key)Array.from(side.querySelectorAll(".workspace-nav-link")).find(link=>link.getAttribute("href")===key)?.focus({preventScroll:true});
       }
     }
+    placeWorkspaceNav();
     sync();
   }
   function toggle(button){
@@ -4109,7 +4164,7 @@ const WORKSPACE_NAV=(()=>{
     routeHash="";scope="";rendered="";
     sync();
   }
-  wide.addEventListener("change",()=>close());
+  wide.addEventListener("change",()=>{close();placeWorkspaceNav();});
   document.addEventListener("click",event=>{
     if(event.target.closest("[data-workspace-nav-fold]")){setFolded(!folded());return;}
     const side=panel();
@@ -4132,14 +4187,17 @@ const WORKSPACE_NAV=(()=>{
   return {render,toggle,reset};
 })();
 const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"설정",ext:"설정",admin:"설정"};
+const NAV_GROUP_LABEL={"일":"업무","돈":"거래·돈","사람":"사람","설정":"설정"};
 const navGroup=n=>NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
 function renderNav(){
   const L=LAYOUT.visibleNav();
   const activeKey=document.activeElement?.closest("#nav-side [data-nav]")?.dataset.nav;
   const menuIcon=$("#side-menu-icon");
   if(!menuIcon.firstElementChild)menuIcon.innerHTML=navIcon("menu");
-  $("#nav-side").innerHTML=L.map((n,i)=>{const c=navBadge(n[0]),sep=i>0&&navGroup(n)!==navGroup(L[i-1])?'<span class="nav-sep" aria-hidden="true"></span>':"";return`${sep}<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  const wsNav=$("#workspace-nav");if(wsNav?.closest("#nav-side"))$("#workspace-frame").before(wsNav);
+  $("#nav-side").innerHTML=L.map((n,i)=>{const c=navBadge(n[0]),sep=i>0&&navGroup(n)!==navGroup(L[i-1])?`<span class="nav-sep" aria-hidden="true" data-label="${esc(NAV_GROUP_LABEL[navGroup(n)]||"")}"></span>`:"";return`${sep}<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
   if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
+  placeWorkspaceNav();
   GLOBAL_CHAT.sync();
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
   const tabMenu=(dot=false)=>`<button data-g="menu" id="tb-more"><span class="n-ico" aria-hidden="true">${navIcon("menu")}${dot?`<i class="tdot"></i>`:""}</span>전체</button>`;

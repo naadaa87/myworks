@@ -2031,7 +2031,8 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
     const overlay = document.querySelector("#global-chat-panel");
     const right = overlay.getBoundingClientRect();
     return {
-      railBeforeNav: left.right <= sub.left + 1,
+      // 넓은 화면에서는 세부 메뉴가 사이드바 안(현재 메뉴 아래)에 들어갑니다
+      railBeforeNav: sub.left >= left.left - 1 && sub.right <= left.right + 1,
       navBeforeMain: sub.right <= work.left + 1,
       mainWidth: work.width,
       chatFits: right.width > 0 && right.right <= innerWidth + 1,
