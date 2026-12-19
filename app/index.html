@@ -592,6 +592,16 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-page-nav::-webkit-scrollbar{display:none}
 .store-page-nav>button{display:inline-flex;align-items:center;gap:5px}
 .store-page-nav .nbadge{margin-left:1px}
+.store-tabs-wrap.has-tabs-edit{position:relative}
+.store-tabs-wrap.has-tabs-edit>.store-page-nav{padding-right:38px}
+.store-tabs-wrap>.store-tabs-edit{position:absolute;top:8px;right:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--sub)}
+.store-tabs-wrap>.store-tabs-edit:hover{background:var(--paper);color:var(--ink)}
+.tabs-edit-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0 6px}
+.tabs-edit-group{margin:0;padding:10px 12px 8px;border:1px solid var(--line);border-radius:12px}
+.tabs-edit-group legend{padding:0 4px;font-size:12.5px;font-weight:700;color:var(--sub)}
+.tabs-edit-group .layout-toggle{display:flex;align-items:center;gap:8px;min-height:34px;margin:0;font-size:14px}
+.tabs-edit-fixed{color:var(--sub)}
+.tabs-edit-fixed small{margin-left:auto;font-size:11.5px;color:var(--sub)}
 .store-page-nav>button[aria-current=true]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-page-nav:has(+.store-subnav){margin-bottom:10px}
 .store-subnav{display:flex;width:fit-content;max-width:100%;gap:2px;margin:0 0 18px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#EFEBE3;overflow-x:auto;scrollbar-width:none}
@@ -3741,7 +3751,7 @@ const LAYOUT=(()=>{
       if(input.checked)hidden.delete(input.dataset.menuItem);
       else hidden.add(input.dataset.menuItem);
     }
-    return reset&&!hidden.size?{reset:true}:{prefs:{hidden:[...hidden]}};
+    return reset&&!hidden.size&&!(menu.storeHidden||[]).length?{reset:true}:{prefs:{hidden:[...hidden]}};
   }
   async function saveMenu(change){
     const token=TOKEN;
@@ -3881,8 +3891,16 @@ const LAYOUT=(()=>{
     });
     list.addEventListener("dragend",endDrag);
   }
+  async function saveStoreTabs(list){
+    const token=TOKEN;
+    const res=await api("ui/prefs",{prefs:{hidden:menu.hidden||[],storeHidden:list}});
+    if(TOKEN!==token||!res.enabled)throw new Error("menu-unavailable");
+    loading.delete("");
+    menu=res.prefs;
+  }
   return {enabled,operationsEnabled,filesEnabled,ready,clear,refreshMenu,refreshStore,currentStore,visit,applyStore,renderSections,
-    menuSettings,resetMenu,menuChange,saveMenu,edit,
+    menuSettings,resetMenu,menuChange,saveMenu,edit,saveStoreTabs,
+    storeTabHidden:()=>enabled()?(menu.storeHidden||[]):[],
     visibleNav:()=>navList().filter(([id])=>!enabled()||!menu.hidden.includes(id))};
 })();
 function enterApp(){
@@ -4312,6 +4330,11 @@ function route(){
     let sub=selected.page;
     // 매장 상세의 첫 화면은 그 매장으로 범위를 고정한 마이스토어입니다 (마이스토어를 시작한 매장만). 매장 정보는 /overview로 엽니다
     if(sub==="overview"&&!/^#\/store\/[^/?]+\/overview(\?|$)/.test(location.hash)&&pages.some(([key])=>key==="my")&&SPACE.storeLive(st.id))sub="my";
+    // 첫 화면(현황)을 숨겼으면 보이는 첫 탭으로 엽니다
+    if(sub==="my"&&!selected.mySub&&!/\/my(\?|$)/.test(location.hash)&&LAYOUT.storeTabHidden().includes("my:")){
+      const first=storeFirstTab(st,pages);
+      if(first){location.replace(first);return;}
+    }
     if(sub!=="overview"&&!pages.some(([key])=>key===sub)){
       if(!LAYOUT.ready()&&STORE_PAGES.some(([key])=>key===sub)){
         v.innerHTML=vStoreHeader(st,"overview")+ `<div class="card" role="status">매장 페이지를 불러오는 중입니다. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>`;
@@ -5670,6 +5693,9 @@ function storePageNav(st,page,mySub="",myTabs){
   });
   let cur=page==="my"&&myTabs?.length?"my:"+mySub:page;
   if(!items.some(x=>x.k===cur)&&page==="my"&&dupe[mySub])cur=dupe[mySub];
+  // 내가 숨긴 탭은 빼고 그립니다. 매장 정보와 지금 보고 있는 탭은 남겨 둡니다
+  const hiddenTabs=new Set(LAYOUT.storeTabHidden());
+  if(hiddenTabs.size)for(let i=items.length-1;i>=0;i--)if(hiddenTabs.has(items[i].k)&&items[i].k!==cur&&items[i].k!=="overview")items.splice(i,1);
   const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gk,gl,keys.map(k=>items.find(x=>x.k===k)).filter(Boolean)]);
   const rest=items.filter(x=>!groups.some(([,,list])=>list.includes(x)));
   if(rest.length)groups[0][2].push(...rest);
@@ -5679,8 +5705,55 @@ function storePageNav(st,page,mySub="",myTabs){
   const target=(x,attr)=>`data-${attr}="${x.page}"${x.sub!==undefined?` data-store-sub="${esc(x.sub)}"`:""}`;
   const btn=(x,label,current,n,extra="")=>`<button type="button" data-act="open-store-page" data-id="${id}" ${extra}${current}>${esc(label)}${badge(n)}</button>`;
   // 세부 탭이 하나뿐인 묶음은 1단 버튼이 그 탭 자체입니다(2단을 그리지 않음)
-  return `<div class="store-tabs-wrap"><nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${shown.map(([gk,gl,list])=>btn(list[0],gl,gk===active[0]?(list.length>1?'aria-current="true"':'aria-current="page"'):"",list.reduce((a,x)=>a+x.n,0),`data-store-group="${gk}" data-store-group-keys="${list.map(x=>x.page==="my"?"my"+(x.sub?":"+x.sub:""):x.page).join(" ")}" ${target(list[0],list.length>1?"store-group-page":"store-page")} `)).join("")}</nav>
-    ${active[2].length>1?`<nav class="store-subnav" aria-label="${esc(active[1])} 세부 메뉴">${active[2].map(x=>btn(x,x.label,x.k===cur?'aria-current="page"':"",x.n,target(x,"store-page")+" ")).join("")}</nav>`:""}</div>`;
+  const editTabs=LAYOUT.enabled()?`<button type="button" class="store-tabs-edit" data-act="store-tabs-edit" data-id="${id}" title="탭 편집" aria-label="매장 탭 편집"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 6h9M15 6h2M3 14h2M8 14h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="13.5" cy="6" r="1.8" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="6.5" cy="14" r="1.8" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button>`:"";
+  return `<div class="store-tabs-wrap${editTabs?" has-tabs-edit":""}"><nav class="store-pages store-page-nav" aria-label="${esc(st.name)} 메뉴">${shown.map(([gk,gl,list])=>btn(list[0],gl,gk===active[0]?(list.length>1?'aria-current="true"':'aria-current="page"'):"",list.reduce((a,x)=>a+x.n,0),`data-store-group="${gk}" data-store-group-keys="${list.map(x=>x.page==="my"?"my"+(x.sub?":"+x.sub:""):x.page).join(" ")}" ${target(list[0],list.length>1?"store-group-page":"store-page")} `)).join("")}</nav>
+    ${active[2].length>1?`<nav class="store-subnav" aria-label="${esc(active[1])} 세부 메뉴">${active[2].map(x=>btn(x,x.label,x.k===cur?'aria-current="page"':"",x.n,target(x,"store-page")+" ")).join("")}</nav>`:""}${editTabs}</div>`;
+}
+function storeFirstTab(st,pages){
+  const hidden=new Set(LAYOUT.storeTabHidden()),myTabs=pages.some(([key])=>key==="my")?(SPACE.storeTabs(st.id)||[]).map(([key])=>key):[];
+  for(const k of STORE_TAB_GROUPS.flatMap(([, ,keys])=>keys)){
+    if(hidden.has(k))continue;
+    if(k.startsWith("my:")){if(myTabs.includes(k.slice(3)))return "#/store/"+encodeURIComponent(st.id)+"/my"+(k.slice(3)?"/"+k.slice(3):"");}
+    else if(k==="overview")return storeUrl(st.id,"info");
+    else if(pages.some(([key])=>key===k))return storeUrl(st.id,k);
+  }
+  return storeUrl(st.id,"info");
+}
+// 매장 탭 편집 — 내 화면에서만, 모든 매장에 똑같이 적용합니다. 묶음별로 켜고 끄며, 매장 정보는 늘 보입니다
+function storeTabsEditor(st){
+  if(!LAYOUT.enabled()||!st)return;
+  const pages=storePages(),dupe={chat:"chat",res:"reservations"},items=[];
+  const myTabs=pages.some(([key])=>key==="my")?SPACE.storeTabs(st.id):null;
+  if(myTabs?.length)myTabs.forEach(([key,label])=>{if(!pages.some(([p])=>p===dupe[key]))items.push([key?"my:"+key:"my:",key?label:"현황"]);});
+  pages.forEach(([key,label])=>{if(key==="my"&&myTabs?.length)return;if(key!=="my")items.push([key,label]);});
+  const hidden=new Set(LAYOUT.storeTabHidden());
+  const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gl,keys.map(k=>items.find(([x])=>x===k)).filter(Boolean)]).filter(([,list])=>list.length);
+  const rest=items.filter(([k])=>!STORE_TAB_GROUPS.some(([, ,keys])=>keys.includes(k)));
+  if(rest.length)groups.push(["기타",rest]);
+  const row=([k,label])=>k==="overview"?`<label class="layout-toggle tabs-edit-fixed"><input type="checkbox" checked disabled>${esc(label)}<small>항상 표시</small></label>`:`<label class="layout-toggle"><input type="checkbox" data-store-tab="${esc(k)}" ${hidden.has(k)?"":"checked"}>${esc(label)}</label>`;
+  openModal(`<section class="tabs-edit" role="dialog" aria-modal="true" aria-labelledby="tabs-edit-title">
+    <h2 id="tabs-edit-title" tabindex="-1"><span class="bars"></span>매장 탭 편집</h2>
+    <p class="layout-help">쓰지 않는 탭은 꺼 두세요. 내 화면에서만 숨겨지고 모든 매장에 똑같이 적용됩니다. 기록은 지워지지 않으며, 언제든 다시 켤 수 있습니다.</p>
+    <div class="tabs-edit-groups">${groups.map(([gl,list])=>`<fieldset class="tabs-edit-group"><legend>${esc(gl)}</legend>${list.map(row).join("")}</fieldset>`).join("")}</div>
+    <div class="layout-status" role="status"></div>
+    <div class="m-foot"><button class="btn btn-ghost left" data-tabs-reset>모두 켜기</button><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-tabs-save>저장</button></div>
+  </section>`);
+  const box=$("#m-box .tabs-edit"),status=box.querySelector(".layout-status");
+  $("#tabs-edit-title").focus();
+  box.querySelector("[data-tabs-reset]").onclick=()=>{box.querySelectorAll("[data-store-tab]").forEach(input=>input.checked=true);status.textContent="저장하면 모든 탭이 다시 보입니다.";};
+  box.querySelector("[data-tabs-save]").onclick=async e=>{
+    const button=e.currentTarget,inputs=[...box.querySelectorAll("[data-store-tab]")];
+    // 이 매장에 없는 탭(다른 업종·모듈)의 숨김 설정은 그대로 둡니다
+    const shownHere=new Set(inputs.map(input=>input.dataset.storeTab));
+    const next=[...hidden].filter(k=>!shownHere.has(k)).concat(inputs.filter(input=>!input.checked).map(input=>input.dataset.storeTab));
+    button.disabled=true;status.textContent="";
+    try{
+      await LAYOUT.saveStoreTabs(next);
+      closeModal();toast("매장 탭 설정을 저장했습니다.");
+      if(storeLocation())route();
+    }catch(error){status.textContent="저장하지 못했습니다. 잠시 후 다시 시도하세요.";}
+    finally{button.disabled=false;}
+  };
 }
 function vStoreHeader(st,page){
   const editable=canEditStore(st),pages=storePages();
@@ -5708,6 +5781,7 @@ function vStoreHeader(st,page){
         <div class="spp-menu">
           ${editable?`<button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">매장 정보 수정</button>`:""}
           ${editable?APP_FILES.uploadButton("store",st.id):""}${APP_FILES.link("store",st.id)}
+          ${LAYOUT.enabled()?`<button class="btn btn-sm" data-act="store-tabs-edit" data-id="${esc(st.id)}">매장 탭 편집</button>`:""}
           ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}">개요 카드 설정</button>`:""}
           ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
           ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">매장 삭제</button>`:""}
@@ -20635,6 +20709,7 @@ document.addEventListener("click",e=>{
   const act=b.dataset.act,id=b.dataset.id;
   switch(act){
     case"layout-store":b.closest("details")?.removeAttribute("open");LAYOUT.edit(id,b);break;
+    case"store-tabs-edit":b.closest("details")?.removeAttribute("open");storeTabsEditor(storeById(id));break;
     case"new-project":projectFormModal(null);break;
     case"edit-project":{const p=projectById(id);if(p&&canEditProject(p))projectFormModal(p);break;}
     case"del-project":{const p=projectById(id);if(!p||!canEditProject(p))break;if(!confirm(`"${p.name}" 프로젝트와 소속 업무를 모두 삭제할까요?`))break;DB.projects=DB.projects.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.projectId!==id);DB.comments=DB.comments.filter(c=>c.projectId!==id);logAct(`프로젝트 "${p.name}"을(를) 삭제했습니다.`);saveDB();go("#/projects");break;}

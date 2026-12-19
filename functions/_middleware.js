@@ -597,6 +597,8 @@ const PUBLIC = {
 /* ───────── 개인 화면 설정 ───────── */
 const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
+// 매장 상세에서 숨길 수 있는 탭 — 내 화면에서만, 모든 매장에 똑같이 적용합니다. 매장 정보(overview)는 늘 보입니다
+const UI_STORE_TAB_KEYS = ["my:", "my:board", "my:clean", "my:day", "work", "my:fac", "my:res", "reservations", "my:chat", "chat", "my:mkt", "inventory", "orders", "staff", "payables", "my:kpi", "my:set"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
 // 기능 스위치: 값이 비어 있거나 "*"이면 모든 워크스페이스에서 켜짐. 워크스페이스 ID 목록을 넣으면 그 곳만, "off"면 모두 끔
@@ -616,7 +618,9 @@ function uiPrefsNormalize(raw, forStore) {
   const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
   const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
   const hidden = list(p.hidden);
-  return forStore ? { order: list(p.order), hidden } : { hidden };
+  if (forStore) return { order: list(p.order), hidden };
+  const storeHidden = [...new Set((Array.isArray(p.storeHidden) ? p.storeHidden.slice(0, UI_PREF_LIST_MAX) : []).filter(key => UI_STORE_TAB_KEYS.includes(key)))];
+  return { hidden, storeHidden };
 }
 
 /* ───────── 파일 모아보기 ───────── */
@@ -1519,8 +1523,15 @@ const PRIVATE = {
     }
     const p = b.prefs;
     const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
-    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
-    const prefs = uiPrefsNormalize(p, forStore);
+    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order)) ||
+        (p.storeHidden !== undefined && (forStore || !validList(p.storeHidden)))) return fail("bad-request");
+    let merged = p;
+    // 메뉴만 보내는 저장(이전 화면 포함)은 매장 탭 설정을 지우지 않고 그대로 둡니다
+    if (!forStore && p.storeHidden === undefined) {
+      const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
+      merged = { ...p, storeHidden: uiPrefsNormalize(parse(row && row.v), false).storeHidden };
+    }
+    const prefs = uiPrefsNormalize(merged, forStore);
     await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
     return json({ ok: true, ...flags, prefs });
   },
