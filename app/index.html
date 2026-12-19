@@ -455,9 +455,6 @@ details.schema pre{margin-top:10px}
 .store-pages button{flex:none;min-height:44px;padding:8px 13px;border-bottom:2px solid transparent;color:var(--sub);font-size:14px;font-weight:600;white-space:nowrap}
 .store-pages button[aria-current=page]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-pages button:focus-visible{outline-offset:-3px}
-.store-shortcuts{display:flex;gap:2px;flex-wrap:wrap}
-.store-shortcuts .btn{min-height:36px;padding-inline:6px;background:transparent;border-color:transparent;color:var(--sub);white-space:nowrap;text-decoration:none}
-.store-shortcuts .btn:hover{background:var(--line-soft);color:var(--ink)}
 .store-page-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .store-page-head h2{margin:0}
 .store-page-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -485,15 +482,14 @@ details.schema pre{margin-top:10px}
 .store-filter-fields>*,.store-profile-content>*{min-width:0}
 .store-filter-fields label{font-size:12px;color:var(--sub)}
 .store-filter-fields label select{width:100%}
-.store-list-summaries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr));align-items:start;gap:12px}
-.store-summary-group{min-width:0;margin:0;padding:10px 0;border-top:1px solid var(--line)}
-.store-list-summaries h2{margin-bottom:4px;font-size:15px}
-.store-summary-links>.btn{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;width:100%;padding:8px 2px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
-.store-summary-links>.btn+.btn{border-top:1px solid var(--line-soft)}
-.store-summary-links>.btn:hover{color:var(--accent-deep)}
+.store-hub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 16px}
+.store-hub-label{margin-right:4px;color:var(--sub);font-size:12.5px;font-weight:700}
+.store-hub-link{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
+.store-hub-link:hover{border-color:var(--sub);background:var(--paper)}
+.store-hub-link .nbadge{margin:0}
+.store-list-muted{color:var(--sub)}
 .store-attention{min-width:0;margin-bottom:24px;container-type:inline-size}
 .store-directory~.store-attention{margin-top:36px}
-.store-summary-title{margin:36px 0 8px;font-size:16px;font-weight:800}
 .store-attention-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:6px}
 .store-attention-head h2{font-size:17px;line-height:1.4;font-weight:750;letter-spacing:-.02em}
 .store-attention-filters{display:flex;gap:3px;flex-wrap:wrap}
@@ -523,18 +519,19 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-list-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.4}
 .store-list-table thead{border-block:1px solid var(--line);color:var(--sub)}
 .store-list-table thead th{padding:10px 6px;font-weight:650}
-.store-list-col-name,.store-list-col-context{width:22%}
-.store-list-col-status{width:11%}
-.store-list-col-work{width:10%}
-.store-list-col-check{width:14%}
-.store-list-col-actions{width:21%}
+.store-list-col-name{width:34%}
+.store-list-col-context{width:20%}
+.store-list-col-status{width:14%}
+.store-list-col-work{width:14%}
+.store-list-col-check{width:18%}
+.store-list-row>th,.store-list-row>td{height:56px}
 .store-list-row{border-bottom:1px solid var(--line)}
 .store-list-row>th,.store-list-row>td{padding:10px 6px;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
 .store-list-row:focus-within{background:var(--line-soft)}
 .store-list-table tr>:first-child{padding-left:0}
 .store-list-table tr>:last-child{padding-right:0}
-.store-list-context span,.store-list-brand{display:block;color:var(--sub);font-size:12px;font-weight:400}
-.store-list-context span+span{margin-top:2px}
+.store-list-brand{display:block;margin-top:2px;color:var(--sub);font-size:12px;font-weight:400}
+.store-list-name .store-card-link{font-size:14px;font-weight:700}
 .store-list-work,.store-list-check{font-variant-numeric:tabular-nums}
 .store-list-narrow-label{display:none}
 .store-list-empty{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
@@ -547,19 +544,15 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .store-list-table,.store-list-table tbody{display:block}
   .store-list-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .store-list-table tbody{border-top:1px solid var(--line)}
-  .store-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name status" "context context" "work check" "actions actions";gap:5px 8px;align-items:center;padding:10px 0}
-  .store-list-row>th,.store-list-row>td{padding:0}
+  .store-list-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"name name name status" "context work check check";gap:6px 14px;align-items:center;padding:12px 0}
+  .store-list-row>th,.store-list-row>td{height:auto;padding:0}
   .store-list-name{grid-area:name}
   .store-list-status{grid-area:status;justify-self:end}
-  .store-list-context{grid-area:context;display:flex;gap:2px 8px;flex-wrap:wrap}
-  .store-list-context span+span{margin-top:0}
+  .store-list-context{grid-area:context}
   .store-list-work{grid-area:work}
   .store-list-check{grid-area:check}
-  .store-list-actions{grid-area:actions}
   .store-list-narrow-label{display:inline;margin-inline-end:4px;color:var(--sub)}
   .store-card-link{display:inline-flex;align-items:center;min-height:36px}
-  .store-shortcuts{gap:6px;margin-inline-start:-6px}
-  .store-shortcuts .btn{min-height:40px;padding-inline:6px}
 }
 .store-detail-header .store-detail-tools{gap:6px 12px;margin-bottom:8px}
 .store-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin:0 0 4px}
@@ -1085,7 +1078,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 }
 #global-chat-panel{position:fixed;inset:var(--topbar-end) 0 0 auto;z-index:42;display:flex;flex-direction:column;gap:10px;width:var(--chat-panel-width);padding:14px 14px calc(12px + env(safe-area-inset-bottom,0px));border-left:1px solid var(--line);background:#FDFCFA;box-shadow:-8px 0 26px #28211518;overscroll-behavior:contain}
 @media (min-width:820px){
-  #app:has(#global-chat-panel:not([hidden])) :is(.store-directory,.ext-catalog,.store-attention,.store-list-summaries){padding-inline-end:calc(var(--chat-panel-width) - var(--app-main-gutter) + 12px)}
+  #app:has(#global-chat-panel:not([hidden])) :is(.store-directory,.ext-catalog,.store-attention){padding-inline-end:calc(var(--chat-panel-width) - var(--app-main-gutter) + 12px)}
 }
 .global-chat-header,.global-chat-modes,.global-chat-store-controls{display:flex;align-items:center;gap:6px}
 .global-chat-header{justify-content:space-between;flex-wrap:wrap}
@@ -5650,8 +5643,6 @@ function vStores(){
   if(F.stRegion!=="전체")list=list.filter(x=>(x.region||"미지정")===F.stRegion);
   if(F.stQ){const q=norm(F.stQ);list=list.filter(x=>storeSearchKey(x).includes(q));}
   list.sort((a,b)=>checkOver(b)-checkOver(a)||(a.region||"").localeCompare(b.region||"")||a.name.localeCompare(b.name));
-  const available=new Set(storePages().map(([page])=>page)),today=storeBookingToday();
-  const shortcuts=[["reservations","오늘 예약"],["orders","발주"],["chat","채팅"]].filter(([page])=>available.has(page));
   const runN=all.filter(x=>x.status==="운영중").length,prepN=all.filter(x=>x.status==="오픈준비").length,chk=all.filter(x=>checkOver(x)>0).length;
   const canCreate=ME.role!=="partner";
   const extraFilters=Number(F.stBrand!=="전체")+Number(F.stRegion!=="전체");
@@ -5664,6 +5655,7 @@ function vStores(){
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
+  ${LAYOUT.enabled()?vStoreHub():""}
   <div class="store-list-toolbar">
     <input type="search" placeholder="매장 검색" aria-label="매장 검색" value="${esc(F.stQ)}" data-act="f-st-q">
     <select data-act="f-st-status" aria-label="매장 상태 필터">${["전체",...STORE_ST].map(status=>`<option value="${status}" ${F.stStatus===status?"selected":""}>${status==="전체"?"전체 상태":status}</option>`).join("")}</select>
@@ -5680,26 +5672,24 @@ function vStores(){
     <thead role="rowgroup"><tr role="row">
       <th class="store-list-col-name" scope="col" role="columnheader">매장</th>
       <th class="store-list-col-status" scope="col" role="columnheader">상태</th>
-      <th class="store-list-col-context" scope="col" role="columnheader">지역 및 담당</th>
+      <th class="store-list-col-context" scope="col" role="columnheader">담당</th>
       <th class="store-list-col-work" scope="col" role="columnheader">열린 업무</th>
       <th class="store-list-col-check" scope="col" role="columnheader">점검</th>
-      ${shortcuts.length?'<th class="store-list-col-actions" scope="col" role="columnheader">바로가기</th>':""}
     </tr></thead>
     <tbody role="rowgroup">${list.map(store=>{
       const overdue=checkOver(store),openCount=storeOpenCnt(store.id),lastCheck=lastCheckDate(store);
       const check=overdue?`<span class="d-late">+${overdue}일 지남</span>`:lastCheck?fmtD(lastCheck):"기록 없음";
       return `<tr class="store-list-row" role="row" data-store-id="${esc(store.id)}">
-        <th class="store-list-name" scope="row" role="rowheader"><a class="store-card-link" href="${esc(storeUrl(store.id))}">${esc(store.name)}</a><span class="store-list-brand">${esc(store.brand||"기타")}</span></th>
+        <th class="store-list-name" scope="row" role="rowheader"><a class="store-card-link" href="${esc(storeUrl(store.id))}">${esc(store.name)}</a><span class="store-list-brand">${esc(store.brand||"기타")} · ${esc(store.region||"지역 미지정")}</span></th>
         <td class="store-list-status" role="cell">${pill(store.status)}</td>
-        <td class="store-list-context" role="cell"><span>${esc(store.region||"지역 미지정")}</span><span>${store.managerId?`담당 ${esc(memberName(store.managerId))}`:"담당 미배정"}</span></td>
+        <td class="store-list-context" role="cell"><span class="store-list-narrow-label" aria-hidden="true">담당</span>${store.managerId?esc(memberName(store.managerId)):'<span class="store-list-muted">미배정</span>'}</td>
         <td class="store-list-work" role="cell"><span class="store-list-narrow-label" aria-hidden="true">열린 업무</span>${openCount}건</td>
         <td class="store-list-check" role="cell"><span class="store-list-narrow-label" aria-hidden="true">점검</span>${store.status==="운영중"?check:"해당 없음"}</td>
-        ${shortcuts.length?`<td class="store-list-actions" role="cell"><div class="store-shortcuts">${shortcuts.map(([key,label])=>`<a class="btn btn-sm" href="${esc(storeUrl(store.id,key,"",{day:today}))}" data-store-shortcut="${key}" aria-label="${esc(store.name)} ${label}">${label}</a>`).join("")}</div></td>`:""}
       </tr>`;
     }).join("")}</tbody></table></div>`
   :`<div class="store-list-empty"><b>표시할 매장이 없습니다</b><p>${filtered?"선택한 조건에 해당하는 매장이 없습니다.":canCreate?"첫 매장을 등록하면 예약·점검·마감·손익을 매장별로 관리합니다. 지점이 많으면 연동·데이터 메뉴에서 파일로 한 번에 가져올 수 있습니다.":"배정된 매장이 생기면 여기에 표시됩니다."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?'<button class="btn btn-pri" type="button" data-act="new-store">＋ 첫 매장 등록하기</button>':""}</div>`}
   </section>
-  ${LAYOUT.enabled()?vStoreSummaries():""}`;
+  ${LAYOUT.enabled()&&canUseStoreOperations()?vStoreAttention():""}`;
 }
 
 function vStoreAttention(){
@@ -5829,24 +5819,21 @@ const STORE_ATTENTION=(()=>{
   return {mount,forget:()=>{cache=null;}};
 })();
 
-function vStoreSummaries(){
-  const groups=[
-    ["예약·현장",canUseStoreOperations()?[
-      '<button class="btn" data-act="open-store-reservations">전체 매장 예약·수납</button>',
-      '<button class="btn" data-act="open-store-inbound">전체 매장 미입고</button>',
-      '<button class="btn" data-act="open-stock-overview">전체 매장 재고·유통기한</button>'] : []],
-    [LAYOUT.operationsEnabled()?"근무·소통":"소통",[
-      canUseStoreLabor()?'<button class="btn" data-act="open-store-labor">전체 매장 알바·근무</button>':"",
-      `<a class="btn" href="${storeChatOverviewUrl()}">전체 매장 채팅</a>`].filter(Boolean)],
-    ["정산·관리",[
-      LAYOUT.operationsEnabled()?`<a class="btn" href="${storeCashflowUrl()}">매장 입출금</a>`:"",
-      canUseVendorPayables()?'<button class="btn" data-act="open-store-payables">전체 매장 업체 대금</button>':"",
-      canUseStoreVault()?`<a class="btn" href="${storeVaultUrl()}">매장 계정</a>`:""].filter(Boolean)]
-  ];
-  return `${canUseStoreOperations()?vStoreAttention():""}
-    <h2 class="store-summary-title">전체 매장 기능</h2>
-    <div class="store-list-summaries" data-store-summaries>${groups.filter(([,links])=>links.length).map(([title,links])=>
-      `<section class="store-summary-group" aria-label="${title}"><h2>${title}</h2><div class="store-summary-links">${links.join("")}</div></section>`).join("")}</div>`;
+// 모든 매장을 한 번에 보는 화면들 — 제목 아래 칩 한 줄로 둡니다. 보이는 글자는 짧게, 읽어 주는 이름은 "전체 매장 …"으로 둡니다
+function vStoreHub(){
+  const ops=canUseStoreOperations(),layoutOps=LAYOUT.operationsEnabled();
+  const item=(label,full,attr)=>`<${attr.startsWith("href")?"a":"button type=\"button\""} class="store-hub-link" ${attr} aria-label="${full}">${label}</${attr.startsWith("href")?"a":"button"}>`;
+  const links=[
+    ops&&item("예약·수납","전체 매장 예약·수납",'data-act="open-store-reservations"'),
+    ops&&item("미입고","전체 매장 미입고",'data-act="open-store-inbound"'),
+    ops&&item("재고·유통기한","전체 매장 재고·유통기한",'data-act="open-stock-overview"'),
+    canUseStoreLabor()&&item("알바·근무","전체 매장 알바·근무",'data-act="open-store-labor"'),
+    item("채팅","전체 매장 채팅",`href="${storeChatOverviewUrl()}"`),
+    layoutOps&&item("입출금","매장 입출금",`href="${storeCashflowUrl()}"`),
+    canUseVendorPayables()&&item("업체 대금","전체 매장 업체 대금",'data-act="open-store-payables"'),
+    canUseStoreVault()&&item("매장 계정","매장 계정",`href="${storeVaultUrl()}"`)
+  ].filter(Boolean);
+  return `<nav class="store-hub" data-store-summaries aria-label="모든 매장 한눈에"><span class="store-hub-label">모든 매장</span>${links.join("")}</nav>`;
 }
 
 /* ═══════════ 매장 상세 ═══════════ */
