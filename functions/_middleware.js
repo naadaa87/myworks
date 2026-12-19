@@ -597,7 +597,7 @@ const PUBLIC = {
 /* ───────── 개인 화면 설정 ───────── */
 const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
-// 매장 상세에서 숨길 수 있는 탭 — 내 화면에서만, 모든 매장에 똑같이 적용합니다. 매장 정보(overview)는 늘 보입니다
+// 매장 상세에서 숨길 수 있는 탭 — 워크스페이스 전체(모든 사람·모든 매장)에 적용하며 관리자만 바꿉니다. 매장 정보(overview)는 늘 보입니다
 const UI_STORE_TAB_KEYS = ["my:", "my:board", "my:clean", "my:day", "work", "my:fac", "my:res", "reservations", "my:chat", "chat", "my:mkt", "inventory", "orders", "staff", "payables", "my:kpi", "my:set"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
@@ -618,9 +618,13 @@ function uiPrefsNormalize(raw, forStore) {
   const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
   const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
   const hidden = list(p.hidden);
-  if (forStore) return { order: list(p.order), hidden };
-  const storeHidden = [...new Set((Array.isArray(p.storeHidden) ? p.storeHidden.slice(0, UI_PREF_LIST_MAX) : []).filter(key => UI_STORE_TAB_KEYS.includes(key)))];
-  return { hidden, storeHidden };
+  return forStore ? { order: list(p.order), hidden } : { hidden };
+}
+const UI_STORE_TABS_KEY = "ui-ws:store-tabs";
+const uiStoreTabsNormalize = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => UI_STORE_TAB_KEYS.includes(key)))];
+async function uiStoreTabsRead(db, ws) {
+  const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(ws, UI_STORE_TABS_KEY).first();
+  return uiStoreTabsNormalize(parse(row && row.v)?.hidden);
 }
 
 /* ───────── 파일 모아보기 ───────── */
@@ -1514,7 +1518,8 @@ const PRIVATE = {
     const key = uiPrefsPrefix(me.id) + (forStore ? "store:" + JSON.stringify(storeId) : "nav");
     if (!write) {
       const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
-      return json({ ok: true, ...flags, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
+      const shared = forStore ? {} : { storeTabsHidden: await uiStoreTabsRead(db, me.ws) };
+      return json({ ok: true, ...flags, ...shared, prefs: uiPrefsNormalize(parse(row && row.v), forStore) });
     }
     if (b.reset === true) {
       if (b.prefs !== undefined) return fail("bad-request");
@@ -1523,17 +1528,26 @@ const PRIVATE = {
     }
     const p = b.prefs;
     const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
-    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order)) ||
-        (p.storeHidden !== undefined && (forStore || !validList(p.storeHidden)))) return fail("bad-request");
-    let merged = p;
-    // 메뉴만 보내는 저장(이전 화면 포함)은 매장 탭 설정을 지우지 않고 그대로 둡니다
-    if (!forStore && p.storeHidden === undefined) {
-      const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
-      merged = { ...p, storeHidden: uiPrefsNormalize(parse(row && row.v), false).storeHidden };
-    }
-    const prefs = uiPrefsNormalize(merged, forStore);
+    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
+    const prefs = uiPrefsNormalize(p, forStore);
     await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
     return json({ ok: true, ...flags, prefs });
+  },
+
+  // 매장 탭 숨김(워크스페이스 공용) — 관리자만 저장합니다. 읽기는 ui/prefs 응답의 storeTabsHidden으로 받습니다
+  async "ui/store-tabs"(db, me, b, req, url, env) {
+    if (req.method !== "POST") {
+      const response = fail("method-not-allowed", 405);
+      response.headers.set("allow", "POST");
+      return response;
+    }
+    if (!uiPrefsEnabled(me, env)) return fail("feature-disabled", 403);
+    if (me.role !== "admin") return fail("forbidden", 403);
+    if (!Array.isArray(b.hidden) || b.hidden.length > UI_PREF_LIST_MAX) return fail("bad-request");
+    const hidden = uiStoreTabsNormalize(b.hidden);
+    if (hidden.length) await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, UI_STORE_TABS_KEY, JSON.stringify({ hidden })).run();
+    else await db.prepare("DELETE FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, UI_STORE_TABS_KEY).run();
+    return json({ ok: true, hidden });
   },
 
   async state(db, me) {
