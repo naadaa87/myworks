@@ -2232,7 +2232,7 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .tx-chips input{width:15px;height:15px;accent-color:var(--accent)}
 .tx-nts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .tx-nts input{flex:1 1 220px;width:auto}
-/* ═══ 마이피플 ═══ */
+/* ═══ 피플 ═══ */
 .mp-stars{color:var(--accent);letter-spacing:1px;font-size:12.5px;white-space:nowrap}
 .mp-stars i{font-style:normal;color:var(--line)}
 .mp-sched .tbl{min-width:860px}
@@ -2905,6 +2905,27 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .store-detail-header>:not(.store-heading):not(.store-detail-tools){grid-column:1/-1}
 }
 
+/* ── 사이드바 마무리: 워크스페이스 이름, 받은 알림, 고정 매장 ── */
+.side-ws-name,.side-quick,.side-pins,.store-pin-btn{display:none}
+@media (min-width:1024px){
+  .side-logo::after{content:none}
+  .app-workspace-name{display:none}
+  .side-ws-name{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:800;letter-spacing:-.02em}
+  .side-quick:not(.hidden){display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:7px;color:#4A463F;font-weight:600;margin-bottom:4px;position:relative}
+  .side-quick .side-nav-label{font-size:14px}
+  .side-quick .n-ico svg{width:18px;height:18px}
+  .side-quick:hover{background:#E8E4DB;color:var(--ink)}
+  .side-quick .nbadge{margin-left:auto;font-size:11px}
+  .side-pins{display:grid;gap:2px;margin:0 0 4px 19px;padding-left:6px;border-left:1px solid var(--line)}
+  .side-pins .side-pin{min-height:28px;padding:3px 8px;font-size:13px;color:#55514A;border-radius:6px}
+  .side-pins .side-pin:hover{background:#E8E4DB}
+  #nav-side>button.on[data-nav=stores]+.side-pins,#nav-side>button.on[data-nav=stores]+#workspace-nav+.side-pins{display:none}
+  .store-pin-btn{display:inline-flex}
+  #app[data-nav-folded] .side-ws-name,#app[data-nav-folded] .side-quick .side-nav-label,#app[data-nav-folded] .side-pins{display:none}
+  #app[data-nav-folded] .side-quick{justify-content:center;padding:0}
+  #app[data-nav-folded] .side-quick .nbadge{position:absolute;top:2px;right:2px}
+}
+
 </style>
 </head>
 <body>
@@ -3024,7 +3045,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 <!-- 앱 -->
 <div id="app" class="hidden">
   <aside id="sidebar" aria-label="마이웍스">
-    <div class="side-logo" title="마이웍스"><span class="bars" aria-hidden="true"></span></div>
+    <div class="side-logo" title="마이웍스"><span class="bars" aria-hidden="true"></span><span class="side-ws-name" id="side-ws-side"></span></div>
+    <button class="side-quick hidden" type="button" data-g="nt" id="side-nt"><span class="n-ico" id="side-nt-ico" aria-hidden="true"></span><span class="side-nav-label">받은 알림</span><b class="nbadge hidden" data-ntb></b></button>
     <nav id="nav-side" aria-label="주 메뉴"></nav>
     <button class="side-compact-menu" type="button" data-g="menu" aria-label="전체 메뉴" title="전체 메뉴"><span class="n-ico" id="side-menu-icon" aria-hidden="true"></span><span class="side-nav-label" aria-hidden="true">전체</span></button>
     <button class="side-fold" type="button" data-workspace-nav-fold aria-label="사이드바 접고 펼치기" title="사이드바 접고 펼치기"><span aria-hidden="true"></span></button>
@@ -3129,9 +3151,9 @@ const ID_RE=/^[a-z0-9][a-z0-9._-]{3,19}$/;
 const KINDS=[["member","members"],["project","projects"],["store","stores"],["task","tasks"],["comment","comments"],["fin","finance"],["routine","routines"],["template","templates"],["plan","plans"],["act","activity"],["contact","contacts"],["prop","proposals"]];
 /* 등급·모듈 — 서버가 state/sync 로 알려 줍니다. 구버전 서버라면 예전처럼 프로 + 스페이스로 봅니다 */
 const TIER0=()=>({plan:"pro",modules:["space"],limits:{brands:1000,members:1000,tokens:0},planUntil:"",legacy:true});
-const MOD_LABEL={space:"마이스토어",outsourcing:"거래",commerce:"마이셀러",tax:"마이택스",people:"마이피플",marketing:"마이마케팅",creator:"마이크리에이터",edu:"마이에듀"};
+const MOD_LABEL={space:"마이스토어",outsourcing:"거래",commerce:"마이셀러",tax:"마이택스",people:"피플",marketing:"마이마케팅",creator:"마이크리에이터",edu:"마이에듀"};
 const MOD_DESC={space:"매장·공간 운영 — 예약·영업, 일 마감, 근무·점검, 시설, 지점별 손익",outsourcing:"고객·안건, 견적 승인, 납품 확인, 청구·입금·미수금",commerce:"온라인 판매 — 주문·발송, 재고·수발주, 문의, 정산·손익",tax:"매출·비용·이익 구조, 현금흐름, KPI, 부가세·종소세 신고 자료, 증빙, 세금 달력, 절세·지원사업",people:"파트너·레퍼런스·명함, 근무표·출퇴근, 급여 계산과 임금명세서",marketing:"광고·홍보 채널과 캠페인, 광고비·클릭·전환 성과, 콘텐츠 달력, 키워드, 남은 실행안",creator:"채널 구독자·조회수, 협찬 건(조건·마감·입금), 콘텐츠 제작 일정, 수익, 단가표",edu:"반·시간표, 출결과 수업 기록, 수강료 청구·납부, 회차권, 상담 문의 (연락처 제외)"};
-const EXT_ROUTES=["commerce","tax","marketing","creator","edu"];   // 확장판 (켜고 끄는 것). 거래(outsourcing)·마이피플(people)·마이스토어(space)는 기본 기능입니다
+const EXT_ROUTES=["commerce","tax","marketing","creator","edu"];   // 확장판 (켜고 끄는 것). 거래(outsourcing)·피플(people)·마이스토어(space)는 기본 기능입니다
 const tier=()=>MODE==="cloud"?(CLOUD.tier||TIER0()):{plan:"local",modules:[],limits:{brands:1000,members:1000,tokens:0},planUntil:""};
 const modOn=m=>MODE==="cloud"&&tier().modules.includes(m);
 const isPro=()=>MODE!=="cloud"||tier().plan==="pro";
@@ -3578,7 +3600,7 @@ function bootRestoreFromText(text){
 async function doLogout(){if(MODE==="cloud"){try{await flushPush();}catch(e){}try{await NT.onLogout();}catch(e){}api("logout",{}).catch(()=>{});cloudSignOut();return;}localStorage.removeItem(SKEY);ME=null;WORKSPACE_NAV.reset();GLOBAL_CHAT.reset();location.hash="";showGate("login");}
 
 /* ═══════════ 앱 셸·라우터 ═══════════ */
-const NAV=[["dashboard","홈","⌂"],["plan","플랜","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
+const NAV=[["dashboard","홈","⌂"],["plan","내 할 일","▥"],["projects","프로젝트","▤"],["stores","매장","▣"],["board","업무보드","☰","보드"],["members","사람","◉"],["data","연동·데이터","⇅","연동"]];
 const NAV_ICON_PATHS={
   dashboard:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7h6v7"/>',
   plan:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
@@ -3606,6 +3628,17 @@ const NAV_ICON_PATHS={
   menu:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
   add:'<path d="M12 5v14M5 12h14"/>'
 };
+function setWsName(){const n=DB?.meta?.workspace||"";for(const id of["#side-ws","#side-ws-side"]){const el=$(id);if(el)el.textContent=n;}}
+/* 사이드바에 고정한 매장 — 이 브라우저에 워크스페이스별로 기억합니다 */
+const STORE_PINS={
+  key:()=>"mw.storePins:"+(DB?.meta?.workspace||""),
+  list(){try{return JSON.parse(localStorage.getItem(this.key())||"[]");}catch(e){return[];}},
+  has(id){return this.list().includes(id);},
+  toggle(id){const l=this.list(),i=l.indexOf(id);if(i>-1)l.splice(i,1);else l.push(id);try{localStorage.setItem(this.key(),JSON.stringify(l.slice(-8)));}catch(e){}},
+  html(){const stores=this.list().map(id=>storeById(id)).filter(st=>st&&visibleStores().includes(st));
+    return stores.length?`<div class="side-pins" aria-label="고정한 매장">${stores.map(st=>`<a class="workspace-nav-link side-pin" href="${esc(storeUrl(st.id))}">${esc(st.name)}</a>`).join("")}</div>`:"";}
+};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-store-pin]");if(!b)return;const id=b.dataset.storePin;STORE_PINS.toggle(id);toast(STORE_PINS.has(id)?"사이드바에 고정했습니다.":"고정을 풀었습니다.");renderNav();route();});
 function navIcon(key){
   const paths=Object.hasOwn(NAV_ICON_PATHS,key)?NAV_ICON_PATHS[key]:NAV_ICON_PATHS.menu;
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
@@ -4011,10 +4044,11 @@ const LAYOUT=(()=>{
 function enterApp(){
   showGate("app");
   runRoutines();
-  $("#side-ws").textContent=DB.meta.workspace;
+  setWsName();
   sideUser();syncUI();renderNav();
   $("#top-nt").innerHTML=NT.BELL+'<b class="nbadge hidden" data-ntb></b>';
   $("#top-nt").classList.toggle("hidden",MODE!=="cloud");
+  $("#side-nt-ico").innerHTML=NT.BELL;$("#side-nt").classList.toggle("hidden",MODE!=="cloud");
   $("[data-app-search-icon]").innerHTML=CMD.SEARCH;
   NT.init();
   if(!location.hash||location.hash==="#")location.hash="#/"+(isField()?navList()[0][0]:"dashboard");
@@ -4056,7 +4090,7 @@ function navList(){
   if(MODE==="cloud"&&mgr&&modOn("marketing"))ins.push(["marketing","마이마케팅","◈","마케팅"]);
   if(MODE==="cloud"&&mgr&&modOn("creator"))ins.push(["creator","마이크리에이터","✦","크리에이터"]);
   if(MODE==="cloud"&&mgr&&modOn("edu"))ins.push(["edu","마이에듀","✎","에듀"]);
-  if(MODE==="cloud"&&mgr&&modOn("people")){const i=L.findIndex(n=>n[0]==="members");if(i>-1)L[i]=["members","마이피플","◉","피플"];}
+  if(MODE==="cloud"&&mgr&&modOn("people")){const i=L.findIndex(n=>n[0]==="members");if(i>-1)L[i]=["members","피플","◉","피플"];}
   if(MODE==="cloud"&&ME&&ME.role!=="partner"){
     if(modOn("space")&&!L.some(n=>n[0]==="stores"))ins.push(["space","마이스토어","▦","스토어"]);
     if(modOn("commerce"))ins.push(["commerce","마이셀러","▧","셀러"]);
@@ -4228,6 +4262,7 @@ function renderNav(){
   if(!menuIcon.firstElementChild)menuIcon.innerHTML=navIcon("menu");
   const wsNav=$("#workspace-nav");if(wsNav?.closest("#nav-side"))$("#workspace-frame").before(wsNav);
   $("#nav-side").innerHTML=L.map((n,i)=>{const c=navBadge(n[0]),sep=i>0&&navGroup(n)!==navGroup(L[i-1])?`<span class="nav-sep" aria-hidden="true" data-label="${esc(NAV_GROUP_LABEL[navGroup(n)]||"")}"></span>`:"";return`${sep}<button type="button" data-nav="${n[0]}" aria-label="${esc(n[1])}" title="${esc(n[1])}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span><span class="side-nav-label">${esc(n[3]||n[1])}</span>${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("");
+  $("#nav-side [data-nav=stores]")?.insertAdjacentHTML("afterend",STORE_PINS.html());
   if(activeKey)$("#nav-side").querySelector(`[data-nav="${CSS.escape(activeKey)}"]`)?.focus({preventScroll:true});
   placeWorkspaceNav();
   GLOBAL_CHAT.sync();
@@ -4301,56 +4336,56 @@ function route(){
     if(ME.role==="partner"){location.hash="#/dashboard";return;}
     const sub=parts[1]||"",key="space"+(sub==="fac"||sub==="clean"?"/"+sub:"");
     setNav($(`#nav-side [data-nav="${key}"]`)?key:$('#nav-side [data-nav="space"]')?"space":"stores");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     SPACE.view(arg);
     return;
   }
   if(page==="tax"){
     if(!canFinance()){location.hash="#/"+(isField()?navList()[0][0]:"dashboard");return;}
     setNav("tax");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     TX.view(arg);
     return;
   }
   if(page==="marketing"){
     if(!canFinance()){location.hash="#/"+(isField()?navList()[0][0]:"dashboard");return;}
     setNav("marketing");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     MK.view(arg);
     return;
   }
   if(page==="edu"){
     if(ME.role==="partner"||ME.role==="facility"){location.hash="#/"+(isField()?navList()[0][0]:"dashboard");return;}
     setNav("edu");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     ED.view(arg);
     return;
   }
   if(page==="creator"){
     if(!canFinance()){location.hash="#/"+(isField()?navList()[0][0]:"dashboard");return;}
     setNav("creator");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     CR.view(arg);
     return;
   }
   if(page==="people"){
     if(ME.role==="partner"){location.hash="#/dashboard";return;}
     setNav(canFinance()?"members":"people/me");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     MP.view(arg);
     return;
   }
   if(page==="outsourcing"||page==="commerce"){
     if(ME.role==="partner"||(page==="outsourcing"&&isField())){location.hash="#/dashboard";return;}
     setNav(page);
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     (page==="outsourcing"?OUTS:COMM).view(arg);
     return;
   }
   if(page==="msg"){
     if(!MSG.can()){location.hash="#/"+(isField()?navList()[0][0]:"dashboard");return;}
     setNav("data");
-    const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+    setWsName();
     MSG.view(arg);
     return;
   }
@@ -4488,7 +4523,7 @@ function route(){
   if(pg==="money"&&!canFinance())pg="dashboard";
   if(pg==="ext"&&!(MODE==="cloud"&&(ME.role==="admin"||ME.role==="staff")))pg="dashboard";
   setNav(pg);
-  const sw=$("#side-ws");if(sw)sw.textContent=DB.meta.workspace;
+  setWsName();
   if(pg==="money"&&arg.startsWith("entry?")){
     const params=new URLSearchParams(arg.slice(6)),id=params.get("id"),month=params.get("month");
     const entry=DB.finance.find(record=>record.id===id);
@@ -4737,7 +4772,7 @@ function vDashboard(){
   <div class="dash-quick">
     ${revCnt?`<button type="button" class="dash-review dash-attention" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>`:""}
     <button type="button" class="dash-attention ${dec.count?"":"hidden"}" data-act="brief-dec">결정할 것 <b>${dec.count}</b></button>
-    ${plan.length?`<button type="button" data-act="brief-plan">오늘 플랜 <b>${plan.filter(p=>p.done).length}/${plan.length}</b></button>`:""}
+    ${plan.length?`<button type="button" data-act="brief-plan">오늘 할 일 <b>${plan.filter(p=>p.done).length}/${plan.length}</b></button>`:""}
     ${MODE==="cloud"&&CLOUD.op&&CLOUD.badges.pendingWs?`<button type="button" class="dash-attention" data-act="brief-admin">가입 승인 대기 <b>${CLOUD.badges.pendingWs}</b></button>`:""}
     ${MODE==="cloud"&&isAdmin()&&CLOUD.badges.joinReq?`<button type="button" class="dash-attention" data-act="brief-req">합류 요청 <b>${CLOUD.badges.joinReq}</b></button>`:""}
   </div>
@@ -5009,7 +5044,7 @@ function vPlan(){
   }
   return `<div class="plan-page">
   <div class="page-head">
-    <div><h1><span class="bars"></span>플랜</h1><div class="desc">나만 보는 ${modeName} 계획과 기록입니다.</div></div>
+    <div><h1><span class="bars"></span>내 할 일</h1><div class="desc">나만 보는 ${modeName} 계획과 기록입니다.</div></div>
   </div>
   <div class="pl-tabs">
     ${[["d","일일"],["w","주간"],["m","월간"]].map(([k,l])=>`<button class="fchip ${F.plMode===k?"on":""}" data-act="pl-mode" data-v="${k}">${l}</button>`).join("")}
@@ -5137,7 +5172,7 @@ const EXT_CAT=[
   {id:"space",name:"마이스토어",color:"#1F7A5A",ico:"▦",who:"자영업자 · 점주 · 공간 운영자",one:"매장과 공간을 하루 단위로 굴립니다",pts:["업종 4가지 — 음식·카페, 소매·무인매장, 예약형 매장, 공간대여·숙박","예약·영업 달력과 채널별 수수료","일 마감(매출·시재)과 오픈·마감 점검","근무자 화면 — 고객 정보와 금액은 가지 않습니다","시설 신고·처리, 지점별 손익 → 돈"]},
   {id:"commerce",name:"마이셀러",color:"#0E8A8A",ico:"▧",who:"온라인 판매자 · 부업 셀러 · 소규모 도소매",one:"주문·재고·발송·정산을 하루 한 번에 끝냅니다",pts:["채널별 주문 엑셀을 열 이름으로 자동 맞춤","상품·재고, 공급처 발주와 입고","송장 일괄 처리, 발송 담당 화면(금액 미전송)","문의·반품·교환","채널별 손익과 정산 대사 → 돈"]},
   {id:"tax",name:"마이택스",color:"#6B4ED6",ico:"§",who:"개인·법인 사업자 · 3.3% 프리랜서 · 여러 사업자를 가진 분",one:"매출·비용·이익과 세금 준비를 한 화면에서 챙깁니다",pts:["손익 구조를 내 사업에 맞게 — 매출원가·수수료·인건비 항목을 직접 정합니다","매출 흐름·현금흐름 그래프, 기간별 KPI 목표와 달성률","부가세·종소세 신고 자료 — 사업자별로 나누고, 사업과 무관한 돈은 사유를 남겨 뺍니다","홈택스 엑셀을 올리면 세금계산서·현금영수증·카드 자료와 자동 대조","세금 달력(휴대폰 일정으로 내보내기), 절세 체크리스트, 지원사업 찾기"]},
-  {id:"people",name:"마이피플",color:"#C2410C",ico:"◉",who:"파트너와 일하는 프리랜서 · 아르바이트·직원·건당 근무자를 쓰는 사업자",one:"함께 일하는 사람과 근무·급여를 한곳에서 관리합니다",pts:["파트너 평가·레퍼런스 체크·협업 이력, 명함 사진과 글자 붙여넣기","근무표·출퇴근(휴대폰으로, 매장 위치 확인)","시급·일급·주급·월급·건당 급여 자동 계산 — 주휴수당, 4대보험·3.3%·일용직 공제","임금명세서 링크, 근로계약서 인쇄, 지급하면 인건비가 돈 메뉴로"]},
+  {id:"people",name:"피플",color:"#C2410C",ico:"◉",who:"파트너와 일하는 프리랜서 · 아르바이트·직원·건당 근무자를 쓰는 사업자",one:"함께 일하는 사람과 근무·급여를 한곳에서 관리합니다",pts:["파트너 평가·레퍼런스 체크·협업 이력, 명함 사진과 글자 붙여넣기","근무표·출퇴근(휴대폰으로, 매장 위치 확인)","시급·일급·주급·월급·건당 급여 자동 계산 — 주휴수당, 4대보험·3.3%·일용직 공제","임금명세서 링크, 근로계약서 인쇄, 지급하면 인건비가 돈 메뉴로"]},
   {id:"marketing",name:"마이마케팅",color:"#D6336C",ico:"◈",who:"광고·홍보를 직접 챙기는 1인 사업자 · 자영업자 · 온라인 판매자",one:"광고비가 어디로 가고 무엇이 돌아오는지 한 화면에서 봅니다",pts:["검색광고·타겟광고·콘텐츠·영상·체험단·메시지를 채널이 달라도 같은 눈금으로","보고서 파일을 올리면 열을 알아서 맞추고, 네이버 검색광고·메타 광고는 연결해 두면 가져옵니다","최적화 모드 — 무엇을 고칠지 짚고 채널별 설정 점검표로 안내","부스터 모드 — 목표에 맞춰 예산·입찰·소재를 얼마나 바꿀지 숫자로, 바꾼 뒤 효과까지","콘텐츠 달력, 키워드 조합기, 기획 마법사와 클로드 연동"]},
   {id:"creator",name:"마이크리에이터",color:"#65A30D",ico:"✦",who:"유튜버 · 인스타그래머 · 블로거 · 스트리머 · 부업으로 콘텐츠를 만드는 분",one:"협찬 문의부터 입금까지, 만드는 일과 버는 돈을 한곳에서 챙깁니다",pts:["협찬 건마다 조건·마감·입금을 한 줄로 — 문의 → 계약 → 제작 → 게시 → 정산","브랜드에게 보내는 조건 확인서와 결과 보고서 링크 (가입 없이 확인)","미디어킷 주소 하나로 채널 숫자를 보여 주고 협찬 문의를 받습니다","콘텐츠 제작 보드와 달력, 올리기 전 점검, 광고 표기 점검","수익을 출처별로 — 해외 플랫폼 수익은 환율까지, 3.3%·부가세 계산","내 기록으로 내는 조회당 단가와 견적 계산, 클로드 연동"]},
   {id:"edu",name:"마이에듀",color:"#B45309",ico:"✎",who:"학원 · 교습소 · 공부방 · 과외 · 레슨 · 클래스를 운영하는 분",one:"수업과 출결, 수강료를 한 장부로 — 보호자에게는 링크 하나로",pts:["반·시간표, 오늘 수업과 출석 체크 — 강사는 휴대폰에서 자기 반만","월 수강료는 청구일에 초안을 만들어 두고, 확인한 뒤 확정·문자 안내","회차권은 출석할 때마다 한 회씩 줄고, 남은 회차가 적으면 알려 드립니다","보호자 페이지 — 시간표·출결·진도·수강료·영수증, 결석 미리 알리기","교습비 반환 계산, 월간 학습 리포트, 상담 문의, 운영 점검(학원법·현금영수증·개인정보)"]},
@@ -5884,6 +5919,7 @@ function vStoreHeader(st,page){
     <div class="store-heading">
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
+        <button type="button" class="btn btn-sm btn-ghost store-pin-btn" data-store-pin="${esc(st.id)}" aria-pressed="${STORE_PINS.has(st.id)}" title="사이드바에 고정">${STORE_PINS.has(st.id)?"★ 고정됨":"☆ 고정"}</button>
         <details class="store-profile"><summary class="store-profile-btn">매장 정보·설정</summary><div class="store-profile-content">
         <div class="spp-head"><span class="spp-org">${esc(st.brand||"기타")}</span><span class="spp-dot" aria-hidden="true">·</span><span>${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag spp-claude">클로드 연동</span>`:""}</div>
         <dl class="spp-info">
@@ -8590,7 +8626,7 @@ function vMembers(){
   const lim=tier().limits.members,used=DB.members.filter(m=>m.active!==false).length-1;
   return `
   <div class="page-head">
-    <div><h1><span class="bars"></span>${MP.usable()&&ctOk?"마이피플":"사람"}</h1><div class="desc">${tab==="contacts"?(MP.usable()?"고객·거래처·외주 파트너의 연락처입니다. 누르면 평가·레퍼런스·협업 이력·명함을 봅니다.":"고객·거래처·외주 등 함께 일하는 바깥 사람들의 연락처입니다."):cloud?"초대하거나 아이디를 발급하면 직원·협력사가 각자 기기에서 로그인해 함께 일합니다.":"아이디를 발급하면 직원·협력사가 같은 화면에서 함께 일할 수 있습니다."}</div></div>
+    <div><h1><span class="bars"></span>${MP.usable()&&ctOk?"피플":"사람"}</h1><div class="desc">${tab==="contacts"?(MP.usable()?"고객·거래처·외주 파트너의 연락처입니다. 누르면 평가·레퍼런스·협업 이력·명함을 봅니다.":"고객·거래처·외주 등 함께 일하는 바깥 사람들의 연락처입니다."):cloud?"초대하거나 아이디를 발급하면 직원·협력사가 각자 기기에서 로그인해 함께 일합니다.":"아이디를 발급하면 직원·협력사가 같은 화면에서 함께 일할 수 있습니다."}</div></div>
     ${tab==="contacts"?`<div class="ph-btns">${MODE==="cloud"?`<button class="btn" data-pp="imp-open">연락처 가져오기</button>`:""}<button class="btn btn-pri" data-act="new-contact">＋ 연락처 추가</button></div>`:isAdmin()?`<div class="ph-btns">${MODE==="cloud"?`<button class="btn btn-pri" data-pp="iv-open">사람 초대</button>`:""}<button class="btn ${MODE==="cloud"?"":"btn-pri"}" data-act="new-member">＋ 아이디 직접 발급</button></div>`:canFinance()&&MODE==="cloud"?`<button class="btn btn-pri" data-pp="iv-open">사람 초대</button>`:""}
   </div>
   ${ctOk&&MP.usable()?MP.tabs(tab):ctOk?`<nav class="sp-tabs"><button class="${tab==="members"?"on":""}" data-act="people-tab" data-v="members">구성원 <span class="cnt mono" style="font-weight:500;font-size:12px">${DB.members.length}</span></button><button class="${tab==="contacts"?"on":""}" data-act="people-tab" data-v="contacts">연락처 <span class="cnt mono" style="font-weight:500;font-size:12px">${(DB.contacts||[]).length}</span></button></nav>`:""}
@@ -9645,7 +9681,7 @@ async function setSave(button){
     const inc=$("#set-inc").value.split("\n").map(x=>x.trim()).filter(Boolean);
     if(exp.length)DB.finCats.expense=[...new Set(exp)];
     if(inc.length)DB.finCats.income=[...new Set(inc)];
-    $("#side-ws").textContent=DB.meta.workspace;
+    setWsName();
   }
   const menuOnly=menuChange&&!pw0&&!pw1&&previousMeta===JSON.stringify(metaObj());
   if(!menuOnly)saveDB();
@@ -13400,7 +13436,7 @@ function cashPlan(days){
   (c.fixed||[]).forEach(f=>{let d=new Date(t+"T00:00:00");for(let i=0;i<4;i++){const y=d.getFullYear(),m=d.getMonth()+1,ds=ymd(y,m,Math.min(f.day,lastDay(y,m)));if(ds>t&&ds<=end)items.push({date:ds,label:f.name,amt:f.dir==="in"?f.amount:-f.amount,src:"반복"});d=new Date(y,m,1);}});
   calEvents().filter(e=>e.date>t&&e.date<=end&&!evDone(e)).forEach(e=>{const v=evEst(e);if(v>0)items.push({date:e.date,label:e.title,amt:-v,src:"세금 (추정)"});});
   const lastPay=S.pay.slice().sort((a,b)=>b.ym.localeCompare(a.ym))[0];
-  if(lastPay&&lastPay.net>0){let d=new Date(t+"T00:00:00");for(let i=0;i<4;i++){const y=d.getFullYear(),m=d.getMonth()+1,ds=ymd(y,m,10);if(ds>t&&ds<=end)items.push({date:ds,label:"급여 지급 (지난 급여 기준)",amt:-lastPay.net,src:"마이피플"});d=new Date(y,m,1);}}
+  if(lastPay&&lastPay.net>0){let d=new Date(t+"T00:00:00");for(let i=0;i<4;i++){const y=d.getFullYear(),m=d.getMonth()+1,ds=ymd(y,m,10);if(ds>t&&ds<=end)items.push({date:ds,label:"급여 지급 (지난 급여 기준)",amt:-lastPay.net,src:"피플"});d=new Date(y,m,1);}}
   items.sort((a,b)=>a.date.localeCompare(b.date));
   let bal=cashNow();const has=bal!==null;
   items.forEach(i=>{if(has){bal+=i.amt;i.bal=bal;}});
@@ -13966,7 +14002,7 @@ function saveChecks(){
   B.filter(b=>["food","retail","service","stay"].includes(b.industry)&&b.vat!=="exempt"&&!b.card_credit).forEach(b=>P("info",`${b.name} — 카드 매출 발행세액공제`,"영수증을 주로 발행하는 업종의 개인사업자(직전 연도 공급가액 10억 원 이하)는 카드·현금영수증 매출의 1.3%(연 1천만 원 한도)를 부가세에서 공제받습니다.","해당되면 설정 → 사업자에서 체크하세요. 2027년부터 1.2%·500만 원으로 줄이는 정부안이 있습니다.",""));
   B.filter(b=>b.industry==="food"&&b.vat==="general").forEach(b=>P("info",`${b.name} — 의제매입세액공제`,"음식점이 면세로 산 농·축·수산물은 매입액의 일정 비율(개인 과세표준 2억 원 이하 9/109)을 매입세액으로 공제받을 수 있습니다.","면세 식자재 매입은 계산서·카드로 받고, 증빙을 ‘계산서’로 분류해 두세요.",""));
   if(S.staffN>0){
-    P("info","통합고용세액공제","상시근로자가 지난해보다 늘었다면 늘어난 인원만큼 세액공제를 받을 수 있습니다(청년·장애인 등은 더 큼).","마이피플의 근무자 수 변화를 세무사와 확인하세요.","");
+    P("info","통합고용세액공제","상시근로자가 지난해보다 늘었다면 늘어난 인원만큼 세액공제를 받을 수 있습니다(청년·장애인 등은 더 큼).","피플의 근무자 수 변화를 세무사와 확인하세요.","");
     P("info","두루누리 사회보험료 지원","근로자 10명 미만 사업장에서 월평균 보수 270만 원 미만인 신규 가입 근로자는 고용보험·국민연금 보험료의 80%를 최대 36개월 지원받을 수 있습니다.","4대사회보험 정보연계센터에서 신청합니다. 지원 조건은 해마다 바뀌니 공고로 확인하세요.","");
   }
   if(indiv.length&&annInc>=1.5e8)P("info","법인 전환 검토",`개인 한계세율이 ${Math.round(mr*100)}%(지방세 별도)입니다. 법인세율은 과세표준 2억 원 이하 10%, 200억 원 이하 20%입니다(2026년 사업연도부터, 지방세 별도).`,"다만 법인 돈을 개인이 쓰려면 급여·배당으로 다시 세금을 내야 하고, 4대보험·장부 부담이 늘어납니다. 이익 규모와 쓰는 방식으로 세무사와 비교해 보세요.","");
@@ -14000,7 +14036,7 @@ function consultText(to){
   bizAct().forEach(b=>{const r=pl(fins(y+"-01-01",t,b.id));lines.push(`· ${b.name}: ${b.kind==="corp"?"법인":"개인"} · ${VAT_T[b.vat]} · ${IND[b.industry]?IND[b.industry].n:"업종 미지정"}${b.open_date?` · 개업 ${b.open_date}`:""} — 올해 ${mon}개월 매출 ${man(r.rev)}, 영업이익 ${man(r.op)}`);});
   lines.push(`· 올해 전체: 매출 ${man(yr.rev)}, 영업이익 ${man(yr.op)} (${mon}개월치)`);
   if(bizAct().some(b=>b.kind==="indiv"))lines.push(`· 개인사업 소득 추정 ${man(it.income)}, 과세표준 추정 ${man(it.base)}, 한계세율 ${Math.round(it.mr*100)}%`);
-  if(S.staffN)lines.push(`· 고용 인원 ${S.staffN}명 (마이피플 기준)`);
+  if(S.staffN)lines.push(`· 고용 인원 ${S.staffN}명 (피플 기준)`);
   const me=st().me||{};lines.push(`· 노란우산 월 ${man(me.yellow||0)} · 장부 ${me.book==="double"?"복식부기":me.book==="simple"?"간편장부":"미정"}`);
   const q=($("#tx-consult")||{}).value||"";
   if(to==="claude")return`나는 한국에서 사업을 하고 있어. 아래 숫자를 보고 세금 구조에서 점검할 점과 세무사에게 물어볼 질문을 정리해 줘. 확실하지 않은 세법 내용은 확인이 필요하다고 표시하고, 숫자를 지어내지 말아 줘.\n\n${lines.join("\n")}${q.trim()?`\n\n내 고민: ${q.trim()}`:""}`;
@@ -14070,7 +14106,7 @@ const fixRow=(f,i)=>`<div class="tx-fx" data-fx="${i}"><input data-fxf="name" va
 function bizModal(b){
   const isNew=!b;b=b||{name:"",kind:"indiv",vat:"general",biz_no:"",industry:"",open_date:"",region:"other",young:0,incl_vat:1,card_credit:0,active:1,memo:"",links:{brands:[],stores:[],mods:[],main:!S.biz.length}};
   const l=b.links||{},stores=DB.stores||[],brands=DB.brands||[];
-  const MODS=[["space","마이스토어"],["commerce","마이셀러"],["outsourcing","거래"],["people","마이피플 급여"],["marketing","마이마케팅 광고비"],["creator","마이크리에이터 수익"],["edu","마이에듀 수강료"]];
+  const MODS=[["space","마이스토어"],["commerce","마이셀러"],["outsourcing","거래"],["people","피플 급여"],["marketing","마이마케팅 광고비"],["creator","마이크리에이터 수익"],["edu","마이에듀 수강료"]];
   openModal(`<h2><span class="bars"></span>${isNew?"사업자 등록":"사업자 수정"}</h2>
   <div class="m-grid2">
     <div><label>이름</label><input id="bz-name" value="${esc(b.name)}" maxlength="60" placeholder="예: 하루상회 (개인)"></div>
@@ -14325,7 +14361,7 @@ return{view,fillDash,onVersion,reset,refresh,weekText,bizOf:f=>bizOf(f)};
 })();
 
 
-/* ═══════════ 마이피플 — 함께 일하는 사람(파트너)과 고용한 사람(근무·급여) ═══════════
+/* ═══════════ 피플 — 함께 일하는 사람(파트너)과 고용한 사람(근무·급여) ═══════════
    · 파트너 정보(평가·레퍼런스·협업 이력)는 연락처에 붙여 저장하고, 명함 사진만 서버에 따로 둡니다.
    · 고용한 사람은 근무표·출퇴근·건당 기록으로 급여를 계산합니다. 급여와 임금 정보는 워크스페이스 관리자만 봅니다.
    · 계산 기준(2026년): 최저임금 시간당 10,320원(2027년 10,700원), 주 15시간 이상이면 주휴수당, 상시 5인 이상이면 연장·야간 50% 가산.
@@ -14343,7 +14379,7 @@ const KDEF={part:["hour","none"],full:["month","four"],job:["job","biz33"],day:[
 const MINW={2025:10030,2026:10320,2027:10700};
 const minw=y=>MINW[y]||MINW[2027];
 const WD=["월","화","수","목","금","토","일"];
-const ERR={forbidden:"권한이 없습니다.","not-found":"대상을 찾을 수 없습니다.","bad-request":"입력 내용을 확인해 주세요.","bad-time":"퇴근 시각이 출근보다 빠릅니다.","in-use":"근무·급여 기록이 있어 지울 수 없습니다. ‘퇴사’로 바꿔 주세요.",locked:"지급을 마친 급여는 고칠 수 없습니다.","already-in":"이미 출근 상태입니다.","not-in":"출근 기록이 없습니다.","no-staff":"연결된 근무자 정보가 없습니다. 관리자에게 요청하세요.","module-off":"마이피플이 꺼져 있습니다.","bad-image":"사진을 읽지 못했습니다.",limit:"더 등록할 수 없습니다."};
+const ERR={forbidden:"권한이 없습니다.","not-found":"대상을 찾을 수 없습니다.","bad-request":"입력 내용을 확인해 주세요.","bad-time":"퇴근 시각이 출근보다 빠릅니다.","in-use":"근무·급여 기록이 있어 지울 수 없습니다. ‘퇴사’로 바꿔 주세요.",locked:"지급을 마친 급여는 고칠 수 없습니다.","already-in":"이미 출근 상태입니다.","not-in":"출근 기록이 없습니다.","no-staff":"연결된 근무자 정보가 없습니다. 관리자에게 요청하세요.","module-off":"피플이 꺼져 있습니다.","bad-image":"사진을 읽지 못했습니다.",limit:"더 등록할 수 없습니다."};
 const errMsg=e=>e&&e.code==="unauthorized"?"":(e&&ERR[e.code])||"처리하지 못했습니다. 잠시 후 다시 시도하세요.";
 const failToast=e=>{const m=errMsg(e);if(m)toast(m);};
 const fmt=n=>Math.round(Number(n)||0).toLocaleString("ko-KR");
@@ -14481,7 +14517,7 @@ function tabsHtml(cur){
 }
 function shell(sub,inner,head){
   const h=head||{};
-  $("#view").innerHTML=`<div class="page-head"><div><h1><span class="bars"></span>${esc(h.title||"마이피플")}</h1><div class="desc">${h.desc||"함께 일하는 파트너와 고용한 사람의 근무·급여를 한곳에서 챙깁니다."}</div></div>${h.actions||""}</div>${tabsHtml(sub)}<div class="mpx">${inner}</div>`;
+  $("#view").innerHTML=`<div class="page-head"><div><h1><span class="bars"></span>${esc(h.title||"피플")}</h1><div class="desc">${h.desc||"함께 일하는 파트너와 고용한 사람의 근무·급여를 한곳에서 챙깁니다."}</div></div>${h.actions||""}</div>${tabsHtml(sub)}<div class="mpx">${inner}</div>`;
 }
 const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
 const act=()=>S.staff.filter(s=>s.status!=="end");
@@ -14797,9 +14833,9 @@ function slipHtml(p,name){
 /* ── 내 근무 (근무자·직원 누구나 자기 것) ── */
 function vMe(){
   const D=M.data;
-  const head=`<div class="page-head"><div><h1><span class="bars"></span>내 근무</h1><div class="desc">출근·퇴근을 찍고, 근무표와 명세서를 봅니다.</div></div>${mgr()?`<div class="ph-btns"><button class="btn" data-mp="tab" data-v="home">마이피플로</button></div>`:""}</div>`;
+  const head=`<div class="page-head"><div><h1><span class="bars"></span>내 근무</h1><div class="desc">출근·퇴근을 찍고, 근무표와 명세서를 봅니다.</div></div>${mgr()?`<div class="ph-btns"><button class="btn" data-mp="tab" data-v="home">피플로</button></div>`:""}</div>`;
   if(!D){$("#view").innerHTML=head+`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`;return;}
-  if(!D.staff.length){$("#view").innerHTML=head+`<div class="card"><div class="empty"><b>연결된 근무자 정보가 없습니다</b>관리자에게 마이피플 → 고용·근무자에서 이 계정을 연결해 달라고 요청하세요.</div></div>`;return;}
+  if(!D.staff.length){$("#view").innerHTML=head+`<div class="card"><div class="empty"><b>연결된 근무자 정보가 없습니다</b>관리자에게 피플 → 고용·근무자에서 이 계정을 연결해 달라고 요청하세요.</div></div>`;return;}
   const t=D.today||todayStr(),me=D.staff[0],open=D.att.find(a=>!a.out_at),todayAtt=D.att.filter(a=>a.date===t);
   const mon=monday(t),wk=[...Array(14)].map((_,i)=>addDaysStr(mon,i)),sh=D.shifts;
   const ym=t.slice(0,7),mMin=D.att.filter(a=>a.date.startsWith(ym)&&a.out_at).reduce((n,a)=>n+attMin(a),0),tsh=sh.filter(x=>x.date===t);
@@ -15007,7 +15043,7 @@ document.addEventListener("input",e=>{
 const usable=()=>MODE==="cloud"&&modOn("people");
 function view(arg){
   const sub=(arg||"").split("/")[0]||"home";
-  if(!usable()){$("#view").innerHTML=`<div class="page-head"><div><h1><span class="bars"></span>마이피플</h1></div></div><div class="card"><div class="empty"><b>마이피플이 꺼져 있습니다</b>${mgr()?`확장판에서 켜면 근무표·출퇴근·급여·파트너 관리를 쓸 수 있습니다.<div style="margin-top:12px"><button class="btn btn-sm btn-pri" data-nav="ext">확장판 보기</button></div>`:"관리자에게 문의하세요."}</div></div>`;return;}
+  if(!usable()){$("#view").innerHTML=`<div class="page-head"><div><h1><span class="bars"></span>피플</h1></div></div><div class="card"><div class="empty"><b>피플이 꺼져 있습니다</b>${mgr()?`확장판에서 켜면 근무표·출퇴근·급여·파트너 관리를 쓸 수 있습니다.<div style="margin-top:12px"><button class="btn btn-sm btn-pri" data-nav="ext">확장판 보기</button></div>`:"관리자에게 문의하세요."}</div></div>`;return;}
   if(sub==="me"||!mgr()){
     if(M.ready){vMe();if(Date.now()-M.at>60000&&!M.loading)loadMe().then(()=>{if(/^#\/people\/me/.test(location.hash)&&uiSafe())vMe();}).catch(()=>{});return;}
     vMe();if(!M.loading)loadMe().then(()=>{if(onPage())vMe();}).catch(e=>{M.err=errMsg(e)||"불러오지 못했습니다.";const v=$("#view");if(onPage()&&v)v.querySelector(".card .empty").textContent=M.err;});
@@ -15028,13 +15064,13 @@ function fillDash(){
   if(!S.ready){if(!S.loading)load().then(fillDash).catch(()=>{});return;}
   refresh(false);
   const t=todayStr(),A=act(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
-  if(!A.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이피플</b> — 아르바이트·직원·건당 근무자를 등록하면 근무표, 출퇴근, 급여 계산과 명세서가 이어집니다.</span><button class="btn btn-sm" data-mp="tab" data-v="staff">근무자 등록 →</button></div>`;return;}
+  if(!A.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">피플</b> — 아르바이트·직원·건당 근무자를 등록하면 근무표, 출퇴근, 급여 계산과 명세서가 이어집니다.</span><button class="btn btn-sm" data-mp="tab" data-v="staff">근무자 등록 →</button></div>`;return;}
   const sh=S.shifts.filter(x=>x.date===t),at=S.att.filter(a=>a.date===t);
   const on=new Set(sh.map(x=>x.staff_id).concat(at.map(a=>a.staff_id)));
   const absent=[...new Set(sh.filter(x=>tmin(x.t_start)+10<nowMin&&!at.some(a=>a.staff_id===x.staff_id)).map(x=>x.staff_id))].length;
   const noOut=S.att.filter(a=>!a.out_at&&a.date<t).length,docs=A.filter(s=>docWarn(s).length).length;
   const prev=monShift(t.slice(0,7),-1),unpaid=adm()?A.filter(s=>{const p=payOf(s.id,prev);return!p||p.status!=="paid";}).length:0;
-  el.innerHTML=`<div class="card"><h2><span class="bars"></span>오늘 근무 <span class="cnt">${on.size}명 · 출근 ${new Set(at.map(a=>a.staff_id)).size}명</span><button class="btn btn-sm btn-ghost" data-mp="tab" data-v="home" style="margin-left:auto">마이피플 열기 →</button></h2>
+  el.innerHTML=`<div class="card"><h2><span class="bars"></span>오늘 근무 <span class="cnt">${on.size}명 · 출근 ${new Set(at.map(a=>a.staff_id)).size}명</span><button class="btn btn-sm btn-ghost" data-mp="tab" data-v="home" style="margin-left:auto">피플 열기 →</button></h2>
     <div class="sp-today"><span class="bchip ${absent?"warn":""}" data-mp="tab" data-v="att"><b>${absent}</b>출근 기록 없음</span><span class="bchip ${noOut?"warn":""}" data-mp="tab" data-v="att"><b>${noOut}</b>퇴근 안 찍음</span><span class="bchip ${docs?"warn":""}" data-mp="tab" data-v="staff"><b>${docs}</b>서류 확인</span>${adm()?`<span class="bchip ${unpaid?"rev":""}" data-mp="tab" data-v="pay"><b>${unpaid}</b>${+prev.slice(5)}월분 급여 지급 전</span>`:""}</div></div>`;
 }
 function weekText(s0,s1){
@@ -15043,7 +15079,7 @@ function weekText(s0,s1){
   if(!sh.length&&!at.length)return"";
   const sm=sh.reduce((n,x)=>n+shiftMin(x),0),am=at.reduce((n,a)=>n+attMin(a),0);
   const late=sh.filter(x=>{const a=at.find(y=>y.staff_id===x.staff_id&&y.date===x.date);return a&&tmin(hm(a.in_at))>tmin(x.t_start)+5;}).length;
-  return`\n## 근무 (마이피플)\n- 근무표 ${hrs(sm)}시간 · 실제 출퇴근 ${hrs(am)}시간 (${new Set(at.map(a=>a.staff_id)).size}명)\n- 지각 ${late}건 · 퇴근을 찍지 않은 기록 ${S.att.filter(a=>!a.out_at&&a.date<=s1).length}건\n`;
+  return`\n## 근무 (피플)\n- 근무표 ${hrs(sm)}시간 · 실제 출퇴근 ${hrs(am)}시간 (${new Set(at.map(a=>a.staff_id)).size}명)\n- 지각 ${late}건 · 퇴근을 찍지 않은 기록 ${S.att.filter(a=>!a.out_at&&a.date<=s1).length}건\n`;
 }
 /* 연락처 목록에 붙이는 작은 표시 */
 const ctBadge=c=>!usable()?"":`${c.rating?stars(c.rating):""}${c.again==="yes"?` <span class="pill p-green">다시 함께</span>`:c.again==="no"?` <span class="pill p-gray">보류</span>`:""}${(c.refs||[]).length?` <span class="tag">레퍼런스 ${(c.refs||[]).length}</span>`:""}`;
@@ -19607,7 +19643,7 @@ function vClass(){
   <div class="ed-bar"><span class="hint">${act.length}개 반${off.length?` · 쉬는 반 ${off.length}개`:""}</span><span style="margin-left:auto"><button class="btn btn-sm btn-pri" data-ed="class-new">＋ 반 만들기</button></span></div>
   ${act.length?`<div class="card"><h2><span class="bars"></span>주간 시간표</h2><div class="ed-tt">${wk.map(w=>{const B=blocks(w);return`<div class="ed-tt-d ${w===dowOf(t)?"today":""}"><div class="h">${DOW[w]}</div>${B.length?B.map(({c,x})=>`<button class="ed-tt-b" data-ed="class-edit" data-id="${esc(c.id)}" style="${D(c).color?`border-left-color:${esc(D(c).color)}`:""}"><b>${x.s}${x.e?"~"+x.e:""}</b><span>${esc(c.name)}</span><em>${esc([teacherName(c.teacher_id),c.room].filter(Boolean).join(" · "))}</em></button>`).join(""):`<div class="hint" style="font-size:12px;padding:4px 2px">—</div>`}</div>`;}).join("")}</div></div>`:""}
   ${S.classes.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>반</th><th>시간</th><th>담당</th><th class="r">${who()}</th><th>수강료</th><th></th></tr></thead><tbody>${S.classes.slice().sort((a,b)=>(b.active!==0)-(a.active!==0)).map(c=>{const n=(IX.enrC.get(c.id)||[]).filter(e=>e.status==="on").length,warn=capWarn(c,n);return`<tr class="${c.active===0?"dim":""}"><td><b>${esc(c.name)}</b>${c.subject?`<div class="hint">${esc(c.subject)}${c.kind==="one"?" · 1:1":""}</div>`:c.kind==="one"?`<div class="hint">1:1</div>`:""}</td><td>${esc(schedTxt(c.sched))||`<span class="hint">미정</span>`}${hourWarn(c)?`<div class="ed-warn">${hourWarn(c)}</div>`:""}</td><td>${esc(teacherName(c.teacher_id)||"—")}</td><td class="r"><span class="num">${n}</span>${c.cap?`<span class="hint"> / ${c.cap}</span>`:""}${warn?`<div class="ed-warn">${warn}</div>`:""}</td><td>${FEE[c.fee_mode]}${c.fee_mode!=="free"?` <span class="mono">${fmt(c.fee)}</span>${c.fee_mode==="pack"?`<span class="hint"> / ${c.pack_n}회</span>`:""}`:""}</td><td class="r"><button class="btn btn-sm btn-ghost" data-ed="att" data-c="${esc(c.id)}" data-d="${classesOn(t).some(x=>x.id===c.id)?t:prevNext(c,t,-1)||t}">출석</button><button class="btn btn-sm btn-ghost" data-ed="class-edit" data-id="${esc(c.id)}">고치기</button></td></tr>`;}).join("")}</tbody></table></div>`:empty("아직 반이 없습니다","요일·시간·수강료를 정해 반을 만들면, 오늘 수업과 출석 체크, 수강료 청구서가 그 시간표를 따라갑니다.")}
-  ${tch.size?`<div class="card" style="margin-top:14px"><h2><span class="bars"></span>${mL(ym)} 강사별 수업 <span class="cnt">출결·수업 기록이 있는 날 기준</span></h2>${[...tch].map(([k,o])=>`<div class="tx-kline"><span>${esc(k?teacherName(k):"담당 없음")}</span><b>${o.n}회${o.min?` · ${Math.floor(o.min/60)}시간${o.min%60?" "+o.min%60+"분":""}`:""}</b></div>`).join("")}<div class="hint" style="margin-top:6px">시간은 시간표의 시작·끝 시각으로 셉니다. 강사 급여는 마이피플에서 건당 기록으로 정산할 수 있습니다.</div></div>`:""}`);
+  ${tch.size?`<div class="card" style="margin-top:14px"><h2><span class="bars"></span>${mL(ym)} 강사별 수업 <span class="cnt">출결·수업 기록이 있는 날 기준</span></h2>${[...tch].map(([k,o])=>`<div class="tx-kline"><span>${esc(k?teacherName(k):"담당 없음")}</span><b>${o.n}회${o.min?` · ${Math.floor(o.min/60)}시간${o.min%60?" "+o.min%60+"분":""}`:""}</b></div>`).join("")}<div class="hint" style="margin-top:6px">시간은 시간표의 시작·끝 시각으로 셉니다. 강사 급여는 피플에서 건당 기록으로 정산할 수 있습니다.</div></div>`:""}`);
 }
 /* 법정 한도 — 교습소·개인과외는 같은 시간 9명(피아노 5명), 초·중·고 학생 교습은 서울·경기 조례로 22시까지 */
 function capWarn(c,n){const t=st().biz.type,lim=/피아노/.test(c.name+(c.subject||""))?5:9;if((t==="tutoring"||t==="private")&&Math.max(n,c.cap||0)>lim)return`${t==="tutoring"?"교습소":"개인과외"}는 같은 시간 ${lim}명까지입니다`;if(c.cap&&n>c.cap)return"정원보다 많습니다";return"";}

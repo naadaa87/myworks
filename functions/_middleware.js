@@ -6,7 +6,7 @@
    · 처음 설정한 계정이 운영자가 되어 새 워크스페이스 가입을 승인합니다.
      운영자도 각 워크스페이스의 업무 내용은 볼 수 없고, 가입·이용 상태와 등급만 관리합니다.
    · 등급: 베이직(나 혼자 + 구성원 2명, 브랜드 2개, 읽기 토큰 1개) / 프로(구성원 10명 포함, 업종 모듈, 쓰기 토큰).
-     업종 모듈: space(마이스토어) · outsourcing(거래) · commerce(마이셀러) · tax(마이택스) · people(마이피플) · marketing(마이마케팅) · creator(마이크리에이터) · edu(마이에듀) — 프로 워크스페이스에서 켜고 끕니다.
+     업종 모듈: space(마이스토어) · outsourcing(거래) · commerce(마이셀러) · tax(마이택스) · people(피플) · marketing(마이마케팅) · creator(마이크리에이터) · edu(마이에듀) — 프로 워크스페이스에서 켜고 끕니다.
    · AI 접속: 개인 API 토큰(Bearer)으로 외부 AI가 /api/ai/* 를 읽고, 쓰기 토큰은 "제안"을 올립니다. /mcp 는 같은 기능의 MCP 서버입니다.
    · 확인 링크: 계정 없는 고객·거래처가 /#/link/<token> 에서 견적 승인·납품 확인만 합니다.
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
@@ -15,8 +15,8 @@
 const SCHEMA = "30";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
-const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·마이피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
-const EXT_MODULES = ["commerce", "tax", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 마이피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 끕니다)
+const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
+const EXT_MODULES = ["commerce", "tax", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 끕니다)
 const PLAN_LIMITS = { basic: { brands: 2, members: 2, tokens: 1 }, pro: { brands: 1000, members: 10, tokens: 20 }, beta: { brands: 1000, members: 30, tokens: 20 } };   // members = 관리자 외 구성원 수
 /* 무료 공개 기간 — 결제를 붙이기 전까지 모든 워크스페이스가 프로 기능과 확장판을 무료로 씁니다.
    유료로 바꿀 때 false로 바꾸면 워크스페이스마다 저장된 등급(베이직·프로·기한)이 다시 적용됩니다. 데이터는 그대로입니다. */
@@ -5328,7 +5328,7 @@ const TAX = {
       db.prepare("SELECT json_object('id',v.id,'no',v.no,'net',v.net,'amount',v.amount,'tax',v.tax,'tax_mode',v.tax_mode,'due',v.due_date,'title',j.title,'client',j.client_name,'client_id',j.client_id,'created_at',v.created_at) AS j FROM os_invoice v JOIN os_job j ON j.ws=v.ws AND j.id=v.job_id WHERE v.ws=?1 AND v.status='issued' ORDER BY v.due_date LIMIT 500").bind(me.ws),
       // 세금계산서를 발행해야 하는 청구서 — 부가세 별도 청구 중 아직 증빙 대장에 없는 것
       db.prepare("SELECT json_object('id',v.id,'no',v.no,'amount',v.amount,'tax',v.tax,'net',v.net,'status',v.status,'created_at',v.created_at,'paid_at',v.paid_at,'title',j.title,'client',j.client_name,'client_id',j.client_id) AS j FROM os_invoice v JOIN os_job j ON j.ws=v.ws AND j.id=v.job_id WHERE v.ws=?1 AND v.tax_mode='vat' AND v.status<>'void' AND v.created_at>=?2 AND NOT EXISTS (SELECT 1 FROM tx_doc d WHERE d.ws=v.ws AND d.ref=v.id) ORDER BY v.created_at DESC LIMIT 200").bind(me.ws, addDaysS(today, -200)),
-      // 급여에서 나가는 돈 — 마이피플 급여 기록 월별 합계 (원천세·4대보험 납부 예상에 씁니다)
+      // 급여에서 나가는 돈 — 피플 급여 기록 월별 합계 (원천세·4대보험 납부 예상에 씁니다)
       db.prepare("SELECT substr(period,1,7) AS ym, SUM(gross) AS gross, SUM(net) AS net, SUM(employer) AS employer, SUM(COALESCE((SELECT SUM(json_extract(value,'$.amount')) FROM json_each(deds) WHERE json_extract(value,'$.k') IN ('it','lt','bt','bl','dt','dl')),0)) AS wh, SUM(COALESCE((SELECT SUM(json_extract(value,'$.amount')) FROM json_each(deds) WHERE json_extract(value,'$.k') IN ('np','hi','lc','ei')),0)) AS ins, COUNT(*) AS n FROM pp_pay WHERE ws=?1 AND status<>'draft' AND period>=?2 GROUP BY substr(period,1,7)").bind(me.ws, addDaysS(today, -400).slice(0, 7)),
       db.prepare("SELECT COUNT(*) AS n FROM pp_staff WHERE ws=?1 AND status<>'end'").bind(me.ws)
     ]);
@@ -5514,7 +5514,7 @@ const TAX = {
   }
 };
 
-/* ═══════════ 마이피플 — 함께 일하는 사람(파트너)과 고용한 사람(근무·급여) ═══════════
+/* ═══════════ 피플 — 함께 일하는 사람(파트너)과 고용한 사람(근무·급여) ═══════════
    · 관리자는 전부, 직원(관리자 아닌 내부 팀원)은 근무표·출퇴근까지, 급여와 임금 정보는 워크스페이스 관리자만 봅니다.
    · 근무자는 자기 근무표·출퇴근·명세서만 받고, 다른 사람의 근무·임금은 받지 않습니다. */
 const PP_DDL = [
