@@ -372,6 +372,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .kcol.dragover{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft);border-radius:var(--r)}
 .kcol-h{display:flex;align-items:center;gap:8px;padding:9px 3px;font-size:13.5px;font-weight:700;border-top:1px solid var(--line)}
 .kcol-h .kc{font-family:var(--mono);font-size:12px;color:var(--faint);font-weight:500}
+.kcard{cursor:pointer}
 .kcol-empty{padding:14px 8px;border:1px dashed var(--line);border-radius:8px;text-align:center;font-size:12.5px;color:var(--faint)}
 .kcard{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:8px}
 .kcard[draggable=true]{cursor:grab}
@@ -2878,6 +2879,32 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #app[data-nav-folded] .side-fold>span{transform:translateX(-1.5px) rotate(225deg)}
 }
 
+/* ── 4단계: 업무 상세 패널, 홈 시작하기, 매장 머리글 ── */
+.m-box.m-drawer{position:fixed;top:0;right:0;bottom:0;margin:0;width:min(440px,100%);max-height:none;border-radius:0;padding:20px 24px;box-shadow:-8px 0 24px #2620141a;overflow-y:auto}
+.tp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.m-box .tp-title{font-size:20px;line-height:1.35;margin:0 0 10px}
+.tp-detail{color:var(--sub);font-size:14px;white-space:pre-wrap;margin:0 0 14px}
+.tp-props{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px 12px;align-items:center;margin:8px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.tp-props dt{font-size:13px;color:var(--sub)}
+.tp-props dd{margin:0;font-size:14px}
+.tp-props select,.tp-props input{width:100%}
+.tp-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.dash-modules{display:flex;flex-direction:column;gap:14px}
+.dash-modules>div:empty{display:none}
+.dash-setup-title{display:none;order:-3;font-size:16px;margin:8px 0 0;padding-bottom:16px}
+.dash-setup-title .cnt{font-size:13px;color:var(--faint);font-weight:500;margin-left:4px}
+.dash-modules:has(.dash-setup) .dash-setup-title{display:block}
+.dash-modules>div:has(>.dash-setup){order:-2;margin-top:-14px}
+.dash-modules>div:has(>.dash-setup):first-of-type,.dash-setup-title+div:has(>.dash-setup){margin-top:0}
+.card.dash-setup{border-radius:0;border-width:0 0 1px;background:transparent;box-shadow:none;padding:12px 4px!important}
+.card.dash-setup::before{content:"";flex:none;width:16px;height:16px;border:1.5px solid var(--line);border-radius:50%}
+@media (min-width:1024px){
+  .store-detail-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+  .store-detail-header>.store-heading{grid-column:1;grid-row:1}
+  .store-detail-header>.store-detail-tools{grid-column:2;grid-row:1;margin:0;justify-content:flex-end}
+  .store-detail-header>:not(.store-heading):not(.store-detail-tools){grid-column:1/-1}
+}
+
 </style>
 </head>
 <body>
@@ -4803,7 +4830,7 @@ function vDashboard(){
     </section>
     </div>
   </div>
-  ${finance?`<div class="dash-modules">${modules.filter(([module])=>modOn(module)).map(([,slot])=>`<div id="${slot}-dash-slot"></div>`).join("")}</div>`:""}
+  ${finance?`<div class="dash-modules"><h2 class="dash-setup-title">시작하기 <span class="cnt">해 두면 좋은 일</span></h2>${modules.filter(([module])=>modOn(module)).map(([,slot])=>`<div id="${slot}-dash-slot"></div>`).join("")}</div>`:""}
   </div>`;
 }
 
@@ -9020,8 +9047,8 @@ function applyShare(data){
 
 /* ═══════════ 모달 ═══════════ */
 let modalCleanup=null;
-function openModal(html,onClose){modalCleanup?.();modalCleanup=onClose||null;$("#m-box").classList.remove("m-cmd");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
-function closeModal(){const cleanup=modalCleanup;modalCleanup=null;cleanup?.();$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd");try{if(CMD.flush()&&ME)route();}catch(e){}}
+function openModal(html,onClose){modalCleanup?.();modalCleanup=onClose||null;$("#m-box").classList.remove("m-cmd","m-drawer");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
+function closeModal(){const cleanup=modalCleanup;modalCleanup=null;cleanup?.();$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd","m-drawer");try{if(CMD.flush()&&ME)route();}catch(e){}}
 const brandOpts=sel=>DB.brands.map(b=>`<option ${b===sel?"selected":""}>${esc(b)}</option>`).join("")+`<option value="__new">＋ 직접 입력…</option>`;
 function projectFormModal(p){
   const isNew=!p;
@@ -11475,7 +11502,7 @@ function fillDash(){
   if(!SP.ready){if(!SP.loading)ensure().then(fillDash).catch(()=>{});return;}
   refresh(false);BRC=null;
   const act=activeBr();
-  if(!act.length){el.innerHTML=isAdmin()?`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이스토어</b> — 매장 예약을 넣으면 청소 배정·체크리스트·손익까지 자동으로 이어집니다.</span><button class="btn btn-sm" data-nav="space">시작하기 →</button></div>`:"";return;}
+  if(!act.length){el.innerHTML=isAdmin()?`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이스토어</b> — 매장 예약을 넣으면 청소 배정·체크리스트·손익까지 자동으로 이어집니다.</span><button class="btn btn-sm" data-nav="space">시작하기 →</button></div>`:"";return;}
   const today=todayStr(),tasks=deriveTasks().filter(t=>t.clean_date===today);
   const done=tasks.filter(t=>["done","confirmed","skip"].includes(taskStatus(t))).length;
   const all=deriveTasks(),h=addD(today,7);
@@ -12035,7 +12062,7 @@ function fillDash(){
   const awaiting=OS.quotes.filter(q=>q.status==="sent").length,replies=OS.quotes.filter(q=>q.status==="changed");
   const issued=OS.invoices.filter(v=>v.status==="issued"),unpaid=issued.reduce((s,v)=>s+Number(v.net||0),0),overdue=issued.filter(v=>v.due_date&&v.due_date<today);
   const due=open.filter(j=>j.due&&j.due>=today&&j.due<=wk).length,late=open.filter(j=>j.due&&j.due<today).length;
-  if(!OS.jobs.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">거래</b> — 들어온 문의를 안건으로 올리고 견적·청구서를 링크로 보내 보세요.</span><button class="btn btn-sm" data-nav="outsourcing">시작하기 →</button></div>`;}
+  if(!OS.jobs.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">거래</b> — 들어온 문의를 안건으로 올리고 견적·청구서를 링크로 보내 보세요.</span><button class="btn btn-sm" data-nav="outsourcing">시작하기 →</button></div>`;}
   else el.innerHTML=`<div class="card"><h2><span class="bars"></span>거래 현황 <span class="cnt">${open.length}건 진행</span><button class="btn btn-sm btn-ghost" data-nav="outsourcing" style="margin-left:auto">거래 열기 →</button></h2>
     <div class="sp-today"><span class="bchip ${late?"warn":""}" data-os="go" data-to="jobs"><b>${late}</b>납기 지남</span><span class="bchip" data-os="go" data-to="jobs"><b>${due}</b>7일 내 납기</span><span class="bchip ${replies.length?"warn":awaiting?"rev":""}" data-os="go" data-to="quotes"><b>${awaiting+replies.length}</b>견적 회신 대기</span><span class="bchip ${overdue.length?"warn":""}" data-os="go" data-to="bills"><b>${fmt(unpaid)}</b>미수금(원)</span></div></div>`;
   if(dec){
@@ -13132,7 +13159,7 @@ function fillDash(){
   const inq=CM.inquiries.filter(i=>i.status==="open").length,inqLate=CM.inquiries.filter(i=>i.status==="open"&&i.due&&i.due<today).length;
   const low=lowList().length,claims=claimOpen().length,poChg=CM.pos.filter(p=>p.status==="changed").length;
   const rev=CM.orders.filter(o=>o.order_date.startsWith(ym)&&live(o)).reduce((s,o)=>s+Number(o.amount||0),0);
-  if(!CM.orders.length&&!CM.products.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이셀러</b> — 상품을 등록하고 주문 엑셀을 올리면 송장·재고·발주·채널 손익이 이어집니다.</span><button class="btn btn-sm" data-nav="commerce">시작하기 →</button></div>`;return;}
+  if(!CM.orders.length&&!CM.products.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이셀러</b> — 상품을 등록하고 주문 엑셀을 올리면 송장·재고·발주·채널 손익이 이어집니다.</span><button class="btn btn-sm" data-nav="commerce">시작하기 →</button></div>`;return;}
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>판매 현황 <span class="cnt">${+ym.slice(5)}월 매출 ${fmt(rev)}원</span><button class="btn btn-sm btn-ghost" data-nav="commerce" style="margin-left:auto">마이셀러 열기 →</button></h2>
     <div class="sp-today"><span class="bchip ${toShip?"warn":""}" data-cm="go" data-to="ship"><b>${toShip}</b>발송할 주문</span><span class="bchip ${inqLate?"warn":inq?"rev":""}" data-cm="go" data-to="inq"><b>${inq}</b>답할 문의</span><span class="bchip ${low?"warn":""}" data-cm="go" data-to="products"><b>${low}</b>재고 부족</span>${claims?`<span class="bchip warn" data-cm="go" data-to="claims"><b>${claims}</b>반품·교환</span>`:""}${poChg?`<span class="bchip warn" data-cm="go" data-to="po"><b>${poChg}</b>발주 변경 요청</span>`:""}</div></div>`;
 }
@@ -14284,7 +14311,7 @@ function fillDash(){
   const el=$("#tx-dash-slot");if(!el||MODE!=="cloud"||!mgr()||!modOn("tax"))return;
   if(!S.ready){if(!S.loading)load().then(fillDash).catch(()=>{});return;}
   refresh(false);
-  if(!S.biz.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이택스</b> — 사업자를 등록하면 손익·세금 달력·신고 자료가 돈 기록으로 자동으로 채워집니다.</span><button class="btn btn-sm" data-nav="tax">시작하기 →</button></div>`;return;}
+  if(!S.biz.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이택스</b> — 사업자를 등록하면 손익·세금 달력·신고 자료가 돈 기록으로 자동으로 채워집니다.</span><button class="btn btn-sm" data-nav="tax">시작하기 →</button></div>`;return;}
   const t=todayStr(),ev=calEvents().filter(x=>x.date>=t&&!evDone(x)).slice(0,3),c=checks().filter(x=>x.n);
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>세금·숫자 <button class="btn btn-sm btn-ghost" data-nav="tax" style="margin-left:auto">마이택스 열기 →</button></h2>
     <div class="sp-today">${ev.map(x=>{const v=evEst(x);return`<span class="bchip ${dday(x.date)<=7?"warn":""}" data-tx="go" data-to="cal"><b>${dday(x.date)===0?"오늘":"D-"+dday(x.date)}</b>${esc(x.title)}${v?` · 약 ${man(v)}`:""}</span>`;}).join("")}${c.map(x=>`<span class="bchip warn" data-tx="go" data-to="${x.to}"><b>${x.n}</b>${esc(x.t)}</span>`).join("")}</div></div>`;
@@ -15001,7 +15028,7 @@ function fillDash(){
   if(!S.ready){if(!S.loading)load().then(fillDash).catch(()=>{});return;}
   refresh(false);
   const t=todayStr(),A=act(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
-  if(!A.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이피플</b> — 아르바이트·직원·건당 근무자를 등록하면 근무표, 출퇴근, 급여 계산과 명세서가 이어집니다.</span><button class="btn btn-sm" data-mp="tab" data-v="staff">근무자 등록 →</button></div>`;return;}
+  if(!A.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이피플</b> — 아르바이트·직원·건당 근무자를 등록하면 근무표, 출퇴근, 급여 계산과 명세서가 이어집니다.</span><button class="btn btn-sm" data-mp="tab" data-v="staff">근무자 등록 →</button></div>`;return;}
   const sh=S.shifts.filter(x=>x.date===t),at=S.att.filter(a=>a.date===t);
   const on=new Set(sh.map(x=>x.staff_id).concat(at.map(a=>a.staff_id)));
   const absent=[...new Set(sh.filter(x=>tmin(x.t_start)+10<nowMin&&!at.some(a=>a.staff_id===x.staff_id)).map(x=>x.staff_id))].length;
@@ -16060,6 +16087,30 @@ function actModal(mode){
   <label for="mk-n-detail">내용</label><textarea id="mk-n-detail" maxlength="2000" style="min-height:80px"></textarea>
   <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-mk="act-save">담기</button></div>`);
 }
+/* 업무보드 카드를 누르면 오른쪽에서 업무 상세가 열립니다 */
+function boardTaskPanel(id){
+  const t=DB.tasks.find(x=>x.id===id);if(!t)return;
+  const p=projectById(t.projectId),sto=t.storeId?storeById(t.storeId):null;
+  const mine=canTouchTask(t,p),workable=sto?canWorkStore(sto)&&ME.role!=="partner":canWorkProject(p);
+  const where=sto?`<button type="button" class="linkbtn" data-act="open-store" data-id="${esc(sto.id)}">${esc(sto.name)}</button>`:p?`<button type="button" class="linkbtn" data-act="open-project" data-id="${esc(p.id)}">${esc(p.name)}</button>`:"";
+  openModal(`<div class="tp-head"><span class="hint">${sto?"매장 업무":"프로젝트 업무"}</span><button type="button" class="btn btn-sm btn-ghost" data-g="modal-close" aria-label="닫기">닫기</button></div>
+  <h2 class="tp-title">${esc(t.title)}</h2>
+  ${t.detail?`<p class="tp-detail">${esc(t.detail)}</p>`:""}
+  <dl class="tp-props">
+    <dt>상태</dt><dd>${mine?`<select data-act="task-status" data-id="${esc(t.id)}" aria-label="상태">${stOpts(TASK_ST,t.status)}</select>`:pill(t.status)}</dd>
+    <dt>담당</dt><dd>${workable?`<select data-act="task-assignee" data-id="${esc(t.id)}" aria-label="담당">${assigneeOpts(t.assigneeId)}</select>`:esc(memberName(t.assigneeId)||"미배정")}</dd>
+    <dt>마감</dt><dd>${mine?`<input type="date" value="${esc(t.due||"")}" data-act="task-due" data-id="${esc(t.id)}" aria-label="마감일">`:dueTag(t.due,t.status==="완료")||"없음"}</dd>
+    <dt>우선순위</dt><dd>${t.priority==="높음"?`<span class="prio-high">중요</span>`:esc(t.priority||"보통")}</dd>
+    ${where?`<dt>소속</dt><dd>${where}</dd>`:""}
+  </dl>
+  ${workable?`<div class="tp-foot"><button type="button" class="btn btn-sm btn-ghost" data-act="task-del" data-id="${esc(t.id)}" style="color:var(--late)">업무 삭제</button></div>`:""}`);
+  $("#m-box").classList.add("m-drawer");
+}
+document.addEventListener("click",e=>{
+  const c=e.target.closest("#view .kcard");
+  if(!c||e.target.closest("button,a,select,input,[data-act]"))return;
+  boardTaskPanel(c.dataset.task);
+});
 function taskModal(a){
   const ps=DB.projects.filter(p=>p.status!=="완료"&&canWorkProject(p)),mk=ps.find(p=>/마케팅|광고|홍보/.test(p.name));
   openModal(`<h2><span class="bars"></span>업무로 보내기</h2>
@@ -16228,7 +16279,7 @@ function fillDash(){
   const el=$("#mk-dash-slot");if(!el||MODE!=="cloud"||!mgr()||!modOn("marketing"))return;
   if(!S.ready){if(!S.loading)load().then(()=>{fillDash();autoQueue();}).catch(()=>{});return;}
   refresh(false);
-  if(!S.chans.length&&!S.camps.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이마케팅</b> — 광고비와 문의·매출을 한곳에서 보고, 무엇을 고칠지 알려 줍니다.</span><button class="btn btn-sm" data-nav="marketing">시작하기 →</button></div>`;return;}
+  if(!S.chans.length&&!S.camps.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이마케팅</b> — 광고비와 문의·매출을 한곳에서 보고, 무엇을 고칠지 알려 줍니다.</span><button class="btn btn-sm" data-nav="marketing">시작하기 →</button></div>`;return;}
   const ym=ymOf(),m=agg(S.stats,ym+"-01",T()),B=st().budget,n=todoActs().length,iss=st().mode==="basic"?0:issues().filter(i=>i.sev>=2).length,soon=S.posts.filter(p=>p.date&&p.date>=T()&&p.date<=addDaysStr(T(),7)&&!["posted","skip"].includes(p.status)).length;
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>광고·홍보 <button class="btn btn-sm btn-ghost" data-nav="marketing" style="margin-left:auto">마이마케팅 열기 →</button></h2>
     <div class="sp-today"><span class="bchip" data-mk="go" data-to="perf"><b>${man(m.cost)}</b>이달 광고비${B?` · 예산의 ${Math.round(m.cost/B*100)}%`:""}</span><span class="bchip" data-mk="go" data-to="perf"><b>${fN(m.conv)}</b>전환${m.conv?` · 전환당 ${won(R.cpa(m))}`:""}</span>${n?`<span class="bchip warn" data-mk="go" data-to="boost"><b>${n}</b>실행안</span>`:""}${iss?`<span class="bchip warn" data-mk="go" data-to="opt"><b>${iss}</b>고칠 것</span>`:""}${soon?`<span class="bchip rev" data-mk="go" data-to="content"><b>${soon}</b>이번 주 콘텐츠</span>`:""}</div></div>`;
@@ -17122,7 +17173,7 @@ function fillDash(){
   const el=$("#cr-dash-slot");if(!el||MODE!=="cloud"||!mgr()||!modOn("creator"))return;
   if(!S.ready){if(!S.loading)load().then(fillDash).catch(()=>{});return;}
   refresh(false);
-  if(!S.chans.length&&!S.deals.length&&!S.conts.length&&!S.incs.length){el.innerHTML=`<div class="card" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이크리에이터</b> — 협찬 문의부터 입금까지, 만드는 일과 버는 돈을 한곳에서 챙깁니다.</span><button class="btn btn-sm" data-nav="creator">시작하기 →</button></div>`;return;}
+  if(!S.chans.length&&!S.deals.length&&!S.conts.length&&!S.incs.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">마이크리에이터</b> — 협찬 문의부터 입금까지, 만드는 일과 버는 돈을 한곳에서 챙깁니다.</span><button class="btn btn-sm" data-nav="creator">시작하기 →</button></div>`;return;}
   const al=alerts(),hot=al.filter(a=>a.sev>=3).length,ym=ymOf(),up=unpaid(),wk=weekItems(7).length,open=openDeals().length;
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>협찬·콘텐츠 <button class="btn btn-sm btn-ghost" data-nav="creator" style="margin-left:auto">마이크리에이터 열기 →</button></h2>
     <div class="sp-today">${hot?`<span class="bchip warn" data-cr="go" data-to=""><b>${hot}</b>지금 챙길 것</span>`:""}<span class="bchip" data-cr="go" data-to="deal"><b>${open}</b>진행 중인 협찬</span>${up.length?`<span class="bchip ${up.some(d=>d.pay_due&&d.pay_due<T())?"warn":""}" data-cr="go" data-to="inc"><b>${man(sum(up.map(d=>({a:taxOf(d.amount,d.tax_mode).net})),"a"))}</b>받을 돈</span>`:""}<span class="bchip" data-cr="go" data-to="inc"><b>${man(sum(incOf(ym),"gross"))}</b>이달 수익</span>${wk?`<span class="bchip rev" data-cr="go" data-to="cont"><b>${wk}</b>이레 안 일정</span>`:""}</div></div>`;
