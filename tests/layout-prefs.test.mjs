@@ -120,7 +120,7 @@ async function seed() {
 
 async function checkApi({ actors, workspace, otherWorkspace }) {
   const { admin, staff, worker, facility, partner, outside } = actors;
-  const menuDefaults = { hidden: [] };
+  const menuDefaults = { hidden: [], storeHidden: [] };
   const storeDefaults = { order: [], hidden: [] };
 
   await readPrefs(undefined, undefined, 401);
@@ -166,6 +166,17 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   await savePrefs(staff, { hidden: ["plan"] });
   assert.deepEqual((await readPrefs(staff)).prefs.hidden, ["plan"]);
   assert.deepEqual((await readPrefs(admin)).prefs.hidden, ["projects"]);
+
+  // 매장 탭 숨김: 알 수 없는 키는 버리고, 메뉴만 저장해도 그대로 남고, 매장별 설정에는 넣을 수 없습니다
+  await savePrefs(admin, { hidden: ["projects"], storeHidden: ["my:board", "payables", "my:board", "overview", "unknown-tab"] });
+  assert.deepEqual((await readPrefs(admin)).prefs, { hidden: ["projects"], storeHidden: ["my:board", "payables"] });
+  await savePrefs(admin, { hidden: ["projects"] });
+  assert.deepEqual((await readPrefs(admin)).prefs.storeHidden, ["my:board", "payables"]);
+  assert.deepEqual((await readPrefs(staff)).prefs.storeHidden, []);
+  await savePrefs(admin, { order: [], hidden: [], storeHidden: ["payables"] }, STORE_A, 400);
+  await savePrefs(admin, { hidden: [], storeHidden: "payables" }, undefined, 400);
+  await savePrefs(admin, { hidden: ["projects"], storeHidden: [] });
+  assert.deepEqual((await readPrefs(admin)).prefs.storeHidden, []);
 
   const firstLayout = { order: ["tasks", "checks", "notes"], hidden: ["checks"] };
   await savePrefs(admin, { order: [...firstLayout.order, "tasks", "unknown-card"], hidden: ["checks", "checks", "unknown-card"] }, STORE_A);
