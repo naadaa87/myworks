@@ -2291,13 +2291,13 @@ async function checkFilesBrowser({ admin, staff, base, storeB, actors }) {
   await fileName(admin, storeFile).waitFor();
   assert.equal(await fileName(admin, projectFile).count(), 0);
   assert.equal(await linkedProject.count(), 0);
-  const storeRow = main(admin).locator(`[data-file-row="${store.id}"]`);
+  const storeRow = main(admin).locator(`[data-file-row="f:${store.id}"]`);
   const downloading = admin.waitForEvent("download");
   await storeRow.locator("[data-file-download]").click();
   const download = await downloading;
   assert.equal(download.suggestedFilename(), storeFile);
   assert.deepEqual(await readFile(await download.path()), bytes);
-  await storeRow.getByRole("link", { name: "원본 화면", exact: true }).click();
+  await storeRow.locator(".file-col-source a").click();   // 출처 칸의 매장 이름 링크로 원래 화면에 갑니다
   await atHash(admin, `#/store/${storeB.id}`);
   const files = await expect("files/list", null, actors.admin);
   assert.deepEqual(new Set(files.files.map(file => file.id)), new Set([project.id, store.id]));
@@ -2532,7 +2532,9 @@ async function checkTodayAttentionBrowser({ admin, mobile, worker, base, actors,
 async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expiry, chat) {
   const require = createRequire(import.meta.url);
   const { chromium } = require("playwright");
-  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  // 한글 파일 이름 다운로드를 확인하려면 브라우저가 UTF-8 로캘로 떠야 합니다(로캘이 없는 컨테이너에서는 이름이 "download"로 바뀜)
+  const utf8 = { env: { ...process.env, LANG: process.env.LANG || "C.UTF-8", LC_ALL: process.env.LC_ALL || "C.UTF-8" } };
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, ...utf8 } : utf8);
   let server;
   const errors = [];
   try {
@@ -2740,13 +2742,15 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await admin.reload();
     await storeRecord(admin, storeB.customer).waitFor();
     await admin.goto(`${base}/app/#/store/${storeB.id}/unknown-tab`);
-    await atStorePage(admin, storeB, "overview");
+    // 없는 탭은 매장 첫 화면으로 돌려보냅니다
+    await admin.waitForURL(url => url.hash.split("?")[0] === `#/store/${storeB.id}`);
     await admin.getByRole("heading", { name: storeB.name, exact: true }).waitFor();
     await admin.goto(`${base}/app/#/store/s_missing/inventory`);
     await admin.waitForURL(url => url.hash === "#/stores");
     await admin.locator("#view").getByRole("link", { name: storeA.name, exact: true }).click();
-    await atStorePage(admin, storeA, "overview");
-    await storeTab(admin, "overview").waitFor();
+    // 매장 이름 링크는 매장 첫 화면(#/store/<id>)으로 갑니다
+    await admin.waitForURL(url => [`#/store/${storeA.id}`, `#/store/${storeA.id}/overview`].includes(url.hash.split("?")[0]));
+    await admin.getByRole("heading", { name: storeA.name, exact: true }).waitFor();
 
     await mobile.goto(`${base}/app/#/stores`);
     await mobile.locator(`[data-store-id="${storeB.id}"] .store-card-link`).tap();
