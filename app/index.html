@@ -48,7 +48,9 @@ textarea{resize:vertical;min-height:88px;line-height:1.6}
 select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236E6960' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
 .hidden{display:none!important}
 .mono{font-family:var(--mono)}
-a{color:var(--accent-deep)}
+a{color:var(--ink)}
+/* 제목 앞 주황 장식은 로고에만 씁니다 */
+:is(h1,h2,h3,h4) .bars{display:none}
 
 /* ── 시그니처: 오렌지 이중 바 ───────────────────── */
 .bars{display:inline-block;width:18px;height:13px;position:relative;flex:none}
@@ -451,8 +453,8 @@ details.schema pre{margin-top:10px}
 .store-pages button[aria-current=page]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-pages button:focus-visible{outline-offset:-3px}
 .store-shortcuts{display:flex;gap:2px;flex-wrap:wrap}
-.store-shortcuts .btn{min-height:36px;padding-inline:6px;background:transparent;border-color:transparent;color:var(--accent-deep);white-space:nowrap;text-decoration:none}
-.store-shortcuts .btn:hover{background:var(--accent-soft)}
+.store-shortcuts .btn{min-height:36px;padding-inline:6px;background:transparent;border-color:transparent;color:var(--sub);white-space:nowrap;text-decoration:none}
+.store-shortcuts .btn:hover{background:var(--line-soft);color:var(--ink)}
 .store-page-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .store-page-head h2{margin:0}
 .store-page-controls{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -467,6 +469,7 @@ details.schema pre{margin-top:10px}
 .store-list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;min-width:0}
 .store-list-toolbar input[type=search]{flex:1 1 220px;width:auto;min-width:0;min-height:40px}
 .store-list-toolbar>select,.store-list-toolbar label select{width:auto;max-width:100%;min-height:40px}
+.store-list-toolbar .store-list-filters>summary{min-height:40px;height:40px;box-sizing:border-box;white-space:nowrap;padding-block:0}
 .store-list-filters,.store-page-more{position:relative;max-width:100%}
 .store-list-filters>summary,.store-page-more>summary,.store-profile>summary{display:inline-flex;align-items:center;gap:7px;min-height:40px;list-style:none;cursor:pointer}
 .store-list-filters>summary::-webkit-details-marker,.store-page-more>summary::-webkit-details-marker,.store-profile>summary::-webkit-details-marker{display:none}
@@ -2847,7 +2850,8 @@ a.linkbtn{display:inline-block;margin-top:6px}
       <button class="btn btn-ghost btn-sm" data-act="go-join" style="width:100%;margin-top:8px">초대 코드를 받으셨나요? 합류 신청하기</button>
     </div>
     <div class="gate-foot" id="li-foot">아이디가 없다면 관리자에게 발급을 요청하세요.</div>
-    <div class="gate-rec"><button type="button" class="linkbtn" data-rc="open">운영자 계정 복구</button></div>
+    <div class="gate-rec" hidden data-gate-rec><button type="button" class="linkbtn" data-rc="open">운영자 계정 복구</button></div>
+    <script>if(/recover/.test(location.search+location.hash))document.querySelector("[data-gate-rec]").hidden=false</script>
   </div>
 </div>
 
@@ -4685,9 +4689,9 @@ function vDashboard(){
             <button type="button" class="btn btn-sm btn-ghost" data-nav="money">돈 열기 →</button>
           </div>
           <dl class="dash-money">
-            <div><dt>수입</dt><dd class="dash-positive">${fmtWon(s.inc)}</dd></div>
-            <div><dt>지출</dt><dd class="d-late">${fmtWon(s.exp)}</dd></div>
-            <div><dt>손익</dt><dd class="${s.net>=0?"dash-positive":"d-late"}">${(s.net>=0?"+":"")+fmtWon(s.net)}</dd></div>
+            <div><dt>수입</dt><dd class="${s.inc?"dash-positive":""}">${fmtWon(s.inc)}</dd></div>
+            <div><dt>지출</dt><dd class="${s.exp?"d-late":""}">${fmtWon(s.exp)}</dd></div>
+            <div><dt>손익</dt><dd class="${s.net>0?"dash-positive":s.net<0?"d-late":""}">${(s.net>0?"+":"")+fmtWon(s.net)}</dd></div>
           </dl>
           ${over.length?`<p class="hint"><b class="d-late">예산 주의</b> ${over.map(p=>`<a href="${esc(projectUrl(p.id))}">${esc(p.name)}</a>`).join(", ")}</p>`:""}
         </section>`;
@@ -5816,9 +5820,9 @@ function vStoreDetail(st,page){
     </h2>
     ${LAYOUT.operationsEnabled()?`<a class="btn btn-sm" href="${esc(storeCashflowUrl({month:mk,storeId:st.id}))}">이 매장 입출금</a>`:""}
     <dl class="store-detail-metrics">
-      <div class="plus"><dt>매출·수입${tgt?` · 목표 ${rate}%`:""}</dt><dd>${fmtWon(fs.inc)}</dd></div>
-      <div class="minus"><dt>지출</dt><dd>${fmtWon(fs.exp)}</dd></div>
-      <div class="${fs.net>=0?"plus":"minus"}"><dt>이달 손익</dt><dd>${(fs.net>=0?"+":"")+fmtWon(fs.net)}</dd></div>
+      <div class="${fs.inc?"plus":""}"><dt>매출·수입${tgt?` · 목표 ${rate}%`:""}</dt><dd>${fmtWon(fs.inc)}</dd></div>
+      <div class="${fs.exp?"minus":""}"><dt>지출</dt><dd>${fmtWon(fs.exp)}</dd></div>
+      <div class="${fs.net>0?"plus":fs.net<0?"minus":""}"><dt>이달 손익</dt><dd>${(fs.net>0?"+":"")+fmtWon(fs.net)}</dd></div>
       <div><dt>월 목표 매출${editable?` <button type="button" class="linkbtn" data-act="edit-store" data-id="${esc(st.id)}" aria-label="월 목표 매출 설정">설정</button>`:""}</dt><dd>${tgt?fmtWon(tgt):"—"}</dd></div>
     </dl>
     ${tgt?`<div class="progress ${rate>=100?"p-done":""}" style="margin-bottom:6px"><i style="width:${Math.min(100,rate)}%"></i></div>`:""}
@@ -6961,7 +6965,7 @@ const WORKSPACE_CHAT=(()=>{
         }
         list.removeAttribute("aria-busy");
         listNote.className=rooms.some(room=>!room.self)?"hint":"workspace-chat-list-empty";
-        listNote.textContent=rooms.some(room=>!room.self)?"":"아직 참여한 대화가 없어요. 동료와 1:1 채팅을 하거나 단체방을 만들어 보세요.";
+        listNote.textContent=rooms.some(room=>!room.self)?"":"동료와 1:1 채팅을 하거나 단체방을 만들어 첫 대화를 시작해 보세요.";
       }catch(error){if(live()&&(!quiet||roomListKey===null)){if(roomListKey===null)list.innerHTML="";list.removeAttribute("aria-busy");listNote.textContent=errorText(error);}}
       finally{loadingRooms=false;}
     }
@@ -17687,7 +17691,7 @@ const LAUNCH=[
   ]],
   ["보안·운영",[
     ["sec-owner","운영자 계정 지키기","운영자 계정은 모든 워크스페이스의 등급·삭제를 다룹니다.",["운영자 비밀번호를 12자 이상 고유한 것으로 바꿉니다(설정 → 비밀번호 변경).","운영자 계정은 다른 사람과 같이 쓰지 않습니다. 직원에게는 별도 계정을 만들고 운영팀·보안 탭에서 필요한 역할만 줍니다."],""],
-    ["sec-adminkey","총괄관리 보안 키 넣기","Cloudflare에 MW_ADMIN_KEY를 넣으면 총괄관리를 열 때 보안 키를 한 번 더 묻고, 운영자 비밀번호를 잊었을 때 로그인 화면의 ‘운영자 계정 복구’로 다시 정할 수 있습니다.",["Cloudflare → Workers & Pages → myworkspro → Settings에서 환경을 Production으로 두고 Variables and Secrets의 Add를 누릅니다.","이름은 MW_ADMIN_KEY, 값은 16자 이상 아무도 모르는 문구로 넣고 Encrypt(암호화)를 고른 뒤 저장합니다.","Deployments에서 최근 배포를 다시 배포(Retry deployment)하면 적용됩니다. 키는 따로 안전하게 적어 둡니다."],"https://dash.cloudflare.com","adminkey"],
+    ["sec-adminkey","총괄관리 보안 키 넣기","Cloudflare에 MW_ADMIN_KEY를 넣으면 총괄관리를 열 때 보안 키를 한 번 더 묻고, 운영자 비밀번호를 잊었을 때 로그인 화면 주소 끝에 ?recover를 붙여 열면 나오는 ‘운영자 계정 복구’로 다시 정할 수 있습니다.",["Cloudflare → Workers & Pages → myworkspro → Settings에서 환경을 Production으로 두고 Variables and Secrets의 Add를 누릅니다.","이름은 MW_ADMIN_KEY, 값은 16자 이상 아무도 모르는 문구로 넣고 Encrypt(암호화)를 고른 뒤 저장합니다.","Deployments에서 최근 배포를 다시 배포(Retry deployment)하면 적용됩니다. 키는 따로 안전하게 적어 둡니다."],"https://dash.cloudflare.com","adminkey"],
     ["sec-2fa","GitHub·Cloudflare·Google 2단계 인증","코드와 서버, 메일 계정이 뚫리면 서비스 전체가 위험합니다.",["GitHub, Cloudflare, Google 계정에 2단계 인증을 켭니다.","복구 코드를 안전한 곳에 보관합니다."],""],
     ["sec-cf-plan","Cloudflare 요금제 점검","무료 한도는 하루 10만 요청입니다. 사용자가 늘면 월 5달러 유료로 올립니다.",["Cloudflare에 결제 수단을 등록해 둡니다.","대시보드에서 하루 요청 수가 한도의 70%를 넘으면 Workers 유료로 전환합니다."],"https://dash.cloudflare.com"],
     ["ops-backup","전체 백업 받기","월 1회 이상 전체 백업을 내려받아 안전한 곳에 보관합니다. 아래 ‘전체 백업 내려받기’를 쓰세요.",["백업 파일에는 계정 정보가 들어 있으니 비밀번호가 걸린 저장소에 둡니다.","1년이 지난 백업 파일은 지웁니다(개인정보처리방침 3번).","Cloudflare D1의 시점 복구(Time Travel)도 함께 확인합니다."],"","backup"],
@@ -17872,7 +17876,7 @@ function keyGuide(set){
 function vTeam(){
   const T=A.team,S=A.sys;if(!T||!S)return loadingCard;
   const R=T.roles,keys=Object.keys(R),mine=can("team");
-  const K=S.keySet?["켜짐","p-green","총괄관리를 열 때 보안 키를 한 번 더 확인합니다. 운영자 비밀번호를 잊으면 로그인 화면의 ‘운영자 계정 복구’에서 이 키로 새로 정할 수 있습니다."]
+  const K=S.keySet?["켜짐","p-green","총괄관리를 열 때 보안 키를 한 번 더 확인합니다. 운영자 비밀번호를 잊으면 로그인 화면 주소 끝에 ?recover를 붙여 열면 나오는 ‘운영자 계정 복구’에서 이 키로 새로 정할 수 있습니다."]
     :S.keyShort?["너무 짧음","p-amber","MW_ADMIN_KEY가 8자보다 짧아 꺼진 것으로 봅니다. 16자 이상으로 다시 넣으세요."]
     :["꺼짐","p-gray","지금은 로그인만 하면 총괄관리가 열립니다. 운영자 비밀번호를 잊으면 되찾을 방법도 없습니다. 오픈 전에 꼭 넣어 두세요."];
   const ops=T.members.filter(m=>m.op).length;
