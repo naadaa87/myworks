@@ -303,6 +303,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 /* 플랜: 섹션마다 넉넉한 자리를 주고, 비어 있어도 화면을 채웁니다 */
 .plan-page{display:flex;flex-direction:column;min-height:calc(100dvh - var(--plan-top,130px))}
 .plan-page > .plan-section{padding:22px 0 26px}
+.plan-page > .pl-tabs + .plan-section{border-top:0}
 .plan-page > .plan-section:has(> .empty),.plan-page > .plan-section:has(> #pl-note){display:flex;flex-direction:column;flex:1 1 auto}
 .plan-page > .plan-section h2{margin-bottom:16px}
 .plan-section > .empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:72px;padding:20px 16px;border:1px dashed var(--line);border-radius:12px;background:var(--card);text-align:center}
@@ -1223,6 +1224,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .mon-nav button{border:1px solid var(--line);background:var(--card);border-radius:8px;width:26px;height:26px;font-size:12px;cursor:pointer}
 .mon-nav button[data-act="pl-today"]{width:auto;flex:none;white-space:nowrap}
 .mon-nav b{font-family:var(--mono);font-size:13.5px}
+.pl-tabs .mon-nav b{min-width:8.6em;text-align:center}
 .bar6{display:flex;align-items:flex-end;gap:10px;height:86px;margin-top:14px;padding-top:8px}
 .bar6 .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
 .bar6 .b i{width:100%;max-width:44px;background:var(--accent);border-radius:5px 5px 0 0;min-height:3px;opacity:.9}
@@ -1231,7 +1233,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:9px;
 .pl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .pl-tabs .fchip{font-size:13px}
 .pl-item{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line-soft);font-size:14px}
-.pl-item:last-of-type{border-bottom:0}
+.pl-item:last-of-type,.pl-item:has(+ .pl-add){border-bottom:0}
 .pl-item input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);flex:none}
 .pl-item .tx{flex:1;min-width:0}
 .pl-item.done .tx{color:var(--faint);text-decoration:line-through}
@@ -4795,7 +4797,7 @@ function plKey(){return F.plMode==="d"?F.plD:F.plMode==="w"?"W"+F.plW:F.plM;}
 function plItems(){return DB.plans.filter(p=>p.memberId===ME.id&&p.scope===F.plMode&&p.key===plKey()&&p.type==="item").sort((a,b)=>(a.createdAt||"").localeCompare(b.createdAt||""));}
 function plNote(){return DB.plans.find(p=>p.memberId===ME.id&&p.scope===F.plMode&&p.key===plKey()&&p.type==="note");}
 function plLabel(){
-  if(F.plMode==="d"){const t=todayStr();const dn=["일","월","화","수","목","금","토"][new Date(F.plD).getDay()];return fmtD(F.plD)+" ("+dn+")"+(F.plD===t?" · 오늘":"");}
+  if(F.plMode==="d"){const dn=["일","월","화","수","목","금","토"][new Date(F.plD).getDay()];return fmtD(F.plD)+" ("+dn+")";}
   if(F.plMode==="w"){const e=addDaysStr(F.plW,6);return fmtD(F.plW)+" ~ "+fmtD(e)+(F.plW===mondayOf(todayStr())?" · 이번 주":"");}
   return monLabel(F.plM)+(F.plM===monKey()?" · 이번 달":"");
 }
