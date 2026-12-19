@@ -303,6 +303,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 /* 플랜: 섹션마다 넉넉한 자리를 주고, 비어 있어도 화면을 채웁니다 */
 .plan-page{display:flex;flex-direction:column;min-height:calc(100dvh - var(--plan-top,130px))}
 .plan-page > .plan-section{padding:22px 0 26px}
+.plan-page > .pl-tabs + .plan-section{border-top:0}
 .plan-page > .plan-section:has(> .empty),.plan-page > .plan-section:has(> #pl-note){display:flex;flex-direction:column;flex:1 1 auto}
 .plan-page > .plan-section h2{margin-bottom:16px}
 .plan-section > .empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:72px;padding:20px 16px;border:1px dashed var(--line);border-radius:12px;background:var(--card);text-align:center}
