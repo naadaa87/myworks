@@ -4238,6 +4238,7 @@ const WORKSPACE_NAV=(()=>{
   function toggle(button){
     const side=panel();
     if(!side||side.hidden||wide.matches)return;
+    placeWorkspaceNav();   // 화면이 막 좁아졌을 때 사이드바 안에 남아 있던 세부 메뉴를 제자리로
     if(side.hasAttribute("data-expanded")){close(true);return;}
     trigger=button;
     side.setAttribute("data-expanded","");
