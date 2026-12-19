@@ -120,7 +120,7 @@ async function seed() {
 
 async function checkApi({ actors, workspace, otherWorkspace }) {
   const { admin, staff, worker, facility, partner, outside } = actors;
-  const menuDefaults = { hidden: [], storeHidden: [] };
+  const menuDefaults = { hidden: [] };
   const storeDefaults = { order: [], hidden: [] };
 
   await readPrefs(undefined, undefined, 401);
@@ -167,16 +167,22 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.deepEqual((await readPrefs(staff)).prefs.hidden, ["plan"]);
   assert.deepEqual((await readPrefs(admin)).prefs.hidden, ["projects"]);
 
-  // 매장 탭 숨김: 알 수 없는 키는 버리고, 메뉴만 저장해도 그대로 남고, 매장별 설정에는 넣을 수 없습니다
-  await savePrefs(admin, { hidden: ["projects"], storeHidden: ["my:board", "payables", "my:board", "overview", "unknown-tab"] });
-  assert.deepEqual((await readPrefs(admin)).prefs, { hidden: ["projects"], storeHidden: ["my:board", "payables"] });
+  // 매장 탭 숨김은 워크스페이스 공용입니다: 관리자만 저장하고, 알 수 없는 키는 버리고, 모든 구성원이 같은 값을 읽습니다
+  const saveStoreTabs = (token, hidden, status) => expect("ui/store-tabs", { hidden }, token, status);
+  assert.deepEqual((await readPrefs(admin)).storeTabsHidden, []);
+  assert.deepEqual((await saveStoreTabs(admin, ["my:board", "payables", "my:board", "overview", "unknown-tab"])).hidden, ["my:board", "payables"]);
+  assert.deepEqual((await readPrefs(admin)).storeTabsHidden, ["my:board", "payables"]);
+  assert.deepEqual((await readPrefs(staff)).storeTabsHidden, ["my:board", "payables"]);
+  assert.deepEqual((await readPrefs(admin)).prefs, { hidden: ["projects"] });
+  assert.equal((await saveStoreTabs(staff, [], 403)).error, "forbidden");
+  for (const token of [worker, facility, partner]) await saveStoreTabs(token, [], 403);
+  await saveStoreTabs(admin, "payables", 400);
+  assert.equal((await readPrefs(outside)).enabled, false);
   await savePrefs(admin, { hidden: ["projects"] });
-  assert.deepEqual((await readPrefs(admin)).prefs.storeHidden, ["my:board", "payables"]);
-  assert.deepEqual((await readPrefs(staff)).prefs.storeHidden, []);
-  await savePrefs(admin, { order: [], hidden: [], storeHidden: ["payables"] }, STORE_A, 400);
-  await savePrefs(admin, { hidden: [], storeHidden: "payables" }, undefined, 400);
-  await savePrefs(admin, { hidden: ["projects"], storeHidden: [] });
-  assert.deepEqual((await readPrefs(admin)).prefs.storeHidden, []);
+  assert.deepEqual((await readPrefs(staff)).storeTabsHidden, ["my:board", "payables"]);
+  assert.equal((await readPrefs(admin, STORE_A)).storeTabsHidden, undefined);
+  assert.deepEqual((await saveStoreTabs(admin, [])).hidden, []);
+  assert.deepEqual((await readPrefs(staff)).storeTabsHidden, []);
 
   const firstLayout = { order: ["tasks", "checks", "notes"], hidden: ["checks"] };
   await savePrefs(admin, { order: [...firstLayout.order, "tasks", "unknown-card"], hidden: ["checks", "checks", "unknown-card"] }, STORE_A);
