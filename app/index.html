@@ -4823,7 +4823,7 @@ function plNote(){return DB.plans.find(p=>p.memberId===ME.id&&p.scope===F.plMode
 function plLabel(){
   if(F.plMode==="d"){const dn=["일","월","화","수","목","금","토"][new Date(F.plD).getDay()];return fmtD(F.plD)+" ("+dn+")";}
   if(F.plMode==="w"){const e=addDaysStr(F.plW,6);return fmtD(F.plW)+" ~ "+fmtD(e);}
-  return monLabel(F.plM)+(F.plM===monKey()?" · 이번 달":"");
+  return monLabel(F.plM);
 }
 function plNav(d){
   if(F.plMode==="d")F.plD=addDaysStr(F.plD,d);
