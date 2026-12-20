@@ -21650,5 +21650,26 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
 /* 휴대폰 ‘전체’ 페이지가 열려 있을 때 하단 탭을 누르면 닫고 이동 */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#tabbar button");if(!b||!document.querySelector("#m-box .menu-grid"))return;closeModal();if(b.id==="tb-more"){e.preventDefault();e.stopImmediatePropagation();}},true);
 </script>
+<script>
+/* 채팅 ⋮·반응 메뉴: 화면 밖으로 나가지 않게 — 아래가 모자라면 위로, 좌우는 화면 안으로 */
+(()=>{
+  const place=d=>{
+    const panel=d.querySelector(":scope>.chat-more-options,:scope>.chat-reaction-options");if(!panel)return;
+    panel.style.cssText="position:fixed;visibility:hidden;left:0;top:0;right:auto;bottom:auto;z-index:80";
+    const b=d.querySelector(":scope>summary").getBoundingClientRect(),w=panel.offsetWidth,h=panel.offsetHeight,M=8;
+    const tab=document.querySelector("#tabbar"),form=d.closest(".workspace-chat-conversation,.store-chat,[data-chat-room-panel]")?.querySelector("form");
+    let bottomLimit=innerHeight-M;
+    for(const el of [form,tab]){if(el&&el.offsetParent!==null){const r=el.getBoundingClientRect();if(r.top>b.bottom)bottomLimit=Math.min(bottomLimit,r.top-M);}}
+    const topLimit=(document.querySelector("#topbar")?.getBoundingClientRect().bottom||0)+M;
+    let top=b.bottom+4;if(top+h>bottomLimit)top=b.top-4-h;if(top<topLimit)top=Math.max(topLimit,Math.min(b.bottom+4,bottomLimit-h));
+    let left=d.closest("[data-mine]")?b.right-w:b.left;left=Math.min(Math.max(M,left),innerWidth-M-w);
+    panel.style.cssText=`position:fixed;left:${Math.round(left)}px;top:${Math.round(top)}px;right:auto;bottom:auto;z-index:80`;
+  };
+  document.addEventListener("toggle",e=>{const d=e.target;if(d.matches?.(".chat-more-menu,.chat-reaction-picker")&&d.open)place(d);},true);
+  const close=()=>{for(const d of document.querySelectorAll(".chat-more-menu[open],.chat-reaction-picker[open]"))d.open=false;};
+  document.addEventListener("scroll",e=>{if(e.target.closest?.(".chat-more-options,.chat-reaction-options"))return;close();},true);
+  addEventListener("resize",close);
+})();
+</script>
 </body>
 </html>
