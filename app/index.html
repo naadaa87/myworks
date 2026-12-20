@@ -2713,6 +2713,21 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .menu-foot{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-soft)}
 #tabbar .tb-plus .n-ico{width:30px;height:24px;border-radius:8px;background:var(--accent);color:#fff}
 #tabbar .tb-plus{color:var(--accent-deep)}
+.tabbar-preview{display:flex;gap:2px;margin:12px 0 14px;padding:8px 6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 2px 8px #0000000d}
+.tabbar-preview span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;font-size:11.5px;font-weight:600;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabbar-preview span:last-child{color:var(--faint)}
+.tabbar-preview i svg,.tabbar-ico svg,.tabbar-add span svg{width:20px;height:20px}
+.tabbar-edit-h{margin:14px 0 6px;font-size:13px;color:var(--sub)}
+.tabbar-picked{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.tabbar-picked li{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tabbar-picked li b{flex:1;min-width:0;font-size:14.5px}
+.tabbar-ico{display:inline-flex;color:var(--ink)}
+.tabbar-moves{display:flex;gap:4px}
+.tabbar-moves .btn{min-width:34px;min-height:34px}
+.tabbar-pool{display:flex;flex-wrap:wrap;gap:6px}
+.tabbar-add{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:1px dashed var(--line);border-radius:999px;background:transparent;color:var(--ink);font-size:13.5px;font-weight:600}
+.tabbar-add b{color:var(--accent-deep)}
+.tabbar-add:disabled{opacity:.45}
 #tabbar button{position:relative}
 @media (max-width:560px){.start-step{flex-wrap:wrap}.start-step .btn{margin-left:38px}.m-box.m-cmd{margin-top:3vh}}
 /* ═══ 마이에듀 ═══ */
@@ -4320,7 +4335,7 @@ const LAYOUT=(()=>{
       if(input.checked)hidden.delete(input.dataset.menuItem);
       else hidden.add(input.dataset.menuItem);
     }
-    return reset&&!hidden.size?{reset:true}:{prefs:{hidden:[...hidden]}};
+    return reset&&!hidden.size&&!menu.tabbar?{reset:true}:{prefs:{hidden:[...hidden]}};
   }
   async function saveMenu(change){
     const token=TOKEN;
@@ -4460,6 +4475,13 @@ const LAYOUT=(()=>{
     });
     list.addEventListener("dragend",endDrag);
   }
+  async function saveTabbar(list){
+    const token=TOKEN;
+    const res=await api("ui/prefs",{prefs:{hidden:menu.hidden||[],tabbar:list}});
+    if(TOKEN!==token||!res.enabled)throw new Error("menu-unavailable");
+    loading.delete("");
+    menu=res.prefs;
+  }
   async function saveStoreTabs(list){
     const token=TOKEN;
     const res=await api("ui/store-tabs",{hidden:list});
@@ -4467,7 +4489,8 @@ const LAYOUT=(()=>{
     storeTabs=res.hidden;
   }
   return {enabled,operationsEnabled,filesEnabled,ready,clear,refreshMenu,refreshStore,currentStore,visit,applyStore,renderSections,
-    menuSettings,resetMenu,menuChange,saveMenu,edit,saveStoreTabs,
+    menuSettings,resetMenu,menuChange,saveMenu,edit,saveStoreTabs,saveTabbar,
+    tabbar:()=>enabled()?(menu.tabbar||null):null,
     storeTabHidden:()=>enabled()?storeTabs:[],
     visibleNav:()=>navList().filter(([id])=>!enabled()||!menu.hidden.includes(id))};
 })();
@@ -4686,6 +4709,72 @@ const WORKSPACE_NAV=(()=>{
 const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"설정",ext:"설정",admin:"설정"};
 const NAV_GROUP_LABEL={"일":"업무","돈":"거래·돈","사람":"사람","설정":"설정"};
 const navGroup=n=>NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
+// 휴대폰 하단 탭 — 내가 고른 메뉴를 순서대로 최대 5개, 맨 끝에는 늘 '메뉴'. 고르지 않았으면 기본 배치
+const TABBAR=(()=>{
+  const MAX=5,key=()=>"mw.tabbar."+(ME?.id||"");
+  const local=()=>{try{const v=JSON.parse(localStorage.getItem(key())||"null");return Array.isArray(v)&&v.length?v:null;}catch(e){return null;}};
+  // 화면 설정을 서버에 저장할 수 있는 계정은 서버에, 아니면 이 기기에 저장합니다
+  const chosen=()=>LAYOUT.enabled()?LAYOUT.tabbar():local();
+  function defaults(L){
+    const pick=k=>L.find(n=>n[0]===k);
+    const main=[pick("dashboard"),pick("board")||pick("plan"),pick("stores")||pick("projects")||pick("outsourcing")||pick("money"),pick("chat")].filter(Boolean);
+    for(const n of L){if(main.length>=4)break;if(!main.includes(n))main.push(n);}
+    return main.slice(0,4);
+  }
+  function items(L){
+    const ids=chosen();
+    if(ids){const list=ids.map(id=>L.find(n=>n[0]===id)).filter(Boolean).slice(0,MAX);if(list.length)return list;}
+    return defaults(L);
+  }
+  async function save(list){
+    if(LAYOUT.enabled())await LAYOUT.saveTabbar(list);
+    else try{list.length?localStorage.setItem(key(),JSON.stringify(list)):localStorage.removeItem(key());}catch(e){throw new Error("storage");}
+  }
+  function edit(){
+    const L=LAYOUT.visibleNav();
+    let picked=items(L).map(n=>n[0]);
+    const label=id=>{const n=L.find(x=>x[0]===id);return n?(n[3]||n[1]):id;};
+    openModal(`<section class="tabbar-edit" role="dialog" aria-modal="true" aria-labelledby="tabbar-edit-title">
+      <h2 id="tabbar-edit-title" tabindex="-1"><span class="bars"></span>하단 탭 편집</h2>
+      <p class="layout-help">자주 쓰는 메뉴를 최대 ${MAX}개까지 골라 원하는 순서로 두세요. 맨 끝의 '메뉴'는 늘 있습니다. 이 설정은 내 화면에만 적용됩니다.</p>
+      <div class="tabbar-preview" aria-hidden="true"></div>
+      <h3 class="tabbar-edit-h">하단 탭 <span class="cnt" data-tabbar-count></span></h3>
+      <ol class="tabbar-picked" aria-label="하단 탭 순서"></ol>
+      <h3 class="tabbar-edit-h">추가할 수 있는 메뉴</h3>
+      <div class="tabbar-pool"></div>
+      <div class="layout-status" role="status"></div>
+      <div class="m-foot"><button class="btn btn-ghost left" data-tabbar-reset>기본값</button><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-tabbar-save>저장</button></div>
+    </section>`);
+    const box=$("#m-box .tabbar-edit"),status=box.querySelector(".layout-status");
+    let useDefault=false;
+    const draw=(focusSel)=>{
+      box.querySelector(".tabbar-preview").innerHTML=picked.map(id=>`<span><i>${navIcon(id)}</i>${esc(label(id))}</span>`).join("")+`<span><i>${navIcon("menu")}</i>메뉴</span>`;
+      box.querySelector("[data-tabbar-count]").textContent=`${picked.length}/${MAX}`;
+      box.querySelector(".tabbar-picked").innerHTML=picked.map((id,i)=>`<li data-tabbar-item="${esc(id)}"><span class="tabbar-ico" aria-hidden="true">${navIcon(id)}</span><b>${esc(label(id))}</b>
+        <span class="tabbar-moves"><button type="button" class="btn btn-xs" data-tabbar-move="-1" aria-label="${esc(label(id))} 앞으로" ${i?"":"disabled"}>↑</button><button type="button" class="btn btn-xs" data-tabbar-move="1" aria-label="${esc(label(id))} 뒤로" ${i<picked.length-1?"":"disabled"}>↓</button><button type="button" class="btn btn-xs btn-ghost" data-tabbar-remove aria-label="${esc(label(id))} 빼기" ${picked.length>1?"":"disabled"}>빼기</button></span></li>`).join("");
+      const rest=L.filter(n=>!picked.includes(n[0]));
+      box.querySelector(".tabbar-pool").innerHTML=rest.length?rest.map(n=>`<button type="button" class="tabbar-add" data-tabbar-add="${esc(n[0])}" ${picked.length>=MAX?"disabled":""}><span aria-hidden="true">${navIcon(n[0])}</span>${esc(n[3]||n[1])}<b aria-hidden="true">＋</b></button>`).join(""):'<p class="hint">모든 메뉴를 하단 탭에 두었습니다.</p>';
+      if(picked.length>=MAX&&rest.length)status.textContent=`하단 탭은 최대 ${MAX}개입니다. 하나를 빼면 다른 메뉴를 넣을 수 있습니다.`;
+      if(focusSel)box.querySelector(focusSel)?.focus();
+    };
+    draw();$("#tabbar-edit-title").focus();
+    box.addEventListener("click",async e=>{
+      const b=e.target.closest("button");if(!b||b.disabled)return;
+      const row=b.closest("[data-tabbar-item]"),id=row?.dataset.tabbarItem;
+      if(b.dataset.tabbarAdd){picked.push(b.dataset.tabbarAdd);useDefault=false;status.textContent=`${label(b.dataset.tabbarAdd)}을(를) 넣었습니다.`;draw();return;}
+      if(b.hasAttribute("data-tabbar-remove")){picked=picked.filter(x=>x!==id);useDefault=false;status.textContent=`${label(id)}을(를) 뺐습니다.`;draw();return;}
+      if(b.dataset.tabbarMove){const i=picked.indexOf(id),j=i+Number(b.dataset.tabbarMove);[picked[i],picked[j]]=[picked[j],picked[i]];useDefault=false;status.textContent=`${label(id)}, ${j+1}번째`;draw(`[data-tabbar-item="${CSS.escape(id)}"] [data-tabbar-move="${b.dataset.tabbarMove}"]:not(:disabled)`);return;}
+      if(b.hasAttribute("data-tabbar-reset")){picked=defaults(L).map(n=>n[0]);useDefault=true;status.textContent="기본 배치를 골랐습니다. 저장하면 적용됩니다.";draw();return;}
+      if(b.hasAttribute("data-tabbar-save")){
+        b.disabled=true;
+        try{await save(useDefault?[]:picked);closeModal();renderNav();toast("하단 탭을 저장했습니다.");}
+        catch(error){status.textContent="저장하지 못했습니다. 잠시 후 다시 시도하세요.";}
+        finally{b.disabled=false;}
+      }
+    });
+  }
+  return {items,edit,custom:()=>!!chosen()};
+})();
 function renderNav(){
   const L=LAYOUT.visibleNav();
   const menuPage=$("#view .menu-page");if(menuPage)menuPage.innerHTML=menuHtml();
@@ -4700,15 +4789,12 @@ function renderNav(){
   GLOBAL_CHAT.sync();
   const tb=n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}${c?`<i class="tdot"></i>`:""}</span>${n[3]||n[1]}</button>`;};
   const tabMenu=(dot=false)=>`<button data-g="menu" id="tb-more"><span class="n-ico" aria-hidden="true">${navIcon("menu")}${dot?`<i class="tdot"></i>`:""}</span>메뉴</button>`;
-  if(L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
-  else if(L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+tabMenu();
-  else{   // 메뉴가 많으면 자주 쓰는 넷만 두고 나머지는 ‘전체’에 모아요
-    // 토스처럼: 자주 가는 넷 + 전체. 찾기는 상단 🔍, 새로 만들기는 각 화면의 + 버튼
-    const pick=k=>L.find(n=>n[0]===k);
-    const main=[pick("dashboard"),pick("board")||pick("plan"),pick("stores")||pick("projects")||pick("outsourcing")||pick("money"),pick("chat")].filter(Boolean);
-    for(const n of L){if(main.length>=4)break;if(!main.includes(n))main.push(n);}
+  if(!TABBAR.custom()&&L.length<=5&&!LAYOUT.enabled())$("#tabbar").innerHTML=L.map(tb).join("");
+  else if(!TABBAR.custom()&&L.length<=4)$("#tabbar").innerHTML=L.map(tb).join("")+tabMenu();
+  else{   // 메뉴가 많으면 고른 탭(기본은 자주 가는 넷)만 두고 나머지는 '메뉴'에 모아요
+    const main=TABBAR.items(L);
     const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
-    $("#tabbar").innerHTML=main.slice(0,4).map(tb).join("")+tabMenu(dot);
+    $("#tabbar").innerHTML=main.map(tb).join("")+tabMenu(dot);
   }
   const pg=location.hash.replace(/^#\/?/,"").split(/[/?]/)[0];
   setNav(pg==="project"?"projects":pg==="store"?"stores":pg||"dashboard");
@@ -4731,7 +4817,7 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   <button type="button" class="menu-me" data-g="settings"><span class="menu-av">${esc((ME?.name||"?").trim().charAt(0)||"?")}</span><span class="menu-me-t"><b>${esc(ME?.name||"")}</b><span>${esc($("#side-ws")?.textContent||"")} · 설정</span></span><span class="menu-chev" aria-hidden="true">›</span></button>
   <button type="button" class="menu-search" data-g="cmd">${CMD.SEARCH}<span>메뉴·업무·매장 찾기</span></button>
   ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
-  <div class="menu-foot">${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
+  <div class="menu-foot"><button class="btn btn-sm" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
 }
 function route(){
   if(!ME){const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);if(lm)linkPage(lm[1]);const im=location.hash.match(/^#\/invite\/([0-9a-f]{32})$/);if(im)PPL.invitePage(im[1]);return;}
@@ -21454,7 +21540,7 @@ document.addEventListener("click",e=>{
     if(action)account.querySelector("summary").focus({preventScroll:true});
   }
   const g=e.target.closest("[data-g]");
-  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu"){if(isPhone()){if(location.hash!=="#/menu")go("#/menu");else route();}else menuSheet();}else if(v==="back")NAV_BACK.back();else if(v==="workspace-nav")WORKSPACE_NAV.toggle(g);else if(v==="global-chat")GLOBAL_CHAT.toggle(g);else if(v==="store-chat-panel")GLOBAL_CHAT.openStore(g);else if(v==="files-upload")APP_FILES.upload(g);else if(v==="modal-close")closeModal();return;}
+  if(g){const v=g.dataset.g;if(v==="logout")doLogout();else if(v==="settings")settingsModal();else if(v==="tabbar-edit")TABBAR.edit();else if(v==="nt")NT.open();else if(v==="cmd")CMD.open();else if(v==="menu"){if(isPhone()){if(location.hash!=="#/menu")go("#/menu");else route();}else menuSheet();}else if(v==="back")NAV_BACK.back();else if(v==="workspace-nav")WORKSPACE_NAV.toggle(g);else if(v==="global-chat")GLOBAL_CHAT.toggle(g);else if(v==="store-chat-panel")GLOBAL_CHAT.openStore(g);else if(v==="files-upload")APP_FILES.upload(g);else if(v==="modal-close")closeModal();return;}
   const nb=e.target.closest("[data-nav]");
   if(nb){if($("#modal-root").classList.contains("show"))closeModal();go("#/"+nb.dataset.nav);return;}
   const b=e.target.closest("[data-act]");
