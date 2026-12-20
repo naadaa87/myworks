@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리해요. */
 
-const SCHEMA = "30";
+const SCHEMA = "31";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있어요
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작해요 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,18 +216,18 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25", "26", "27", "28", "29"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
@@ -278,6 +278,13 @@ async function ensure(db) {
         db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES('mig_store_on',?1)").bind(iso())
       ]);
     }
+  }
+  if (v !== SCHEMA) {
+    // 31: per-member read marker for unread badges. Existing history starts as read so old rooms do not light up.
+    let added = true;
+    try { await db.prepare("ALTER TABLE wc_member ADD COLUMN read_sequence INTEGER NOT NULL DEFAULT 0").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; added = false; }
+    if (added) await db.prepare("UPDATE wc_member SET read_sequence=COALESCE((SELECT max(sequence) FROM wc_message m WHERE m.ws=wc_member.ws AND m.room_id=wc_member.room_id),0)").run();
   }
   if (v !== SCHEMA) {
     await db.exec(FILES_DDL.join("\n"));
@@ -919,7 +926,9 @@ const CHAT_ROOM_SELECT = `SELECT r.*, owner.member_id AS creator_id,
   msg.author_name AS last_author_name,msg.author_key AS last_author_key,author.member_id AS last_author_id,
   msg.quote_id AS last_quote_id,q.id AS last_quoted_id,q.author_name AS last_quoted_author,q.body AS last_quoted_text,q.deleted_at AS last_quoted_deleted,
   msg.edited_at AS last_edited_at,msg.deleted_at AS last_deleted_at,msg.file_id AS last_file_id,
-  ${CHAT_REACTIONS} AS last_reactions_json
+  ${CHAT_REACTIONS} AS last_reactions_json,
+  (SELECT count(*) FROM wc_message u WHERE u.ws=r.ws AND u.room_id=r.id AND u.sequence>max(self.visible_after,self.read_sequence)
+    AND u.author_key<>?2 AND u.deleted_at IS NULL) AS unread_count
   FROM wc_member self JOIN wc_room r ON r.ws=self.ws AND r.id=self.room_id
   JOIN accounts viewer ON viewer.ws=self.ws AND viewer.chat_identity=self.account_key AND ${chatActive("viewer")}
   LEFT JOIN accounts owner ON owner.ws=r.ws AND owner.chat_identity=r.creator_key AND ${chatActive("owner")}
@@ -956,7 +965,7 @@ function chatRoom(row, me) {
     reactions_json: row.last_reactions_json }, me) : null;
   const self = row.kind === "direct" && row.first_key === me.chatIdentity && row.second_key === me.chatIdentity;
   return { id: row.id, kind: row.kind, self, name: row.room_name, creatorId: row.creator_id || "", memberCount: row.member_count,
-    createdAt: row.created_at, lastMessage, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
+    createdAt: row.created_at, lastMessage, unread: row.unread_count || 0, canInvite: row.kind === "group" && row.creator_key === me.chatIdentity };
 }
 
 async function workspaceChatRooms(db, me, b, req, url, env) {
@@ -1032,7 +1041,10 @@ async function workspaceChatMessages(db, me, b, req, url, env) {
   const [room, members, page, anchor] = await db.batch(queries);
   if (!spFirst(room) || anchor && !spFirst(anchor)) return fail("not-found", 404);
   const messages = page.results.slice(0, WORKSPACE_CHAT_PAGE_SIZE).reverse().map(row => chatMessage(row, me));
-  return json({ ok: true, room: chatRoom(spFirst(room), me), members: members.results.map(chatPerson), messages,
+  // Loading the newest page means the viewer has seen the room: move their read marker to the latest message.
+  if (before === null && page.results.length) await db.prepare(`UPDATE wc_member SET read_sequence=max(read_sequence,?4)
+    WHERE ws=?1 AND account_key=?2 AND room_id=?3`).bind(...args, page.results[0].sequence).run();
+  return json({ ok: true, room: { ...chatRoom(spFirst(room), me), unread: 0 }, members: members.results.map(chatPerson), messages,
     nextCursor: page.results.length > WORKSPACE_CHAT_PAGE_SIZE ? messages[0].id : null });
 }
 

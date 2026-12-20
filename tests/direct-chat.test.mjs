@@ -409,3 +409,21 @@ test("chat attachments stay inside the room and follow message deletion", async 
   assert.equal((await read(staff)).status, 404);
   assert.deepEqual((await request("chat/files", { actor: staff })).files, []);
 });
+
+test("room list counts unread messages until the room is opened", async t => {
+  const { request, env, staff, worker } = await fixture(t);
+  env.MW_LAYOUT_WORKSPACES = staff.workspace;
+  const { room } = await request("chat/create", { actor: staff, body: { kind: "direct", memberId: worker.id } });
+  const unread = async actor => (await request("chat/rooms", { actor })).rooms.find(item => item.id === room.id).unread;
+  assert.equal(await unread(worker), 0);
+  for (const text of ["하나", "둘", "셋"]) await request("chat/post", { actor: staff, body: { roomId: room.id, requestId: crypto.randomUUID(), text } });
+  assert.equal(await unread(worker), 3);
+  assert.equal(await unread(staff), 0, "own messages never count");
+  const opened = await request("chat/messages", { actor: worker, query: { roomId: room.id } });
+  assert.equal(opened.room.unread, 0);
+  assert.equal(await unread(worker), 0);
+  const { message } = await request("chat/post", { actor: staff, body: { roomId: room.id, requestId: crypto.randomUUID(), text: "넷" } });
+  assert.equal(await unread(worker), 1);
+  await request("chat/delete", { actor: staff, body: { roomId: room.id, id: message.id } });
+  assert.equal(await unread(worker), 0, "deleted messages drop out of the count");
+});

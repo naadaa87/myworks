@@ -874,6 +874,9 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-room-link[aria-current=page]{background:var(--line-soft)!important}
 .workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
 .workspace-chat-room-preview{display:block;font-size:13px;color:var(--sub);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.workspace-chat-room-bottom{display:flex;align-items:center;gap:8px;min-width:0}
+.workspace-chat-room-bottom .workspace-chat-room-preview{flex:1;min-width:0}
+.workspace-chat-unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f04438;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;text-align:center;box-sizing:border-box}
 .workspace-chat-room-time{flex:none;margin-left:auto;padding-left:8px;font-size:12px;color:var(--sub);font-weight:400}
 .workspace-chat-new{position:relative;margin-left:auto}
 .workspace-chat-new-btn{list-style:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--ink);cursor:pointer}
@@ -7581,7 +7584,7 @@ const WORKSPACE_CHAT=(()=>{
             <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>나와의 채팅</strong></span>
             <span class="workspace-chat-room-preview">${selfHint}</span></span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>${avatar(room)}
             <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>${esc(room.name)}</strong>${room.self?"":`<span class="workspace-chat-kind">${typeLabel(room)}</span>`}${room.lastMessage?.createdAt?`<time class="workspace-chat-room-time" datetime="${esc(room.lastMessage.createdAt)}">${esc(roomTime(room.lastMessage.createdAt))}</time>`:""}</span>
-            <span class="workspace-chat-room-preview">${room.lastMessage?esc(CHAT_UI.preview(room.lastMessage)):room.self?selfHint:"새 대화를 시작해 보세요."}</span></span>
+            <span class="workspace-chat-room-bottom"><span class="workspace-chat-room-preview">${room.lastMessage?esc(CHAT_UI.preview(room.lastMessage)):room.self?selfHint:"새 대화를 시작해 보세요."}</span>${room.unread&&room.id!==id?`<span class="workspace-chat-unread" aria-label="안 읽은 메시지 ${room.unread}개">${room.unread>999?"999+":room.unread}</span>`:""}</span></span>
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
         }
