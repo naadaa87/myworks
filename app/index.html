@@ -3054,6 +3054,52 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   /* 전체 메뉴는 아래에서 올라오는 시트 */
   .m-box:has(.menu-grid){position:fixed;left:0;right:0;bottom:0;margin:0;width:100%;max-height:88dvh;border-radius:20px 20px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
 }
+/* ══ 모바일 5단계: 토스식 기본 디자인 (820px 이하) ══ */
+@media (max-width:820px){
+  /* 1. 테두리 없는 둥근 흰 카드 */
+  #view .card,#view .dash-section,#view .sp-card{border-color:transparent!important;border-radius:18px;box-shadow:none}
+  #view .dash-section{background:var(--card);padding:18px 16px;border-top:0}
+  #view .dash-section>h2,#view .dash-section-head h2{font-size:17px}
+  /* 전체 메뉴: 목록형 */
+  .menu-grid{grid-template-columns:1fr;gap:0}
+  .menu-grid button{flex-direction:row;justify-content:flex-start;gap:14px;border:0;border-radius:12px;padding:13px 8px;font-size:15.5px;font-weight:600;color:var(--ink);min-height:52px}
+  .menu-grid button .n-ico svg{width:22px;height:22px}
+  .menu-grid button.on{background:var(--accent-soft)}
+  .menu-grid .nbadge{position:static;margin-left:auto}
+  h3.menu-group{margin:16px 8px 4px;font-size:12.5px}
+  /* 상단 '세부 메뉴' → 아이콘 */
+  #topbar .app-context-trigger{font-size:0!important;width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+  #topbar .app-context-trigger::before{content:"☰";font-size:19px;line-height:1;color:var(--ink)}
+  /* 2. 빈 화면: 점선 박스 대신 한 줄 */
+  .sp-empty,.plan-section>.empty,.kcol-empty,.mp-card{border:0!important;background:none!important;padding:18px 8px}
+  .dash-summary>.z{display:none}
+  .dash-summary{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));border:0}
+  /* 3. 모든 창을 아래에서 올라오는 시트로 */
+  .m-box:not(.m-cmd):not(.m-drawer){position:fixed;left:0;right:0;bottom:0;margin:0!important;width:100%!important;max-height:90dvh;border-radius:20px 20px 0 0;padding:22px 18px calc(16px + env(safe-area-inset-bottom))}
+  .m-box:not(.m-cmd):not(.m-drawer) .m-foot{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--card);margin:16px -18px calc(-16px - env(safe-area-inset-bottom));padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line-soft,var(--line))}
+  .m-box:not(.m-cmd):not(.m-drawer) .m-foot .btn{min-height:48px;flex:1;font-size:15px}
+  .m-box:not(.m-cmd):not(.m-drawer) .m-foot .btn.left{flex:0 0 auto}
+  /* 필터·칩: 한 줄로 옆으로 넘기기 */
+  #view .filters:not(:has(input)),#view .store-hub{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+  #view .filters::-webkit-scrollbar,#view .store-hub::-webkit-scrollbar{display:none}
+  #view .filters:not(:has(input))>*,#view .store-hub>*{flex:none}
+  #view .sp-kpis .stat,#view .workspace-chat .card{border-color:transparent!important;border-radius:16px}
+  /* 4. 손맛: 터치 영역·눌림·토스트 */
+  #view .btn{min-height:44px}
+  #view .btn.btn-sm{min-height:38px}
+  #view button,#tabbar button,.m-box button{-webkit-tap-highlight-color:transparent;transition:transform .12s}
+  #view button:active,#tabbar button:active,.m-box button:active{transform:scale(.97)}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  /* 스크롤하면 큰 제목이 상단바로 */
+  #topbar .m-ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;opacity:0;transition:opacity .15s;pointer-events:none}
+  #topbar.m-scrolled .m-ttl{opacity:1}
+  /* 화면 위 보조 버튼 묶음(⋯) */
+  .m-more{position:relative;margin-left:auto}
+  .m-more>summary{list-style:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:20px;cursor:pointer;color:var(--ink)}
+  .m-more>summary::-webkit-details-marker{display:none}
+  .m-more-list{position:absolute;right:0;top:44px;z-index:25;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:6px;min-width:180px;display:flex;flex-direction:column}
+  .m-more-list .btn{border:0!important;background:none!important;justify-content:flex-start;width:100%;font-size:15px;min-height:46px;box-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -4896,7 +4942,7 @@ function vDashboard(){
   </header>
   ${fresh?startHtml:""}
   ${empty?"":`<dl class="dash-summary${metrics.every(m=>!m[1])?" all-zero":""}" aria-label="업무 요약">
-    ${metrics.map(([label,value,unit,warning])=>`<div><dt>${label}</dt><dd${warning?' class="d-late"':""}>${value}<span>${unit}</span></dd></div>`).join("")}
+    ${metrics.map(([label,value,unit,warning])=>`<div${value?"":' class="z"'}><dt>${label}</dt><dd${warning?' class="d-late"':""}>${value}<span>${unit}</span></dd></div>`).join("")}
   </dl>`}
   <div class="dash-quick">
     ${revCnt?`<button type="button" class="dash-review dash-attention" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>`:""}
@@ -21396,6 +21442,23 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   }
   document.addEventListener("pointerdown",e=>{const i=e.target.closest&&e.target.closest("#fa-amt");if(!i||!mob())return;e.preventDefault();open(i);},true);
   document.addEventListener("focusin",e=>{if(e.target.id==="fa-amt"&&mob()){e.target.blur();open(e.target);}});
+})();
+/* 휴대폰: 스크롤하면 제목을 상단바에, 화면 위 보조 버튼은 ⋯로 묶기 */
+(()=>{
+  const mob=()=>matchMedia("(max-width:820px)").matches;
+  const tb=document.getElementById("topbar");if(!tb)return;
+  const t=document.createElement("span");t.className="m-ttl";t.setAttribute("aria-hidden","true");tb.style.position=tb.style.position||"";tb.appendChild(t);
+  const onScroll=()=>{const h=document.querySelector("#view h1");if(!h||!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=h.textContent.trim();tb.classList.toggle("m-scrolled",h.getBoundingClientRect().bottom<tb.getBoundingClientRect().bottom);};
+  addEventListener("scroll",onScroll,{passive:true});addEventListener("hashchange",()=>setTimeout(onScroll,50));
+  const fold=()=>{if(!mob())return;document.querySelectorAll("#view .page-head:not([data-m-more])").forEach(ph=>{
+    ph.setAttribute("data-m-more","");
+    const btns=[...ph.querySelectorAll(":scope .btn")].filter(b=>!b.closest(".m-more")&&!b.classList.contains("btn-pri"));
+    if(btns.length<2)return;
+    const d=document.createElement("details");d.className="m-more";d.innerHTML='<summary aria-label="더보기">⋯</summary><div class="m-more-list"></div>';
+    const list=d.querySelector(".m-more-list");btns.forEach(b=>list.appendChild(b));ph.appendChild(d);
+  });};
+  new MutationObserver(()=>{fold();onScroll();}).observe(document.getElementById("view")||document.body,{childList:true,subtree:true});
+  document.addEventListener("click",e=>{document.querySelectorAll(".m-more[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".m-more-list .btn"))d.open=false;});});
 })();
 </script>
 </body>
