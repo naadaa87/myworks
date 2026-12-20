@@ -922,6 +922,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-bubble .chat-reaction-options{position:absolute;right:0;top:calc(100% + 4px);flex-wrap:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .workspace-chat-bubble .chat-reaction-picker>summary{display:grid;place-items:center;line-height:0}
 .workspace-chat-log{scrollbar-width:none;-ms-overflow-style:none}
+.workspace-chat-log>[data-chat-history]{padding-bottom:18px}
 .workspace-chat-log::-webkit-scrollbar{display:none}
 .chat-attach-buttons{display:flex;align-items:center;gap:2px;flex:none;align-self:center}
 .chat-attach-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--sub);cursor:pointer}
@@ -940,7 +941,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .chat-compose-file-remove:hover{background:rgba(0,0,0,.12);color:var(--ink)}
 .chat-attach-btn.is-busy{opacity:.4;pointer-events:none}
 .chat-compose-field.is-pill{align-items:center;gap:6px;padding:4px 7px 4px 7px;border:1px solid var(--line);border-radius:24px;background:#fff;transition:border-color .15s}
-.chat-compose-field.is-pill:focus-within{border-color:var(--accent)}
+.chat-compose-field.is-pill textarea:focus,.chat-compose-field.is-pill textarea:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
 .chat-compose-field.is-pill .chat-attach-buttons{align-self:center;display:flex}
 .chat-compose-field.is-pill .chat-attach-btn{width:36px;height:36px;background:var(--paper);color:var(--ink)}
 .chat-compose-field.is-pill textarea{display:block;box-sizing:border-box;min-height:36px;height:36px;padding:8px 4px;line-height:20px;font-size:15px;margin:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none}
