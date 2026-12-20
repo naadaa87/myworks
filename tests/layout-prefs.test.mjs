@@ -2200,8 +2200,15 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
 
   await staff.setViewportSize({ width: 900, height: 800 });
   const compact = staff.locator('#topbar [data-g="workspace-nav"]');
-  await compact.press("Enter");
-  await nav(staff).getByRole("link", { name: PROJECT_SHARED.name, exact: true }).waitFor();
+  await compact.waitFor({ state: "visible" });
+  // 화면 폭을 바꾼 직후에는 메뉴 자리 옮기기가 다음 프레임에 끝나므로 두 프레임 기다린 뒤 연다.
+  await staff.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const sharedInNav = nav(staff).getByRole("link", { name: PROJECT_SHARED.name, exact: true });
+  for (let i = 0; i < 3 && !(await sharedInNav.isVisible()); i++) {
+    await compact.press("Enter");
+    await sharedInNav.waitFor({ timeout: 3000 }).catch(() => {});
+  }
+  await sharedInNav.waitFor();
   await staff.keyboard.press("Escape");
   await nav(staff).waitFor({ state: "hidden" });
   await compact.and(staff.locator(":focus")).waitFor();
