@@ -3328,6 +3328,15 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .store-detail-tools .back{display:none!important}
   .store-detail-header{grid-template-columns:0 minmax(0,1fr) auto auto;column-gap:0}
 }
+/* 목록 행: 링크 밑줄 대신 행 전체 눌림 배경 */
+.store-list-row,.project-list-row{transition:background-color .12s;-webkit-tap-highlight-color:transparent}
+.store-list-row:hover,.project-list-row:hover{background:var(--line-soft)}
+.store-list-row:active,.project-list-row:active{background:var(--line)}
+.store-card-link:hover,.project-list-name:hover{text-decoration:none!important}
+@container (max-width:680px){
+  .store-list-row{margin:0 -12px;padding-left:12px;padding-right:12px;border-radius:12px}
+}
+@media (hover:none){.store-list-row:hover,.project-list-row:hover{background:none}.store-list-row:active,.project-list-row:active{background:var(--line-soft)}}
 </style>
 </head>
 <body>
