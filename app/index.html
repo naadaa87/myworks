@@ -3199,6 +3199,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .m-box:has(.menu-grid) .menu-foot{margin-top:16px}
 }
 @media (min-width:821px){.menu-me,.menu-search{display:none}#topbar .app-context-trigger .m-ico{display:none}}
+/* ══ 휴대폰 상단바: 로고 · 찾기 · 알림만 ══ */
+@media (max-width:820px){
+  #topbar .app-context-trigger{display:none!important}
+  body:has(#tabbar #tb-more) #topbar .app-account{display:none!important}
+  html:not([data-role="worker"]) body:has(#tabbar [data-nav="chat"]) #topbar #top-chat{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -3848,7 +3854,7 @@ function applyGateText(){
   $("#li-signup").classList.remove("hidden");
   $("#li-foot").textContent=SG_POL.signup==="open"?"회원가입하면 바로 내 워크스페이스가 열려요. 어느 기기에서든 같은 아이디로 로그인해요.":SG_POL.signup==="code"?"베타 코드가 있으면 회원가입할 수 있어요. 어느 기기에서든 같은 아이디로 로그인해요.":"회원가입 신청 후 승인되면 시작할 수 있어요. 어느 기기에서든 같은 아이디로 로그인해요.";
 }
-function sideUser(){if(!ME)return;$("#side-uname-t").textContent=ME.name;const ai=$(".app-account [data-account-icon]");if(ai)ai.textContent=(ME.name||"?").trim().charAt(0)||"?";$(".app-account summary")?.setAttribute("aria-label",`계정 메뉴 — ${ME.name}`);$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$('#topbar [data-fb="open"]').classList.toggle("hidden",MODE!=="cloud");}
+function sideUser(){if(!ME)return;document.documentElement.dataset.role=ME.role||"";$("#side-uname-t").textContent=ME.name;const ai=$(".app-account [data-account-icon]");if(ai)ai.textContent=(ME.name||"?").trim().charAt(0)||"?";$(".app-account summary")?.setAttribute("aria-label",`계정 메뉴 — ${ME.name}`);$("#side-urole").textContent=ROLES[ME.role]+(ME.loginId?" · "+ME.loginId:"");$('#topbar [data-fb="open"]').classList.toggle("hidden",MODE!=="cloud");}
 function bootRestoreFromText(text){
   const r=parseImportText(text);
   if(!r.backup)return toast("전체 백업 파일이 아녀요. 연동·데이터의 \u201c전체 백업 내려받기\u201d로 받은 .json 파일을 선택하세요.");

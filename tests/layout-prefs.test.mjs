@@ -2222,9 +2222,7 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobile.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
   await mobileMore.locator("svg").tap();   // 전체는 한 페이지 — 전체 탭을 다시 누르면 닫혀요
   await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
-  const mobileNav = mobile.locator('#topbar [data-g="workspace-nav"]');
-  await mobileNav.tap();
-  await storeLink(mobile, storeB).tap();
+  await mobile.locator("#view .store-switch select").selectOption(storeB.id);   // 휴대폰은 상단 ☰ 대신 매장 제목의 전환 목록으로 이동
   await atHash(mobile, `#/store/${storeB.id}/orders`);
   await nav(mobile).waitFor({ state: "hidden" });
   await storeTrigger(mobile).tap();
@@ -2579,8 +2577,13 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const section = (page, key) => page.locator(`#view [data-store-section="${key}"]`);
     const sectionOrder = page => page.locator("#view [data-store-section]:not(.hidden)").evaluateAll(cards => cards.map(card => card.dataset.storeSection));
     async function openAccountSettings(page) {
-      await page.locator("#topbar .app-account > summary").click();
-      await page.locator("#topbar [data-g='settings']").click();
+      if (await page.locator("#topbar .app-account > summary").isVisible()) {
+        await page.locator("#topbar .app-account > summary").click();
+        await page.locator("#topbar [data-g='settings']").click();
+      } else {   // 휴대폰: 하단 ‘전체’ → 내 정보 줄
+        await page.locator("#tabbar #tb-more").click();
+        await page.locator("#m-box .menu-me").click();
+      }
     }
     const menuSettings = page => page.locator("#m-box #set-menu");
     const menuChoice = (page, key) => menuSettings(page).locator(`input[type="checkbox"][data-menu-item="${key}"]`);
