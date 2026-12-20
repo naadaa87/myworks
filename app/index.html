@@ -922,6 +922,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-bubble .chat-reaction-options{position:absolute;right:0;top:calc(100% + 4px);flex-wrap:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .workspace-chat-bubble .chat-reaction-picker>summary{display:grid;place-items:center;line-height:0}
 .workspace-chat-log{scrollbar-width:none;-ms-overflow-style:none}
+.workspace-chat-log>[data-chat-history]{padding-bottom:18px}
 .workspace-chat-log::-webkit-scrollbar{display:none}
 .chat-attach-buttons{display:flex;align-items:center;gap:2px;flex:none;align-self:center}
 .chat-attach-btn{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--sub);cursor:pointer}
@@ -940,7 +941,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .chat-compose-file-remove:hover{background:rgba(0,0,0,.12);color:var(--ink)}
 .chat-attach-btn.is-busy{opacity:.4;pointer-events:none}
 .chat-compose-field.is-pill{align-items:center;gap:6px;padding:4px 7px 4px 7px;border:1px solid var(--line);border-radius:24px;background:#fff;transition:border-color .15s}
-.chat-compose-field.is-pill:focus-within{border-color:var(--accent)}
+.chat-compose-field.is-pill textarea:focus,.chat-compose-field.is-pill textarea:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
 .chat-compose-field.is-pill .chat-attach-buttons{align-self:center;display:flex}
 .chat-compose-field.is-pill .chat-attach-btn{width:36px;height:36px;background:var(--paper);color:var(--ink)}
 .chat-compose-field.is-pill textarea{display:block;box-sizing:border-box;min-height:36px;height:36px;padding:8px 4px;line-height:20px;font-size:15px;margin:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none}
@@ -1101,7 +1102,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .mem-check label{display:inline-flex;align-items:center;gap:6px;margin:0;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--sub);cursor:pointer;background:var(--card)}
 .mem-check label.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
 .mem-check input{display:none}
-#toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(14px);background:var(--ink);color:#fff;font-size:14px;font-weight:600;border-radius:99px;padding:11px 22px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100% - 40px);text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(14px);background:rgba(25,31,40,.9);color:#fff;font-size:14px;font-weight:500;border-radius:99px;padding:10px 18px;box-shadow:0 6px 20px rgba(0,0,0,.16);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:80;max-width:calc(100% - 40px);text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 15px;font-family:var(--mono);font-size:12px;line-height:1.65;overflow:auto;color:var(--sub)}
 
@@ -3169,8 +3170,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 /* ══ SEED 참고 B단계(휴대폰 컴포넌트) ══ */
 @media (max-width:820px){
   /* 스낵바: 아래쪽 띠, 둥글기 8, 왼쪽 정렬 */
-  #toast{left:8px;right:8px;width:auto;max-width:none;transform:translateY(14px);border-radius:8px;min-height:44px;padding:12px 16px;text-align:left;font-size:14px;font-weight:600}
-  #toast.show{transform:translateY(0)}
+  #toast{left:50%;right:auto;width:max-content;max-width:calc(100% - 48px);transform:translateX(-50%) translateY(10px);border-radius:999px;min-height:0;padding:10px 18px;text-align:center;font-size:14px;font-weight:500;background:rgba(25,31,40,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,0,0,.16)}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  body:has(#view .workspace-chat.has-room) #toast{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
   /* 목록 화면의 '새로 만들기' → 오른쪽 아래 떠 있는 버튼 하나 */
   #view .page-head .btn-pri{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:28;border-radius:999px!important;background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;min-height:52px!important;padding:0 20px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.18)!important}
   /* 안내 상자(callout): 옅은 강조색 바탕 */
@@ -3321,6 +3323,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #tabbar button.on svg,#tabbar button[aria-current="page"] svg{stroke-width:1.9!important}
   html[data-page="chat"] body:has(.workspace-chat.has-room) main{padding-top:4px!important}
   #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - 63px - env(safe-area-inset-bottom,0px) - 6px)!important}
+  /* 키보드가 열리면 대화 칸을 보이는 영역(visualViewport)에 맞춰 줄여 입력창이 키보드 위에 보이게 합니다 */
+  html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
+  html.kb-open body:has(#view .workspace-chat.has-room) #tabbar{display:none!important}
+  /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대합니다 — 입력칸 글자를 16px 이상으로 */
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:max(16px,1em)!important}
 }
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
@@ -21772,6 +21779,22 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   }
   document.addEventListener("pointerdown",e=>{const i=e.target.closest&&e.target.closest("#fa-amt");if(!i||!mob())return;e.preventDefault();open(i);},true);
   document.addEventListener("focusin",e=>{if(e.target.id==="fa-amt"&&mob()){e.target.blur();open(e.target);}});
+})();
+/* 휴대폰 키보드: 보이는 높이를 --vvh로 알려 채팅 입력창이 키보드에 가리지 않게 */
+(()=>{
+  const vv=window.visualViewport;if(!vv)return;
+  const root=document.documentElement;let open=false;
+  const sync=()=>{
+    const kb=window.innerHeight-vv.height>120;
+    root.style.setProperty("--vvh",Math.round(vv.height)+"px");
+    if(kb!==open){open=kb;root.classList.toggle("kb-open",kb);}
+    if(kb&&document.querySelector("#view .workspace-chat.has-room")){
+      window.scrollTo(0,0);
+      const log=document.querySelector("#view .workspace-chat.has-room .workspace-chat-log");
+      if(log)requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;});
+    }
+  };
+  vv.addEventListener("resize",sync);vv.addEventListener("scroll",sync);sync();
 })();
 /* 휴대폰: 스크롤하면 제목을 상단바에, 화면 위 보조 버튼은 ⋯로 묶기 */
 (()=>{
