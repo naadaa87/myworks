@@ -1,6 +1,6 @@
 // 마이에듀 브라우저 시험 — Playwright와 크롬이 있는 곳에서:
 //   NODE_PATH=<playwright가 있는 node_modules> CHROME=<크롬 경로> node tests/edu.e2e.mjs [스크린샷 폴더]
-// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봅니다. 바깥 주소는 모두 막습니다.
+// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봐요. 바깥 주소는 모두 막아요.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -13,7 +13,7 @@ let browser = null;
 const bye = code => { try { srv.kill(); } catch (e) {} if (browser) browser.close().catch(() => {}); setTimeout(() => process.exit(code), 300); };
 let pass = 0, failN = 0, lastStep = "";
 const errors = [];
-const stopped = e => { if (errors.length) console.log("  콘솔:", errors.slice(0, 3).join(" | ")); console.log("✗ 시험이 중간에 멈췄습니다:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
+const stopped = e => { if (errors.length) console.log("  콘솔:", errors.slice(0, 3).join(" | ")); console.log("✗ 시험이 중간에 멈췄어요:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
 process.on("uncaughtException", stopped); process.on("unhandledRejection", stopped);
 setTimeout(() => { console.log("✗ 시간 초과"); bye(1); }, Number(process.env.E2E_TIMEOUT || 420) * 1000).unref();
 const ok = (c, m) => { lastStep = m; if (c) pass++; else { failN++; console.log("✗", m); } };
@@ -29,7 +29,7 @@ const A = (await api("owner-setup", { loginId: "boss01", pw: "pass1234", name: "
 await api("ws/modules", { modules: ["edu", "tax", "people"] }, A);
 const tch = (await api("member/create", { loginId: "teach01", pw: "pw123456", name: "김강사", role: "worker" }, A)).member.id;
 await api("member/create", { loginId: "staff01", pw: "pw123456", name: "최실장", role: "staff" }, A);
-await api("ed/settings", { set: { set: true, biz: { type: "academy", name: "하늘수학학원", owner: "한원장", no: "123-45-67890", phone: "02-333-4444", addr: "서울 마포구 서교동 1", bank: "국민 123-456-789 한원장" }, bill: { day: 1, due: 7, auto: false }, refund: "교습비는 학원법 시행령의 반환 기준에 따라 돌려드립니다." } }, A);
+await api("ed/settings", { set: { set: true, biz: { type: "academy", name: "하늘수학학원", owner: "한원장", no: "123-45-67890", phone: "02-333-4444", addr: "서울 마포구 서교동 1", bank: "국민 123-456-789 한원장" }, bill: { day: 1, due: 7, auto: false }, refund: "교습비는 학원법 시행령의 반환 기준에 따라 돌려드려요." } }, A);
 const C = {};
 C.math = (await api("ed/class/save", { name: "중등 수학 A", subject: "수학", teacher_id: tch, cap: 8, fee: 300000, sched: [W0, nextW(W0, 2), nextW(W0, 4)].map(w => ({ w, s: "16:00", e: "17:30" })) }, A)).cls.id;
 C.think = (await api("ed/class/save", { name: "초등 사고력", subject: "수학", cap: 6, fee: 220000, sched: [nextW(W0, 1), nextW(W0, 3)].map(w => ({ w, s: "14:30", e: "15:40" })) }, A)).cls.id;
@@ -193,7 +193,7 @@ await page.click(`[data-ed="rep-one"][data-sid="${sid("김하늘")}"]`); await p
 const rb = await page.$eval("#ed-n-body", e => e.value);
 ok(rb.includes("김하늘") && rb.includes("■ 출결") && rb.includes("일차함수와 그래프"), "리포트 초안: 출결·진도");
 await page.check("#ed-n-share"); await page.click('[data-ed="note-save"]'); await page.waitForTimeout(500);
-ok((await toastT()).includes("보호자 페이지에 보입니다"), "리포트 공개");
+ok((await toastT()).includes("보호자 페이지에 보여요"), "리포트 공개");
 await shot("07-report");
 /* 8. 상담 */
 await go("#/edu/lead"); await page.waitForSelector(".ed-board");
@@ -207,7 +207,7 @@ await closeM();
 await go("#/edu/check"); await page.waitForSelector(".ed-ck");
 ok((await txt(".edx")).includes("동의 기록이 없는") && (await txt(".edx")).includes("22시를 넘기는 반 1개") && (await txt(".edx")).includes("조회일이 없거나"), "운영 점검: 동의·교습 시간·강사 조회");
 await page.fill(`.ed-ck-crime[data-id="${tch}"]`, today); await page.click('[data-ed="crime-save"]'); await page.waitForTimeout(500);
-ok((await txt(".edx")).includes("모두 1년 안에 조회했습니다"), "강사 조회일 저장");
+ok((await txt(".edx")).includes("모두 1년 안에 조회했어요"), "강사 조회일 저장");
 await shot("09-check");
 await go("#/edu/set"); await page.waitForSelector("#ed-s-name");
 await page.uncheck("#ed-s-gles"); await page.click('[data-ed="set-save"]'); await page.waitForTimeout(500);
@@ -227,10 +227,10 @@ ok(gt.includes("반환 규정") && gt.includes("낸 수강료"), "반환 규정�
 await shot("11-guard", g.page);
 const [gp] = await Promise.all([g.page.waitForEvent("popup"), g.page.click('[data-edg="receipt"]')]);
 await gp.waitForLoadState("domcontentloaded"); ok((await gp.evaluate(() => document.body.innerText)).includes("영수증"), "보호자도 영수증"); await gp.close();
-await g.page.fill("#ed-g-note", "병원 진료로 결석합니다"); await g.page.fill("#ed-g-name", "박엄마");
+await g.page.fill("#ed-g-note", "병원 진료로 결석해요"); await g.page.fill("#ed-g-name", "박엄마");
 const absDay = (() => { for (let i = 1; i < 8; i++) { const d = addDays(today, i); if ([W0, nextW(W0, 2), nextW(W0, 4)].includes(dowOf(d))) return d; } })();
 await g.page.fill("#ed-g-date", absDay); await g.page.click('[data-edg="send"]'); await g.page.waitForTimeout(600);
-ok((await txt("#toast", g.page)).includes("알렸습니다"), "결석 미리 알리기");
+ok((await txt("#toast", g.page)).includes("알렸어요"), "결석 미리 알리기");
 D = await api("ed/data", null, A);
 ok(D.atts.some(a => a.stu_id === sid("박서준") && a.date === absDay && a.status === "exc"), "그날 출결에 미리 알린 결석");
 await g.ctx.close();
@@ -238,7 +238,7 @@ const g2 = await open(null, { width: 390, height: 844 }, "/app/#/link/" + (await
 await g2.page.waitForSelector(".lk-head");
 ok((await count('[data-edg="paid"]', g2.page)) === 1, "낼 수강료에 ‘보냈어요’");
 await g2.page.click('[data-edg="paid"]'); await g2.page.waitForTimeout(600);
-ok((await txt("#lk-box", g2.page)).includes("보내셨다고 알려 드렸습니다"), "보냈어요 → 원장에게 알림");
+ok((await txt("#lk-box", g2.page)).includes("보내셨다고 알려 드렸어요"), "보냈어요 → 원장에게 알림");
 await shot("12-m-guard", g2.page); await noOverflow("폰: 보호자 페이지", g2.page);
 await g2.ctx.close();
 await page.evaluate(() => pollSync(true)); await page.waitForTimeout(900);

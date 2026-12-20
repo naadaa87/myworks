@@ -1,6 +1,6 @@
 // 마이에듀 서버 시험 — node tests/edu.test.mjs
-// 반·수강생·수강 등록·출결·수업 기록·수강료·회차권·보호자 페이지·상담 문의·AI·자동 안내 문자·백업을 차례로 확인합니다.
-// 시험용 D1 어댑터(d1-local)는 실제 D1의 한도(함수 인수 32개, 바인딩 100개)를 흉내 내므로, 한도를 넘는 SQL은 여기서 실패합니다.
+// 반·수강생·수강 등록·출결·수업 기록·수강료·회차권·보호자 페이지·상담 문의·AI·자동 안내 문자·백업을 차례로 확인해요.
+// 시험용 D1 어댑터(d1-local)는 실제 D1의 한도(함수 인수 32개, 바인딩 100개)를 흉내 내므로, 한도를 넘는 SQL은 여기서 실패해요.
 import fs from "node:fs"; import path from "node:path"; import { pathToFileURL } from "node:url"; import nodeCrypto from "node:crypto";
 import { makeD1 } from "./d1-local.mjs";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -14,7 +14,7 @@ async function call(p, body, token, method) {
   const req = new Request("https://myworks.ai.kr/api/" + p, { method: method || (body ? "POST" : "GET"), headers: Object.assign({ "content-type": "application/json" }, token ? { authorization: "Bearer " + token } : {}), body: body ? JSON.stringify(body) : undefined });
   DB.resetCount();
   const r = await onRequest({ request: req, env: ENV, next: async () => null });
-  if (p !== "owner-setup" && p !== "restore" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // 첫 요청(표 만들기)과 복원(표 비우기)은 exec 묶음이라 이 어댑터에서만 줄 수대로 세어집니다
+  if (p !== "owner-setup" && p !== "restore" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // 첫 요청(표 만들기)과 복원(표 비우기)은 exec 묶음이라 이 어댑터에서만 줄 수대로 세어져요
   const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) { j = { raw: txt }; }
   return { s: r.status, j, q: DB.queries };
 }
@@ -28,7 +28,7 @@ const sessions = (ws, from, to) => { let n = 0; for (let d = from; d <= to; d = 
 const at = (h, m = 0) => Date.parse(T0 + "T00:00:00Z") + (h - 9) * 3600e3 + m * 60e3;   // 오늘 한국 시간 h시
 const W0 = dowOf(T0);   // 오늘 요일 (월=1)
 
-/* ── 솔라피 흉내 — 자동 안내 문자를 받아 둡니다 (서명은 message.test가 따로 확인합니다) ── */
+/* ── 솔라피 흉내 — 자동 안내 문자를 받아 둬요 (서명은 message.test가 따로 확인해요) ── */
 const sol = { sent: [] };
 globalThis.fetch = async (u, init = {}) => {
   const url = new URL(String(u));
@@ -155,14 +155,14 @@ r = await call("ed/data", null, A);
 const used = r.j.packs.used.find(x => x[0] === sLee && x[1] === cPiano), buy = r.j.packs.buy.find(x => x[0] === sLee && x[1] === cPiano);
 ok(used && used[2] === 3 && buy && buy[2] === 4, "pack: bought 4, used 3 (in, late, no-show) " + JSON.stringify(r.j.packs));
 ok(r.j.stus.length === 5 && r.j.enrs.length === 6 && r.j.bills.length === 4 && r.j.atts.length === 6 && r.j.less.length === 1, "data has everything " + [r.j.stus.length, r.j.enrs.length, r.j.bills.length, r.j.atts.length, r.j.less.length].join(","));
-// 휴강 — 그날 출결은 없앱니다
+// 휴강 — 그날 출결은 없애요
 r = await call("ed/les/save", { date: kd(-7), class_id: cPiano, status: "off", note: "선생님 사정" }, TB);
 ok(r.j.les.status === "off" && !DB.raw.prepare("SELECT 1 FROM ed_att WHERE class_id=? AND date=?").get(cPiano, kd(-7)), "cancelled lesson clears that day's attendance");
 r = await call("ed/les/save", { date: kd(-7), class_id: cPiano, status: "done" }, TB); ok(r.j.les === null, "empty lesson record is not kept");
 
 /* ── 기록 ── */
 r = await call("ed/note/save", { stu_id: sKim, kind: "consult", title: "2학기 상담", body: "함수 단원이 약함. 주 1회 보충 권유", date: T0 }, A); ok(r.j.note.kind === "consult" && r.j.note.share === 0, "consultation note (private)");
-r = await call("ed/note/save", { stu_id: sKim, kind: "report", ym: YM, title: `${+YM.slice(5)}월 학습 리포트`, body: "출석 꾸준함. 일차함수 그래프를 잘 이해했습니다.", share: 1 }, A); const nRep = r.j.note.id; ok(r.j.note.share === 1, "shared report");
+r = await call("ed/note/save", { stu_id: sKim, kind: "report", ym: YM, title: `${+YM.slice(5)}월 학습 리포트`, body: "출석 꾸준함. 일차함수 그래프를 잘 이해했어요.", share: 1 }, A); const nRep = r.j.note.id; ok(r.j.note.share === 1, "shared report");
 r = await call("ed/note/save", { stu_id: sKim, kind: "guard", body: "x" }, A); ok(r.j.note.kind === "memo", "cannot forge a guardian note");
 
 /* ── 보호자 페이지 ── */
@@ -184,16 +184,16 @@ const tP = (await call("link/create", { kind: "ed-guard", target: sPark }, A)).j
 r = await call("ed/guard", { t: tP, action: "paid", bill_id: idKim }); ok(r.s === 409, "cannot report someone else's bill");
 r = await call("ed/guard", { t: tP, action: "paid", bill_id: idPark, name: "박아빠" }); ok(r.s === 200, "guardian says the fee was sent");
 ok(JSON.parse(DB.raw.prepare("SELECT d FROM ed_bill WHERE id=?").get(idPark).d).reported_by === "박아빠" && DB.raw.prepare("SELECT status FROM ed_bill WHERE id=?").get(idPark).status === "issued", "marked as reported, not as paid");
-let nt = await call("nt/list", null, A); ok(nt.j.items.some(x => x.title === "보호자가 수강료를 보냈다고 알려 왔습니다" && x.body.includes("박서준")), "admin notified");
+let nt = await call("nt/list", null, A); ok(nt.j.items.some(x => x.title === "보호자가 수강료를 보냈다고 알려 왔어요" && x.body.includes("박서준")), "admin notified");
 const absD = (() => { for (let i = 1; i < 8; i++) if (mathW.includes(dowOf(kd(i)))) return kd(i); })();
 r = await call("ed/guard", { t: tP, action: "absent", date: absD, note: "가족 행사" }); ok(r.s === 200, "guardian tells an absence ahead");
 const pre = DB.raw.prepare("SELECT status, deduct, note FROM ed_att WHERE stu_id=? AND date=?").get(sPark, absD);
 ok(pre && pre.status === "exc" && pre.deduct === 0 && pre.note.includes("가족 행사"), "pre-marked as excused for that day's class");
-nt = await call("nt/list", null, TA); ok(nt.j.items.some(x => x.title === "보호자가 결석을 미리 알려 왔습니다"), "the class teacher is told too");
+nt = await call("nt/list", null, TA); ok(nt.j.items.some(x => x.title === "보호자가 결석을 미리 알려 왔어요"), "the class teacher is told too");
 const lateD = (() => { for (let i = 8; i < 15; i++) if (mathW.includes(dowOf(kd(i)))) return kd(i); })();
 r = await call("ed/guard", { t: tP, action: "late", date: lateD, note: "학교 행사로 30분 늦어요" });
 ok(r.s === 200 && !DB.raw.prepare("SELECT 1 AS x FROM ed_att WHERE stu_id=? AND date=?").get(sPark, lateD) && DB.raw.prepare("SELECT COUNT(*) AS n FROM ed_note WHERE stu_id=? AND kind='guard' AND title LIKE '%늦음 예정'").get(sPark).n === 1, "lateness is kept as a note, not as an attendance mark");
-nt = await call("nt/list", null, TA); ok(nt.j.items.some(x => x.title === "보호자가 늦는다고 알려 왔습니다"), "the teacher hears about lateness");
+nt = await call("nt/list", null, TA); ok(nt.j.items.some(x => x.title === "보호자가 늦는다고 알려 왔어요"), "the teacher hears about lateness");
 r = await call("ed/guard", { t: tP, action: "absent", date: kd(45), note: "x" }); ok(r.j.error === "bad-date", "within 30 days");
 r = await call("ed/guard", { t: tP, action: "msg", note: "" }); ok(r.j.error === "note-required", "message needs text");
 r = await call("ed/guard", { t: tP, action: "msg", note: "다음 주부터 학원 차량 이용할게요" }); ok(r.s === 200 && DB.raw.prepare("SELECT COUNT(*) AS n FROM ed_note WHERE stu_id=? AND kind='guard'").get(sPark).n === 3, "message stored as a guardian note");
@@ -230,7 +230,7 @@ r = await call("nt/upcoming", null, A); ok(r.j.items.some(x => x.title === "상�
 r = await call("token/create", { name: "클로드", scope: "write", modules: ["edu"] }, A); const AT = r.j.token;
 r = await call("ai/edu", null, AT);
 ok(r.s === 200 && r.j.counts.students >= 4 && r.j.todayClasses.some(c => c.id === cMath && c.checked === 2) && !JSON.stringify(r.j).includes("010-") && !JSON.stringify(r.j).includes("김엄마"), "AI summary without contacts " + JSON.stringify(r.j).slice(0, 200));
-r = await call("ai/propose", { kind: "ed-report", payload: { student: "김하늘", month: YM, body: "이번 달은 일차함수를 마쳤습니다." }, reason: "월말 리포트" }, AT);
+r = await call("ai/propose", { kind: "ed-report", payload: { student: "김하늘", month: YM, body: "이번 달은 일차함수를 마쳤어요." }, reason: "월말 리포트" }, AT);
 ok(r.s === 200 && r.j.status === "pending", "report proposal");
 const pid = r.j.proposal.id;
 r = await call("proposal/decide", { id: pid, approve: true }, A);
@@ -280,7 +280,7 @@ const nBill = DB.raw.prepare("SELECT COUNT(*) AS n FROM ed_bill").get().n;
 DB.raw.exec("DELETE FROM ed_bill");
 r = await call("restore", { data: bk }, A); ok(r.s === 200 && DB.raw.prepare("SELECT COUNT(*) AS n FROM ed_bill").get().n === nBill, "restore brings them back");
 
-/* ── 권한 경계 — 복원하면 로그인이 새로 시작되므로 다시 들어옵니다 ── */
+/* ── 권한 경계 — 복원하면 로그인이 새로 시작되므로 다시 들어와요 ── */
 const TA2 = (await call("login", { loginId: "teach01", pw: "pw123456" })).j.token;
 r = await call("ed/mine", null, TA2); ok(r.s === 200 && r.j.classes.length === 1, "teacher back in after restore " + r.s);
 r = await call("ed/stu/del", { id: sKim }, TA2); ok(r.s === 403, "teacher cannot delete students");

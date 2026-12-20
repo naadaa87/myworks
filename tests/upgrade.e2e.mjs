@@ -1,6 +1,6 @@
 // 알림·문자·홈택스·빠른 입력 브라우저 시험 — Playwright와 크롬이 있는 곳에서:
 //   NODE_PATH=<playwright가 있는 node_modules> node tests/upgrade.e2e.mjs [스크린샷 폴더]
-// 로컬 시험 서버를 바깥 서비스 흉내(MW_MOCK=1)와 함께 띄우고 화면을 눌러 봅니다. 바깥 주소는 모두 막습니다.
+// 로컬 시험 서버를 바깥 서비스 흉내(MW_MOCK=1)와 함께 띄우고 화면을 눌러 봐요. 바깥 주소는 모두 막아요.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -13,7 +13,7 @@ await new Promise(res => srv.stdout.on("data", d => String(d).includes("dev") &&
 let browser = null;
 const bye = code => { try { srv.kill(); } catch (e) {} if (browser) browser.close().catch(() => {}); setTimeout(() => process.exit(code), 300); };
 let pass = 0, failN = 0, lastStep = "";
-const stopped = e => { console.log("✗ 시험이 중간에 멈췄습니다:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
+const stopped = e => { console.log("✗ 시험이 중간에 멈췄어요:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
 process.on("uncaughtException", stopped); process.on("unhandledRejection", stopped);
 setTimeout(() => { console.log("✗ 시간 초과"); bye(1); }, Number(process.env.E2E_TIMEOUT || 300) * 1000).unref();
 const ok = (c, m) => { lastStep = m; if (c) pass++; else { failN++; console.log("✗", m); } };
@@ -28,7 +28,7 @@ const meA = (await api("state", null, A)).me, meS = (await api("state", null, S)
 
 browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const errors = [];
-/* 브라우저의 푸시 구독을 흉내 냅니다 — 진짜 푸시 서버(FCM)는 여기서 닿지 않습니다 */
+/* 브라우저의 푸시 구독을 흉내 내요 — 진짜 푸시 서버(FCM)는 여기서 닿지 않아요 */
 const PUSH_STUB = () => {
   window.__perm = "default";
   try { Object.defineProperty(Notification, "permission", { get: () => window.__perm, configurable: true }); Notification.requestPermission = async () => (window.__perm = "granted"); } catch (e) {}
@@ -65,7 +65,7 @@ await p.click('[data-start="reset"]'); await p.waitForSelector("[data-start=pick
 await p.click('[data-start="pick"][data-k="teach"]'); await p.waitForSelector(".start-steps");
 ok((await txt(p, "#start-card")).includes("가르쳐요") && (await p.locator(".start-step").count()) === 4 && (await txt(p, "#nav-side")).includes("마이에듀"), "‘가르쳐요’ → 4단계가 나오고 마이에듀가 켜짐");
 const eduMods = on => p.evaluate(async on => { const cur = tier().modules.filter(m => EXT_ROUTES.includes(m) && m !== "edu"); const r = await api("ws/modules", { modules: on ? cur.concat("edu") : cur }); CLOUD.tier.modules = r.modules || []; persistMeta(); renderNav(); route(); }, on);
-await eduMods(false);   // 아래 시험은 마이에듀를 끈 상태를 기준으로 합니다
+await eduMods(false);   // 아래 시험은 마이에듀를 끈 상태를 기준으로 해요
 await p.click('[data-start="reset"]'); await p.waitForSelector("[data-start=pick]");
 await p.click('[data-start="pick"][data-k="work"]'); await p.waitForSelector(".start-steps");
 ok((await txt(p, ".start-step:first-child")).includes("고객 한 명 적기") && (await txt(p, "#start-card h2")).includes("0/4"), "다른 일로 바꾸기 → ‘의뢰받아 일해요’ 0/4");
@@ -100,26 +100,26 @@ ok((await txt(p, "#start-card h2")).includes("1/4") && (await p.locator(".start-
 ok(await overflow(p) <= 0, "PC: 홈 가로 넘침 없음");
 
 /* ═══ 2. 알림함 · 푸시 ═══ */
-// 직원이 관리자에게 업무를 맡기고 의견을 남깁니다
+// 직원이 관리자에게 업무를 맡기고 의견을 남겨요
 const now = new Date().toISOString();
 await api("push", { ops: [{ kind: "project", id: "p9", data: { id: "p9", name: "카페 리뉴얼", status: "진행중", ownerId: meA, memberIds: [meS], createdAt: now, updatedAt: now } }] }, A);
-await api("push", { ops: [{ kind: "task", id: "t9", data: { id: "t9", title: "시안 2종 만들기", projectId: "p9", assigneeId: meA, status: "대기", createdAt: now, updatedAt: now } }, { kind: "comment", id: "c9", data: { id: "c9", projectId: "p9", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠습니다", ts: "11/20 10:00" } }] }, S);
+await api("push", { ops: [{ kind: "task", id: "t9", data: { id: "t9", title: "시안 2종 만들기", projectId: "p9", assigneeId: meA, status: "대기", createdAt: now, updatedAt: now } }, { kind: "comment", id: "c9", data: { id: "c9", projectId: "p9", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠어요", ts: "11/20 10:00" } }] }, S);
 await p.evaluate(() => pollSync(true)); await p.waitForFunction(() => NT._t.S.unread === 2);
 ok((await txt(p, "#side-nt")).includes("2"), "왼쪽 ‘알림’에 안 읽은 수 2");
 await p.click("#side-nt"); await p.waitForSelector("#nt-list .nt-it");
 const inbox = await txt(p, "#nt-list");
-ok(inbox.includes("새 업무가 배정되었습니다") && inbox.includes("시안 2종 만들기") && inbox.includes("민 매니저 님이 의견을 남겼습니다") && (await p.locator(".nt-it.new").count()) === 2, "알림함: 맡은 업무와 의견 두 건, 둘 다 새 알림");
+ok(inbox.includes("새 업무가 배정되었어요") && inbox.includes("시안 2종 만들기") && inbox.includes("민 매니저 님이 의견을 남겼어요") && (await p.locator(".nt-it.new").count()) === 2, "알림함: 맡은 업무와 의견 두 건, 둘 다 새 알림");
 await shot(p, "04-inbox");
 ok(!(await txt(p, "#m-box")).includes("켜기"), "푸시가 닫혀 있으면 ‘켜기’ 안내가 없음");
-await p.click('.nt-it:has-text("의견을 남겼습니다")'); await p.waitForFunction(() => location.hash === "#/project/p9");
+await p.click('.nt-it:has-text("의견을 남겼어요")'); await p.waitForFunction(() => location.hash === "#/project/p9");
 ok(await p.evaluate(() => NT._t.S.unread) === 1 && (await txt(p, "#side-nt")).includes("1"), "알림을 누르면 그 화면으로 가고 읽음 처리");
 await p.click("#side-nt"); await p.waitForSelector("#nt-list"); await p.click('[data-nt="set"]'); await p.waitForSelector("#nt-set");
 ok((await txt(p, ".nt-dev")).includes("준비 중") && (await txt(p, ".nt-dev")).includes("총괄관리"), "알림 설정: 푸시가 닫혀 있다고 알리고, 운영자에게는 여는 곳을 안내");
 ok((await p.locator(".nt-type").count()) === 9 && await p.isChecked("#nt-q-on") && await p.inputValue("#nt-d-at") === "08:30", "받을 알림 9가지, 방해 금지 켜짐, 아침 요약 8:30");
 await shot(p, "05-nt-settings-closed");
-// 운영자가 푸시를 엽니다
+// 운영자가 푸시를 열어요
 await p.click('[data-nt="admin"]'); await p.waitForSelector("#adm-feat-push");
-await p.check("#adm-feat-push"); await p.click('[data-adm="feat-save"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("푸시 알림을 열었습니다"));
+await p.check("#adm-feat-push"); await p.click('[data-adm="feat-save"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("푸시 알림을 열었어요"));
 ok((await api("nt/list", null, A)).push.open === true, "총괄관리 → 기능 열기에서 푸시를 엶");
 await shot(p, "06-admin-feat", true);
 await p.click("#side-nt"); await p.waitForSelector("#nt-list");
@@ -127,17 +127,17 @@ ok((await txt(p, ".nt-hint")).includes("이 기기에서 푸시 알림을 켜면
 await p.click('[data-nt="set"]'); await p.waitForSelector("#nt-set");
 ok((await txt(p, ".nt-dev")).includes("이 기기에서 푸시 알림 받기"), "알림 설정: 아직 꺼진 상태");
 await p.click('.nt-dev [data-nt="on"]'); await p.waitForSelector(".nt-dev.on");
-ok((await txt(p, ".nt-dev.on")).includes("받고 있습니다") && (await api("nt/list", null, A)).push.devices === 1, "켜기 → 권한 허용 → 기기 등록");
+ok((await txt(p, ".nt-dev.on")).includes("받고 있어요") && (await api("nt/list", null, A)).push.devices === 1, "켜기 → 권한 허용 → 기기 등록");
 await shot(p, "07-nt-settings-on");
-await p.click('[data-nt="test"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("시험 알림을 보냈습니다"));
+await p.click('[data-nt="test"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("시험 알림을 보냈어요"));
 ok(true, "시험 알림 보내기");
-await p.uncheck('.nt-type[value="digest"]'); await p.selectOption("#nt-q-from", "23"); await p.click('[data-nt="save"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림 설정을 저장했습니다"));
+await p.uncheck('.nt-type[value="digest"]'); await p.selectOption("#nt-q-from", "23"); await p.click('[data-nt="save"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림 설정을 저장했어요"));
 const prefs = (await api("nt/list", null, A)).prefs;
 ok(prefs.off.includes("digest") && prefs.quiet[0] === 23 && prefs.quiet[1] === 8 && prefs.digest === "08:30", "설정 저장: 아침 요약 푸시 끔, 방해 금지 23시부터 " + JSON.stringify(prefs));
 // 푸시가 켜진 뒤 새 알림 → 서버가 이 기기로 보냄
 await api("push", { ops: [{ kind: "comment", id: "c10", data: { id: "c10", projectId: "p9", memberId: meS, text: "색은 조금 더 밝게요", ts: "x" } }] }, S);
 await p.evaluate(() => pollSync(true)); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림 ·"));
-ok((await toastOf(p)).includes("의견을 남겼습니다"), "앱이 열려 있으면 새 알림을 화면 아래에 잠깐 보여 줌");
+ok((await toastOf(p)).includes("의견을 남겼어요"), "앱이 열려 있으면 새 알림을 화면 아래에 잠깐 보여 줌");
 const planned = await p.evaluate(async () => { await NT.plan(true); return NT._t.planItems().map(x => x.k + "|" + x.title); });
 ok(planned.some(x => x.startsWith("eve:" )) && planned.every(x => !x.includes("undefined")), "앞으로 챙길 것 맡기기: 내일 마감 업무의 전날 알림 " + JSON.stringify(planned));
 ok(await p.evaluate(() => NT._t.pushState()) === "on", "네 번째 단계(휴대폰 알림)가 끝난 것으로 인식");
@@ -146,11 +146,11 @@ ok(await p.evaluate(() => NT._t.pushState()) === "on", "네 번째 단계(휴대
 await p.evaluate(() => { location.hash = "#/data"; }); await p.waitForSelector(".conn-grid");
 ok((await txt(p, ".conn-grid")).includes("문자·알림톡") && (await txt(p, ".conn-grid")).includes("휴대폰 알림"), "연동·데이터 맨 위에 연결 카드");
 await p.click('.conn-card [data-nav="msg"]'); await p.waitForSelector("#mg-key");
-ok((await txt(p, "#view")).includes("발송 계정 연결") && (await txt(p, "#view")).includes("마이웍스가 따로 받는 돈은 없습니다"), "연결 전: 세 걸음 안내");
+ok((await txt(p, "#view")).includes("발송 계정 연결") && (await txt(p, "#view")).includes("마이웍스가 따로 받는 돈은 없어요"), "연결 전: 세 걸음 안내");
 await shot(p, "08-msg-connect");
 await p.fill("#mg-key", "NCSTESTKEY000001"); await p.fill("#mg-secret", "wrong"); await p.click('[data-msg="connect"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("모두 넣어"));
 await p.fill("#mg-secret", "SECRETSECRET0001"); await p.click('[data-msg="connect"]'); await p.waitForSelector(".mg-conn");
-ok((await p.evaluate(() => location.hash)) === "#/msg/set" && (await txt(p, ".mg-conn")).includes("연결되어 있습니다") && (await txt(p, ".mg-stat")).includes("010-1111-2222"), "연결 → 잔액·발신번호를 읽고 ‘연결·문구’로");
+ok((await p.evaluate(() => location.hash)) === "#/msg/set" && (await txt(p, ".mg-conn")).includes("연결되어 있어요") && (await txt(p, ".mg-stat")).includes("010-1111-2222"), "연결 → 잔액·발신번호를 읽고 ‘연결·문구’로");
 await p.waitForFunction(() => document.querySelectorAll(".mg-k").length > 0);
 ok((await p.locator(".mg-tpl").count()) === 12 && (await p.locator(".mg-k").count()) === 12 && (await txt(p, "#mg-k-pf")).includes("하루 디자인"), "용도 12가지의 문구와 알림톡 연결, 카카오톡 채널 읽힘");
 await eduMods(true); await p.waitForFunction(() => document.querySelectorAll(".mg-tpl").length === 18);
@@ -166,12 +166,12 @@ await shot(p, "09-msg-settings", true);
 await p.click('[data-msg="tab"][data-to=""]'); await p.waitForSelector("#mg-add");
 await p.fill("#mg-add", "이지수"); await p.press("#mg-add", "Enter"); await p.waitForSelector(".mg-chip");
 await p.fill("#mg-add", "010-9999-0000"); await p.press("#mg-add", "Enter"); await p.waitForFunction(() => document.querySelectorAll(".mg-chip").length === 2);
-await p.fill("#mg-text", "[하루 디자인] {이름}님, 시안은 금요일까지 보내드리겠습니다.");
+await p.fill("#mg-text", "[하루 디자인] {이름}님, 시안은 금요일까지 보내드리겠어요.");
 ok((await txt(p, "#mg-cnt")).includes("문자(SMS)") && (await txt(p, "#mg-cnt")).includes("/90바이트"), "글자 수(바이트)와 문자 종류 표시");
-await p.fill("#mg-text", "[하루 디자인] {이름}님, 시안은 금요일까지 보내드리겠습니다. 수정할 부분이 있으면 편하게 말씀해 주세요.");
+await p.fill("#mg-text", "[하루 디자인] {이름}님, 시안은 금요일까지 보내드리겠어요. 수정할 부분이 있으면 편하게 말씀해 주세요.");
 ok((await txt(p, "#mg-cnt")).includes("긴 문자(LMS)"), "90바이트를 넘으면 긴 문자");
 await shot(p, "10-msg-send");
-await p.click('[data-msg="sendmany"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("2명에게 보냈습니다"));
+await p.click('[data-msg="sendmany"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("2명에게 보냈어요"));
 await p.click('[data-msg="tab"][data-to="log"]'); await p.waitForSelector(".mg-lrow");
 const logTxt = await txt(p, ".mg-log");
 ok((await p.locator(".mg-lrow").count()) === 2 && logTxt.includes("이지수님, 시안은") && logTxt.includes("고객님, 시안은") && logTxt.includes("보냄"), "보낸 기록 2건 — {이름}이 받는 사람 이름으로 바뀜");
@@ -183,9 +183,9 @@ await p.evaluate(async () => { await pollSync(true); OUTS.refresh(true); locatio
 await p.click('[data-os="quote-link"]'); await p.waitForSelector('#m-box [data-msg="compose"]');
 await p.click('#m-box [data-msg="compose"]'); await p.waitForSelector("#mg-to");
 const cm = await p.evaluate(() => ({ name: document.querySelector("#mg-name").value, to: document.querySelector("#mg-to").value, text: document.querySelector("#mg-text").value, k: !!document.querySelector("#mg-kakao") && document.querySelector("#mg-kakao").checked }));
-ok(cm.name === "이지수" && cm.to === "010-2222-3333" && cm.text.includes("[하루 디자인] 이지수님, 요청하신 견적서를 보내드립니다.") && cm.text.includes("브랜드 로고 디자인") && /\/link\/[0-9a-f]{32}$/.test(cm.text.trim()) && cm.k === true, "견적 링크 창 → 받는 사람·문구·링크가 채워지고 알림톡이 골라져 있음");
+ok(cm.name === "이지수" && cm.to === "010-2222-3333" && cm.text.includes("[하루 디자인] 이지수님, 요청하신 견적서를 보내드려요.") && cm.text.includes("브랜드 로고 디자인") && /\/link\/[0-9a-f]{32}$/.test(cm.text.trim()) && cm.k === true, "견적 링크 창 → 받는 사람·문구·링크가 채워지고 알림톡이 골라져 있음");
 await shot(p, "11-msg-compose");
-await p.click('[data-msg="send1"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림톡을 보냈습니다"));
+await p.click('[data-msg="send1"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림톡을 보냈어요"));
 const lg = (await api("msg/data", null, A)).log[0];
 ok(lg.kind === "ata" && lg.tpl === "link.quote" && lg.ref_kind === "quote" && lg.to_name === "이지수" && lg.status === "sent", "알림톡으로 나가고 기록에 견적과 이어져 남음");
 // 자동 안내
@@ -211,7 +211,7 @@ ok((await txt(p, ".ht-step.done")).includes("팝빌 아이디") && (await txt(p,
 await p.fill("#ht-did", "haru01"); await p.fill("#ht-dpw", "wrong"); await p.click('[data-ht="dept"]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("부서사용자 아이디 또는 비밀번호"));
 ok(true, "② 틀린 비밀번호 → 수집 서비스가 준 사유를 그대로 보여 줌");
 await p.fill("#ht-dpw", "Dept!Pass#2026"); await p.click('[data-ht="dept"]'); await p.waitForSelector('#m-box [data-ht="collect"]');
-ok((await p.locator(".ht-step.done").count()) === 2 && (await txt(p, "#m-box")).includes("세금계산서와 현금영수증을 모두 가져옵니다"), "② 부서사용자 등록 — 두 가지 모두 가져올 수 있음");
+ok((await p.locator(".ht-step.done").count()) === 2 && (await txt(p, "#m-box")).includes("세금계산서와 현금영수증을 모두 가져와요"), "② 부서사용자 등록 — 두 가지 모두 가져올 수 있음");
 await shot(p, "13-ht-setup");
 await p.check('#m-box [data-ht-auto]'); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("날마다 아침에 자동으로"));
 await p.click('#m-box [data-ht="collect"]'); await p.waitForSelector(".ht-spin");

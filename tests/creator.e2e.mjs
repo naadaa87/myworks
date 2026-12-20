@@ -1,6 +1,6 @@
 // 마이크리에이터 브라우저 시험 — Playwright와 크롬이 있는 곳에서:
 //   NODE_PATH=<playwright가 있는 node_modules> node tests/creator.e2e.mjs [스크린샷 폴더]
-// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봅니다. 바깥 주소는 모두 막습니다.
+// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봐요. 바깥 주소는 모두 막아요.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -12,7 +12,7 @@ await new Promise(res => srv.stdout.on("data", d => String(d).includes("dev") &&
 let browser = null;
 const bye = code => { try { srv.kill(); } catch (e) {} if (browser) browser.close().catch(() => {}); setTimeout(() => process.exit(code), 300); };
 let pass = 0, failN = 0, lastStep = "";
-const stopped = e => { console.log("✗ 시험이 중간에 멈췄습니다:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
+const stopped = e => { console.log("✗ 시험이 중간에 멈췄어요:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / "), "(‘" + lastStep + "’ 다음)"); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
 process.on("uncaughtException", stopped); process.on("unhandledRejection", stopped);
 setTimeout(() => { console.log("✗ 시간 초과"); bye(1); }, Number(process.env.E2E_TIMEOUT || 360) * 1000).unref();
 const ok = (c, m) => { lastStep = m; if (c) pass++; else { failN++; console.log("✗", m); } };
@@ -68,7 +68,7 @@ await api("cr/inc/save", { date: addDays(today, 0), src: "affil", chan_id: ch.bl
 const R = {};
 R.r1 = (await api("cr/rate/save", { name: "브랜디드 영상 1편", chan_id: ch.yt, format: "long", price: 1500000, note: "기획·촬영·편집, 수정 2번" }, A)).rate;
 R.r2 = (await api("cr/rate/save", { name: "쇼츠 1편", chan_id: ch.yt, format: "short", price: 400000 }, A)).rate;
-await api("cr/settings", { set: { kit: { name: "하루", tagline: "혼자 사는 집을 직접 고치는 사람", bio: "월세집도 고쳐 쓸 수 있다는 걸 보여 드립니다.\n공구, 자재, 수납을 직접 써 보고 솔직하게 이야기합니다.", topics: ["셀프 인테리어", "공구", "자취"], aud: { f: 46, m: 54, ages: "25–34세가 절반" }, picks: [C.p3.id, C.p1.id, C.p4.id] } } }, A);
+await api("cr/settings", { set: { kit: { name: "하루", tagline: "혼자 사는 집을 직접 고치는 사람", bio: "월세집도 고쳐 쓸 수 있다는 걸 보여 드려요.\n공구, 자재, 수납을 직접 써 보고 솔직하게 이야기해요.", topics: ["셀프 인테리어", "공구", "자취"], aud: { f: 46, m: 54, ages: "25–34세가 절반" }, picks: [C.p3.id, C.p1.id, C.p4.id] } } }, A);
 const SUM = { incGross: Math.round(205.1 * 1380) + 185000 + 64000, incNet: Math.round(205.1 * 1380) + 185000 + 64000 - 2112, unpaidNet: (800000 - 26400) + (1200000 - 39600) };
 
 /* ── 브라우저 ── */
@@ -106,7 +106,7 @@ ok((await txt(".mkx .sp-kpis .stat:nth-child(3) .s-num")).startsWith("6"), "진�
 ok((await txt(".mkx .sp-kpis .stat:nth-child(4) .s-num")).startsWith("6.6만"), "구독자 합계 " + (await txt(".mkx .sp-kpis .stat:nth-child(4) .s-num")));
 const al = await page.evaluate(() => CR._t.alerts().map(a => a.sev + " " + a.title));
 ok(al.some(t => t.startsWith("3 ") && t.includes("페인트하우스") && t.includes("초안 제출 1일 지남")), "챙길 것: 초안 마감 지남");
-ok(al.some(t => t.startsWith("3 ") && t.includes("툴박스") && t.includes("입금 예정일이 3일 지났습니다")), "챙길 것: 입금 지연");
+ok(al.some(t => t.startsWith("3 ") && t.includes("툴박스") && t.includes("입금 예정일이 3일 지났어요")), "챙길 것: 입금 지연");
 ok(al.some(t => t.includes("클린홈") && t.includes("광고 표기")), "챙길 것: 제품 협찬도 광고 표기 점검");
 ok(al.some(t => t.includes("방 하나 셀프 페인팅") && t.includes("아직 편집 단계")), "챙길 것: 게시 임박인데 편집 중");
 ok(!al.some(t => t.includes("바른공구") || t.includes("그린월")), "무산·완료 건은 챙길 것에 없음");
@@ -136,21 +136,21 @@ ok(/\/link\/[0-9a-f]{32}$/.test(sheetUrl) && (await page.inputValue("#cr-lk-msg"
 const brand = await open(null, { width: 900, height: 900 }, "/app/#/link/" + sheetUrl.split("/").pop());
 await brand.page.waitForSelector("#lk-box .cr-kv");
 const sheetTxt = await txt("#lk-box", brand.page);
-ok(sheetTxt.includes("협찬 조건 확인서") && sheetTxt.includes("하루의 작업실 · 김하루 → 모노가구 (플랜에이)") && sheetTxt.includes("haru@example.com") && sheetTxt.includes("긴 영상 1편 + 쇼츠 1편") && sheetTxt.includes("1,450,500원") && sheetTxt.includes("2번까지") && sheetTxt.includes("가구 브랜드") && sheetTxt.includes("조건을 확인했습니다"), "브랜드가 보는 조건 확인서");
+ok(sheetTxt.includes("협찬 조건 확인서") && sheetTxt.includes("하루의 작업실 · 김하루 → 모노가구 (플랜에이)") && sheetTxt.includes("haru@example.com") && sheetTxt.includes("긴 영상 1편 + 쇼츠 1편") && sheetTxt.includes("1,450,500원") && sheetTxt.includes("2번까지") && sheetTxt.includes("가구 브랜드") && sheetTxt.includes("조건을 확인했어요"), "브랜드가 보는 조건 확인서");
 ok(!sheetTxt.includes("작년에도") && !sheetTxt.includes("jisoo@"), "확인서에 메모·연락처 없음");
 await shot("04-sheet-brand", brand.page);
 await brand.page.fill("#lk-note", "게시일을 일주일 늦춰 주세요"); await brand.page.fill("#lk-by", "이지수"); await brand.page.click('[data-act="lk-change"]'); await brand.page.waitForTimeout(900);
-ok((await txt("#lk-box", brand.page)).includes("수정을 요청하셨습니다"), "브랜드: 수정 요청 보냄");
+ok((await txt("#lk-box", brand.page)).includes("수정을 요청하셨어요"), "브랜드: 수정 요청 보냄");
 await closeM(); await page.evaluate(() => CR.refresh(true)); await page.waitForTimeout(900);
 ok((await txt(`.cr-card[data-id="${D.contract.id}"]`)).includes("수정 요청") && (await txt(".sp-tabs [data-to='deal'] .nbadge")) === "1", "보드에 수정 요청 표시와 탭 배지");
 await page.click(`.cr-card[data-id="${D.contract.id}"]`); await page.waitForSelector(".cr-wide .sp-box.warn");
 ok((await txt(".cr-wide .sp-box.warn")).includes("게시일을 일주일 늦춰 주세요"), "수정 요청 내용이 보임");
 await page.click('[data-cr="deal-edit"]'); await page.waitForSelector("#cr-d-post");
 await page.fill("#cr-d-post", addDays(today, 16)); await page.click('[data-cr="deal-save"]'); await page.waitForSelector(".cr-wide .cr-steps");
-ok(!(await txt(".cr-wide")).includes("수정을 요청했습니다"), "조건을 고치면 수정 요청이 풀림");
+ok(!(await txt(".cr-wide")).includes("수정을 요청했어요"), "조건을 고치면 수정 요청이 풀림");
 await brand.page.reload(); await brand.page.waitForSelector("#lk-box .cr-kv");
 await brand.page.fill("#lk-by", "이지수"); await brand.page.click('[data-act="lk-approve"]'); await brand.page.waitForTimeout(900);
-ok((await txt("#lk-box", brand.page)).includes("확인하셨습니다") && (await txt("#lk-box", brand.page)).includes("이지수님이"), "브랜드: 조건 확인");
+ok((await txt("#lk-box", brand.page)).includes("확인하셨어요") && (await txt("#lk-box", brand.page)).includes("이지수님이"), "브랜드: 조건 확인");
 await brand.ctx.close();
 await closeM(); await page.evaluate(() => CR.refresh(true)); await page.waitForTimeout(900);
 const st1 = await page.evaluate(id => { const d = CR._t.S.deals.find(x => x.id === id); return { stage: d.stage, reply: d.reply, by: d.terms && d.terms.by, due: d.terms && d.terms.post_due }; }, D.contract.id);
@@ -179,7 +179,7 @@ await page.click('[data-cr="deal-paid"]'); await page.waitForSelector(".cr-wide 
 const pd = await page.evaluate(id => { const d = CR._t.S.deals.find(x => x.id === id), i = CR._t.S.incs.find(x => x.deal_id === id); return { stage: d.stage, paid: d.d.paid_amount, inc: i && i.net, src: i && i.src }; }, D.posted.id);
 ok(pd.stage === "done" && pd.paid === 773600 && pd.inc === 773600 && pd.src === "sponsor", "입금 확인 → 완료, 수익 기록 " + JSON.stringify(pd));
 // 결과 보고서
-await page.fill("#cr-v-note", "댓글에 구매처 문의가 많았습니다."); await page.click('[data-cr="deal-report"]'); await page.waitForSelector("#cr-lk-msg");
+await page.fill("#cr-v-note", "댓글에 구매처 문의가 많았어요."); await page.click('[data-cr="deal-report"]'); await page.waitForSelector("#cr-lk-msg");
 const repUrl = (await txt(".m-box .linkbox")).trim();
 const rep = await open(null, { width: 420, height: 900 }, "/app/#/link/" + repUrl.split("/").pop());
 await rep.page.waitForSelector("#lk-box .cr-num4");
@@ -264,7 +264,7 @@ ok((await page.inputValue("#cr-s-subs")) === "50,100", "이달 숫자가 채워�
 await page.fill("#cr-s-subs", "50,800"); await page.click('[data-cr="snap-save"]'); await page.waitForTimeout(700);
 ok((await txt(".cr-chan:nth-child(1) .big")).startsWith("50,800") && await page.evaluate(() => CR._t.S.snaps.length) === 18, "같은 달은 고쳐짐 (줄이 늘지 않음)");
 await page.click('.page-head [data-cr="chan-new"]'); await page.waitForSelector("#cr-h-name"); await page.selectOption("#cr-h-plat", "tiktok"); await page.fill("#cr-h-name", "하루 틱톡"); await page.click('[data-cr="chan-save"]'); await page.waitForTimeout(700);
-ok(await count(".cr-chan") === 4 && (await txt(".cr-chan:nth-child(4)")).includes("아직 적은 숫자가 없습니다"), "채널 추가");
+ok(await count(".cr-chan") === 4 && (await txt(".cr-chan:nth-child(4)")).includes("아직 적은 숫자가 없어요"), "채널 추가");
 
 /* 6. 단가 · 견적 */
 await go("#/creator/rate"); await page.waitForSelector("#cr-q-out");
@@ -304,9 +304,9 @@ ok((await count("#lk-box .lk-cta", kit.page)) === 1, "마이웍스 알아보기 
 await shot("12-kit-public", kit.page); await noOverflow("미디어킷", kit.page);
 await kit.page.click('[data-cr="inq-send"]'); await kit.page.waitForTimeout(200);
 ok((await txt("#toast", kit.page)).includes("회사나 담당자"), "문의: 빈 칸 안내");
-await kit.page.fill("#cr-iq-company", "오크랩"); await kit.page.fill("#cr-iq-name", "박서연"); await kit.page.fill("#cr-iq-email", "seoyeon@oaklab.example"); await kit.page.fill("#cr-iq-budget", "100~200만 원"); await kit.page.fill("#cr-iq-msg", "신제품 원목 책상 협업을 제안드립니다.\n12월 둘째 주 게시를 희망합니다.");
+await kit.page.fill("#cr-iq-company", "오크랩"); await kit.page.fill("#cr-iq-name", "박서연"); await kit.page.fill("#cr-iq-email", "seoyeon@oaklab.example"); await kit.page.fill("#cr-iq-budget", "100~200만 원"); await kit.page.fill("#cr-iq-msg", "신제품 원목 책상 협업을 제안드려요.\n12월 둘째 주 게시를 희망해요.");
 await kit.page.click('[data-cr="inq-send"]'); await kit.page.waitForTimeout(900);
-ok((await txt("#lk-box", kit.page)).includes("문의를 보냈습니다") && (await count("#cr-inq", kit.page)) === 0, "문의 보냄");
+ok((await txt("#lk-box", kit.page)).includes("문의를 보냈어요") && (await count("#cr-inq", kit.page)) === 0, "문의 보냄");
 // 받은 쪽: 보드 ‘문의’ 칸에 새 문의
 await go("#/creator/deal"); await page.evaluate(() => CR.refresh(true)); await page.waitForTimeout(1000);
 ok((await txt(".cr-board .cr-col:nth-child(1)")).includes("오크랩") && (await txt(".cr-board .cr-col:nth-child(1) .cr-card.new")).includes("새 문의") && (await txt(".sp-tabs [data-to='deal'] .nbadge")) === "1", "문의가 보드 ‘문의’ 칸에 새 문의로");
@@ -321,7 +321,7 @@ await kit.page.reload(); await kit.page.waitForSelector("#lk-box .cr-kit-top"); 
 ok(kt.includes("단가") && kt.includes("브랜디드 영상 1편") && kt.includes("1,500,000원") && (await count("#cr-inq", kit.page)) === 0, "단가를 켜면 나가고, 문의를 끄면 양식이 사라짐");
 await page.click('[data-cr="kit-off"]'); await page.waitForTimeout(700);
 await kit.page.reload(); await kit.page.waitForTimeout(900);
-ok((await txt("#lk-box", kit.page)).includes("찾을 수 없습니다"), "닫으면 주소가 열리지 않음"); await kit.ctx.close();
+ok((await txt("#lk-box", kit.page)).includes("찾을 수 없어요"), "닫으면 주소가 열리지 않음"); await kit.ctx.close();
 
 /* 8. 설정 · 안내 */
 await go("#/creator/set"); await page.waitForSelector('input[name="cr-biz"]');

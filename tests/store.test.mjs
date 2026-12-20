@@ -63,7 +63,7 @@ r = await call("sp/sup/save", { id: sup.id, qty: 2, name: "바꿈" }, W); ok(r.s
 r = await call("sp/data", null, W); ok(r.j.sup.length === 1 && !("vendor" in r.j.sup[0]), "worker sup without vendor");
 // 리뷰·문의
 r = await call("sp/rev/save", { branch_id: "s_cafe", channel: "네이버", kind: "review", rating: 4, author: "j***", body: "라떼가 맛있어요. 자리가 좀 좁아요.", date: today }, A); ok(r.s === 200 && r.j.review.status === "todo", "rev create"); const rv = r.j.review;
-r = await call("sp/rev/save", { id: rv.id, reply: "감사합니다!", status: "done" }, A); ok(r.j.review.status === "done" && r.j.review.replied_name === "사장", "rev reply");
+r = await call("sp/rev/save", { id: rv.id, reply: "감사해요!", status: "done" }, A); ok(r.j.review.status === "done" && r.j.review.replied_name === "사장", "rev reply");
 r = await call("sp/rev/save", { body: "x" }, W); ok(r.s === 403, "worker no rev");
 r = await call("sp/data", null, W); ok(Array.isArray(r.j.rev) && r.j.rev.length === 0, "worker no rev data");
 // 예약형 예약

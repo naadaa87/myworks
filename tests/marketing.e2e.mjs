@@ -1,6 +1,6 @@
 // 마이마케팅 브라우저 시험 — Playwright와 크롬이 있는 곳에서:
 //   NODE_PATH=<playwright가 있는 node_modules> node tests/marketing.e2e.mjs [스크린샷 폴더]
-// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봅니다. 바깥 주소는 모두 막고, 엑셀 읽기 모듈만 XLSX_FILE에서 내줍니다.
+// 로컬 시험 서버(tests/dev-server.mjs)를 띄우고 데이터를 넣은 뒤 화면을 눌러 봐요. 바깥 주소는 모두 막고, 엑셀 읽기 모듈만 XLSX_FILE에서 내줘요.
 import { spawn } from "node:child_process"; import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -12,9 +12,9 @@ const srv = spawn(process.execPath, ["--no-warnings", path.join(ROOT, "tests/dev
 await new Promise(res => srv.stdout.on("data", d => String(d).includes("dev") && res()));
 let browser = null;
 const bye = code => { try { srv.kill(); } catch (e) {} if (browser) browser.close().catch(() => {}); setTimeout(() => process.exit(code), 300); };
-const stopped = e => { console.log("✗ 시험이 중간에 멈췄습니다:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / ")); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
+const stopped = e => { console.log("✗ 시험이 중간에 멈췄어요:", String((e && e.message) || e).split("\n").slice(0, 3).join(" / ")); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); };
 process.on("uncaughtException", stopped);
-process.on("unhandledRejection", e => { console.log("✗ 시험이 중간에 멈췄습니다:", String((e && e.message) || e).split("\n")[0]); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); });
+process.on("unhandledRejection", e => { console.log("✗ 시험이 중간에 멈췄어요:", String((e && e.message) || e).split("\n")[0]); console.log(`통과 ${pass} · 실패 ${failN + 1}`); bye(1); });
 setTimeout(() => { console.log("✗ 시간 초과"); bye(1); }, Number(process.env.E2E_TIMEOUT || 360) * 1000).unref();
 let pass = 0, failN = 0;
 let lastStep = "";
@@ -226,7 +226,7 @@ if (XLSX_FILE) {
   const dg = await page.evaluate(() => { const H = ["Day", "Campaign", "Ad group", "Impressions", "Clicks", "CTR", "Avg. CPC", "Cost", "Conversions", "Conv. value", "Cost / conv."], m = MK._t.detectCols(H); return Object.fromEntries(Object.entries(m).map(([k, i]) => [k, i < 0 ? "" : H[i]])); });
   ok(dg.date === "Day" && dg.camp === "Campaign" && dg.cost === "Cost" && dg.clk === "Clicks" && dg.imp === "Impressions" && dg.conv === "Conversions" && dg.rev === "Conv. value", "구글 보고서 열 인식 " + JSON.stringify(dg));
   ok(await page.evaluate(() => MK._t.toDate("2026.11.03.") === "2026-11-03" && MK._t.toDate("2026-11-3") === "2026-11-03" && MK._t.toDate("20261103") === "2026-11-03" && MK._t.toDate("합계") === "" && MK._t.toDate(46329) === "2026-11-03"), "날짜 읽기");
-} else console.log("· XLSX_FILE이 없어 파일 올리기 시험은 건너뜁니다");
+} else console.log("· XLSX_FILE이 없어 파일 올리기 시험은 건너뛰어요");
 
 /* 7. 돈에 기록 */
 await go("#/marketing/perf"); await page.waitForSelector("[data-mk='fin-send']");
@@ -279,7 +279,7 @@ await page.fill("#mk-c-handle", "@harustudio"); await page.click("[data-mk='chan
 ok(await page.evaluate(() => MK._t.S.chans.some(c => c.kind === "youtube" && c.handle === "@harustudio")), "채널 추가");
 await page.click("[data-mk='set-tab'][data-v='2']"); await page.waitForTimeout(200);
 const cn = await txt(".mkx");
-ok(cn.includes("아직 광고 계정을 연결할 수 없습니다") && cn.includes("MW_VAULT_KEY") && await page.$eval("[data-mk='conn-open'][data-src='naver']", e => e.disabled), "연결: 금고 키가 없으면 막고 운영자에게 방법 안내");
+ok(cn.includes("아직 광고 계정을 연결할 수 없어요") && cn.includes("MW_VAULT_KEY") && await page.$eval("[data-mk='conn-open'][data-src='naver']", e => e.disabled), "연결: 금고 키가 없으면 막고 운영자에게 방법 안내");
 await shot("09-set-conn");
 await page.click("[data-mk='set-tab'][data-v='3']"); await page.waitForSelector("#mk-g-days");
 await page.fill("#mk-g-days", "14"); await page.fill("[data-ref='search'][data-k='ctr']", "1.5"); await page.click("[data-mk='guard-save']"); await page.waitForTimeout(600);
@@ -312,7 +312,7 @@ ok((await txt("#mk-j-out")).includes("채널 1 · 캠페인 1") && !(await page.
 await page.click("[data-mk='pim-apply']"); await page.waitForTimeout(1200);
 ok(await page.evaluate(() => MK._t.S.camps.some(c => c.name === "동네 쿠폰 광고" && c.status === "plan") && MK._t.S.kws.some(k => k.word === "무료 대관" && k.state === "neg") && MK._t.S.acts.some(a => a.title === "쿠폰 문구 정하기" && a.by === "ai") && MK._t.S.posts.some(p => p.title === "평일 낮 할인 안내" && p.status === "draft")), "기획 파일 가져오기");
 await page.click("[data-mk='pim-open']"); await page.fill("#mk-j-text", "{bad"); await page.click("[data-mk='pim-read']");
-ok((await txt("#mk-j-out")).includes("JSON으로 읽지 못했습니다"), "잘못된 파일 안내"); await page.click(".m-foot [data-g='modal-close']");
+ok((await txt("#mk-j-out")).includes("JSON으로 읽지 못했어요"), "잘못된 파일 안내"); await page.click(".m-foot [data-g='modal-close']");
 
 /* 11. 홈 · 확장판 · 주간 리포트 · AI 접속 */
 await go("#/dashboard"); await page.waitForSelector("#mk-dash-slot .card");
@@ -329,7 +329,7 @@ ok((await txt("#m-box")).includes("마이마케팅") && await count(".tk-mod[val
 await go("#/ext"); await page.waitForSelector(".ext-card");
 await page.evaluate(() => { const c = [...document.querySelectorAll(".ext-card")].find(x => x.textContent.includes("마이마케팅")); c.querySelector("input.mod-ck").click(); }); await page.waitForTimeout(900);
 ok(await count("#nav-side [data-nav='marketing']") === 0, "끄면 메뉴에서 사라짐");
-await go("#/marketing"); await page.waitForTimeout(400); ok((await txt("#view")).includes("꺼져 있습니다"), "꺼진 상태 안내");
+await go("#/marketing"); await page.waitForTimeout(400); ok((await txt("#view")).includes("꺼져 있어요"), "꺼진 상태 안내");
 await go("#/ext"); await page.waitForSelector(".ext-card");
 await page.evaluate(() => { const c = [...document.querySelectorAll(".ext-card")].find(x => x.textContent.includes("마이마케팅")); c.querySelector("input.mod-ck").click(); }); await page.waitForTimeout(900);
 ok(await count("#nav-side [data-nav='marketing']") === 1, "켜면 돌아옴");
@@ -346,7 +346,7 @@ ok(await page.evaluate(() => typeof TX.view === "function" && typeof MK.view ===
 const S2 = (await api("login", { loginId: "staff01", pw: "pw123456" })).token, W2 = (await api("login", { loginId: "alba01", pw: "pw123456" })).token;
 { const o = await open(S2); await o.page.waitForSelector(".mkx .sp-kpis", { timeout: 15000 }); ok(await o.page.evaluate(() => !!document.querySelector("#nav-side [data-nav='marketing']")), "직원: 메뉴와 화면");
   await o.page.evaluate(() => { location.hash = "#/marketing/set"; }); await o.page.waitForTimeout(300); await o.page.click("[data-mk='set-tab'][data-v='2']"); await o.page.waitForTimeout(200);
-  ok((await o.page.evaluate(() => document.querySelector(".mkx").textContent)).includes("연결은 워크스페이스 관리자가 합니다"), "직원: 연결은 관리자만"); await o.ctx.close(); }
+  ok((await o.page.evaluate(() => document.querySelector(".mkx").textContent)).includes("연결은 워크스페이스 관리자가 해요"), "직원: 연결은 관리자만"); await o.ctx.close(); }
 { const o = await open(W2); await o.page.waitForTimeout(1200); ok(await o.page.evaluate(() => !document.querySelector("#nav-side [data-nav='marketing']") && !location.hash.includes("marketing")), "현장 근무자: 메뉴 없음, 주소로도 못 들어감"); await o.ctx.close(); }
 
 /* 14. 폰 폭 390px */

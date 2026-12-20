@@ -1,5 +1,5 @@
 // 알림(알림함 · 휴대폰 푸시 · 예약 알림) 서버 시험 — node tests/notify.test.mjs
-// 푸시 서버는 흉내 냅니다. 받은 내용은 서버 코드와 따로 짠 풀이(node:crypto)로 풀어 규격(RFC 8291 · VAPID)에 맞는지 봅니다.
+// 푸시 서버는 흉내 내요. 받은 내용은 서버 코드와 따로 짠 풀이(node:crypto)로 풀어 규격(RFC 8291 · VAPID)에 맞는지 봐요.
 import fs from "node:fs"; import path from "node:path"; import { pathToFileURL } from "node:url"; import nodeCrypto from "node:crypto";
 import { makeD1 } from "./d1-local.mjs";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -18,7 +18,7 @@ async function call(p, body, token, method) {
 }
 const b64u = b => Buffer.from(b).toString("base64url"), unb = s => Buffer.from(String(s), "base64url");
 
-/* ── 푸시 서버 흉내 — 받은 요청을 모아 둡니다 ── */
+/* ── 푸시 서버 흉내 — 받은 요청을 모아 둬요 ── */
 const sentPush = []; let pushStatus = 201;
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (u, init) => {
@@ -70,7 +70,7 @@ r = await call("nt/sub", devA.sub, A); ok(r.s === 403 && r.j.error === "push-clo
 r = await call("nt/test", {}, A); ok(r.s === 403 && r.j.error === "push-closed", "test push refused while closed");
 r = await call("nt/list", null, null); ok(r.s === 401, "needs login");
 
-/* ── 운영자가 푸시를 엽니다 ── */
+/* ── 운영자가 푸시를 열어요 ── */
 r = await call("admin/settings", { op: "save", settings: { feat: { push: true } } }, S); ok(r.s === 403, "staff of operator ws without op role cannot change platform");
 r = await call("admin/settings", { op: "save", settings: { feat: { push: true } } }, A); ok(r.s === 200 && r.j.platform.feat.push === true && r.j.platform.signup === "approve", "operator opens push, other settings kept");
 r = await call("admin/settings", { op: "save", settings: { contact: "help@example.com" } }, A); ok(r.j.platform.feat.push === true && r.j.platform.contact === "help@example.com", "push switch survives other saves");
@@ -96,7 +96,7 @@ let m = sentPush[0];
 ok(m.url === devA.sub.endpoint && m.headers["content-encoding"] === "aes128gcm" && m.headers.ttl === "86400" && m.headers["content-type"] === "application/octet-stream", "push headers");
 ok(vapidOk(m.headers.authorization, PUB, m.url), "VAPID signature verifies with the published key");
 let o = openPush(devA, m.body);
-ok(o.rs === 4096 && o.idlen === 65 && o.delim === 2 && o.json.t === "마이웍스 알림이 켜졌습니다" && o.json.u === "#/dashboard" && o.json.g === "test", "payload decrypts (RFC 8291) " + JSON.stringify(o.json));
+ok(o.rs === 4096 && o.idlen === 65 && o.delim === 2 && o.json.t === "마이웍스 알림이 켜졌어요" && o.json.u === "#/dashboard" && o.json.g === "test", "payload decrypts (RFC 8291) " + JSON.stringify(o.json));
 ok(m.body.length < 4096, "single record");
 let bad = false; try { openPush(devS, m.body); } catch (e) { bad = true; } ok(bad, "another device cannot read it");
 r = await call("nt/test", {}, P); ok(r.s === 400 && r.j.error === "no-device", "no device → clear error");
@@ -109,9 +109,9 @@ sentPush.length = 0;
 r = await call("push", { ops: [{ kind: "task", id: "t1", data: { id: "t1", title: "시안 2종 만들기", projectId: "p1", assigneeId: meS, status: "대기", createdAt: now, updatedAt: now } }, { kind: "task", id: "t0", data: { id: "t0", title: "내 일", projectId: "p1", assigneeId: meA, status: "대기", createdAt: now, updatedAt: now } }] }, A);
 ok(r.j.saved === 2, "tasks saved");
 r = await call("nt/list", null, S);
-ok(r.j.unread === 1 && r.j.items[0].type === "task" && r.j.items[0].title === "새 업무가 배정되었습니다" && r.j.items[0].body === "시안 2종 만들기" && r.j.items[0].url === "#/board" && !r.j.items[0].read_at, "assignee gets it " + JSON.stringify(r.j.items[0]));
+ok(r.j.unread === 1 && r.j.items[0].type === "task" && r.j.items[0].title === "새 업무가 배정되었어요" && r.j.items[0].body === "시안 2종 만들기" && r.j.items[0].url === "#/board" && !r.j.items[0].read_at, "assignee gets it " + JSON.stringify(r.j.items[0]));
 ok(sentPush.length === 2 && sentPush.every(x => [devS.sub.endpoint, devS2.sub.endpoint].includes(x.url)), "pushed to both of the assignee's devices, not to the sender");
-o = openPush(devS, sentPush.find(x => x.url === devS.sub.endpoint).body); ok(o.json.t === "새 업무가 배정되었습니다" && o.json.b === "시안 2종 만들기", "push body matches");
+o = openPush(devS, sentPush.find(x => x.url === devS.sub.endpoint).body); ok(o.json.t === "새 업무가 배정되었어요" && o.json.b === "시안 2종 만들기", "push body matches");
 ok(vapidOk(sentPush.find(x => x.url === devS.sub.endpoint).headers.authorization, PUB, devS.sub.endpoint) && vapidOk(sentPush.find(x => x.url === devS2.sub.endpoint).headers.authorization, PUB, devS2.sub.endpoint), "audience differs per push server");
 r = await call("nt/list", null, A); ok(r.j.items.filter(x => x.type === "task").length === 0, "no notice for my own task");
 sentPush.length = 0;
@@ -121,22 +121,22 @@ r = await call("sync?since=0", null, S); ok(r.j.badges.nt === 1, "unread count r
 r = await call("sync?since=0", null, P); ok(r.j.badges.nt === undefined, "no badge when nothing unread");
 // 여러 건을 한 번에
 await call("push", { ops: [1, 2, 3, 4].map(i => ({ kind: "task", id: "tb" + i, data: { id: "tb" + i, title: "묶음 " + i, projectId: "p1", assigneeId: meP, status: "대기", createdAt: now, updatedAt: now } })) }, A);
-r = await call("nt/list", null, P); ok(r.j.items.length === 1 && r.j.items[0].title === "업무 4건이 배정되었습니다" && r.j.items[0].body === "묶음 1 · 묶음 2 · 묶음 3 외", "bulk assignment → one notice " + r.j.items[0].body);
+r = await call("nt/list", null, P); ok(r.j.items.length === 1 && r.j.items[0].title === "업무 4건이 배정되었어요" && r.j.items[0].body === "묶음 1 · 묶음 2 · 묶음 3 외", "bulk assignment → one notice " + r.j.items[0].body);
 // 검토 요청 → 프로젝트 책임자
 sentPush.length = 0;
 r = await call("push", { ops: [{ kind: "task", id: "tb1", data: { id: "tb1", title: "묶음 1", projectId: "p1", assigneeId: meP, status: "검토", createdAt: now, updatedAt: now } }] }, P);
 ok(r.j.saved === 1, "partner moves own task to review");
-r = await call("nt/list", null, A); ok(r.j.items[0] && r.j.items[0].title === "검토를 기다리는 업무가 있습니다" && r.j.items[0].body === "묶음 1", "project owner hears about review");
+r = await call("nt/list", null, A); ok(r.j.items[0] && r.j.items[0].title === "검토를 기다리는 업무가 있어요" && r.j.items[0].body === "묶음 1", "project owner hears about review");
 ok(sentPush.length === 1 && sentPush[0].url === devA.sub.endpoint, "owner device pushed");
 await call("push", { ops: [{ kind: "task", id: "tb1", data: { id: "tb1", title: "묶음 1 (수정)", projectId: "p1", assigneeId: meP, status: "검토", createdAt: now, updatedAt: now } }] }, P);
 r = await call("nt/list", null, A); ok(r.j.items.filter(x => x.title.startsWith("검토")).length === 1, "still in review → not repeated");
 // 의견
 sentPush.length = 0;
-await call("push", { ops: [{ kind: "comment", id: "c1", data: { id: "c1", projectId: "p1", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠습니다", ts: "11/20 10:00" } }] }, S);
-r = await call("nt/list", null, A); ok(r.j.items[0].title === "민 매니저 님이 의견을 남겼습니다" && r.j.items[0].body.startsWith("카페 리뉴얼 — 로고는") && r.j.items[0].url === "#/project/p1", "comment → owner " + r.j.items[0].body);
-r = await call("nt/list", null, P); ok(r.j.items[0].title === "민 매니저 님이 의견을 남겼습니다", "comment → other project member");
+await call("push", { ops: [{ kind: "comment", id: "c1", data: { id: "c1", projectId: "p1", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠어요", ts: "11/20 10:00" } }] }, S);
+r = await call("nt/list", null, A); ok(r.j.items[0].title === "민 매니저 님이 의견을 남겼어요" && r.j.items[0].body.startsWith("카페 리뉴얼 — 로고는") && r.j.items[0].url === "#/project/p1", "comment → owner " + r.j.items[0].body);
+r = await call("nt/list", null, P); ok(r.j.items[0].title === "민 매니저 님이 의견을 남겼어요", "comment → other project member");
 r = await call("nt/list", null, S); ok(!r.j.items.some(x => x.title.includes("의견")), "not to the author");
-await call("push", { ops: [{ kind: "comment", id: "c1", data: { id: "c1", projectId: "p1", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠습니다", ts: "11/20 10:00" } }] }, S);
+await call("push", { ops: [{ kind: "comment", id: "c1", data: { id: "c1", projectId: "p1", memberId: meS, text: "로고는 왼쪽 정렬이 낫겠어요", ts: "11/20 10:00" } }] }, S);
 r = await call("nt/list", null, A); ok(r.j.items.filter(x => x.title.includes("의견")).length === 1, "same comment pushed again → no repeat");
 
 /* ── 읽음 ── */
@@ -147,7 +147,7 @@ r = await call("nt/read", {}, A); ok(r.s === 400, "needs ids or all");
 r = await call("nt/read", { all: true }, A); ok(r.j.unread === 0, "mark all read");
 r = await call("sync?since=0", null, A); ok(r.j.badges.nt === undefined, "badge cleared");
 
-/* ── 끈 종류 · 방해 금지 시간 — 알림함에는 쌓이고 푸시만 가지 않습니다 ── */
+/* ── 끈 종류 · 방해 금지 시간 — 알림함에는 쌓이고 푸시만 가지 않아요 ── */
 r = await call("nt/prefs", { prefs: { off: ["task", "nope"], quiet: null, digest: "07:00" } }, S);
 ok(r.j.prefs.off.join() === "task" && r.j.prefs.quiet === null && r.j.prefs.digest === "07:00", "prefs saved and cleaned");
 sentPush.length = 0;
@@ -165,30 +165,30 @@ await call("push", { ops: [{ kind: "task", id: "t9", data: { id: "t9", title: "�
 r = await call("link/create", { kind: "delivery", target: "t9" }, S); const LT = r.j.token || (r.j.link && r.j.link.token);
 ok(!!LT, "delivery link made by staff " + JSON.stringify(r.j).slice(0, 120));
 sentPush.length = 0;
-r = await call("link/act", { t: LT, action: "change", note: "색을 조금 더 밝게 부탁드립니다", by: "이고객" });
+r = await call("link/act", { t: LT, action: "change", note: "색을 조금 더 밝게 부탁드려요", by: "이고객" });
 ok(r.s === 200 && r.j.status === "changed", "client asks for a change");
 r = await call("nt/list", null, S);
-ok(r.j.items[0].type === "reply" && r.j.items[0].title === "납품 수정 요청이 왔습니다" && r.j.items[0].body === "이고객 — 색을 조금 더 밝게 부탁드립니다" && r.j.items[0].url === "#/board", "link reply → the member who sent it " + JSON.stringify(r.j.items[0]));
+ok(r.j.items[0].type === "reply" && r.j.items[0].title === "납품 수정 요청이 왔어요" && r.j.items[0].body === "이고객 — 색을 조금 더 밝게 부탁드려요" && r.j.items[0].url === "#/board", "link reply → the member who sent it " + JSON.stringify(r.j.items[0]));
 ok(sentPush.length === 2, "and pushed");
-o = openPush(devS2, sentPush.find(x => x.url === devS2.sub.endpoint).body); ok(o.json.t === "납품 수정 요청이 왔습니다" && o.json.g.startsWith("link:"), "push tag groups by link");
+o = openPush(devS2, sentPush.find(x => x.url === devS2.sub.endpoint).body); ok(o.json.t === "납품 수정 요청이 왔어요" && o.json.g.startsWith("link:"), "push tag groups by link");
 
 /* ── 참여 요청 → 관리자 ── */
 const inv = st0.ws.invite;
 r = await call("signup", { mode: "join", loginId: "newbie1", pw: "pw123456", name: "새 사람", code: inv, agree: true });
 ok(r.j.status === "pending", "join request " + JSON.stringify(r.j));
-r = await call("nt/list", null, A); ok(r.j.items[0].type === "team" && r.j.items[0].title === "참여 요청이 들어왔습니다" && r.j.items[0].url === "#/members", "admin hears about the join request");
+r = await call("nt/list", null, A); ok(r.j.items[0].type === "team" && r.j.items[0].title === "참여 요청이 들어왔어요" && r.j.items[0].url === "#/members", "admin hears about the join request");
 r = await call("nt/list", null, S); ok(!r.j.items.some(x => x.type === "team"), "staff does not");
 /* ── 새 워크스페이스 신청 · 문의 → 운영팀 ── */
 r = await call("signup", { mode: "new", loginId: "other01", pw: "pw123456", name: "다른 대표", workspace: "다른 회사", contact: "010-0000-0000", agree: true });
 ok(r.j.status === "pending", "new workspace pending");
-r = await call("nt/list", null, A); ok(r.j.items[0].type === "sys" && r.j.items[0].title === "새 워크스페이스 개설 신청이 들어왔습니다" && r.j.items[0].body === "다른 회사 · 다른 대표", "operator hears about it");
-r = await call("fb/send", { kind: "idea", body: "문자 보내기가 있으면 좋겠습니다" }, S);
-r = await call("nt/list", null, A); ok(r.j.items[0].title === "새 문의가 들어왔습니다", "operator hears about feedback");
+r = await call("nt/list", null, A); ok(r.j.items[0].type === "sys" && r.j.items[0].title === "새 워크스페이스 개설 신청이 들어왔어요" && r.j.items[0].body === "다른 회사 · 다른 대표", "operator hears about it");
+r = await call("fb/send", { kind: "idea", body: "문자 보내기가 있으면 좋겠어요" }, S);
+r = await call("nt/list", null, A); ok(r.j.items[0].title === "새 문의가 들어왔어요", "operator hears about feedback");
 const fbId = (await call("admin/fb", {}, A)).j.items[0].id;
-r = await call("admin/fb", { op: "save", id: fbId, reply: "다음 판에 들어갑니다", status: "done" }, A);
-r = await call("nt/list", null, S); ok(r.j.items[0].title === "문의에 답변이 달렸습니다" && r.j.items[0].body === "다음 판에 들어갑니다", "asker hears about the reply");
+r = await call("admin/fb", { op: "save", id: fbId, reply: "다음 판에 들어가요", status: "done" }, A);
+r = await call("nt/list", null, S); ok(r.j.items[0].title === "문의에 답변이 달렸어요" && r.j.items[0].body === "다음 판에 들어가요", "asker hears about the reply");
 r = await call("admin/fb", { op: "save", id: fbId, status: "done" }, A);
-r = await call("nt/list", null, S); ok(r.j.items.filter(x => x.title === "문의에 답변이 달렸습니다").length === 1, "saving again without a new reply → no repeat");
+r = await call("nt/list", null, S); ok(r.j.items.filter(x => x.title === "문의에 답변이 달렸어요").length === 1, "saving again without a new reply → no repeat");
 
 /* ── AI 제안 — 잇달아 올려도 한 번 ── */
 r = await call("token/create", { name: "클로드", scope: "write" }, A); const TK = r.j.token;
@@ -205,14 +205,14 @@ await call("ws/modules", { modules: ["space"] }, A);
 await call("push", { ops: [{ kind: "store", id: "s1", data: { id: "s1", name: "홍대점", status: "운영중", managerId: meA, memberIds: [meW], createdAt: now, updatedAt: now } }] }, A);
 r = await call("sp/data", null, A);
 await call("sp/prof", { sid: "s1", on: true }, A);
-r = await call("sp/iss/save", { branch_id: "s1", title: "에어컨에서 물이 샙니다", priority: "긴급" }, W);
+r = await call("sp/iss/save", { branch_id: "s1", title: "에어컨에서 물이 새요", priority: "긴급" }, W);
 ok(r.s === 200, "worker reports an issue " + JSON.stringify(r.j).slice(0, 100));
-r = await call("nt/list", null, A); ok(r.j.items[0].type === "store" && r.j.items[0].title === "[긴급] 시설 문제가 접수되었습니다" && r.j.items[0].url === "#/space/fac", "admin hears about the issue");
+r = await call("nt/list", null, A); ok(r.j.items[0].type === "store" && r.j.items[0].title === "[긴급] 시설 문제가 접수되었어요" && r.j.items[0].url === "#/space/fac", "admin hears about the issue");
 r = await call("nt/list", null, W); ok(!r.j.items.some(x => x.title.includes("시설")), "reporter is not notified");
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 r = await call("sp/asg/save", { date: today, branch_id: "s1", region: "", worker: meW }, A);
 ok(r.s === 200, "assignment saved " + JSON.stringify(r.j).slice(0, 100));
-r = await call("nt/list", null, W); ok(r.j.items[0] && r.j.items[0].title === "청소가 배정되었습니다", "worker hears about the assignment");
+r = await call("nt/list", null, W); ok(r.j.items[0] && r.j.items[0].title === "청소가 배정되었어요", "worker hears about the assignment");
 
 /* ── 예약 알림 맡기기 → tick ── */
 const at = ms => new Date(Date.now() + ms).toISOString();
@@ -240,7 +240,7 @@ DB.raw.exec("UPDATE mw_meta SET v='00000000000000' WHERE k='tick'");
 r = await call("tick"); ok(r.j.ran === true && r.j.due === 0, "nothing left to send (future one stays)");
 ok(DB.raw.prepare("SELECT COUNT(*) AS n FROM nt_sched").get().n === 1, "future reminder still planned");
 r = await call("nt/plan", { items: [] }, A); ok(r.j.planned === 0 && DB.raw.prepare("SELECT COUNT(*) AS n FROM nt_sched").get().n === 0, "plan replaces the whole set");
-// 묶음(ns)마다 따로 바꿉니다 — 세금 일정을 맡겨도 앱이 맡긴 것은 그대로
+// 묶음(ns)마다 따로 바꿔요 — 세금 일정을 맡겨도 앱이 맡긴 것은 그대로
 await call("nt/plan", { items: [{ k: "a", due: at(864e5), title: "앱이 맡긴 것" }] }, A);
 r = await call("nt/plan", { ns: "tx", items: [{ k: "vat", due: at(2 * 864e5), type: "money", title: "부가세 신고 3일 전" }] }, A);
 ok(r.j.planned === 1 && DB.raw.prepare("SELECT GROUP_CONCAT(k) AS k FROM (SELECT k FROM nt_sched ORDER BY k)").get().k === "app:a,tx:vat", "namespaces kept apart");
@@ -255,7 +255,7 @@ DB.raw.exec(`INSERT INTO os_quote(ws,id,job_id,no,items,vat,supply,tax,total,val
 r = await call("nt/upcoming", null, A);
 ok(r.j.items.length === 2 && r.j.items[0].k === "inv:v1" && r.j.items[0].date === kd(3) && r.j.items[0].title === "입금 기한 — 모노가구 · 브랜드 로고" && r.j.items[1].k === "qt:q1" && r.j.late.length === 1 && r.j.late[0].k === "inv:v2", "upcoming: open invoice, open quote; overdue invoice listed as late " + JSON.stringify(r.j).slice(0, 200));
 r = await call("nt/upcoming", null, W); ok(r.j.items.length === 0 && r.j.late.length === 0, "field worker gets nothing");
-// 계정이 꺼진 사람의 예약은 보내지 않고 지웁니다
+// 계정이 꺼진 사람의 예약은 보내지 않고 지워요
 await call("nt/plan", { items: [{ k: "p:1", due: at(-60e3), title: "협력사 예약" }] }, P);
 await call("member/update", { id: meP, active: false }, A);
 DB.raw.exec("UPDATE mw_meta SET v='00000000000000' WHERE k='tick'");
@@ -287,7 +287,7 @@ ok(DB.raw.prepare("SELECT COUNT(*) AS n FROM nt_item WHERE member_id=?").get(meS
 r = await call("member/delete", { id: meS }, A); ok(r.s === 200, "member deleted");
 ok(["nt_item", "nt_sub", "nt_sched"].every(t => DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE member_id=?`).get(meS).n === 0) && DB.raw.prepare("SELECT COUNT(*) AS n FROM ws_set WHERE k=?").get("nt:" + meS).n === 0, "their notices, devices, plans and prefs are gone");
 
-/* ── 로그인이 끝난 기기로는 보내지 않습니다 ── */
+/* ── 로그인이 끝난 기기로는 보내지 않아요 ── */
 {
   await call("member/create", { loginId: "late01", pw: "pw123456", name: "늦게 온 직원", role: "staff" }, A);
   let L = (await call("login", { loginId: "late01", pw: "pw123456" })).j.token;
@@ -309,7 +309,7 @@ ok(["nt_item", "nt_sub", "nt_sched"].every(t => DB.raw.prepare(`SELECT COUNT(*) 
   // 계정을 끄면
   await call("push", { ops: [{ kind: "task", id: "tL", data: { id: "tL", title: "꺼진 사람에게 맡긴 일", status: "대기", assigneeId: meL } }] }, A);
   r = await call("member/update", { id: meL, active: false }, A); ok(r.s === 200 && devs() === 0, "deactivating a member removes their devices");
-  // 지워지지 않고 남은 등록이 있더라도 꺼진 계정으로는 보내지 않습니다
+  // 지워지지 않고 남은 등록이 있더라도 꺼진 계정으로는 보내지 않아요
   DB.raw.prepare("INSERT INTO nt_sub(id,ws,member_id,endpoint,p256dh,auth,ua,created_at,fails,seen_at) VALUES('left1',?,?,?,?,?,'x',?,0,?)").run(WSL, meL, devS2.sub.endpoint, devS2.sub.keys.p256dh, devS2.sub.keys.auth, new Date().toISOString(), new Date().toISOString());
   sentPush.length = 0;
   await call("push", { ops: [{ kind: "task", id: "tL2", data: { id: "tL2", title: "또 맡긴 일", status: "대기", assigneeId: meL } }] }, A);
