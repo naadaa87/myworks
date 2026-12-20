@@ -3341,6 +3341,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .store-list-row:active::before{background:var(--line)}
 }
 @media (hover:none){.store-list-row:hover,.project-list-row:hover{background:none}.store-list-row:hover::before{background:none!important}.project-list-row:active,.store-list-row:active::before{background:var(--line-soft)!important}}
+/* 매장 화면 3단 필터: 칩 대신 가벼운 글자 필터 */
+#view .sp-bar .filters{gap:2px}
+#view .sp-bar .fchip{border:0!important;background:none!important;box-shadow:none!important;color:var(--faint);font-weight:500;padding:6px 8px;min-height:32px;border-radius:8px}
+#view .sp-bar .fchip:first-child{padding-left:2px}
+#view .sp-bar .fchip.on{color:var(--ink);font-weight:700}
+#view .sp-bar .fchip:active{background:var(--line-soft)!important}
 </style>
 </head>
 <body>
