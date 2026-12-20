@@ -54,7 +54,7 @@ const TA = (await call("login", { loginId: "teach01", pw: "pw123456" })).j.token
 const S = (await call("login", { loginId: "staff01", pw: "pw123456" })).j.token, P = (await call("login", { loginId: "part01", pw: "pw123456" })).j.token;
 let r = await call("ed/data", null, A); ok(r.s === 403 && r.j.error === "module-off", "off until the extension is turned on");
 r = await call("ws/modules", { modules: ["edu", "tax"] }, A); ok((r.j.modules || []).includes("edu"), "turn on 마이에듀 " + JSON.stringify(r.j).slice(0, 120));
-const schema = DB.raw.prepare("SELECT v FROM mw_meta WHERE k='schema'").get().v; ok(schema === "15", "schema 15");
+const schema = DB.raw.prepare("SELECT v FROM mw_meta WHERE k='schema'").get().v; ok(Number(schema) >= 15, "schema 15 이상 (교육 표 포함)");
 
 /* ── 설정 ── */
 r = await call("ed/data", null, A); ok(r.s === 200 && r.j.classes.length === 0 && r.j.settings.biz.type === "academy" && r.j.settings.bill.day === 1 && r.j.settings.bill.auto === true && r.j.settings.pack.abs === true && r.j.gen === null, "empty data with defaults " + JSON.stringify(r.j).slice(0, 200));
