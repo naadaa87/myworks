@@ -884,6 +884,19 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-day{display:flex;justify-content:center;margin:14px 0 4px;list-style:none}
 .workspace-chat-day span{font-size:12px;color:var(--sub);background:var(--line-soft);padding:3px 12px;border-radius:999px}
 .workspace-chat-message[data-mine] .store-chat-meta,.workspace-chat-message[data-mine] .chat-message-actions{justify-content:flex-end}
+.chat-sheet{position:fixed;inset:0;z-index:1000}
+.chat-sheet-dim{position:absolute;inset:0;background:rgba(20,20,20,.28);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.chat-sheet-panel{position:absolute;display:flex;flex-direction:column;gap:8px;width:min(280px,calc(100vw - 24px));animation:chat-sheet-in .14s ease-out}
+@keyframes chat-sheet-in{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.chat-sheet-emoji{display:flex;justify-content:space-between;gap:2px;padding:6px 8px;border-radius:999px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.16)}
+.chat-sheet-emoji button{width:36px;height:36px;min-height:0;margin:0;padding:0;border:0;border-radius:50%;background:none;font-size:22px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.chat-sheet-emoji button[aria-pressed=true]{background:var(--accent-soft)}
+.chat-sheet-menu{display:flex;flex-direction:column;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.16)}
+.chat-sheet-menu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin:0;padding:0 16px;border:0;border-top:1px solid var(--line-soft);border-radius:0;background:#fff;font:inherit;font-size:15px;color:var(--ink);text-align:left;cursor:pointer}
+.chat-sheet-menu button:first-child{border-top:0}.chat-sheet-menu button:active{background:var(--paper)}
+.chat-sheet-menu .is-danger{color:#d9483b}
+.workspace-chat-bubble.is-pressed{position:relative;z-index:1001;box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+@media (pointer:coarse){.workspace-chat-bubble,.workspace-chat-bubble *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 .workspace-chat-bubble{width:fit-content;max-width:min(88%,58ch);background:var(--paper);padding:6px 9px;border-radius:12px;margin:3px 0 0}
 .workspace-chat-bubble .store-chat-body{margin:0}
 .workspace-chat-row{display:flex;align-items:center;gap:2px;margin-top:3px}
@@ -6887,6 +6900,71 @@ const CHAT_UI=(()=>{
       else if(button.hasAttribute("data-chat-delete-action"))change?.remove(message,button);
       else react(message,button.dataset.chatReaction,button);
     });
+    // Long press (touch) or right click on a bubble opens a messenger-style sheet: emoji row + copy/reply/edit/delete.
+    let pressTimer=0,pressStart=null;
+    const cancelPress=()=>{clearTimeout(pressTimer);pressTimer=0;pressStart=null;};
+    list.addEventListener("touchstart",event=>{
+      const bubble=event.target.closest(".workspace-chat-bubble,.store-chat-body");
+      const item=bubble?.closest("[data-chat-item]");
+      if(!item||event.touches.length!==1||event.target.closest("button,a,summary,details[open]"))return;
+      const touch=event.touches[0];pressStart={x:touch.clientX,y:touch.clientY};
+      clearTimeout(pressTimer);
+      pressTimer=setTimeout(()=>{pressTimer=0;navigator.vibrate?.(10);openSheet(item,bubble);},450);
+    },{passive:true});
+    list.addEventListener("touchmove",event=>{
+      if(!pressStart)return;const touch=event.touches[0];
+      if(Math.hypot(touch.clientX-pressStart.x,touch.clientY-pressStart.y)>10)cancelPress();
+    },{passive:true});
+    list.addEventListener("touchend",cancelPress);list.addEventListener("touchcancel",cancelPress);
+    list.addEventListener("contextmenu",event=>{
+      const bubble=event.target.closest(".workspace-chat-bubble,.store-chat-body"),item=bubble?.closest("[data-chat-item]");
+      if(!item)return;
+      event.preventDefault();cancelPress();openSheet(item,bubble);
+    });
+    function openSheet(item,bubble){
+      const message=lookup(item.dataset.chatItem);
+      if(!message||message.deleted)return;
+      document.querySelector(".chat-sheet")?.remove();
+      const canCopy=Boolean(message.text)&&!message.file,canEdit=item.querySelector("[data-chat-edit-action]"),canDelete=item.querySelector("[data-chat-delete-action]");
+      const icon=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+      const rows=[
+        canCopy&&["copy","복사",icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')],
+        ["reply","답장",icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')],
+        canEdit&&["edit","수정",icon('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>')],
+        canDelete&&["delete","삭제",icon('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')]
+      ].filter(Boolean);
+      const sheet=document.createElement("div");
+      sheet.className="chat-sheet";
+      sheet.innerHTML=`<div class="chat-sheet-dim" data-sheet-close></div><div class="chat-sheet-panel" role="menu" aria-label="메시지 메뉴">
+        <div class="chat-sheet-emoji" role="group" aria-label="이모지 반응">${palette.map(([emoji,label])=>`<button type="button" data-sheet-react="${esc(emoji)}" aria-label="${esc(label)}" aria-pressed="${Boolean(message.reactions?.some(entry=>entry.emoji===emoji&&entry.mine))}">${esc(emoji)}</button>`).join("")}</div>
+        <div class="chat-sheet-menu">${rows.map(([key,label,svg])=>`<button type="button" role="menuitem" data-sheet-action="${key}" class="${key==="delete"?"is-danger":""}"><span>${label}</span>${svg}</button>`).join("")}</div></div>`;
+      document.body.append(sheet);
+      // Sit the panel next to the pressed bubble, kept on screen.
+      const panel=sheet.querySelector(".chat-sheet-panel"),rect=bubble.getBoundingClientRect(),h=panel.offsetHeight,w=panel.offsetWidth;
+      const top=Math.max(12,Math.min(innerHeight-h-12,rect.bottom+8>innerHeight-h-12?rect.top-h-8:rect.bottom+8));
+      const left=Math.max(12,Math.min(innerWidth-w-12,item.hasAttribute("data-mine")?rect.right-w:rect.left));
+      panel.style.top=top+"px";panel.style.left=left+"px";
+      bubble.classList.add("is-pressed");
+      const close=()=>{sheet.remove();bubble.classList.remove("is-pressed");document.removeEventListener("keydown",onKey);};
+      const onKey=event=>{if(event.key==="Escape")close();};
+      document.addEventListener("keydown",onKey);
+      sheet.addEventListener("click",async event=>{
+        if(event.target.closest("[data-sheet-close]")){close();return;}
+        const emoji=event.target.closest("[data-sheet-react]")?.dataset.sheetReact;
+        const action=event.target.closest("[data-sheet-action]")?.dataset.sheetAction;
+        if(!emoji&&!action)return;
+        close();
+        if(emoji){
+          const target=[...item.querySelectorAll("[data-chat-reaction]")].find(button=>button.dataset.chatReaction===emoji);
+          if(target)target.click();else react(message,emoji,document.createElement("button"));
+        }else if(action==="copy"){
+          try{await navigator.clipboard.writeText(message.text);toast("복사했어요.");}catch(error){toast("복사하지 못했어요.");}
+        }else if(action==="reply")reply(message);
+        else if(action==="edit")canEdit.click();
+        else if(action==="delete")canDelete.click();
+      });
+      sheet.querySelector("button")?.focus({preventScroll:true});
+    }
   }
   function reactionHandler({path,scope,live,onMessage,onError}){
     const pending=new Set();
