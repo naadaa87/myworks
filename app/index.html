@@ -3284,8 +3284,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
   #topbar .m-ttl{opacity:1!important;font-size:17px}
-  #view .page-head h1,#view>h1,#view .hello h1,#view .menu-page .menu-title{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
+  #view .page-head h1,#view>h1,#view .store-heading-title h1,#view .hello h1,#view .menu-page .menu-title{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
   html[data-page="dashboard"] #topbar .tb-logo-text{display:inline!important}
+}
+@media (max-width:820px){
+  /* 매장 상세: 상단바에 뒤로가기·매장명이 있으니 본문 쪽은 숨김 */
+  .store-detail-tools .back{display:none!important}
+  .store-detail-header{grid-template-columns:0 minmax(0,1fr) auto auto;column-gap:0}
 }
 </style>
 </head>
