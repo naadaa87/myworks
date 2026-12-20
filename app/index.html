@@ -7698,7 +7698,7 @@ const WORKSPACE_CHAT=(()=>{
         const first=!sameGroup(prev,message)||Boolean(divider),last=!sameGroup(message,next);
         return `${divider}<li class="workspace-chat-message${first?" is-first":""}${last?" is-last":""}" data-chat-item="${esc(message.id)}" ${message.mine?"data-mine":""}>
         ${first&&!message.mine?`<div class="workspace-chat-author">${esc(message.authorName||"구성원")}</div>`:""}
-        <div class="workspace-chat-row"><div class="workspace-chat-bubble${message.file&&!message.deleted?(message.file.image?" is-image":" is-file"):""}">${CHAT_UI.quoteMarkup(message)}${message.file&&!message.deleted?fileMarkup(message.file):CHAT_UI.body(message)}${CHAT_UI.picker(message)}</div>
+        <div class="workspace-chat-row"><div class="workspace-chat-bubble${message.file&&!message.deleted?(message.file.image?" is-image":" is-file"):""}">${CHAT_UI.quoteMarkup(message)}${message.file&&!message.deleted?fileMarkup(message.file):CHAT_UI.body(message)}</div>
           ${last?`<time class="workspace-chat-time" datetime="${esc(message.createdAt)}" title="${esc(time(message.createdAt))}">${esc(stamp(shortClock,message.createdAt))}</time>`:""}</div>
         ${CHAT_UI.chips(message)}</li>`;}).join("");
       restoreActions();
