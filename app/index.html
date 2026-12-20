@@ -3326,6 +3326,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   /* 키보드가 열리면 대화 칸을 보이는 영역(visualViewport)에 맞춰 줄여 입력창이 키보드 위에 보이게 합니다 */
   html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
   html.kb-open body:has(#view .workspace-chat.has-room) #tabbar{display:none!important}
+  /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대합니다 — 입력칸 글자를 16px 이상으로 */
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:max(16px,1em)!important}
 }
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
