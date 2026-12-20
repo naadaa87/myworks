@@ -22,7 +22,7 @@
   src:url("/app/fonts/WantedSansVariable-v1.0.3.woff2") format("woff2");
 }
 :root{
-  --paper:#F8F7F4; --card:#FFFFFF; --ink:#1C1B19; --sub:#6E6960; --faint:#9A958B;
+  --paper:#F2F4F6; --card:#FFFFFF; --ink:#1C1B19; --sub:#6E6960; --faint:#9A958B;
   --line:#E7E3DA; --line-soft:#F0EDE6;
   --accent:#FF4712; --accent-deep:#E23A0A; --accent-soft:#FFEFE9;
   --ok:#1E7F4D; --ok-soft:#E7F3EC;
@@ -3205,6 +3205,26 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   body:has(#tabbar #tb-more) #topbar .app-account{display:none!important}
   html:not([data-role="worker"]) body:has(#tabbar [data-nav="chat"]) #topbar #top-chat{display:none!important}
 }
+/* ══ 바탕·섬·구분선: 화면 성격에 따라 (토스·당근 참고) ══ */
+@media (max-width:820px){
+  /* A. 회색 바탕 + 흰 섬 — 요약·현황 화면 */
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) :is(.dash-summary,.money-page>.work-summary,.money-page>.money-section,.mpx .sp-grid2>div,.spx>.sp-empty){background:var(--card)!important;border:0!important;border-radius:20px!important;padding:18px!important;margin:0 0 12px!important;box-shadow:none}
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) :is(.card,.dash-section,.stat){border:0!important;border-radius:20px!important;box-shadow:none!important;margin-bottom:12px}
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .stat{margin-bottom:0;border-radius:16px!important}
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .dash-quick:not(:has(button:not(.hidden))){display:none}
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .money-page>.money-section>h2{margin-top:0}
+  html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .spx>.sp-sect{margin:20px 4px 8px}
+  /* B. 흰 바탕 + 옅은 회색 칸 — 목록·작업 화면 */
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) :is(body,:has(#view),#view){background:var(--card)!important}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) #topbar{border-bottom-color:transparent}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) :is(.card,.kcard,.conn-grid>*,.file-section){background:#F7F8FA!important;border:0!important;border-radius:16px!important;box-shadow:none!important}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .project-list-row,html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .money-rows>li{border-bottom:1px solid #EEF0F2}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="plan"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .kcol{background:none;border:0}
+  /* 구분선은 두 종류만: 섹션 사이 간격, 항목 사이 1px 실선 */
+  .fin-add,.pl-add,.task-add{border-top:0!important;padding-top:4px!important}
+  .regline,.ntbox,.brow .bl{border-style:solid!important;border-color:#EEF0F2!important}
+  #view hr{border:0;border-top:1px solid #EEF0F2}
+}
 </style>
 </head>
 <body>
@@ -4574,6 +4594,7 @@ function route(){
   const h=location.hash.replace(/^#\/?/,"");
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
+  document.documentElement.dataset.page=page||"dashboard";
   if(typeof SPACE!=="undefined")SPACE.unscope();
   const directory=v.querySelector("[data-store-directory]");
   const active=document.activeElement;
