@@ -2220,7 +2220,7 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "전체", exact: true });
   await mobileMore.locator("svg").tap();
   await mobile.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
-  await mobile.locator("#modal-root .m-dim").tap({ position: { x: 8, y: 8 } });
+  await mobileMore.locator("svg").tap();   // 전체는 한 페이지 — 전체 탭을 다시 누르면 닫혀요
   await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
   const mobileNav = mobile.locator('#topbar [data-g="workspace-nav"]');
   await mobileNav.tap();
