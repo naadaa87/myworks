@@ -3142,6 +3142,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   /* 스크롤하면 큰 제목이 상단바로 */
   #topbar .m-ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;opacity:0;transition:opacity .15s;pointer-events:none}
   #topbar.m-scrolled .m-ttl{opacity:1}
+  /* 채팅: 찾기·알림은 빼고, 대화방에서는 방 이름을 상단바 가운데, 구성원 아바타를 상단바 오른쪽에 */
+  html[data-page="chat"] #topbar :is(.app-search,#top-nt,#top-chat){display:none!important}
+  #view .workspace-chat.has-room .workspace-chat-conversation>.store-page-head{height:0;min-height:0;margin:0!important;padding:0!important;border:0!important}
+  #view .workspace-chat.has-room [data-chat-room-name]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #view .workspace-chat.has-room [data-chat-members]{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;z-index:36;min-height:36px!important;height:36px;padding:0 2px;border:0;background:none;box-shadow:none}
+  #view .workspace-chat.has-room [data-chat-invite]:not([hidden]){position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);right:60px;z-index:36;min-height:32px!important;height:32px}
   #topbar .tb-logo-text{display:none}
   /* 화면 위 보조 버튼 묶음(⋯) */
   .m-more{position:relative;margin-left:auto}
@@ -3313,7 +3319,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #tabbar button svg{stroke-width:1.6!important}
   #tabbar button.on,#tabbar button[aria-current="page"]{font-weight:600!important}
   #tabbar button.on svg,#tabbar button[aria-current="page"] svg{stroke-width:1.9!important}
-  body:has(#view .workspace-chat.has-room) #topbar .m-ttl{display:none}
   html[data-page="chat"] body:has(.workspace-chat.has-room) main{padding-top:4px!important}
   #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - 63px - env(safe-area-inset-bottom,0px) - 6px)!important}
 }
@@ -21754,7 +21759,7 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   const mob=()=>matchMedia("(max-width:820px)").matches;
   const tb=document.getElementById("topbar");if(!tb)return;
   const t=document.createElement("span");t.className="m-ttl";t.setAttribute("aria-hidden","true");tb.style.position=tb.style.position||"";tb.appendChild(t);
-  const onScroll=()=>{const h=document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":h.textContent.trim();tb.classList.add("m-scrolled");};
+  const onScroll=()=>{const h=document.querySelector("#view .workspace-chat.has-room [data-chat-room-name]")||document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":h.textContent.trim();tb.classList.add("m-scrolled");};
   addEventListener("scroll",onScroll,{passive:true});addEventListener("hashchange",()=>setTimeout(onScroll,50));
   const fold=()=>{const min=mob()?2:3;document.querySelectorAll("#view .page-head:not([data-m-more])").forEach(ph=>{
     ph.setAttribute("data-m-more","");
