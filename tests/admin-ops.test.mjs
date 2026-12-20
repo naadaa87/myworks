@@ -33,7 +33,7 @@ st = (await call("state", null, T.plain01)).j; ok(st.op === "" && !st.perms.leng
 await call("admin/settings", { op: "save", settings: { signup: "approve" } }, O);
 await call("signup", { mode: "new", workspace: "고객사", name: "고객", loginId: "client01", pw: "pw123456", contact: "010", agree: true });
 let ov = (await call("admin/overview", null, O)).j; const cw = ov.workspaces.find(w => w.name === "고객사");
-await call("admin/pay", { op: "save", ws: cw.id, paidAt: "2026-11-17", amount: 12000, method: "계좌이체", item: "프로 1개월" }, O);
+await call("admin/pay", { op: "save", ws: cw.id, paidAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), amount: 12000, method: "계좌이체", item: "프로 1개월" }, O);
 // 권한 표
 const M = [
   ["admin/overview", null, { mgr01: 200, cs01: 200, fin01: 200, view01: 200, plain01: 403 }],
