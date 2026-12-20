@@ -874,6 +874,14 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-room-link[aria-current=page]{background:var(--line-soft)!important}
 .workspace-chat-room-link strong,.workspace-chat-room-name{overflow-wrap:anywhere}
 .workspace-chat-room-preview{display:block;font-size:13px;color:var(--sub);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.workspace-chat-room-time{flex:none;margin-left:auto;padding-left:8px;font-size:12px;color:var(--sub);font-weight:400}
+.workspace-chat-new{position:relative;margin-left:auto}
+.workspace-chat-new-btn{list-style:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--ink);cursor:pointer}
+.workspace-chat-new-btn::-webkit-details-marker{display:none}
+.workspace-chat-new-btn:hover,.workspace-chat-new[open] .workspace-chat-new-btn{background:var(--line-soft)}
+.workspace-chat-new-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;min-width:160px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 8px 28px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05)}
+.workspace-chat-new-menu button{margin:0;min-height:40px;padding:0 12px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
+.workspace-chat-new-menu button:hover{background:var(--paper)}
 .workspace-chat-kind{flex:none;font-size:12px;color:var(--sub);font-weight:600;padding:1px 6px;border-radius:999px;background:var(--line-soft)}
 .workspace-chat-log{min-height:120px;max-height:clamp(140px,calc(100dvh - 350px),520px)}
 .workspace-chat-message{text-align:start;padding:2px 0;margin:0;border:0}
@@ -1021,6 +1029,23 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
   .workspace-chat.has-room .workspace-chat-inbox,.workspace-chat:not(.has-room) .workspace-chat-conversation{display:none}
   .workspace-chat-back{display:inline-flex}
   .workspace-chat-list{max-height:none}
+  /* Mobile: the room list reads as a plain messenger list, not a card. */
+  #view .workspace-chat:not(.has-room){border:0!important;background:none!important;box-shadow:none!important;border-radius:0}
+  #view .workspace-chat>.workspace-chat-inbox{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
+  #view .workspace-chat-page>.page-head{margin:0;min-height:0;padding:0}
+  .workspace-chat-new{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:28;margin:0}
+  .workspace-chat-new-btn{width:56px;height:56px;background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .workspace-chat-new-btn:hover,.workspace-chat-new[open] .workspace-chat-new-btn{background:var(--accent)}
+  .workspace-chat-new-btn svg{width:26px;height:26px}
+  .workspace-chat-new-menu{top:auto;bottom:calc(100% + 10px)}
+  #view .workspace-chat>.workspace-chat-inbox>.store-page-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #view .workspace-chat-inbox .workspace-chat-room-link{gap:13px;padding:10px 2px;border-radius:0}
+  #view .workspace-chat-inbox .workspace-chat-room-link:hover{background:none}
+  #view .workspace-chat-inbox .workspace-chat-list li+li{border-top:0}
+  #view .workspace-chat-inbox .workspace-chat-avatar{width:50px;height:50px;border-radius:19px;font-size:17px}
+  #view .workspace-chat-inbox .workspace-chat-room-top strong{font-size:16px}
+  #view .workspace-chat-inbox .workspace-chat-room-preview{font-size:14px}
+  #view .workspace-chat-inbox .workspace-chat-list-empty{border-top:0;margin:8px 0 0;padding:12px 2px;text-align:center}
   #view .workspace-chat{min-height:0}
   .store-chat.thread-open{grid-template-columns:minmax(0,1fr)}
   .store-chat.thread-open>[data-chat-room-panel]{display:none}
@@ -7509,7 +7534,7 @@ const WORKSPACE_CHAT=(()=>{
     const token=TOKEN;
     const actions=`<div class="store-page-controls"><button class="btn ${floating?"btn-sm":""}" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri ${floating?"btn-sm":""}" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>`;
     viewEl.innerHTML=`<div class="workspace-chat-page" ${marker}="${esc(id)}">
-      ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1>${actions}</div>`}
+      ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1><details class="workspace-chat-new"><summary class="workspace-chat-new-btn" aria-label="새 채팅" title="새 채팅"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M12 8.5v6M9 11.5h6"/></svg></summary><div class="workspace-chat-new-menu" role="group" aria-label="새 채팅"><button type="button" data-chat-new-direct>1:1 채팅</button><button type="button" data-chat-new-group>단체방 만들기</button></div></details></div>`}
       <div class="workspace-chat ${id?"has-room":""}">
         <section class="card workspace-chat-inbox" aria-label="내 대화">
           <div class="store-page-head"><h2 ${floating?'tabindex="-1" data-global-chat-focus':""}>내 대화</h2></div>
@@ -7545,10 +7570,12 @@ const WORKSPACE_CHAT=(()=>{
           const selfRoom=rooms.find(room=>room.self);
           const avatar=room=>`<span class="workspace-chat-avatar" data-kind="${room.self?"self":room.kind==="group"?"group":"direct"}" aria-hidden="true">${room.self?"나":esc([...String(room.name||"?").trim()][0]||"?")}</span>`;
           const selfHint="메모와 링크를 나에게 보내 보세요.";
+          const roomTime=iso=>{const d=new Date(iso);if(isNaN(d))return "";const now=new Date(),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),diff=(day(now)-day(d))/86400000;
+            return diff<1?d.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit"}):diff<2?"어제":d.getFullYear()===now.getFullYear()?`${d.getMonth()+1}월 ${d.getDate()}일`:d.toLocaleDateString("ko-KR");};
           list.innerHTML=(selfRoom?"":`<li><button type="button" class="workspace-chat-room-link" data-chat-self-open>${avatar({self:true})}
             <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>나와의 채팅</strong></span>
             <span class="workspace-chat-room-preview">${selfHint}</span></span></button></li>`)+rooms.map(room=>`<li><a class="workspace-chat-room-link" href="${url(room.id)}" data-chat-room="${esc(room.id)}" ${room.id===id?'aria-current="page"':""}>${avatar(room)}
-            <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>${esc(room.name)}</strong>${room.self?"":`<span class="workspace-chat-kind">${typeLabel(room)}</span>`}</span>
+            <span class="workspace-chat-room-text"><span class="workspace-chat-room-top"><strong>${esc(room.name)}</strong>${room.self?"":`<span class="workspace-chat-kind">${typeLabel(room)}</span>`}${room.lastMessage?.createdAt?`<time class="workspace-chat-room-time" datetime="${esc(room.lastMessage.createdAt)}">${esc(roomTime(room.lastMessage.createdAt))}</time>`:""}</span>
             <span class="workspace-chat-room-preview">${room.lastMessage?esc(CHAT_UI.preview(room.lastMessage)):room.self?selfHint:"새 대화를 시작해 보세요."}</span></span>
           </a></li>`).join("");
           if(focus)list.querySelector(`[data-chat-room="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
@@ -7572,8 +7599,8 @@ const WORKSPACE_CHAT=(()=>{
       catch(error){if(live())listNote.textContent=errorText(error);}
       finally{button.disabled=false;}
     });
-    el.querySelector("[data-chat-new-direct]").onclick=()=>choosePeople("direct",live,{done:openCreated});
-    el.querySelector("[data-chat-new-group]").onclick=()=>choosePeople("group",live,{done:openCreated});
+    for(const button of el.querySelectorAll("[data-chat-new-direct]"))button.onclick=()=>{button.closest("details")?.removeAttribute("open");choosePeople("direct",live,{done:openCreated});};
+    for(const button of el.querySelectorAll("[data-chat-new-group]"))button.onclick=()=>{button.closest("details")?.removeAttribute("open");choosePeople("group",live,{done:openCreated});};
     el.querySelectorAll("[data-chat-empty]").forEach(b=>b.onclick=()=>choosePeople(b.dataset.chatEmpty,live,{done:openCreated}));
     if(floating){
       el.onclick=event=>{
