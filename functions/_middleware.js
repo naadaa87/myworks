@@ -625,8 +625,12 @@ function uiPrefsNormalize(raw, forStore) {
   const keys = forStore ? UI_STORE_KEYS : UI_NAV_KEYS;
   const list = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => keys.includes(key)))];
   const hidden = list(p.hidden);
-  return forStore ? { order: list(p.order), hidden } : { hidden };
+  if (forStore) return { order: list(p.order), hidden };
+  // 휴대폰 하단 탭에 둘 메뉴(순서대로, 최대 UI_TABBAR_MAX개). 비어 있으면 기본 배치를 씁니다
+  const tabbar = list(p.tabbar).slice(0, UI_TABBAR_MAX);
+  return tabbar.length ? { hidden, tabbar } : { hidden };
 }
+const UI_TABBAR_MAX = 5;
 const UI_STORE_TABS_KEY = "ui-ws:store-tabs";
 const uiStoreTabsNormalize = xs => [...new Set((Array.isArray(xs) ? xs.slice(0, UI_PREF_LIST_MAX) : []).filter(key => UI_STORE_TAB_KEYS.includes(key)))];
 async function uiStoreTabsRead(db, ws) {
@@ -1540,8 +1544,16 @@ const PRIVATE = {
     }
     const p = b.prefs;
     const validList = xs => Array.isArray(xs) && xs.length <= UI_PREF_LIST_MAX;
-    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order))) return fail("bad-request");
-    const prefs = uiPrefsNormalize(p, forStore);
+    if (b.reset !== undefined || !p || !validList(p.hidden) || (forStore && !validList(p.order)) ||
+        (p.tabbar !== undefined && (forStore || !validList(p.tabbar)))) return fail("bad-request");
+    let merged = p;
+    // 메뉴 표시만 저장하는 요청은 하단 탭 배치를 지우지 않고 그대로 둡니다
+    if (!forStore && p.tabbar === undefined) {
+      const row = await db.prepare("SELECT v FROM ws_set WHERE ws=?1 AND k=?2").bind(me.ws, key).first();
+      const saved = uiPrefsNormalize(parse(row && row.v), false).tabbar;
+      if (saved) merged = { ...p, tabbar: saved };
+    }
+    const prefs = uiPrefsNormalize(merged, forStore);
     await db.prepare("INSERT INTO ws_set(ws,k,v) VALUES(?1,?2,?3) ON CONFLICT(ws,k) DO UPDATE SET v=excluded.v").bind(me.ws, key, JSON.stringify(prefs)).run();
     return json({ ok: true, ...flags, prefs });
   },

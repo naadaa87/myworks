@@ -167,6 +167,19 @@ async function checkApi({ actors, workspace, otherWorkspace }) {
   assert.deepEqual((await readPrefs(staff)).prefs.hidden, ["plan"]);
   assert.deepEqual((await readPrefs(admin)).prefs.hidden, ["projects"]);
 
+  // 휴대폰 하단 탭: 순서를 지키고, 모르는 키·중복은 버리고, 최대 5개, 메뉴만 저장해도 그대로, 빈 목록이면 기본 배치로
+  await savePrefs(admin, { hidden: ["projects"], tabbar: ["stores", "chat", "plan", "chat", "unknown-nav"] });
+  assert.deepEqual((await readPrefs(admin)).prefs, { hidden: ["projects"], tabbar: ["stores", "chat", "plan"] });
+  await savePrefs(admin, { hidden: ["projects"] });
+  assert.deepEqual((await readPrefs(admin)).prefs.tabbar, ["stores", "chat", "plan"]);
+  assert.equal((await readPrefs(staff)).prefs.tabbar, undefined);
+  await savePrefs(admin, { hidden: ["projects"], tabbar: ["dashboard", "plan", "projects", "stores", "board", "chat"] });
+  assert.deepEqual((await readPrefs(admin)).prefs.tabbar, ["dashboard", "plan", "projects", "stores", "board"]);
+  await savePrefs(admin, { order: [], hidden: [], tabbar: ["stores"] }, STORE_A, 400);
+  await savePrefs(admin, { hidden: [], tabbar: "stores" }, undefined, 400);
+  await savePrefs(admin, { hidden: ["projects"], tabbar: [] });
+  assert.deepEqual((await readPrefs(admin)).prefs, { hidden: ["projects"] });
+
   // 매장 탭 숨김은 워크스페이스 공용이에요: 관리자만 저장하고, 알 수 없는 키는 버리고, 모든 구성원이 같은 값을 읽어요
   const saveStoreTabs = (token, hidden, status) => expect("ui/store-tabs", { hidden }, token, status);
   assert.deepEqual((await readPrefs(admin)).storeTabsHidden, []);
