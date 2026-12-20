@@ -3151,6 +3151,14 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 #view .dash-summary+.dash-quick:empty+.dash-section,#view .dash-summary+.dash-section{margin-top:16px}
 @media (min-width:821px){#view .dash-summary{margin-bottom:16px}}
 #view div:not(.card):has(>.card:last-child)+.card{margin-top:14px}
+/* ── 휴대폰 시트 손잡이: 끌어내려 닫기 ── */
+@media (max-width:820px){
+  .m-grab{position:sticky;top:-22px;margin:-22px -18px 4px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--card);z-index:3;cursor:grab;touch-action:none;border:0;width:calc(100% + 36px);padding:0}
+  .m-grab::before{content:"";width:40px;height:5px;border-radius:999px;background:#D6D1C7}
+  .m-box.m-dragging{transition:none!important}
+  .m-box.m-settle{transition:transform .2s ease}
+}
+@media (min-width:821px){.m-grab{display:none}}
 </style>
 </head>
 <body>
@@ -21510,6 +21518,22 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   });};
   new MutationObserver(()=>{fold();onScroll();}).observe(document.getElementById("view")||document.body,{childList:true,subtree:true});
   document.addEventListener("click",e=>{document.querySelectorAll(".m-more[open]").forEach(d=>{if(!d.contains(e.target)||e.target.closest(".m-more-list .btn"))d.open=false;});});
+})();
+/* 휴대폰 시트: 위쪽 손잡이·제목을 끌어내리거나 손잡이를 누르면 닫기 */
+(()=>{
+  const box=document.getElementById("m-box");if(!box)return;
+  const mob=()=>matchMedia("(max-width:820px)").matches;
+  const isSheet=()=>mob()&&!box.classList.contains("m-cmd")&&!box.classList.contains("m-drawer");
+  new MutationObserver(()=>{if(!isSheet()||!box.firstChild||box.querySelector(":scope>.m-grab"))return;
+    const g=document.createElement("button");g.type="button";g.className="m-grab";g.setAttribute("aria-label","닫기");box.prepend(g);}).observe(box,{childList:true});
+  let y0=null,dy=0;
+  const start=e=>{if(!isSheet())return;const t=e.target;if(!(t.closest(".m-grab")||(t.closest("#m-box>h2")&&box.scrollTop<=0)))return;y0=(e.touches?e.touches[0]:e).clientY;dy=0;box.classList.add("m-dragging");};
+  const move=e=>{if(y0==null)return;dy=Math.max(0,(e.touches?e.touches[0]:e).clientY-y0);box.style.transform=`translateY(${dy}px)`;if(dy>4&&e.cancelable)e.preventDefault();};
+  const end=()=>{if(y0==null)return;y0=null;box.classList.remove("m-dragging");
+    if(dy>90){box.classList.add("m-settle");box.style.transform="translateY(100%)";setTimeout(()=>{box.classList.remove("m-settle");box.style.transform="";closeModal();},180);}
+    else{box.classList.add("m-settle");box.style.transform="";setTimeout(()=>box.classList.remove("m-settle"),220);}};
+  box.addEventListener("touchstart",start,{passive:true});box.addEventListener("touchmove",move,{passive:false});box.addEventListener("touchend",end);box.addEventListener("touchcancel",end);
+  box.addEventListener("click",e=>{if(e.target.closest(".m-grab")&&dy<5)closeModal();});
 })();
 </script>
 </body>
