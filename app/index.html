@@ -3143,6 +3143,14 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #view .btn.btn-sm{min-height:34px}
   #view button:active{transform:translateY(1px)}
 }
+/* ══ 카드·구분선 간격 보정 ══ */
+#view .spx>.sp-typefold{margin-bottom:12px}
+#view .bt-grid+*{margin-top:12px}
+#view .sp-kpis{margin-bottom:12px}
+#view .card:has(+ div > .card:first-child){margin-bottom:14px}
+#view .dash-summary+.dash-quick:empty+.dash-section,#view .dash-summary+.dash-section{margin-top:16px}
+@media (min-width:821px){#view .dash-summary{margin-bottom:16px}}
+#view div:not(.card):has(>.card:last-child)+.card{margin-top:14px}
 </style>
 </head>
 <body>
