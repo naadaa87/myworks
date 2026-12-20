@@ -226,7 +226,7 @@ await p.context().close();
 
 /* ═══ 5. 직원 화면 · 휴대폰 ═══ */
 p = await open(S, PHONE);
-ok((await txt(p, "#tabbar")).replace(/\s+/g, " ").includes("홈") && (await p.locator("#tabbar button").count()) === 5 && (await txt(p, "#tabbar")).includes("전체") && (await txt(p, "#tabbar")).includes("입력"), "휴대폰: 아래 탭 다섯 칸 — 홈·보드·입력·돈·전체");
+ok((await txt(p, "#tabbar")).replace(/\s+/g, " ").includes("홈") && (await p.locator("#tabbar button").count()) === 5 && (await txt(p, "#tabbar")).includes("메뉴") && (await txt(p, "#tabbar")).includes("입력"), "휴대폰: 아래 탭 다섯 칸 — 홈·보드·입력·돈·전체");
 ok(!(await txt(p, "#view")).includes("어떤 일을 하시나요?"), "직원에게는 시작 안내가 나오지 않음");
 await shot(p, "15-phone-home");
 await p.click('#tabbar [data-g="menu"]'); await p.waitForSelector(".menu-grid");

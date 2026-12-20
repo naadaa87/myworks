@@ -2217,10 +2217,13 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobile.goto(`${base}/app/${ordersA}`);
   await header(mobile).locator('.store-subnav [data-store-page="orders"][aria-current="page"]').waitFor();
   await panel(mobile).waitFor({ state: "hidden" });
-  const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "전체", exact: true });
+  const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "메뉴", exact: true });
   await mobileMore.locator("svg").tap();
   await mobile.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
-  await mobileMore.locator("svg").tap();   // 전체는 한 페이지 — 전체 탭을 다시 누르면 닫혀요
+  await mobileMore.locator("svg").tap();   // 메뉴는 한 페이지 — 다시 눌러도 메뉴에 머물러요
+  await mobile.waitForTimeout(200);
+  assert.equal(await mobile.evaluate(() => location.hash), "#/menu");
+  await mobile.locator("#topbar .tb-back").tap();   // 뒤로 가기로 보던 매장으로
   await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
   await mobile.locator("#view .store-switch select").selectOption(storeB.id);   // 휴대폰은 상단 ☰ 대신 매장 제목의 전환 목록으로 이동
   await atHash(mobile, `#/store/${storeB.id}/orders`);
@@ -2582,7 +2585,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
         await page.locator("#topbar [data-g='settings']").click();
       } else {   // 휴대폰: 하단 ‘전체’ → 내 정보 줄
         await page.locator("#tabbar #tb-more").click();
-        await page.locator("#m-box .menu-me").click();
+        await page.locator(".menu-me").click();
       }
     }
     const menuSettings = page => page.locator("#m-box #set-menu");
