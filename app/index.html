@@ -3374,6 +3374,22 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 #view .sp-bar .fchip:first-child{padding-left:2px}
 #view .sp-bar .fchip.on{color:var(--ink);font-weight:700}
 #view .sp-bar .fchip:active{background:var(--line-soft)!important}
+@media (max-width:820px){
+  /* 매장 상세: 지점 바꾸기 제거, 채팅은 아이콘 버튼 */
+  .store-detail-tools .store-switch,.store-heading-title::after{display:none!important}
+  .store-detail-header{grid-template-columns:0 minmax(0,1fr) auto auto;column-gap:4px}
+  .store-detail-tools [data-g="store-chat-panel"]{width:38px;height:38px;min-height:0;padding:0!important;display:grid;place-items:center;border-radius:12px}
+  .store-detail-tools [data-g="store-chat-panel"]::before{content:""!important;width:22px;height:22px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z'/%3E%3C/svg%3E") center/contain no-repeat}
+  .store-detail-tools [data-g="store-chat-panel"]:active,.store-header-actions .store-profile-btn:active{background:var(--line-soft)!important}
+  .store-header-actions .store-profile-btn::before{content:""!important;width:22px;height:22px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='19' cy='12' r='1.8'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='19' cy='12' r='1.8'/%3E%3C/svg%3E") center/contain no-repeat}
+  .store-header-actions .store-profile-btn{border-radius:12px}
+}
+/* iOS Safari: 빈 날짜 입력칸이 칸 밖으로 넘치지 않게 */
+input[type=date],input[type=time],input[type=datetime-local],input[type=month]{min-width:0;max-width:100%;box-sizing:border-box}
+@media (max-width:820px){
+  input[type=date],input[type=time],input[type=datetime-local],input[type=month]{-webkit-appearance:none;appearance:none;min-height:44px;text-align:left}
+  input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value,input[type=datetime-local]::-webkit-date-and-time-value{text-align:left;margin:0}
+}
 </style>
 </head>
 <body>
@@ -6521,7 +6537,7 @@ function vStoreDetail(st,page){
     ${workable?`<div class="task-add">
       <input class="ta-title" id="sta-title" placeholder="새 매장 업무 입력 후 추가" maxlength="120">
       <select id="sta-assignee">${assigneeOpts(ME.id)}</select>
-      <input id="sta-due" type="date">
+      <input id="sta-due" type="date" aria-label="마감일" title="마감일">
       <button class="btn btn-pri ta-btn" data-act="st-task-add" data-id="${st.id}">추가</button>
     </div>`:""}
   </section>`,
@@ -21937,6 +21953,17 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   const close=()=>{for(const d of document.querySelectorAll(".chat-more-menu[open],.chat-reaction-picker[open]"))d.open=false;};
   document.addEventListener("scroll",e=>{if(e.target.closest?.(".chat-more-options,.chat-reaction-options"))return;close();},true);
   addEventListener("resize",close);
+})();
+</script>
+<script>
+/* 매장 정보 ⋯ 메뉴: 다시 누르거나 바깥을 누르면 닫기 */
+(()=>{
+  document.addEventListener("click",e=>{
+    const sum=e.target.closest&&e.target.closest(".store-profile>summary");
+    if(sum){e.preventDefault();const d=sum.parentElement;d.open=!d.open;return;}
+    document.querySelectorAll(".store-profile[open]").forEach(d=>{if(!d.contains(e.target))d.open=false;});
+  },true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".store-profile[open]").forEach(d=>d.open=false);});
 })();
 </script>
 </body>

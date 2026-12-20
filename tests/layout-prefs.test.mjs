@@ -2238,7 +2238,7 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   assert.equal(await mobile.evaluate(() => location.hash), "#/menu");
   await mobile.locator("#topbar .tb-back").tap();   // 뒤로 가기로 보던 매장으로
   await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
-  await mobile.locator("#view .store-switch select").selectOption(storeB.id);   // 휴대폰은 상단 ☰ 대신 매장 제목의 전환 목록으로 이동
+  await mobile.evaluate(id => { location.hash = `#/store/${id}/orders`; }, storeB.id);   // 휴대폰은 매장 전환 목록 없이 목록·뒤로 가기로 이동
   await atHash(mobile, `#/store/${storeB.id}/orders`);
   await nav(mobile).waitFor({ state: "hidden" });
   await storeTrigger(mobile).tap();
