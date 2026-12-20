@@ -57,7 +57,7 @@ r = await call("cr/data", null, A); ok(r.j.snaps.length === 3, "three snapshots"
 /* ── 협찬 건 ── */
 r = await call("cr/deal/save", { title: "브랜드 없음" }, A); ok(r.s === 400, "deal needs brand");
 r = await call("cr/deal/save", { brand: "모노가구", chan_id: "nope" }, A); ok(r.s === 400 && r.j.error === "bad-channel", "deal bad channel");
-r = await call("cr/deal/save", { brand: "모노가구", agency: "플랜에이", person: "이지수", contact: "jisoo@example.com", title: "원목 선반 리뷰", type: "paid", stage: "nego", chan_id: ch1.id, amount: "1,500,000", tax_mode: "vat", items: "긴 영상 1편 + 쇼츠 1편", draft_due: addDays(today, 5), post_due: addDays(today, 10), pay_due: addDays(today, 40), keep_until: addDays(today, 190), usage: "브랜드 인스타그램 재게시", usage_until: addDays(today, 100), excl: "가구 브랜드", excl_until: addDays(today, 60), revisions: 2, guide: "#모노가구 #원목선반", cond: "촬영용 제품은 반납하지 않습니다.", memo: "작년에도 한 번 했음", disc: { how: "제목에 [광고], 영상 처음과 끝에 유료 광고 포함", ok: ["title", "x".repeat(60)] } }, A);
+r = await call("cr/deal/save", { brand: "모노가구", agency: "플랜에이", person: "이지수", contact: "jisoo@example.com", title: "원목 선반 리뷰", type: "paid", stage: "nego", chan_id: ch1.id, amount: "1,500,000", tax_mode: "vat", items: "긴 영상 1편 + 쇼츠 1편", draft_due: addDays(today, 5), post_due: addDays(today, 10), pay_due: addDays(today, 40), keep_until: addDays(today, 190), usage: "브랜드 인스타그램 재게시", usage_until: addDays(today, 100), excl: "가구 브랜드", excl_until: addDays(today, 60), revisions: 2, guide: "#모노가구 #원목선반", cond: "촬영용 제품은 반납하지 않아요.", memo: "작년에도 한 번 했음", disc: { how: "제목에 [광고], 영상 처음과 끝에 유료 광고 포함", ok: ["title", "x".repeat(60)] } }, A);
 const d1 = r.j.deal;
 ok(d1 && d1.amount === 1500000 && d1.tax_mode === "vat" && d1.stage === "nego" && d1.reply === "" && d1.seen === 1 && d1.d.agency === "플랜에이" && d1.d.items.startsWith("긴 영상") && d1.d.revisions === 2 && d1.d.disc.ok.length === 2 && d1.d.disc.ok[1].length === 30 && d1.d.src === "manual" && d1.d.memo === "작년에도 한 번 했음" && d1.terms === null, "deal save " + JSON.stringify(d1.d).slice(0, 80));
 r = await call("cr/deal/save", { id: d1.id, stage: "weird", type: "nope", memo: "메모만 고침" }, S);
@@ -84,7 +84,7 @@ r = await call("cr/deal/seen", { id: d1.id }, A); r = await call("cr/data", null
 r = await call("cr/deal/save", { id: d1.id, memo: "브랜드와 통화함" }, A); ok(r.j.deal.reply === "changed", "memo edit keeps the change request");
 r = await call("cr/deal/save", { id: d1.id, post_due: addDays(today, 17) }, A); ok(r.j.deal.reply === "" && r.j.deal.d.reply_note === "", "editing a term clears the change request");
 r = await call("link/get?t=" + T1); ok(r.j.view.status === "pending" && r.j.view.deal.post_due === addDays(today, 17), "same link shows the edited terms");
-r = await call("link/act", { t: T1, action: "approve", by: "이지수", note: "확인했습니다" }); ok(r.s === 200 && r.j.status === "approved", "brand approves");
+r = await call("link/act", { t: T1, action: "approve", by: "이지수", note: "확인했어요" }); ok(r.s === 200 && r.j.status === "approved", "brand approves");
 r = await call("cr/data", null, A); x = r.j.deals.find(d => d.id === d1.id);
 ok(x.reply === "approved" && x.stage === "contract" && x.terms && x.terms.amount === 1500000 && x.terms.total === 1650000 && x.terms.by === "이지수" && x.terms.post_due === addDays(today, 17) && x.seen === 0, "approval moves to contract and keeps a snapshot");
 r = await call("link/act", { t: T1, action: "approve" }); ok(r.s === 409, "cannot approve twice");
@@ -139,7 +139,7 @@ r = await call("cr/rate/save", { name: "" }, A); ok(r.s === 400, "rate needs nam
 /* ── 미디어킷 ── */
 r = await call("link/create", { kind: "cr-kit", target: "other", days: 365 }, A); ok(r.s === 404, "kit target must be 'kit'");
 r = await call("link/create", { kind: "cr-kit", target: "kit", days: 365 }, A); const TK1 = r.j.token; ok(/^[0-9a-f]{32}$/.test(TK1) && (new Date(r.j.expiresAt) - Date.now()) / 864e5 > 360, "kit link lasts a year");
-r = await call("cr/settings", { set: { kit: { picks: [c2.id, c4.id, c1.id, "nope"], email: "haru@example.com", bio: "혼자 사는 집을 직접 고칩니다." } } }, A);
+r = await call("cr/settings", { set: { kit: { picks: [c2.id, c4.id, c1.id, "nope"], email: "haru@example.com", bio: "혼자 사는 집을 직접 고쳐요." } } }, A);
 r = await call("link/get?t=" + TK1); v = r.j.view;
 ok(r.s === 200 && v.kind === "cr-kit" && v.title === "하루" && v.tagline === "집을 고치는 사람" && v.channels.length === 2 && v.asOf === ym, "kit view");
 const kc = v.channels.find(c => c.platform === "youtube");
@@ -154,12 +154,12 @@ await call("cr/settings", { set: { kit: { cases: true } } }, A);
 r = await call("cr/data", null, A); ok(r.j.kitLink && r.j.kitLink.token === TK1 && r.j.kitLink.views >= 2, "kit link and views in data");
 
 /* ── 협찬 문의 ── */
-r = await call("link/inquiry", { t: TK1, name: "박서연", company: "오크랩", message: "신제품 원목 책상 협업을 제안드립니다.\n예산은 협의 가능합니다." }); ok(r.s === 400 && r.j.error === "need-contact", "inquiry needs a contact");
+r = await call("link/inquiry", { t: TK1, name: "박서연", company: "오크랩", message: "신제품 원목 책상 협업을 제안드려요.\n예산은 협의 가능해요." }); ok(r.s === 400 && r.j.error === "need-contact", "inquiry needs a contact");
 r = await call("link/inquiry", { t: TK1, name: "박서연", company: "오크랩", email: "nope", message: "문의" }); ok(r.s === 400 && r.j.error === "bad-email", "inquiry bad email");
 r = await call("link/inquiry", { t: TK1, company: "오크랩", email: "a@b.co" }); ok(r.s === 400, "inquiry needs message");
 r = await call("link/inquiry", { t: TK1, name: "봇", email: "bot@x.co", message: "스팸", hp: "filled" }); ok(r.s === 200, "honeypot answers ok");
 r = await call("link/inquiry", { t: T1, name: "박서연", email: "a@b.co", message: "문의" }); ok(r.s === 404, "inquiry only on a kit link");
-r = await call("link/inquiry", { t: TK1, name: "박서연", company: "오크랩", email: "seoyeon@oaklab.example", phone: "010-1234-5678", budget: "100~200만 원", type: "paid", message: "신제품 원목 책상 협업을 제안드립니다.\n예산은 협의 가능합니다." }); ok(r.s === 200 && r.j.ok, "inquiry accepted");
+r = await call("link/inquiry", { t: TK1, name: "박서연", company: "오크랩", email: "seoyeon@oaklab.example", phone: "010-1234-5678", budget: "100~200만 원", type: "paid", message: "신제품 원목 책상 협업을 제안드려요.\n예산은 협의 가능해요." }); ok(r.s === 200 && r.j.ok, "inquiry accepted");
 r = await call("cr/data", null, A); const dq = r.j.deals.find(d => d.d.src === "kit");
 ok(r.j.deals.filter(d => d.d.src === "kit").length === 1 && dq.stage === "inquiry" && dq.seen === 0 && dq.brand === "오크랩" && dq.d.person === "박서연" && dq.d.contact.includes("010-1234-5678") && dq.d.inq.budget === "100~200만 원" && dq.title.startsWith("신제품 원목 책상") && dq.d.inq.message.includes("협의 가능"), "inquiry lands as an unread deal (honeypot one dropped)");
 await call("cr/settings", { set: { kit: { inquiry: false } } }, A);
@@ -219,7 +219,7 @@ r = await call("ai/propose", { kind: "cr-deal", payload: { brand: "따숨", titl
 r = await call("ai/propose", { kind: "cr-deal", payload: { title: "브랜드 없음" } }, TK); ok(r.s === 400, "cr-deal needs brand");
 r = await call("proposal/decide", { id: pid, approve: true }, A2); ok(r.s === 200 && r.j.proposal.status === "approved" && r.j.proposal.applied.channel === "하루의 작업실", "approve cr-idea");
 r = await call("proposal/decide", { id: pid2, approve: true }, A2); ok(r.j.proposal.applied.brand === "따숨", "approve cr-deal");
-// D1은 LIKE 패턴을 50바이트까지만 받습니다 — 한글로 긴 채널 이름을 보내도 승인이 깨지지 않아야 합니다
+// D1은 LIKE 패턴을 50바이트까지만 받아요 — 한글로 긴 채널 이름을 보내도 승인이 깨지지 않아야 해요
 r = await call("ai/propose", { kind: "cr-idea", payload: { title: "긴 채널 이름 시험", channel: "하루의 작업실 메인 유튜브 채널 겨울 집 고치기 시리즈", format: "long" } }, TK);
 r = await call("proposal/decide", { id: r.j.proposal.id, approve: true }, A2); ok(r.s === 200 && r.j.proposal.status === "approved" && !r.j.proposal.applied.channel, "long Korean channel name: approved, no wrong channel picked");
 r = await call("ai/propose", { kind: "cr-idea", payload: { title: "영문 대소문자", channel: "하루의 작업실", format: "short" } }, TK);

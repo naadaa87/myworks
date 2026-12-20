@@ -1,5 +1,5 @@
 // 홈택스 자료 자동 수집 서버 시험 — node tests/hometax.test.mjs
-// 팝빌(홈택스 수집)은 tests/mock-upstream.mjs 가 흉내 냅니다. 토큰 서버 흉내는 요청 서명을 다시 계산해 맞을 때만 토큰을 줍니다.
+// 팝빌(홈택스 수집)은 tests/mock-upstream.mjs 가 흉내 내요. 토큰 서버 흉내는 요청 서명을 다시 계산해 맞을 때만 토큰을 줘요.
 import fs from "node:fs"; import path from "node:path"; import { pathToFileURL } from "node:url";
 import { makeD1 } from "./d1-local.mjs";
 import MOCK, { PB_LINK_ID, PB_SECRET } from "./mock-upstream.mjs";
@@ -14,7 +14,7 @@ async function call(p, body, token, method) {
   const req = new Request("https://myworks.ai.kr/api/" + p, { method: method || (body ? "POST" : "GET"), headers: Object.assign({ "content-type": "application/json" }, token ? { authorization: "Bearer " + token } : {}), body: body ? JSON.stringify(body) : undefined });
   DB.resetCount();
   const r = await onRequest({ request: req, env: ENV, next: async () => null });
-  if (p !== "owner-setup" && p !== "restore" && p !== "admin/ws" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // admin/ws(삭제)는 표마다 한 줄씩 지우는 한 묶음(batch) — D1은 묶음을 쿼리 하나로 셉니다
+  if (p !== "owner-setup" && p !== "restore" && p !== "admin/ws" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // admin/ws(삭제)는 표마다 한 줄씩 지우는 한 묶음(batch) — D1은 묶음을 쿼리 하나로 세요
   return { s: r.status, j: await r.json(), q: DB.queries };
 }
 const kd = n => new Date(Date.now() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
@@ -87,7 +87,7 @@ ok(buy2 && buy2.dir === "buy" && buy2.kind === "계산서" && buy2.partner === "
 const cbCancel = docs.find(d => d.memo === "취소거래"), cbSale = docs.find(d => d.kind === "현금영수증" && d.dir === "sale");
 ok(cbCancel && cbCancel.kind === "현금영수증" && cbCancel.dir === "buy" && cbCancel.total === -11000 && cbCancel.vat === -1000 && cbCancel.partner === "문구나라", "cancelled cash receipt comes in as a negative amount");
 ok(cbSale && cbSale.total === 55000 && cbSale.partner === "홍길동" && cbSale.item === "소득공제용", "cash receipt sale mapped");
-// 다시 가져와도 겹치지 않습니다
+// 다시 가져와도 겹치지 않아요
 DB.raw.exec("UPDATE ht_job SET at='2000-01-01T00:00:00.000Z' WHERE state='req'");
 r = await call("tx/ht/collect", { biz_id: BIZ }, A); ok(r.j.requested === 4 && r.j.from === kd(-7), "next time it starts a week before the last run " + r.j.from);
 await call("tx/ht/poll", { biz_id: BIZ }, A); r = await call("tx/ht/poll", { biz_id: BIZ }, A);
@@ -111,7 +111,7 @@ const jobsBefore = DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job").get().n;
 r = await tick(); ok(r.j.ran && DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job WHERE auto=1 AND state='req'").get().n === 4 && DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job").get().n === jobsBefore + 4, "tick 1: requests today's collection " + JSON.stringify(r.j));
 r = await tick(); ok(DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job WHERE state='req'").get().n === 4 && r.j.htAdded === 0, "tick 2: still collecting");
 r = await tick(); ok(r.j.htAdded === 3 && DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job WHERE state='req'").get().n === 0, "tick 3: three new documents added " + JSON.stringify(r.j));
-r = await call("nt/list", null, A); ok(r.j.items[0].title === "홈택스에서 새 증빙 3건을 가져왔습니다" && r.j.items[0].url === "#/tax/docs" && r.j.items[0].type === "money", "admin is told");
+r = await call("nt/list", null, A); ok(r.j.items[0].title === "홈택스에서 새 증빙 3건을 가져왔어요" && r.j.items[0].url === "#/tax/docs" && r.j.items[0].type === "money", "admin is told");
 const nx = DB.raw.prepare("SELECT next_at FROM ht_auto").get().next_at;
 ok(nx > new Date().toISOString() && Date.parse(nx) - Date.now() < 34 * 3600e3 && [21, 22].includes(new Date(nx).getUTCHours()), "next run is tomorrow morning (about 6:30–7:10 Korea time) " + nx);
 r = await tick(); const n4 = DB.raw.prepare("SELECT COUNT(*) AS n FROM ht_job").get().n;
@@ -132,7 +132,7 @@ r = await call("tx/data", null, A); ok(r.j.docs.filter(d => d.source === "hometa
 await call("tx/biz/save", { id: BIZ, biz_no: "999-88-77777" }, A);
 r = await call("tx/ht/collect", { biz_id: BIZ }, A); ok(r.j.error === "not-ready", "different registration number → start over");
 
-/* ── 워크스페이스를 지우면 수집 서비스에 남긴 조회 아이디도 지웁니다 ── */
+/* ── 워크스페이스를 지우면 수집 서비스에 남긴 조회 아이디도 지워요 ── */
 {
   await call("signup", { mode: "new", loginId: "other01", pw: "pw123456", name: "다른 대표", workspace: "다른 회사", contact: "010-0000-0000", agree: true });
   const ows = DB.raw.prepare("SELECT id FROM workspaces WHERE name='다른 회사'").get().id;

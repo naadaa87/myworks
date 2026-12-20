@@ -60,14 +60,14 @@ r = await call("cm/order/claim", { id: so2.id, type: "exchange", reason: "부서
 ok(r.j.created && r.j.created.status === "new" && r.j.created.amount === 0 && r.j.created.source === "exchange" && r.j.order.status === "shipped", "exchange creates reship");
 // 공급처·발주
 r = await call("cm/supplier/save", { name: "쿠키공방", contact: "최공방", phone: "010-9" }, A); const sup = r.j.supplier; ok(sup.name === "쿠키공방", "supplier");
-r = await call("cm/po/save", { supplier_id: sup.id, items: [{ product_id: pC.id, name: "수제 쿠키", option: "초코", qty: 100, cost: 3800 }, { name: "포장 상자", qty: 200, cost: 150 }, { name: "", qty: 1 }], expected: today, memo: "오전 입고 부탁드립니다" }, A);
+r = await call("cm/po/save", { supplier_id: sup.id, items: [{ product_id: pC.id, name: "수제 쿠키", option: "초코", qty: 100, cost: 3800 }, { name: "포장 상자", qty: 200, cost: 150 }, { name: "", qty: 1 }], expected: today, memo: "오전 입고 부탁드려요" }, A);
 const po = r.j.po; ok(po.status === "draft" && po.items.length === 2 && po.total === 410000 && /^PO-\d{6}-01$/.test(po.no), "po draft " + po.no);
 r = await call("link/create", { kind: "po", target: po.id }, A); const tok = r.j.token; ok(r.s === 200 && tok, "po link");
 r = await call("link/get?t=" + tok); ok(r.j.view.kind === "po" && r.j.view.status === "draft" && r.j.view.po.items.length === 2 && r.j.view.client === "쿠키공방", "po view draft");
 r = await call("link/act", { t: tok, action: "approve" }); ok(r.s === 409, "draft not confirmable");
 r = await call("cm/po/status", { id: po.id, status: "sent" }, A); ok(r.j.po.status === "sent" && r.j.po.ordered_at, "po sent");
 r = await call("cm/po/save", { id: po.id, memo: "x" }, A); ok(r.s === 409, "sent po locked");
-r = await call("link/act", { t: tok, action: "change", note: "포장 상자는 150개만 가능합니다", by: "최공방" }); ok(r.j.status === "changed", "supplier change");
+r = await call("link/act", { t: tok, action: "change", note: "포장 상자는 150개만 가능해요", by: "최공방" }); ok(r.j.status === "changed", "supplier change");
 r = await call("cm/po/save", { id: po.id, items: [{ product_id: pC.id, name: "수제 쿠키", option: "초코", qty: 100, cost: 3800 }, { name: "포장 상자", qty: 150, cost: 150 }] }, A); ok(r.j.po.total === 402500, "edit after change");
 await call("cm/po/status", { id: po.id, status: "sent" }, A);
 r = await call("link/act", { t: tok, action: "approve", note: "11/20 출고", by: "최공방" }); ok(r.s === 200 && r.j.status === "approved", "supplier confirm");

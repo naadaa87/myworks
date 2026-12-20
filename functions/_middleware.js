@@ -1,25 +1,25 @@
 /* 마이웍스 서버 v4 — 회원가입 · 승인 · 멀티 워크스페이스 · 등급(베이직/프로) · 업종 모듈 · AI 접속
    Cloudflare Pages Functions + D1 (바인딩 변수 이름: DB)
 
-   · 이 파일은 저장소의 functions/_middleware.js 위치에 둡니다.
-   · 테이블은 첫 요청 때 자동으로 만들어지고, 이전 버전(v1~v3) 데이터는 그대로 이어서 씁니다.
-   · 처음 설정한 계정이 운영자가 되어 새 워크스페이스 가입을 승인합니다.
-     운영자도 각 워크스페이스의 업무 내용은 볼 수 없고, 가입·이용 상태와 등급만 관리합니다.
+   · 이 파일은 저장소의 functions/_middleware.js 위치에 둬요.
+   · 테이블은 첫 요청 때 자동으로 만들어지고, 이전 버전(v1~v3) 데이터는 그대로 이어서 써요.
+   · 처음 설정한 계정이 운영자가 되어 새 워크스페이스 가입을 승인해요.
+     운영자도 각 워크스페이스의 업무 내용은 볼 수 없고, 가입·이용 상태와 등급만 관리해요.
    · 등급: 베이직(나 혼자 + 구성원 2명, 브랜드 2개, 읽기 토큰 1개) / 프로(구성원 10명 포함, 업종 모듈, 쓰기 토큰).
-     업종 모듈: space(마이스토어) · outsourcing(거래) · commerce(마이셀러) · tax(마이택스) · people(피플) · marketing(마이마케팅) · creator(마이크리에이터) · edu(마이에듀) — 프로 워크스페이스에서 켜고 끕니다.
-   · AI 접속: 개인 API 토큰(Bearer)으로 외부 AI가 /api/ai/* 를 읽고, 쓰기 토큰은 "제안"을 올립니다. /mcp 는 같은 기능의 MCP 서버입니다.
-   · 확인 링크: 계정 없는 고객·거래처가 /#/link/<token> 에서 견적 승인·납품 확인만 합니다.
+     업종 모듈: space(마이스토어) · outsourcing(거래) · commerce(마이셀러) · tax(마이택스) · people(피플) · marketing(마이마케팅) · creator(마이크리에이터) · edu(마이에듀) — 프로 워크스페이스에서 켜고 꺼요.
+   · AI 접속: 개인 API 토큰(Bearer)으로 외부 AI가 /api/ai/* 를 읽고, 쓰기 토큰은 "제안"을 올려요. /mcp 는 같은 기능의 MCP 서버예요.
+   · 확인 링크: 계정 없는 고객·거래처가 /#/link/<token> 에서 견적 승인·납품 확인만 해요.
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
-   · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리합니다. */
+   · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리해요. */
 
 const SCHEMA = "30";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
-const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있습니다
-const EXT_MODULES = ["commerce", "tax", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 끕니다)
+const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있어요
+const EXT_MODULES = ["commerce", "tax", "marketing", "creator", "edu"];     // 확장판 — 마이스토어 · 마이셀러 · 마이택스 · 피플 · 마이마케팅 · 마이크리에이터 · 마이에듀 (워크스페이스 관리자가 켜고 꺼요)
 const PLAN_LIMITS = { basic: { brands: 2, members: 2, tokens: 1 }, pro: { brands: 1000, members: 10, tokens: 20 }, beta: { brands: 1000, members: 30, tokens: 20 } };   // members = 관리자 외 구성원 수
-/* 무료 공개 기간 — 결제를 붙이기 전까지 모든 워크스페이스가 프로 기능과 확장판을 무료로 씁니다.
-   유료로 바꿀 때 false로 바꾸면 워크스페이스마다 저장된 등급(베이직·프로·기한)이 다시 적용됩니다. 데이터는 그대로입니다. */
+/* 무료 공개 기간 — 결제를 붙이기 전까지 모든 워크스페이스가 프로 기능과 확장판을 무료로 써요.
+   유료로 바꿀 때 false로 바꾸면 워크스페이스마다 저장된 등급(베이직·프로·기한)이 다시 적용돼요. 데이터는 그대로예요. */
 const FREE_BETA = true;
 const AI_HOUR_LIMIT = 60, AI_DAY_LIMIT = 1500;
 const MARGIN = 15000;              // 동기화 누락 방지용 여유(ms)
@@ -34,7 +34,7 @@ const ID_RE = /^[a-z0-9][a-z0-9._-]{3,19}$/;
 const INVITE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const ARR = { member: "members", project: "projects", store: "stores", task: "tasks", comment: "comments", fin: "finance", routine: "routines", template: "templates", plan: "plans", act: "activity", contact: "contacts", prop: "proposals" };
 const STRIP = { project: ["budget", "vendorNotes"], store: ["monthlyTarget"] };   // 협력사에게 보내지 않는 금액 항목
-const MGR_ONLY = new Set(["contact", "prop"]);   // 연락처(고객·거래처)와 AI 제안은 관리자·직원만 받습니다
+const MGR_ONLY = new Set(["contact", "prop"]);   // 연락처(고객·거래처)와 AI 제안은 관리자·직원만 받아요
 
 let READY = false;
 const VIS = new Map();             // 협력사 열람 범위 캐시
@@ -57,7 +57,7 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS links(token TEXT PRIMARY KEY, ws TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT, result TEXT, note TEXT)",
   "CREATE INDEX IF NOT EXISTS idx_links_target ON links(ws, kind, target)"
 ];
-// 나중에 더해진 칸 — 이미 있으면 그대로 둡니다
+// 나중에 더해진 칸 — 이미 있으면 그대로 둬요
 const ADD_COLS = [
   ["accounts", "agreed_at TEXT"],
   ["workspaces", "sp_ver INTEGER NOT NULL DEFAULT 0"],
@@ -102,7 +102,7 @@ const clip = (s, n) => String(s ?? "").trim().slice(0, n);
 const normId = s => String(s ?? "").trim().toLowerCase();
 const ROLE_LIST = ["admin", "staff", "partner", "worker", "facility"];
 const roleOk = r => ROLE_LIST.includes(r) ? r : "staff";
-const isField = me => me.role === "worker" || me.role === "facility";   // 현장 역할 — 스페이스 화면만 씁니다
+const isField = me => me.role === "worker" || me.role === "facility";   // 현장 역할 — 스페이스 화면만 써요
 const isUnique = e => /UNIQUE|constraint/i.test(String((e && e.message) || e));
 const hex = bytes => [...bytes].map(x => x.toString(16).padStart(2, "0")).join("");
 function rand(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return hex(a); }
@@ -203,7 +203,7 @@ async function ensure(db) {
     }
     await db.exec(POST_DDL.join("\n"));
     await migrateLegacy(db);
-    // 운영자 워크스페이스는 프로 + 스페이스로 시작합니다 (처음 올릴 때 한 번)
+    // 운영자 워크스페이스는 프로 + 스페이스로 시작해요 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
   if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"].includes(v)) {
@@ -268,7 +268,7 @@ async function ensure(db) {
     }
   }
   if (v !== SCHEMA) {
-    // 29: 기존 매장 모두 마이스토어 켜기 — 한 번만 (mw_meta 표시). 이후 매장별로 끈 설정은 다시 켜지 않습니다
+    // 29: 기존 매장 모두 마이스토어 켜기 — 한 번만 (mw_meta 표시). 이후 매장별로 끈 설정은 다시 켜지 않아요
     if (!await db.prepare("SELECT 1 AS x FROM mw_meta WHERE k='mig_store_on'").first()) {
       const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0 });
       await db.batch([
@@ -373,7 +373,7 @@ async function loadVis(db, me, fresh) {
 }
 const rawStrip = (raw, fields) => { const d = parse(raw); if (!d) return raw; for (const f of fields) delete d[f]; return JSON.stringify(d); };
 const rawOk = raw => typeof raw === "string" && raw.charCodeAt(0) === 123 && raw.charCodeAt(raw.length - 1) === 125;   // { ... }
-// 역할에 맞게 보낼 내용을 정합니다. null = 보내지 않음, deleted = 그 화면에서 지움 (data는 저장된 JSON 문자열)
+// 역할에 맞게 보낼 내용을 정해요. null = 보내지 않음, deleted = 그 화면에서 지움 (data는 저장된 JSON 문자열)
 function pick(me, r, vis) {
   const k = r.kind;
   if (k === "plan") return r.own === me.id ? r : null;                 // 플랜은 본인 것만 (모든 역할)
@@ -382,7 +382,7 @@ function pick(me, r, vis) {
   if (k === "meta") return r;
   if (k === "act") return r.own === me.id ? r : null;
   if (k === "member") return r.deleted || r.id === me.id ? r : { ...r, data: rawStrip(r.data, ["loginId", "spRate"]) };
-  if (isField(me)) {   // 청소 근무자·시설 담당은 본인에게 배정된 업무만 받습니다
+  if (isField(me)) {   // 청소 근무자·시설 담당은 본인에게 배정된 업무만 받아요
     if (k === "task") return !r.deleted && r.own === me.id ? r : { ...r, data: null, deleted: 1 };
     return null;
   }
@@ -523,7 +523,7 @@ const PUBLIC = {
         if (betaIn) { code = await db.prepare("SELECT * FROM adm_code WHERE code=?1").bind(betaIn).first(); if (!codeUsable(code)) return fail("bad-beta", 404); }
         else if (pl.signup === "code") return fail("need-beta", 403);
         const ws = "w_" + rand(6);
-        if (code || pl.signup === "open") {   // 베타 코드 또는 자동 개설 — 승인 없이 바로 엽니다
+        if (code || pl.signup === "open") {   // 베타 코드 또는 자동 개설 — 승인 없이 바로 열어요
           const c = await db.prepare("SELECT COUNT(*) AS n FROM workspaces WHERE created_at>=?1").bind(new Date(Date.now() - 3600e3).toISOString()).first();
           if (c && Number(c.n) >= 30) return fail("busy", 429);
           const st = startTier(code ? { plan: code.plan, modules: parse(code.modules) || [], days: code.days } : pl.newPlan);
@@ -544,7 +544,7 @@ const PUBLIC = {
           db.prepare("INSERT INTO workspaces(id,name,status,admin_login,contact,note,invite,created_at,ref_ws) VALUES(?1,?2,'pending',?3,?4,?5,NULL,?6,?7)").bind(ws, wsName, lid, contact, note, now, refWs),
           db.prepare("INSERT INTO accounts(login_id,ws,member_id,pw,status,role,is_owner,name,contact,note,created_at,agreed_at) VALUES(?1,?2,?3,?4,'pending','admin',0,?5,?6,?7,?8,?9)").bind(lid, ws, mid, pw, name, contact, note, now, agreed)
         ]);
-        await notifyOps(db, "ws", { type: "sys", title: "새 워크스페이스 개설 신청이 들어왔습니다", body: `${wsName} · ${name}`, url: "#/admin", tag: "ws-pending" });
+        await notifyOps(db, "ws", { type: "sys", title: "새 워크스페이스 개설 신청이 들어왔어요", body: `${wsName} · ${name}`, url: "#/admin", tag: "ws-pending" });
         return json({ ok: true, status: "pending", mode, workspace: wsName });
       }
       const code = String(b.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -553,7 +553,7 @@ const PUBLIC = {
       const c = await db.prepare("SELECT COUNT(*) AS n FROM accounts WHERE ws=?1 AND status='pending'").bind(w.id).first();
       if (c && Number(c.n) >= MAX_PENDING_JOIN) return fail("busy", 429);
       await db.prepare("INSERT INTO accounts(login_id,ws,member_id,pw,status,role,is_owner,name,contact,note,created_at,agreed_at) VALUES(?1,?2,?3,?4,'pending','staff',0,?5,?6,?7,?8,?9)").bind(lid, w.id, mid, pw, name, contact, note, now, agreed).run();
-      await notify(db, w.id, await whoIs(db, w.id, ["admin"]), { type: "team", title: "참여 요청이 들어왔습니다", body: `${name} 님이 초대 코드로 참여를 요청했습니다.`, url: "#/members", tag: "join-req" });
+      await notify(db, w.id, await whoIs(db, w.id, ["admin"]), { type: "team", title: "참여 요청이 들어왔어요", body: `${name} 님이 초대 코드로 참여를 요청했어요.`, url: "#/members", tag: "join-req" });
       return json({ ok: true, status: "pending", mode, workspace: w.name });
     } catch (e) { if (isUnique(e)) return fail("taken", 409); throw e; }
   },
@@ -597,7 +597,7 @@ const PUBLIC = {
 /* ───────── 개인 화면 설정 ───────── */
 const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
 const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
-// 매장 상세에서 숨길 수 있는 탭 — 워크스페이스 전체(모든 사람·모든 매장)에 적용하며 관리자만 바꿉니다. 매장 정보(overview)는 늘 보입니다
+// 매장 상세에서 숨길 수 있는 탭 — 워크스페이스 전체(모든 사람·모든 매장)에 적용하며 관리자만 바꿔요. 매장 정보(overview)는 늘 보여요
 const UI_STORE_TAB_KEYS = ["my:", "my:board", "my:clean", "my:day", "work", "my:fac", "my:res", "reservations", "my:chat", "chat", "my:mkt", "inventory", "orders", "staff", "payables", "my:kpi", "my:set"];
 const UI_PREF_LIST_MAX = 64;
 const uiPrefsPrefix = memberId => "ui:" + JSON.stringify(memberId) + ":";
@@ -1534,7 +1534,7 @@ const PRIVATE = {
     return json({ ok: true, ...flags, prefs });
   },
 
-  // 매장 탭 숨김(워크스페이스 공용) — 관리자만 저장합니다. 읽기는 ui/prefs 응답의 storeTabsHidden으로 받습니다
+  // 매장 탭 숨김(워크스페이스 공용) — 관리자만 저장해요. 읽기는 ui/prefs 응답의 storeTabsHidden으로 받아요
   async "ui/store-tabs"(db, me, b, req, url, env) {
     if (req.method !== "POST") {
       const response = fail("method-not-allowed", 405);
@@ -1631,7 +1631,7 @@ const PRIVATE = {
       let ok = true;
       if (x.kind === "plan") { const e = planEx.get(x.id); ok = (!e || !e.own || e.own === me.id) && (x.deleted || String(x.data.memberId || "") === me.id); }
       else if (x.kind === "meta") ok = me.role === "admin" || me.role === "staff";
-      else if (field) {   // 현장 역할: 본인 업무의 진행 상태와 활동 기록만 반영됩니다
+      else if (field) {   // 현장 역할: 본인 업무의 진행 상태와 활동 기록만 반영돼요
         if (x.kind === "task") {
           const e = taskEx.get(x.id);
           ok = !x.deleted && !!e && e.own === me.id;
@@ -1649,7 +1649,7 @@ const PRIVATE = {
         } else if (x.kind === "store") {
           const e = storeEx.get(x.id);
           ok = !x.deleted && !!e && vis.S.has(x.id);
-          if (ok) {   // 협력사는 점검 기록만 반영됩니다
+          if (ok) {   // 협력사는 점검 기록만 반영돼요
             const cur = parse(e.data) || {};
             x.data = { ...cur, checks: Array.isArray(x.data.checks) ? x.data.checks.slice(0, 30) : (cur.checks || []), updatedAt: x.data.updatedAt || cur.updatedAt };
           }
@@ -1664,12 +1664,12 @@ const PRIVATE = {
       items.push({ kind: x.kind, id: x.id, data: x.data, deleted: x.deleted, own: x.kind === "act" ? me.id : undefined });
     }
     if (items.length) {
-      // 알림에 쓸 저장 전 상태 — 새로 맡긴 업무·검토 요청·새 의견을 가려냅니다
+      // 알림에 쓸 저장 전 상태 — 새로 맡긴 업무·검토 요청·새 의견을 가려내요
       const ntTasks = items.filter(x => x.kind === "task" && !x.deleted && x.data && ((x.data.assigneeId && String(x.data.assigneeId) !== me.id) || x.data.status === "검토"));
       const ntCmts = items.filter(x => x.kind === "comment" && !x.deleted && x.data && String(x.data.memberId || "") === me.id);
       const ntPrev = ntTasks.length ? (partner || field ? taskEx : await lookup("task", ntTasks.map(x => x.id))) : new Map();
       const ntCmtEx = ntCmts.length ? await lookup("comment", ntCmts.map(x => x.id)) : new Map();
-      // 새로 등록한 매장은 마이스토어를 바로 시작합니다 (이미 설정이 있는 매장은 그대로 둡니다)
+      // 새로 등록한 매장은 마이스토어를 바로 시작해요 (이미 설정이 있는 매장은 그대로 둬요)
       const storeNew = items.filter(x => x.kind === "store" && !x.deleted).map(x => x.id);
       const storeHad = storeNew.length && isMgr(me) ? await lookup("store", storeNew) : null;
       const startIds = storeHad ? storeNew.filter(id => !storeHad.has(id)) : [];
@@ -1694,7 +1694,7 @@ const PRIVATE = {
     await db.batch([
       db.prepare("UPDATE accounts SET pw=?1, fails=0, lock_until=0 WHERE ws=?2 AND member_id=?3").bind(await makePw(b.pw), me.ws, me.id),
       db.prepare("DELETE FROM sess WHERE ws=?1 AND member_id=?2 AND token<>?3").bind(me.ws, me.id, me.token),
-      ntDrop(db, me.ws, me.id)   // 다른 기기는 로그아웃되므로 푸시 등록도 지웁니다. 지금 기기는 앱이 곧 다시 등록합니다
+      ntDrop(db, me.ws, me.id)   // 다른 기기는 로그아웃되므로 푸시 등록도 지워요. 지금 기기는 앱이 곧 다시 등록해요
     ]);
     return json({ ok: true });
   },
@@ -1748,7 +1748,7 @@ const PRIVATE = {
       stmts.push(db.prepare("UPDATE accounts SET login_id=?1, role=?2, name=?3, status=CASE WHEN status IN ('active','disabled') THEN ?4 ELSE status END, pw=COALESCE(?5,pw), fails=CASE WHEN ?5 IS NULL THEN fails ELSE 0 END, lock_until=CASE WHEN ?5 IS NULL THEN lock_until ELSE 0 END WHERE ws=?6 AND member_id=?7")
         .bind(lid, next.role, next.name, status, pwNew, me.ws, id));
       if (acc.login_id !== lid) stmts.push(db.prepare("UPDATE workspaces SET admin_login=?1 WHERE id=?2 AND admin_login=?3").bind(lid, me.ws, acc.login_id));
-    } else if (pwNew) {   // 비밀번호 없이 옮겨진 구성원에게 계정을 새로 만듭니다
+    } else if (pwNew) {   // 비밀번호 없이 옮겨진 구성원에게 계정을 새로 만들어요
       if (await loginTaken(db, lid)) return fail("taken", 409);
       stmts.push(db.prepare("INSERT INTO accounts(login_id,ws,member_id,pw,status,role,is_owner,name,contact,note,created_at) VALUES(?1,?2,?3,?4,?5,?6,0,?7,'','',?8)").bind(lid, me.ws, id, pwNew, status, next.role, next.name, iso()));
     }
@@ -1807,7 +1807,7 @@ const PRIVATE = {
     return json({ ok: true, invite });
   },
 
-  /* 등급·모듈 — 프로 워크스페이스의 관리자가 모듈을 켜고 끕니다 (데이터는 꺼도 남습니다) */
+  /* 등급·모듈 — 프로 워크스페이스의 관리자가 모듈을 켜고 꺼요 (데이터는 꺼도 남아요) */
   async "ws/modules"(db, me, b) {
     if (me.role !== "admin") return fail("forbidden", 403);
     if (me.plan !== "pro") return fail("plan-limit", 403, { what: "modules", limit: 0 });
@@ -1828,7 +1828,7 @@ const PRIVATE = {
     return json({ ok: true, settings: await wsSettings(db, me.ws) });
   },
 
-  /* AI 접속 토큰 — 관리자·직원. 토큰 원문은 만들 때 한 번만 보여 주고 해시만 저장합니다 */
+  /* AI 접속 토큰 — 관리자·직원. 토큰 원문은 만들 때 한 번만 보여 주고 해시만 저장해요 */
   async "token/create"(db, me, b) {
     if (me.role !== "admin" && me.role !== "staff") return fail("forbidden", 403);
     const scope = b.scope === "write" ? "write" : "read";
@@ -1862,12 +1862,12 @@ const PRIVATE = {
     if (!target || !await LINK_KINDS[kind].exists(db, me, target)) return fail("not-found", 404);
     const days = clampInt(b.days, 1, kind === "cr-kit" || kind === "ed-guard" ? 365 : 180, 30), token = rand(16), now = Date.now();   // 미디어킷·보호자 페이지는 오래 걸어 두는 주소라 1년까지
     await db.batch([
-      db.prepare("UPDATE links SET expires_at=?3 WHERE ws=?1 AND kind=?2 AND target=?4 AND used_at IS NULL").bind(me.ws, kind, new Date(now - 1000).toISOString(), target),   // 같은 대상의 이전 링크는 닫습니다
+      db.prepare("UPDATE links SET expires_at=?3 WHERE ws=?1 AND kind=?2 AND target=?4 AND used_at IS NULL").bind(me.ws, kind, new Date(now - 1000).toISOString(), target),   // 같은 대상의 이전 링크는 닫아요
       db.prepare("INSERT INTO links(token,ws,kind,target,created_by,created_at,expires_at,opts) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)").bind(token, me.ws, kind, target, me.id, iso(), new Date(now + days * 864e5).toISOString(), kind === "project" ? JSON.stringify({ tasks: b.tasks !== false }) : null)
     ]);
     return json({ ok: true, token, expiresAt: new Date(now + days * 864e5).toISOString() });
   },
-  async "link/revoke"(db, me, b) {   // 공유 중지 — 링크를 바로 닫습니다 (만든 사람 또는 관리자)
+  async "link/revoke"(db, me, b) {   // 공유 중지 — 링크를 바로 닫아요 (만든 사람 또는 관리자)
     if (me.role === "partner" || isField(me)) return fail("forbidden", 403);
     const t = String(b.token || "");
     const past = new Date(Date.now() - 1000).toISOString();
@@ -1909,7 +1909,7 @@ const PRIVATE = {
     const data = b.data;
     if (!isBackup(data)) return fail("bad-backup");
     const members = data.members.filter(m => m && m.id != null && m.loginId).map(m => ({ ...m }));
-    // 복원하는 관리자와 운영자 계정은 접속이 끊기지 않도록 지킵니다
+    // 복원하는 관리자와 운영자 계정은 접속이 끊기지 않도록 지켜요
     const prot = (await db.prepare("SELECT login_id, member_id, is_owner FROM accounts WHERE ws=?1 AND (member_id=?2 OR is_owner=1)").bind(me.ws, me.id).all()).results || [];
     const keep = new Set(prot.map(a => a.login_id));
     const extra = [];
@@ -1944,7 +1944,7 @@ const PRIVATE = {
       db.prepare("UPDATE accounts SET member_id='~'||login_id WHERE ws=?1 AND status IN ('active','disabled')").bind(me.ws),
       db.prepare(ACC_UPSERT).bind(me.ws, now, JSON.stringify(plan.accs)),
       ...upserts(db, me.ws, items, ts()),
-      ...spR.stmts,    // 스페이스 데이터가 든 백업이면 함께 되돌립니다 (없으면 그대로 둠)
+      ...spR.stmts,    // 스페이스 데이터가 든 백업이면 함께 되돌려요 (없으면 그대로 둠)
       ...modR.stmts,   // 아웃소싱·커머스 데이터도 같은 방식
       db.prepare("UPDATE workspaces SET name=?1, last_active=?2, sp_ver=sp_ver+1 WHERE id=?3").bind(wsName, now, me.ws),
       db.prepare("DELETE FROM sess WHERE ws=?1 AND token<>?2").bind(me.ws, me.token),
@@ -1957,7 +1957,7 @@ const PRIVATE = {
   async wipe(db, me) {
     if (me.role !== "admin") return fail("forbidden", 403);
     const now = ts(), tpl = defaultTemplate();
-    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.filter(t => !OS_VENDOR_TABLES.includes(t)).concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 운영 시간·공통 체크리스트·상품·채널·설정은 남깁니다
+    await db.exec(spWipeSql(me.ws).concat(OS_TABLES.filter(t => !OS_VENDOR_TABLES.includes(t)).concat(["cm_order", "cm_inquiry", "cm_cost", "tx_doc", "tx_kval", "pp_shift", "pp_att", "pp_job", "pp_pay"]).map(t => `DELETE FROM ${t} WHERE ws=${wsLit(me.ws)}`)).join("\n"));   // 운영 시간·공통 체크리스트·상품·채널·설정은 남겨요
     await db.batch([
       db.prepare("UPDATE ent SET deleted=1, data=NULL, ua=?1 WHERE ws=?2 AND kind NOT IN ('member','meta') AND deleted=0").bind(now, me.ws),
       ...SP_ORDER_STOCK_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(me.ws)),
@@ -1971,15 +1971,15 @@ const PRIVATE = {
     return json({ ok: true });
   },
 
-  /* 운영 콘솔 — 운영자 전용 (업무 내용은 다루지 않습니다) */
+  /* 운영 콘솔 — 운영자 전용 (업무 내용은 다루지 않아요) */
   async "admin/ws"(db, me, b) {
     const act = String(b.action || "");
     const need = { plan: "ws", note: "ws", extend: "extend", approve: "ws", reject: "ws", suspend: "ws", activate: "ws", delete: "danger", resetpw: "acct" }[act] || "danger";
     const no = opNeed(me, need); if (no) return no;
     const w = await db.prepare("SELECT * FROM workspaces WHERE id=?1").bind(String(b.id || "")).first();
     if (!w) return fail("not-found", 404);
-    if (act === "plan") {   // 등급·모듈·기한·한도 — 운영자 본인 워크스페이스도 바꿀 수 있습니다
-      const plan = planOk(b.plan), modules = modulesOk(b.modules).filter(m => EXT_MODULES.includes(m));   // 확장판 선택은 등급과 따로 저장합니다 (베이직이면 적용만 안 됨)
+    if (act === "plan") {   // 등급·모듈·기한·한도 — 운영자 본인 워크스페이스도 바꿀 수 있어요
+      const plan = planOk(b.plan), modules = modulesOk(b.modules).filter(m => EXT_MODULES.includes(m));   // 확장판 선택은 등급과 따로 저장해요 (베이직이면 적용만 안 됨)
       const until = dOk(b.until) || null;
       const lim = {}; const L = b.limits && typeof b.limits === "object" ? b.limits : {};
       for (const k of ["brands", "members", "tokens"]) if (L[k] !== undefined && L[k] !== "" && L[k] !== null) { const n = clampInt(L[k], 0, 100000, null); if (n !== null) lim[k] = n; }
@@ -1989,11 +1989,11 @@ const PRIVATE = {
       ]);
       return json({ ok: true, plan, modules, planUntil: until || "", limits: lim });
     }
-    if (act === "note") {   // 운영 메모·무료 제공 표시 — 운영자에게만 보입니다
+    if (act === "note") {   // 운영 메모·무료 제공 표시 — 운영자에게만 보여요
       await db.batch([db.prepare("UPDATE workspaces SET op_note=?1, comp=?2 WHERE id=?3").bind(clip(b.note, 1000), b.comp ? 1 : 0, w.id), admLog(db, "note", w, `운영 메모 저장${b.comp ? " · 무료 제공" : ""}`)]);
       return json({ ok: true });
     }
-    if (act === "extend") {   // 프로 기한 연장 — 남은 기한 뒤에 이어 붙입니다
+    if (act === "extend") {   // 프로 기한 연장 — 남은 기한 뒤에 이어 붙여요
       if (w.plan === "pro" && !w.plan_until) return fail("unlimited");
       const days = clampInt(b.days, 1, 3650, 30), today = kstToday();
       const base = w.plan === "pro" && w.plan_until && w.plan_until > today ? w.plan_until : today;
@@ -2036,8 +2036,8 @@ const PRIVATE = {
       return json({ ok: true });
     }
     if (act === "delete") {
-      await htForget(db, w.id);   // 수집 서비스에 등록해 둔 홈택스 조회 아이디부터 지웁니다
-      await db.batch(SP_TABLES.concat(OS_TABLES, CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES, NT_TABLES, MSG_TABLES, HT_TABLES, ["ws_set", "api_tokens", "links", "mod_set", "invites"]).map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)));   // 한 묶음으로 — 중간에 끊겨 반만 지워지는 일이 없습니다
+      await htForget(db, w.id);   // 수집 서비스에 등록해 둔 홈택스 조회 아이디부터 지워요
+      await db.batch(SP_TABLES.concat(OS_TABLES, CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES, NT_TABLES, MSG_TABLES, HT_TABLES, ["ws_set", "api_tokens", "links", "mod_set", "invites"]).map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)));   // 한 묶음으로 — 중간에 끊겨 반만 지워지는 일이 없어요
       await db.batch([
         ...WORKSPACE_CHAT_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)),
         ...(isStaging(db.env) ? STORE_VAULT_WORKSPACE_TABLES.map(t => db.prepare(`DELETE FROM ${t} WHERE ws=?1`).bind(w.id)) : []),
@@ -2068,9 +2068,9 @@ const PRIVATE = {
 };
 
 /* ═════════ 스페이스 — 공간 운영 (예약 → 청소 배정 → 체크리스트 → 확인 → 손익) ═════════
-   · 지점 = 마이웍스 매장. 매장마다 스페이스 운영 여부와 운영 프로필(sp_prof)을 둡니다.
-   · 담당자·제출자 칸에는 구성원 id를 저장합니다. (예전 스페이스에서 가져온 기록은 이름이 남아 있을 수 있습니다)
-   · 청소 근무자·시설 담당에게는 예약자 이름·연락처·금액을 보내지 않습니다. */
+   · 지점 = 마이웍스 매장. 매장마다 스페이스 운영 여부와 운영 프로필(sp_prof)을 둬요.
+   · 담당자·제출자 칸에는 구성원 id를 저장해요. (예전 스페이스에서 가져온 기록은 이름이 남아 있을 수 있어요)
+   · 청소 근무자·시설 담당에게는 예약자 이름·연락처·금액을 보내지 않아요. */
 const SP_DDL = [
   "CREATE TABLE IF NOT EXISTS sp_prof(ws TEXT NOT NULL, sid TEXT NOT NULL, d TEXT NOT NULL, ua TEXT, PRIMARY KEY(ws,sid))",
   "CREATE TABLE IF NOT EXISTS sp_set(ws TEXT NOT NULL, k TEXT NOT NULL, v TEXT, PRIMARY KEY(ws,k))",
@@ -2224,7 +2224,7 @@ function spSettings(s) {
     reply_tpl: Array.isArray(s.reply_tpl) ? s.reply_tpl.map(x => clip(x, 400)).filter(Boolean).slice(0, 20) : []
   };
 }
-// 예약 채널별 플랫폼 수수료율(%) — 손익에서 실수령액 계산에 씁니다. 비워 두면(모두 0) 월 비용의 수수료율을 씁니다
+// 예약 채널별 플랫폼 수수료율(%) — 손익에서 실수령액 계산에 써요. 비워 두면(모두 0) 월 비용의 수수료율을 써요
 const SP_CHANNELS = ["naver", "spacecloud", "airbnb", "direct", "other"];
 function spFees(f) {
   f = f && typeof f === "object" ? f : {};
@@ -2232,7 +2232,7 @@ function spFees(f) {
   for (const k of SP_CHANNELS) { const n = Number(f[k]); o[k] = Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n * 100) / 100)) : 0; }
   return o;
 }
-// 외부 AI용 오늘 요약 (관리자·직원 토큰) — 예약자 연락처는 보내지 않습니다
+// 외부 AI용 오늘 요약 (관리자·직원 토큰) — 예약자 연락처는 보내지 않아요
 async function spAiToday(db, me) {
   const today = kstToday(), tmr = addDaysS(today, 1), mgr = isMgr(me);
   const sc = await spScope(db, me);
@@ -2260,9 +2260,9 @@ async function spAiToday(db, me) {
   };
 }
 
-/* 한 행 = JSON 한 줄로 받아 그대로 이어 붙입니다 (서버 계산을 줄이기 위해) */
+/* 한 행 = JSON 한 줄로 받아 그대로 이어 붙여요 (서버 계산을 줄이기 위해) */
 /* 한 줄을 JSON으로 — D1은 SQL 함수 하나에 인수를 32개까지만 받습니다(developers.cloudflare.com/d1/platform/limits).
-   그래서 칸이 16개를 넘는 표는 json_object(앞 16칸)에 json_insert로 15칸씩 덧붙입니다. 결과는 한 번에 만든 것과 같습니다 */
+   그래서 칸이 16개를 넘는 표는 json_object(앞 16칸)에 json_insert로 15칸씩 덧붙여요. 결과는 한 번에 만든 것과 같아요 */
 function spObj(pairs) {
   let sql = `json_object(${pairs.slice(0, 16).map(x => `'${x[0]}',${x[1]}`).join(",")})`;
   for (let i = 16; i < pairs.length; i += 15) sql = `json_insert(${sql},${pairs.slice(i, i + 15).map(x => `'$.${x[0]}',${x[1]}`).join(",")})`;
@@ -2299,7 +2299,7 @@ function spBulk(db, t, ws, rows, conflict) {
   flush();
   return out;
 }
-// 쓰기와 함께 워크스페이스의 스페이스 변경 번호를 올립니다 (다른 기기가 새로 받아야 하는지 판단용)
+// 쓰기와 함께 워크스페이스의 스페이스 변경 번호를 올려요 (다른 기기가 새로 받아야 하는지 판단용)
 async function spRun(db, me, stmts) {
   const list = stmts.filter(Boolean);
   list.push(db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1 RETURNING sp_ver").bind(me.ws));
@@ -2346,7 +2346,7 @@ async function ownerWs(db) {
   OWNER_WS = r ? r.ws : "";
   return OWNER_WS;
 }
-// 호스트 예약 DB(HOSTDB)는 운영자 워크스페이스에서만 읽습니다 — 다른 워크스페이스가 남의 예약을 가져갈 수 없도록
+// 호스트 예약 DB(HOSTDB)는 운영자 워크스페이스에서만 읽어요 — 다른 워크스페이스가 남의 예약을 가져갈 수 없도록
 async function hostInfo(db, me, env) {
   const bound = !!(env && env.HOSTDB);
   return { bound, allowed: bound && isMgr(me) && me.ws === await ownerWs(db) };
@@ -2980,7 +2980,7 @@ const SPACE = {
     let res, cln, iss, reads = rawArr(rs[6]), days = rawArr(rs[8]), sup = rawArr(rs[9]);
     if (mgr) { res = rawArr(rs[2]); cln = rawArr(rs[3]); iss = rawArr(rs[7]); }
     else {
-      const salt = rand(8);   // 같은 응답 안에서만 "같은 고객" 비교가 되도록 — 이름·연락처는 보내지 않습니다
+      const salt = rand(8);   // 같은 응답 안에서만 "같은 고객" 비교가 되도록 — 이름·연락처는 보내지 않아요
       res = JSON.stringify(((rs[2] && rs[2].results) || []).filter(r => sc.vis.has(r.branch_id) && !String(r.status || "").includes("취소")).map(r => ({
         id: r.id, branch_id: r.branch_id, res_date: r.res_date, slot: r.slot, start_t: r.start_t, end_t: r.end_t, source: r.source,
         ckey: (r.customer || r.phone) ? dhash(salt + "|" + (r.customer || "") + "|" + (r.phone || "")) : "", issue: r.issue ? 1 : 0
@@ -3047,7 +3047,7 @@ const SPACE = {
     const { v } = await spRun(db, me, spBulk(db, "sp_chk", me.ws, [row]));
     return json({ ok: true, v, item: row });
   },
-  // 업종을 고르면 오픈·마감 점검 기본 항목을 넣습니다 (같은 목록에 공통 항목이 이미 있으면 그 목록은 건너뜀)
+  // 업종을 고르면 오픈·마감 점검 기본 항목을 넣어요 (같은 목록에 공통 항목이 이미 있으면 그 목록은 건너뜀)
   async "chk/seed"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const type = SP_TYPES.includes(b.type) ? b.type : "";
@@ -3100,7 +3100,7 @@ const SPACE = {
     if (spFirst(remaining)) return fail("booking-has-payments", 409);
     return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
-  // "확인 후 진행" 표시 — 엑셀·동기화 예약은 내용 대신 이 표시만 바꿉니다
+  // "확인 후 진행" 표시 — 엑셀·동기화 예약은 내용 대신 이 표시만 바꿔요
   async "res/issue"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
@@ -3171,11 +3171,11 @@ const SPACE = {
     return json({ ok: true, v, added: list.length, skipped: rows.length - list.length });
   },
 
-  /* 청소 기록 — task_key(지점|날짜|종류) 기준으로 만들거나 고칩니다 */
+  /* 청소 기록 — task_key(지점|날짜|종류) 기준으로 만들거나 고쳐요 */
   async "cln/save"(db, me, b) {
     const key = clip(b.task_key, 160), kp = key.split("|");
     if (kp.length !== 3 || !kp[0] || !dOk(kp[1])) return fail("bad-request");
-    const manualKey = !SP_KINDS.includes(kp[2]) && /^m[0-9a-z]{1,24}$/.test(kp[2]);   // 수동 청소는 "m…" 키 (관리자만 만듭니다). "mid"는 중간 정리
+    const manualKey = !SP_KINDS.includes(kp[2]) && /^m[0-9a-z]{1,24}$/.test(kp[2]);   // 수동 청소는 "m…" 키 (관리자만 만들어요). "mid"는 중간 정리
     if (!manualKey && !SP_KINDS.includes(kp[2])) return fail("bad-request");
     const mgr = isMgr(me);
     const ex = await db.prepare(spSel("sp_cln", "ws=?1 AND task_key=?2")).bind(me.ws, key).first().then(r => r ? parse(r.j) : null);
@@ -3213,7 +3213,7 @@ const SPACE = {
     if ((b.branch_id !== undefined && clip(b.branch_id, 60) !== bid) || (b.clean_date !== undefined && dOk(b.clean_date) !== cd)) return fail("bad-request");   // 키와 내용이 다르면 거절
     if (mgr && !await storeOk(db, me, bid)) return fail("bad-branch");
     const row = Object.assign({ id: uid("c"), task_key: key, branch_id: bid, clean_date: cd, kind, assignee: null, status: "todo", checks: "{}", note: "", submitted_by: null, submitted_name: null, submitted_at: null, review_by: null, review_name: null, review_at: null, feedback: null, manual: manualKey ? 1 : 0, window_label: "", created_at: iso() }, o);
-    const upd = Object.keys(o);   // 거의 동시에 같은 청소를 만든 경우엔 보낸 항목만 덮어씁니다
+    const upd = Object.keys(o);   // 거의 동시에 같은 청소를 만든 경우엔 보낸 항목만 덮어써요
     const conflict = "ON CONFLICT(ws,task_key) DO UPDATE SET " + (upd.length ? upd.map(k => `${k}=excluded.${k}`).join(",") : "task_key=excluded.task_key");
     const { v } = await spRun(db, me, spBulk(db, "sp_cln", me.ws, [row], conflict));
     return json({ ok: true, v, cleaning: await db.prepare(spSel("sp_cln", "ws=?1 AND task_key=?2")).bind(me.ws, key).first().then(r => r ? parse(r.j) : row) });
@@ -3238,7 +3238,7 @@ const SPACE = {
     return json({ ok: true, v });
   },
 
-  /* 일 마감 — 그날 매출(결제수단별)·객수·시재. 근무자는 담당 지점의 오늘·어제만, 관리자가 확인하면 잠깁니다 */
+  /* 일 마감 — 그날 매출(결제수단별)·객수·시재. 근무자는 담당 지점의 오늘·어제만, 관리자가 확인하면 잠겨요 */
   async "day/save"(db, me, b) {
     const bid = clip(b.branch_id, 60), date = dOk(b.date), mgr = isMgr(me);
     if (!bid || !date) return fail("bad-request");
@@ -3276,7 +3276,7 @@ const SPACE = {
     return json({ ok: true, v });
   },
 
-  /* 소모품 — 관리자는 항목을 만들고, 근무자는 담당 지점의 남은 수량만 고칩니다 */
+  /* 소모품 — 관리자는 항목을 만들고, 근무자는 담당 지점의 남은 수량만 고쳐요 */
   async "sup/save"(db, me, b) {
     const id = clip(b.id, 60), mgr = isMgr(me);
     const ex = id ? await spOne(db, "sp_sup", me.ws, id) : null;
@@ -3349,7 +3349,7 @@ const SPACE = {
     return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
 
-  /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리합니다 (관리자·직원) */
+  /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리해요 (관리자·직원) */
   async "rev/save"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), o = {};
@@ -3390,7 +3390,7 @@ const SPACE = {
       else { const sc = await spScope(db, me); if (!sc.vis.has(bid)) return fail("forbidden", 403); }
       const row = { id: uid("i"), branch_id: bid || null, category: str("category", 30), equip: str("equip", 30), title, detail: str("detail", 2000), priority: SP_PRIO.includes(b.priority) ? b.priority : "보통", status: "접수", reporter: me.id, reporter_name: me.name, assignee: null, cost: null, comments: [], created_at: iso(), resolved_at: null };
       const { v } = await spRun(db, me, spBulk(db, "sp_iss", me.ws, [row]));
-      await notify(db, me.ws, (await whoIs(db, me.ws, ["admin", "facility"])).filter(x => x !== me.id), { type: "store", title: (row.priority === "긴급" ? "[긴급] " : "") + "시설 문제가 접수되었습니다", body: `${title} — ${me.name || ""}`, url: "#/space/fac", tag: "iss" });
+      await notify(db, me.ws, (await whoIs(db, me.ws, ["admin", "facility"])).filter(x => x !== me.id), { type: "store", title: (row.priority === "긴급" ? "[긴급] " : "") + "시설 문제가 접수되었어요", body: `${title} — ${me.name || ""}`, url: "#/space/fac", tag: "iss" });
       return json({ ok: true, v, issue: row });
     }
     if (!(mgr || me.role === "facility")) return fail("forbidden", 403);
@@ -3498,11 +3498,11 @@ const SPACE = {
     const row = { id: uid("a"), date, region, branch_id: bid, worker, created_by: me.id, created_at: iso() };
     const { v } = await spRun(db, me, spBulk(db, "sp_asg", me.ws, [row], "ON CONFLICT(ws,date,region,branch_id) DO UPDATE SET worker=excluded.worker, created_by=excluded.created_by, created_at=excluded.created_at"));
     const r = await db.prepare(spSel("sp_asg", "ws=?1 AND date=?2 AND region=?3 AND branch_id=?4")).bind(me.ws, date, region, bid).first();
-    if (worker !== me.id && date >= kstToday()) await notify(db, me.ws, [worker], { type: "store", title: "청소가 배정되었습니다", body: `${date.slice(5).replace("-", "/")}${region ? " · " + region : ""}`, url: "#/space", tag: "asg:" + date, once: 30 });
+    if (worker !== me.id && date >= kstToday()) await notify(db, me.ws, [worker], { type: "store", title: "청소가 배정되었어요", body: `${date.slice(5).replace("-", "/")}${region ? " · " + region : ""}`, url: "#/space", tag: "asg:" + date, once: 30 });
     return json({ ok: true, v, assignment: r ? parse(r.j) : row });
   },
 
-  /* 일일 브리핑(필수 확인사항) — 근무자는 "확인했습니다"로 읽음을 남깁니다 */
+  /* 일일 브리핑(필수 확인사항) — 근무자는 "확인했어요"로 읽음을 남겨요 */
   async "ntc/save"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const date = dOk(b.date), body = clip(b.body, 1000);
@@ -3544,7 +3544,7 @@ const SPACE = {
     return json({ ok: true, v });
   },
 
-  /* 예전에 따로 쓰던 마이웍스 스페이스(D1: SPACEDB) 데이터를 한 번 옮겨 옵니다 — 운영자 전용, 여러 번 눌러도 중복되지 않습니다 */
+  /* 예전에 따로 쓰던 마이웍스 스페이스(D1: SPACEDB) 데이터를 한 번 옮겨 와요 — 운영자 전용, 여러 번 눌러도 중복되지 않아요 */
   async legacy(db, me, b, req, url, env) {
     if (!me.owner) return fail("forbidden", 403);
     if (!env || !env.SPACEDB) return fail("legacy-not-bound");
@@ -3552,7 +3552,7 @@ const SPACE = {
   }
 };
 
-/* ───────── 호스트 예약 동기화 — 같은 Cloudflare 계정의 예약 DB를 바인딩으로 읽기만 합니다 ───────── */
+/* ───────── 호스트 예약 동기화 — 같은 Cloudflare 계정의 예약 DB를 바인딩으로 읽기만 해요 ───────── */
 const SYNC_BACK = 35, SYNC_FWD = 90;
 const qid = id => '"' + String(id).replace(/"/g, '""') + '"';
 const normKey = s => String(s || "").toLowerCase().replace(/[\s_\-]/g, "");
@@ -3643,7 +3643,7 @@ async function spHostSync(H, db, me) {
   const ex = (await db.prepare(`SELECT r.id, r.resno, r.branch_id, r.res_date, r.slot, r.customer, r.phone, r.amount,
     r.start_t, r.end_t, r.memo, r.issue, r.status, p.reservation_id IS NOT NULL AS has_payment FROM sp_res r ${SP_RES_PAYMENT_JOIN}
     WHERE r.ws=?1 AND r.source='sync' AND ((r.res_date>=?2 AND r.res_date<=?3) OR r.resno IN (SELECT value FROM json_each(?4)))`).bind(me.ws, f, t, JSON.stringify([...act.keys()])).all()).results || [];
-  // 중복 예약은 진행 중인 예약, 수납 기록, 확인 메모가 있는 순으로 우선합니다.
+  // 중복 예약은 진행 중인 예약, 수납 기록, 확인 메모가 있는 순으로 우선해요.
   const exBy = new Map(), dels = [];
   const rank = e => (e.status === SP_RES_CANCELLED ? 0 : 4) + (e.has_payment ? 2 : 0) + (e.issue ? 1 : 0);
   for (const e of ex.sort((x, y) => rank(y) - rank(x))) {
@@ -3657,7 +3657,7 @@ async function spHostSync(H, db, me) {
     if (!e) { ups.push({ id: bulkId("r"), ...r, issue: "", source: "sync", created_at: now }); added++; continue; }
     if (e.status === SP_RES_CANCELLED || ["branch_id", "res_date", "slot", "customer", "phone", "amount", "start_t", "end_t", "memo"].some(k => String(e[k] ?? "") !== String(r[k] ?? ""))) { ups.push({ id: e.id, ...r, issue: "", source: "sync", created_at: now }); updated++; }
   }
-  // 호스트에서 사라졌거나 취소된 예약은 정리하되 수납 기록이 있으면 취소 상태로 보존합니다.
+  // 호스트에서 사라졌거나 취소된 예약은 정리하되 수납 기록이 있으면 취소 상태로 보존해요.
   for (const e of exBy.values()) if ((e.status !== SP_RES_CANCELLED || !e.has_payment) && e.res_date >= f && e.res_date <= t && (!seen.has(e.resno) || gone.has(e.resno))) dels.push(e.id);
   const msg = `테이블 ${tbl} · ${f}~${t}` + (unmatched.size ? " · 미매칭: " + [...unmatched].slice(0, 8).join(", ") : " · 전 지점 매칭") + (offSkipped ? ` · 스페이스 꺼진 매장 ${offSkipped}건 건너뜀` : "");
   const stmts = spBulk(db, "sp_res", me.ws, ups, "ON CONFLICT(ws,id) DO UPDATE SET branch_id=excluded.branch_id, res_date=excluded.res_date, slot=excluded.slot, customer=excluded.customer, phone=excluded.phone, amount=excluded.amount, status=excluded.status, start_t=excluded.start_t, end_t=excluded.end_t, memo=excluded.memo");
@@ -3714,7 +3714,7 @@ async function spLegacy(L, db, me, b) {
     for (const r of st.results || []) { liveStores.add(r.id); const d = parse(r.data); if (d && d.name) storeBy.set(normNm(d.name), r.id); }
     const profBy = new Map(profs.map(p => [p.branch_id, p]));
     const bmap = Object.assign({}, lmap && lmap.b), ent = [];
-    for (const [k, sid] of Object.entries(bmap)) if (!liveStores.has(sid)) delete bmap[k];   // 그 사이 지워진 매장은 다시 맞춥니다
+    for (const [k, sid] of Object.entries(bmap)) if (!liveStores.has(sid)) delete bmap[k];   // 그 사이 지워진 매장은 다시 맞춰요
     for (const br of branches) {
       if (bmap[br.id]) continue;
       const hit = storeBy.get(normNm(br.name));
@@ -3758,7 +3758,7 @@ async function spLegacy(L, db, me, b) {
     const setRows = [];
     const sv = sets.find(s => s.k === "settings"); if (sv) setRows.push({ k: "settings", v: spSettings(parse(sv.v)) });
     const hm = sets.find(s => s.k === "host_map"); if (hm && parse(hm.v)) setRows.push({ k: "hostmap", v: parse(hm.v) });
-    // 같은 내용의 체크 항목이 이미 있으면 새로 넣지 않고, 예전 항목 id를 지금 항목 id로 이어 둡니다 (청소 기록의 체크 결과 보존)
+    // 같은 내용의 체크 항목이 이미 있으면 새로 넣지 않고, 예전 항목 id를 지금 항목 id로 이어 둬요 (청소 기록의 체크 결과 보존)
     const haveChk = new Map(((ck && ck.results) || []).map(r => [r.scope + "|" + (r.branch_id || "") + "|" + normNm(r.label), r.id]));
     const kmap = Object.assign({}, lmap && lmap.k), chkRows = [];
     for (const c of chks) {
@@ -3847,7 +3847,7 @@ function spRestoreStmts(db, ws, sp) {
   return { dels, stmts };
 }
 const modTables = () => OS_TABLES.concat(CM_TABLES, TX_TABLES, PP_TABLES, MK_TABLES, CR_TABLES, ED_TABLES);
-// 표를 둘씩 묶어 한 문장(UNION ALL)으로 읽습니다 — 확장판이 늘어도 요청당 쿼리 수 한도(무료 플랜 50)를 넘지 않게
+// 표를 둘씩 묶어 한 문장(UNION ALL)으로 읽어요 — 확장판이 늘어도 요청당 쿼리 수 한도(무료 플랜 50)를 넘지 않게
 async function modBackupRaw(db, ws) {
   const MOD_TABLES = modTables(), pairs = [];
   for (let i = 0; i < MOD_TABLES.length; i += 2) pairs.push(MOD_TABLES.slice(i, i + 2));
@@ -3867,7 +3867,7 @@ function modRestoreStmts(db, ws, m) {
     stmts.push(...spBulk(db, t, ws, m[t].slice(0, 200000), "ignore"));
   }
   if (Array.isArray(m.mod_set)) {
-    dels.push(`DELETE FROM mod_set WHERE ws=${wsLit(ws)} AND NOT (mod='mk' AND k='conn') AND NOT (mod='msg' AND k='conn') AND NOT (mod='tx' AND k='ht')`);   // 연결 정보는 백업에 없으므로 복원해도 그대로 둡니다
+    dels.push(`DELETE FROM mod_set WHERE ws=${wsLit(ws)} AND NOT (mod='mk' AND k='conn') AND NOT (mod='msg' AND k='conn') AND NOT (mod='tx' AND k='ht')`);   // 연결 정보는 백업에 없으므로 복원해도 그대로 둬요
     stmts.push(db.prepare("INSERT OR IGNORE INTO mod_set(ws,mod,k,v) SELECT ?1, json_extract(value,'$.mod'), json_extract(value,'$.k'), json_extract(value,'$.v') FROM json_each(?2) WHERE true").bind(ws, JSON.stringify(m.mod_set.filter(r => !(r && ((r.mod === "mk" && r.k === "conn") || (r.mod === "msg" && r.k === "conn") || (r.mod === "tx" && r.k === "ht")))).slice(0, 200).map(r => ({ mod: clip(r && r.mod, 10), k: clip(r && r.k, 40), v: JSON.stringify(r && r.v !== undefined ? r.v : null) })))));
   }
   return { dels, stmts };
@@ -3879,8 +3879,8 @@ const spWipeSql = ws => [
 ];
 
 /* ═════════ 아웃소싱 — 외주를 받는 프리랜서 (고객 → 안건 → 견적 → 납품 → 청구 → 입금) ═════════
-   · 고객은 마이웍스 연락처(ent kind=contact)이고, 안건·견적·청구는 전용 표에 둡니다.
-   · 견적·청구는 확인 링크로 상대방에게 보내고, 승인·확인이 돌아오면 활동 기록과 홈의 "오늘 결정할 것"에 보입니다. */
+   · 고객은 마이웍스 연락처(ent kind=contact)이고, 안건·견적·청구는 전용 표에 둬요.
+   · 견적·청구는 확인 링크로 상대방에게 보내고, 승인·확인이 돌아오면 활동 기록과 홈의 "오늘 결정할 것"에 보여요. */
 const OS_DDL = [
   "CREATE TABLE IF NOT EXISTS mod_set(ws TEXT NOT NULL, mod TEXT NOT NULL, k TEXT NOT NULL, v TEXT, PRIMARY KEY(ws,mod,k))",
   "CREATE TABLE IF NOT EXISTS os_job(ws TEXT NOT NULL, id TEXT NOT NULL, client_id TEXT, client_name TEXT, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'inquiry', detail TEXT, due TEXT, amount INTEGER NOT NULL DEFAULT 0, terms TEXT, source TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, closed_at TEXT, PRIMARY KEY(ws,id))",
@@ -3945,14 +3945,14 @@ function osNorm(s) {
   };
 }
 async function osSettings(db, ws) { const m = await modSettings(db, ws, "os"); return osNorm(m.settings); }
-async function osCreateJobItems(db, me, p) {   // AI 제안 → 안건 만들기 (고객 이름이 있으면 연락처를 찾거나 만듭니다)
+async function osCreateJobItems(db, me, p) {   // AI 제안 → 안건 만들기 (고객 이름이 있으면 연락처를 찾거나 만들어요)
   const items = [], now = iso(); let client = null;
   if (p.client) {
     client = await findEnt(db, me.ws, "contact", p.client);
     if (!client) { const c = { id: uid("ct"), name: p.client, company: "", phone: "", email: "", kind: "고객", memo: "", source: "ai", createdAt: now, updatedAt: now }; items.push({ kind: "contact", id: c.id, data: c }); client = { id: c.id, d: c }; }
   }
   const job = { id: uid("j"), client_id: client ? client.id : null, client_name: client ? client.d.name : "", title: p.title, status: "inquiry", detail: p.detail, due: p.due || null, amount: p.amount, terms: null, source: "ai", created_by: me.id, created_at: now, updated_at: now, closed_at: null };
-  items.push(actRow(me, `AI 제안으로 안건 "${job.title}"을(를) 만들었습니다.`));
+  items.push(actRow(me, `AI 제안으로 안건 "${job.title}"을(를) 만들었어요.`));
   return { items, stmts: spBulk(db, "os_job", me.ws, [job]).concat([db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)]), applied: { jobId: job.id, title: job.title, client: job.client_name } };
 }
 async function osAiSummary(db, me) {
@@ -3973,7 +3973,7 @@ async function osAiSummary(db, me) {
     unpaid: { count: V.length, sum: V.reduce((s, v) => s + Number(v.net || 0), 0), overdue: V.filter(v => v.due_date && v.due_date < today).map(v => ({ id: v.id, no: v.no, title: v.title, client: v.client_name || "", net: v.net, dueDate: v.due_date })) }
   };
 }
-// 견적 승인 → 안건 계약 조건에 승인 견적을 합칩니다 (직접 적어 둔 범위·대금 조건은 그대로 둡니다)
+// 견적 승인 → 안건 계약 조건에 승인 견적을 합쳐요 (직접 적어 둔 범위·대금 조건은 그대로 둬요)
 const osAccept = (j, q, now, by) => Object.assign({}, (j && j.terms && typeof j.terms === "object") ? j.terms : {}, { accepted_quote: q.id, total: q.total, vat: !!q.vat, at: now, by: clip(by, 40) });
 const osJobOk = async (db, me, id) => !!(await db.prepare("SELECT 1 AS x FROM os_job WHERE ws=?1 AND id=?2").bind(me.ws, String(id || "")).first());
 /* 업체 대금 — 안건은 참고용, 실제 지급액은 연결된 돈 지출에서만 집계 */
@@ -4034,7 +4034,7 @@ const osVendorExpenseConflict = (row, existing, id) => {
 };
 const osVendorRequestHash = async value => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))));
 
-/* 매장 현금흐름은 돈의 실제 기록과 거래에서 확인한 입금일을 읽습니다. */
+/* 매장 현금흐름은 돈의 실제 기록과 거래에서 확인한 입금일을 읽어요. */
 const STORE_CASHFLOW_PAGE_SIZE = 50;
 const CASHFLOW_FACTS = `live_stores AS (
   SELECT id,CASE WHEN json_valid(data) THEN json_extract(data,'$.name') END AS name
@@ -4456,8 +4456,8 @@ const OUTS = {
 };
 
 /* ═════════ 커머스 — 온라인·오프라인 상품 판매 (주문 → 발송 → 재고 → 정산 손익) ═════════
-   · 주문은 엑셀 업로드·직접 입력으로 들어오고, 발송 담당(청소 근무자와 같은 worker 역할)은 오늘 발송할 주문만 봅니다.
-   · 발송 담당에게는 금액·매입가·정산 정보가 가지 않고, 수령인 정보는 발송 전 주문에만 보냅니다. */
+   · 주문은 엑셀 업로드·직접 입력으로 들어오고, 발송 담당(청소 근무자와 같은 worker 역할)은 오늘 발송할 주문만 봐요.
+   · 발송 담당에게는 금액·매입가·정산 정보가 가지 않고, 수령인 정보는 발송 전 주문에만 보내요. */
 const CM_DDL = [
   "CREATE TABLE IF NOT EXISTS cm_channel(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, fee_pct REAL NOT NULL DEFAULT 0, settle_days INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS cm_product(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, sku TEXT, price INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL DEFAULT 0, safety INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
@@ -4542,7 +4542,7 @@ async function cmAiSummary(db, me) {
     monthRevenue: { ym, byChannel: ((rev && rev.results) || []).map(r => ({ channel: C.get(r.channel_id) || "미지정", revenue: Number(r.rev), orders: Number(r.n) })), total: ((rev && rev.results) || []).reduce((s, r) => s + Number(r.rev), 0) }
   };
 }
-const cmWorkerOrder = r => {   // 발송이 끝난 주문은 수령인 이름을 가리고 연락처·주소를 보내지 않습니다
+const cmWorkerOrder = r => {   // 발송이 끝난 주문은 수령인 이름을 가리고 연락처·주소를 보내지 않아요
   const open = r.status === "new" || r.status === "packed", nm = String(r.receiver || "");
   return { id: r.id, channel_id: r.channel_id, order_no: r.order_no, order_date: r.order_date, product_id: r.product_id, product_name: r.product_name, option: r.option, qty: r.qty, status: r.status, receiver: open ? nm : (nm ? nm.slice(0, 1) + "*".repeat(Math.min(2, Math.max(1, nm.length - 1))) : ""), phone: open ? r.phone : "", address: open ? r.address : "", tracking: r.tracking, carrier: r.carrier, memo: r.memo, shipped_at: r.shipped_at };
 };
@@ -4552,7 +4552,7 @@ const COMM = {
     let from = dOk(url.searchParams.get("from")) || addDaysS(today, -30), to = dOk(url.searchParams.get("to")) || today;
     if (to < from) [from, to] = [to, from];
     if (to > addDaysS(from, 400)) to = addDaysS(from, 400);
-    const seeded = mgr ? await cmSeed(db, me) : false;   // 처음 열 때 기본 채널을 넣으면 버전이 하나 올라갑니다
+    const seeded = mgr ? await cmSeed(db, me) : false;   // 처음 열 때 기본 채널을 넣으면 버전이 하나 올라가요
     const q = [
       db.prepare("SELECT k, v FROM mod_set WHERE ws=?1 AND mod='cm'").bind(me.ws),
       db.prepare(spSel("cm_channel", "ws=?1", "ORDER BY sort")).bind(me.ws),
@@ -4621,14 +4621,14 @@ const COMM = {
     const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 5000).map(r => Object.assign({ id: uid("o"), channel_id: null, order_no: "", product_id: null, product_name: "", option: "", qty: 1, amount: 0, ship_fee: 0, status: "new", receiver: "", phone: "", address: "", tracking: "", carrier: "", memo: "", settle_date: null, settle_amt: null, source: "excel", created_at: now, updated_at: now, shipped_at: null }, cmOrderIn(r || {}))).filter(r => r.order_date);
     if (!rows.length) return fail("empty");
     const months = [...new Set(rows.map(r => r.order_date.slice(0, 7)).concat(Array.isArray(b.months) ? b.months.map(ymOk).filter(Boolean) : []))];
-    // 상품 이름이 같으면 상품에 연결합니다
+    // 상품 이름이 같으면 상품에 연결해요
     const prods = (await db.prepare("SELECT id, name, option FROM cm_product WHERE ws=?1").bind(me.ws).all()).results || [];
     const byFull = new Map(prods.filter(p => p.option).map(p => [normNm(p.name) + "|" + normNm(p.option), p.id]));
     const byName = new Map(prods.filter(p => !p.option).map(p => [normNm(p.name), p.id]));
     for (const r of rows) if (!r.product_id && r.product_name) { const k = normNm(r.product_name); r.product_id = byFull.get(k + "|" + normNm(r.option)) || byName.get(k) || null; }
     const stmts = [];
     let skipped = 0, out = rows;
-    if (mode === "replace") stmts.push(db.prepare("DELETE FROM cm_order WHERE ws=?1 AND source='excel' AND status IN ('new','cancel','return','done') AND substr(order_date,1,7) IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(months)));   // 발송 작업 중인 주문은 남깁니다
+    if (mode === "replace") stmts.push(db.prepare("DELETE FROM cm_order WHERE ws=?1 AND source='excel' AND status IN ('new','cancel','return','done') AND substr(order_date,1,7) IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(months)));   // 발송 작업 중인 주문은 남겨요
     if (mode !== "append") {
       const nos = [...new Set(rows.map(r => r.order_no).filter(Boolean))];
       if (nos.length) {
@@ -4756,7 +4756,7 @@ const COMM = {
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, shipped: upd.length, unmatched: unmatched.slice(0, 50) });
   },
-  /* 반품·교환 — 접수 → 회수 → 완료. 완료할 때 재입고 여부에 따라 재고를 되돌리고, 교환은 재발송 주문을 만듭니다 */
+  /* 반품·교환 — 접수 → 회수 → 완료. 완료할 때 재입고 여부에 따라 재고를 되돌리고, 교환은 재발송 주문을 만들어요 */
   async "order/claim"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const ex = await spOne(db, "cm_order", me.ws, clip(b.id, 60));
@@ -4814,7 +4814,7 @@ const COMM = {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), ex = id ? await spOne(db, "cm_po", me.ws, id) : null, now = iso();
     if (id && !ex) return fail("not-found", 404);
-    if (ex && !["draft", "changed"].includes(ex.status)) return fail("locked", 409);   // 보낸 발주서는 변경 요청을 받았을 때만 고칩니다
+    if (ex && !["draft", "changed"].includes(ex.status)) return fail("locked", 409);   // 보낸 발주서는 변경 요청을 받았을 때만 고쳐요
     const o = { updated_at: now };
     if ("supplier_id" in b) { o.supplier_id = clip(b.supplier_id, 60) || null; if (o.supplier_id && !await spOne(db, "cm_supplier", me.ws, o.supplier_id)) return fail("not-found", 404); }
     if ("items" in b) {
@@ -4840,7 +4840,7 @@ const COMM = {
     const { v } = await spRun(db, me, [db.prepare("UPDATE cm_po SET status=?3, ordered_at=CASE WHEN ?3='sent' AND ordered_at IS NULL THEN ?4 ELSE ordered_at END, updated_at=?4 WHERE ws=?1 AND id=?2").bind(me.ws, ex.id, st, now)]);
     return json({ ok: true, v, po: await spOne(db, "cm_po", me.ws, ex.id) });
   },
-  async "po/receive"(db, me, b) {   // 입고 — 연결된 상품의 재고를 늘립니다 (받은 수량을 따로 적으면 그 수량으로)
+  async "po/receive"(db, me, b) {   // 입고 — 연결된 상품의 재고를 늘려요 (받은 수량을 따로 적으면 그 수량으로)
     if (!isMgr(me)) return fail("forbidden", 403);
     const ex = await spOne(db, "cm_po", me.ws, clip(b.id, 60)); if (!ex) return fail("not-found", 404);
     if (ex.status === "received" || ex.status === "cancel") return fail("bad-state", 409);
@@ -4893,9 +4893,9 @@ function cmNorm(s) {
 }
 
 /* ═════════ AI 접속 · 제안 · 확인 링크 ═════════
-   · 개인 API 토큰(Bearer mw_…)으로 외부 AI가 읽습니다. 토큰은 만든 사람의 역할·범위를 그대로 따릅니다.
-   · 쓰기 토큰은 바로 고치지 않고 "제안"(ent kind=prop)을 올리며, 관리자·직원이 홈에서 승인하면 반영됩니다.
-   · 확인 링크(/#/link/<token>)는 계정 없는 상대방이 견적 승인·납품 확인·청구 확인만 할 수 있는 공개 페이지입니다. */
+   · 개인 API 토큰(Bearer mw_…)으로 외부 AI가 읽어요. 토큰은 만든 사람의 역할·범위를 그대로 따릅니다.
+   · 쓰기 토큰은 바로 고치지 않고 "제안"(ent kind=prop)을 올리며, 관리자·직원이 홈에서 승인하면 반영돼요.
+   · 확인 링크(/#/link/<token>)는 계정 없는 상대방이 견적 승인·납품 확인·청구 확인만 할 수 있는 공개 페이지예요. */
 const TASK_ST = ["대기", "진행중", "검토", "완료"];
 const AI_KINDS = ["create-task", "update-status", "add-note", "create-contact", "create-job", "mk-action", "mk-post", "cr-idea", "cr-deal"];
 async function sha256(s) { return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)))); }
@@ -4938,7 +4938,7 @@ async function openTasks(db, me, N, vis) {
 }
 const AIFN = {
   async me(db, me) {
-    return { workspace: me.wname, member: { id: me.id, name: me.name, role: me.role }, plan: me.plan, modules: me.modules, token: { name: me.ai.name, scope: me.ai.scope, modules: me.ai.modules }, today: kstToday(), hint: "오늘 할 일은 today, 프로젝트는 projects, 검색은 search?q= 로 읽습니다. 쓰기 토큰은 propose 로 제안을 올립니다." };
+    return { workspace: me.wname, member: { id: me.id, name: me.name, role: me.role }, plan: me.plan, modules: me.modules, token: { name: me.ai.name, scope: me.ai.scope, modules: me.ai.modules }, today: kstToday(), hint: "오늘 할 일은 today, 프로젝트는 projects, 검색은 search?q= 로 읽어요. 쓰기 토큰은 propose 로 제안을 올려요." };
   },
   async today(db, me) {
     const today = kstToday(), N = await aiNames(db, me.ws), vis = me.role === "partner" ? await loadVis(db, me, false) : null;
@@ -5057,7 +5057,7 @@ const AIFN = {
   async marketing(db, me) { if (!aiMod(me, "marketing")) return { error: "module-off" }; return await mkAiSummary(db, me); },
   async creator(db, me) { if (!aiMod(me, "creator")) return { error: "module-off" }; return await crAiSummary(db, me); },
   async propose(db, me, p) {
-    if (me.ai.scope !== "write") return { error: "forbidden", hint: "읽기 토큰입니다. 쓰기 토큰으로 제안할 수 있습니다." };
+    if (me.ai.scope !== "write") return { error: "forbidden", hint: "읽기 토큰이에요. 쓰기 토큰으로 제안할 수 있어요." };
     if (me.role !== "admin" && me.role !== "staff") return { error: "forbidden" };
     const kind = String(p.kind || "");
     if (!AI_KINDS.includes(kind)) return { error: "bad-request", kinds: AI_KINDS };
@@ -5078,54 +5078,54 @@ const AIFN = {
       return { ok: true, status: "auto", proposal: prop, applied: ap.applied };
     }
     await db.batch(upserts(db, me.ws, [{ kind: "prop", id: prop.id, data: prop }], ts()));
-    await notify(db, me.ws, [me.id], { type: "ai", title: "클로드가 제안을 올렸습니다", body: "홈의 '오늘 결정할 것'에서 확인하고 승인하세요.", url: "#/dashboard", tag: "ai-prop", once: 15 });   // 여러 건을 잇달아 올려도 15분에 한 번만 알립니다
-    return { ok: true, status: "pending", proposal: { id: prop.id, kind, status: "pending" }, hint: "관리자가 홈의 '오늘 결정할 것'에서 승인하면 반영됩니다." };
+    await notify(db, me.ws, [me.id], { type: "ai", title: "클로드가 제안을 올렸어요", body: "홈의 '오늘 결정할 것'에서 확인하고 승인하세요.", url: "#/dashboard", tag: "ai-prop", once: 15 });   // 여러 건을 잇달아 올려도 15분에 한 번만 알려요
+    return { ok: true, status: "pending", proposal: { id: prop.id, kind, status: "pending" }, hint: "관리자가 홈의 '오늘 결정할 것'에서 승인하면 반영돼요." };
   }
 };
 function propCheck(kind, p) {
   const out = {};
   if (kind === "create-task") {
-    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요합니다." };
+    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요해요." };
     out.detail = clip(p.detail, 1000); out.project = clip(p.project, 80); out.store = clip(p.store, 80);
-    if (!out.project && !out.store) return { error: "bad-request", hint: "project 또는 store(이름이나 id)가 필요합니다." };
+    if (!out.project && !out.store) return { error: "bad-request", hint: "project 또는 store(이름이나 id)가 필요해요." };
     out.due = dOk(p.due); out.priority = ["높음", "보통", "낮음"].includes(p.priority) ? p.priority : "보통"; out.assignee = clip(p.assignee, 20); out.status = p.status === "진행중" ? "진행중" : "대기";
   } else if (kind === "update-status") {
-    out.task = clip(p.task, 120); if (!out.task) return { error: "bad-request", hint: "task(id 또는 제목)가 필요합니다." };
+    out.task = clip(p.task, 120); if (!out.task) return { error: "bad-request", hint: "task(id 또는 제목)가 필요해요." };
     out.status = TASK_ST.includes(p.status) ? p.status : ""; out.due = dOk(p.due);
-    if (!out.status && !out.due) return { error: "bad-request", hint: "status 또는 due가 필요합니다." };
+    if (!out.status && !out.due) return { error: "bad-request", hint: "status 또는 due가 필요해요." };
   } else if (kind === "add-note") {
-    out.text = clip(p.text, 1000); if (!out.text) return { error: "bad-request", hint: "text가 필요합니다." };
+    out.text = clip(p.text, 1000); if (!out.text) return { error: "bad-request", hint: "text가 필요해요." };
     out.project = clip(p.project, 80); out.store = clip(p.store, 80); out.task = clip(p.task, 120);
-    if (!out.project && !out.store && !out.task) return { error: "bad-request", hint: "project, store, task 중 하나가 필요합니다." };
+    if (!out.project && !out.store && !out.task) return { error: "bad-request", hint: "project, store, task 중 하나가 필요해요." };
   } else if (kind === "create-contact") {
-    out.name = clip(p.name, 40); if (!out.name) return { error: "bad-request", hint: "name이 필요합니다." };
+    out.name = clip(p.name, 40); if (!out.name) return { error: "bad-request", hint: "name이 필요해요." };
     out.company = clip(p.company, 60); out.phone = clip(p.phone, 40); out.email = clip(p.email, 80); out.kind = ["고객", "거래처", "외주", "기타"].includes(p.kind) ? p.kind : "거래처"; out.memo = clip(p.memo, 500);
   } else if (kind === "create-job") {
-    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요합니다." };
+    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요해요." };
     out.client = clip(p.client, 60); out.detail = clip(p.detail, 2000); out.due = dOk(p.due); out.amount = Math.max(0, intOr(p.amount, 0));
   } else if (kind === "mk-action") {   // 마이마케팅 실행안 — 예산·입찰·소재·타겟을 어떻게 바꿀지
-    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요합니다." };
+    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요해요." };
     out.detail = clip(p.detail, 2000); out.campaign = clip(p.campaign, 80); out.kind = clip(p.kind, 20) || "etc"; out.from = clip(p.from, 40); out.to = clip(p.to, 40);
   } else if (kind === "mk-post") {   // 마이마케팅 콘텐츠 초안
-    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요합니다." };
+    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요해요." };
     out.body = clip(p.body, 6000); out.channel = clip(p.channel, 60); out.date = dOk(p.date); out.format = clip(p.format, 20); out.tags = clip(p.tags, 300);
   } else if (kind === "cr-idea") {   // 마이크리에이터 콘텐츠 아이디어
-    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요합니다." };
+    out.title = clip(p.title, 120); if (!out.title) return { error: "bad-request", hint: "title이 필요해요." };
     out.channel = clip(p.channel, 60); out.format = clip(p.format, 20); out.date = dOk(p.date); out.memo = clip(p.memo, 3000);
   } else if (kind === "cr-deal") {   // 마이크리에이터 협찬 건
-    out.brand = clip(p.brand, 60); if (!out.brand) return { error: "bad-request", hint: "brand가 필요합니다." };
+    out.brand = clip(p.brand, 60); if (!out.brand) return { error: "bad-request", hint: "brand가 필요해요." };
     out.title = clip(p.title, 100); out.type = clip(p.type, 20); out.channel = clip(p.channel, 60); out.amount = Math.max(0, intOr(p.amount, 0)); out.due = dOk(p.due); out.memo = clip(p.memo, 2000);
   } else if (kind === "ed-report") {   // 마이에듀 월간 학습 리포트 초안
-    out.student = clip(p.student, 60); out.body = clip(p.body, 4000); if (!out.student || !out.body) return { error: "bad-request", hint: "student와 body가 필요합니다." };
+    out.student = clip(p.student, 60); out.body = clip(p.body, 4000); if (!out.student || !out.body) return { error: "bad-request", hint: "student와 body가 필요해요." };
     out.month = ymOk(p.month); out.title = clip(p.title, 80);
   } else if (kind === "ed-lead") {   // 마이에듀 상담 문의
-    out.name = clip(p.name, 30); if (!out.name) return { error: "bad-request", hint: "name이 필요합니다." };
+    out.name = clip(p.name, 30); if (!out.name) return { error: "bad-request", hint: "name이 필요해요." };
     out.phone = clip(p.phone, 20); out.grade = clip(p.grade, 20); out.subject = clip(p.subject, 40); out.src = clip(p.src, 20); out.next = dOk(p.next); out.memo = clip(p.memo, 2000);
   }
   return { payload: out };
 }
 /* D1은 LIKE 패턴을 50바이트까지만 받습니다(한글은 한 글자에 3바이트, developers.cloudflare.com/d1/platform/limits).
-   넘으면 앞부분으로 찾고, 찾은 줄은 likeHas로 전체 이름이 들어 있는지 다시 확인합니다 */
+   넘으면 앞부분으로 찾고, 찾은 줄은 likeHas로 전체 이름이 들어 있는지 다시 확인해요 */
 function likeArg(s) {
   let b = 2, out = "";
   for (const ch of String(s == null ? "" : s)) { const c = ch.codePointAt(0), n = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; if (b + n > 50) break; b += n; out += ch; }
@@ -5161,18 +5161,18 @@ async function propApply(db, me, prop) {   // 제안을 실제 데이터로 — 
   const p = prop.payload, now = iso(), items = [];
   if (prop.kind === "create-task") {
     const pj = p.project ? await findEnt(db, me.ws, "project", p.project) : null, st = !pj && p.store ? await findEnt(db, me.ws, "store", p.store) : null;
-    if (!pj && !st) return { error: "not-found", hint: "프로젝트나 매장을 찾지 못했습니다." };
+    if (!pj && !st) return { error: "not-found", hint: "프로젝트나 매장을 찾지 못했어요." };
     let asg = "";
     if (p.assignee) { const m = await findEnt(db, me.ws, "member", p.assignee); if (m) asg = m.id; }
     const t = { id: uid("t"), projectId: pj ? pj.id : "", storeId: st ? st.id : "", title: p.title, detail: p.detail, status: p.status, assigneeId: asg, assigneeName: asg ? "" : p.assignee, due: p.due, priority: p.priority, source: "ai", createdAt: now, updatedAt: now };
-    items.push({ kind: "task", id: t.id, data: t }, actRow(me, `AI 제안으로 업무 "${t.title}"을(를) 만들었습니다.`));
+    items.push({ kind: "task", id: t.id, data: t }, actRow(me, `AI 제안으로 업무 "${t.title}"을(를) 만들었어요.`));
     return { items, applied: { taskId: t.id, title: t.title, in: pj ? pj.d.name : st.d.name } };
   }
   if (prop.kind === "update-status") {
     const t = await findEnt(db, me.ws, "task", p.task);
-    if (!t) return { error: "not-found", hint: "업무를 찾지 못했습니다." };
+    if (!t) return { error: "not-found", hint: "업무를 찾지 못했어요." };
     const d = { ...t.d, updatedAt: now }; if (p.status) d.status = p.status; if (p.due) d.due = p.due; if (p.status && p.status !== t.d.status) { if (p.status === "완료") d.doneAt = now; else delete d.doneAt; }
-    items.push({ kind: "task", id: t.id, data: d }, actRow(me, `AI 제안으로 "${d.title}"을(를) ${p.status ? p.status + "(으)로 바꿨습니다" : "마감 " + p.due + "로 옮겼습니다"}.`));
+    items.push({ kind: "task", id: t.id, data: d }, actRow(me, `AI 제안으로 "${d.title}"을(를) ${p.status ? p.status + "(으)로 바꿨어요" : "마감 " + p.due + "로 옮겼어요"}.`));
     return { items, applied: { taskId: t.id, title: d.title, status: d.status, due: d.due } };
   }
   if (prop.kind === "add-note") {
@@ -5188,7 +5188,7 @@ async function propApply(db, me, prop) {   // 제안을 실제 데이터로 — 
   }
   if (prop.kind === "create-contact") {
     const c = { id: uid("ct"), name: p.name, company: p.company, phone: p.phone, email: p.email, kind: p.kind, memo: p.memo, source: "ai", createdAt: now, updatedAt: now };
-    items.push({ kind: "contact", id: c.id, data: c }, actRow(me, `AI 제안으로 연락처 "${c.name}"을(를) 추가했습니다.`));
+    items.push({ kind: "contact", id: c.id, data: c }, actRow(me, `AI 제안으로 연락처 "${c.name}"을(를) 추가했어요.`));
     return { items, applied: { contactId: c.id, name: c.name } };
   }
   if (prop.kind === "create-job") {
@@ -5227,8 +5227,8 @@ PRIVATE["proposal/decide"] = async function (db, me, b) {
 
 /* ───────── 확인 링크 (공개) ───────── */
 /* ═══════════ 마이택스 — 사업자별 손익·신고 자료·증빙·KPI·세금 달력·지원사업 ═══════════
-   수입·지출 기록 자체는 기본 기능의 '돈'(동기화 데이터)에 있고, 여기에는 사업자·증빙(세금계산서·현금영수증·카드)·KPI·지원사업만 둡니다.
-   세금 계산은 참고용 추정이며 화면에서 그렇게 안내합니다. 신고 자체는 홈택스나 세무사를 통해 합니다. */
+   수입·지출 기록 자체는 기본 기능의 '돈'(동기화 데이터)에 있고, 여기에는 사업자·증빙(세금계산서·현금영수증·카드)·KPI·지원사업만 둬요.
+   세금 계산은 참고용 추정이며 화면에서 그렇게 안내해요. 신고 자체는 홈택스나 세무사를 통해 해요. */
 const TX_DDL = [
   "CREATE TABLE IF NOT EXISTS tx_biz(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'indiv', vat TEXT NOT NULL DEFAULT 'general', biz_no TEXT, industry TEXT, open_date TEXT, region TEXT, young INTEGER NOT NULL DEFAULT 0, links TEXT, incl_vat INTEGER NOT NULL DEFAULT 1, card_credit INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS tx_doc(ws TEXT NOT NULL, id TEXT NOT NULL, biz_id TEXT, dir TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL, partner TEXT, partner_no TEXT, supply INTEGER NOT NULL DEFAULT 0, vat INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, item TEXT, approve_no TEXT, status TEXT NOT NULL DEFAULT 'done', fin_id TEXT, ref TEXT, source TEXT, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
@@ -5295,7 +5295,7 @@ function txDocIn(r) {
   if (o.supply !== undefined && o.vat !== undefined && (o.total === undefined || !o.total)) o.total = o.supply + o.vat;
   return o;
 }
-function txNorm(s) {   // 손익 구조·현금·공제 정보·달력 체크 — 크기만 제한하고 그대로 둡니다
+function txNorm(s) {   // 손익 구조·현금·공제 정보·달력 체크 — 크기만 제한하고 그대로 둬요
   s = s && typeof s === "object" ? s : {};
   const st = s.struct && typeof s.struct === "object" ? s.struct : {};
   const groups = (Array.isArray(st.groups) ? st.groups : []).slice(0, 30).map(g => ({ id: clip(g && g.id, 30), name: clip(g && g.name, 30), type: ["rev", "cogs", "fee", "opex", "oin", "oout"].includes(g && g.type) ? g.type : "opex" })).filter(g => g.id && g.name);
@@ -5328,7 +5328,7 @@ const TAX = {
       db.prepare("SELECT json_object('id',v.id,'no',v.no,'net',v.net,'amount',v.amount,'tax',v.tax,'tax_mode',v.tax_mode,'due',v.due_date,'title',j.title,'client',j.client_name,'client_id',j.client_id,'created_at',v.created_at) AS j FROM os_invoice v JOIN os_job j ON j.ws=v.ws AND j.id=v.job_id WHERE v.ws=?1 AND v.status='issued' ORDER BY v.due_date LIMIT 500").bind(me.ws),
       // 세금계산서를 발행해야 하는 청구서 — 부가세 별도 청구 중 아직 증빙 대장에 없는 것
       db.prepare("SELECT json_object('id',v.id,'no',v.no,'amount',v.amount,'tax',v.tax,'net',v.net,'status',v.status,'created_at',v.created_at,'paid_at',v.paid_at,'title',j.title,'client',j.client_name,'client_id',j.client_id) AS j FROM os_invoice v JOIN os_job j ON j.ws=v.ws AND j.id=v.job_id WHERE v.ws=?1 AND v.tax_mode='vat' AND v.status<>'void' AND v.created_at>=?2 AND NOT EXISTS (SELECT 1 FROM tx_doc d WHERE d.ws=v.ws AND d.ref=v.id) ORDER BY v.created_at DESC LIMIT 200").bind(me.ws, addDaysS(today, -200)),
-      // 급여에서 나가는 돈 — 피플 급여 기록 월별 합계 (원천세·4대보험 납부 예상에 씁니다)
+      // 급여에서 나가는 돈 — 피플 급여 기록 월별 합계 (원천세·4대보험 납부 예상에 써요)
       db.prepare("SELECT substr(period,1,7) AS ym, SUM(gross) AS gross, SUM(net) AS net, SUM(employer) AS employer, SUM(COALESCE((SELECT SUM(json_extract(value,'$.amount')) FROM json_each(deds) WHERE json_extract(value,'$.k') IN ('it','lt','bt','bl','dt','dl')),0)) AS wh, SUM(COALESCE((SELECT SUM(json_extract(value,'$.amount')) FROM json_each(deds) WHERE json_extract(value,'$.k') IN ('np','hi','lc','ei')),0)) AS ins, COUNT(*) AS n FROM pp_pay WHERE ws=?1 AND status<>'draft' AND period>=?2 GROUP BY substr(period,1,7)").bind(me.ws, addDaysS(today, -400).slice(0, 7)),
       db.prepare("SELECT COUNT(*) AS n FROM pp_staff WHERE ws=?1 AND status<>'end'").bind(me.ws)
     ]);
@@ -5391,7 +5391,7 @@ const TAX = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM tx_doc WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(ids))]);
     return json({ ok: true, v, deleted: ids.length });
   },
-  // 홈택스에서 내려받은 목록(세금계산서·현금영수증·카드) — 승인번호가 같으면 건너뜁니다
+  // 홈택스에서 내려받은 목록(세금계산서·현금영수증·카드) — 승인번호가 같으면 건너뛰어요
   async "doc/import"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const r = await txDocAdd(db, me, Array.isArray(b.rows) ? b.rows : [], b.biz_id, "hometax");
@@ -5474,7 +5474,7 @@ const TAX = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM tx_grant WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  // 거래처 사업자 상태 — 국세청 사업자등록 상태조회(공공데이터포털). Cloudflare에 NTS_API_KEY가 있어야 합니다
+  // 거래처 사업자 상태 — 국세청 사업자등록 상태조회(공공데이터포털). Cloudflare에 NTS_API_KEY가 있어야 해요
   async bizcheck(db, me, b, req, url, env) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const nos = [...new Set((Array.isArray(b.nos) ? b.nos : []).map(bizNo).filter(x => x.length === 10))].slice(0, 100);
@@ -5489,7 +5489,7 @@ const TAX = {
     if (!r.ok || !j || !Array.isArray(j.data)) return fail("upstream", 502, { status: r.status });
     return json({ ok: true, items: j.data.map(x => ({ no: String(x.b_no || ""), status: String(x.b_stt || ""), code: String(x.b_stt_cd || ""), taxType: String(x.tax_type || ""), endDate: String(x.end_dt || "") })) });
   },
-  // 지원사업 공고 — 기업마당 지원사업정보 API. Cloudflare에 BIZINFO_API_KEY가 있어야 합니다
+  // 지원사업 공고 — 기업마당 지원사업정보 API. Cloudflare에 BIZINFO_API_KEY가 있어야 해요
   async feed(db, me, b, req, url, env) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const key = env && env.BIZINFO_API_KEY;
@@ -5515,8 +5515,8 @@ const TAX = {
 };
 
 /* ═══════════ 피플 — 함께 일하는 사람(파트너)과 고용한 사람(근무·급여) ═══════════
-   · 관리자는 전부, 직원(관리자 아닌 내부 팀원)은 근무표·출퇴근까지, 급여와 임금 정보는 워크스페이스 관리자만 봅니다.
-   · 근무자는 자기 근무표·출퇴근·명세서만 받고, 다른 사람의 근무·임금은 받지 않습니다. */
+   · 관리자는 전부, 직원(관리자 아닌 내부 팀원)은 근무표·출퇴근까지, 급여와 임금 정보는 워크스페이스 관리자만 봐요.
+   · 근무자는 자기 근무표·출퇴근·명세서만 받고, 다른 사람의 근무·임금은 받지 않아요. */
 const PP_DDL = [
   "CREATE TABLE IF NOT EXISTS pp_staff(ws TEXT NOT NULL, id TEXT NOT NULL, member_id TEXT, contact_id TEXT, name TEXT NOT NULL, phone TEXT, kind TEXT NOT NULL DEFAULT 'part', pay_type TEXT NOT NULL DEFAULT 'hour', rate INTEGER NOT NULL DEFAULT 0, ins TEXT NOT NULL DEFAULT 'none', tax_m INTEGER NOT NULL DEFAULT 0, meal INTEGER NOT NULL DEFAULT 0, week_hours REAL, days TEXT, store_id TEXT, start_date TEXT, end_date TEXT, status TEXT NOT NULL DEFAULT 'active', docs TEXT, contract TEXT, bank TEXT, birth TEXT, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_pp_staff_mem ON pp_staff(ws,member_id)",
@@ -5675,7 +5675,7 @@ const PEOP = {
     const pays = rowsOf(py).map(p => ({ id: p.id, staff_id: p.staff_id, period: p.period, pfrom: p.pfrom, pto: p.pto, items: p.items, deds: p.deds, gross: p.gross, ded: p.ded, net: p.net, pay_date: p.pay_date, status: p.status, paid_at: p.paid_at }));
     return json({ ok: true, today, staff: st.map(s => ({ id: s.id, name: s.name, kind: s.kind, pay_type: s.pay_type, rate: s.rate, ins: s.ins, store_id: s.store_id, week_hours: s.week_hours, start_date: s.start_date })), shifts: rowsOf(sh), att: rowsOf(at), pays, settings: { gps: ps.gps, locs: Object.keys(ps.locs) } });
   },
-  async clock(db, me, b) {   // 출근·퇴근 — 위치는 브라우저가 알려 준 경우에만 남깁니다
+  async clock(db, me, b) {   // 출근·퇴근 — 위치는 브라우저가 알려 준 경우에만 남겨요
     const act = b.act === "out" ? "out" : "in";
     const st = rowsOf(await db.prepare(spSel("pp_staff", "ws=?1 AND member_id=?2 AND status='active'")).bind(me.ws, me.id).all());
     const s = st.find(x => x.id === b.staff_id) || st[0];
@@ -5708,7 +5708,7 @@ const PEOP = {
     }
     return json({ ok: true, settings: await ppSettings(db, me.ws) });
   },
-  async "loc/save"(db, me, b) {   // 매장 출근 위치 — 관리자가 매장에서 한 번 눌러 둡니다
+  async "loc/save"(db, me, b) {   // 매장 출근 위치 — 관리자가 매장에서 한 번 눌러 둬요
     if (!isMgr(me)) return fail("forbidden", 403);
     const sid = clip(b.store_id, 60);
     if (!sid || !await storeOk(db, me, sid)) return fail("not-found", 404);
@@ -5760,7 +5760,7 @@ const PEOP = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM pp_shift WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(ids))]);
     return json({ ok: true, v });
   },
-  async "shift/copy"(db, me, b) {   // 지난주 근무표를 이번 주로 — 같은 사람·날짜·시작 시각이 이미 있으면 건너뜁니다
+  async "shift/copy"(db, me, b) {   // 지난주 근무표를 이번 주로 — 같은 사람·날짜·시작 시각이 이미 있으면 건너뛰어요
     if (!isMgr(me)) return fail("forbidden", 403);
     const from = dOk(b.from), to = dOk(b.to);
     if (!from || !to) return fail("bad-request");
@@ -5816,7 +5816,7 @@ const PEOP = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM pp_job WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  async "pay/save"(db, me, b) {   // 급여 계산 결과 저장 — 계산은 화면에서, 서버는 숫자를 검산해 보관합니다
+  async "pay/save"(db, me, b) {   // 급여 계산 결과 저장 — 계산은 화면에서, 서버는 숫자를 검산해 보관해요
     if (!ppAdmin(me)) return fail("forbidden", 403);
     const sid = clip(b.staff_id, 60), per = String(b.period || "");
     if (!/^\d{4}-\d{2}(-W\d)?$/.test(per)) return fail("bad-request");
@@ -5853,7 +5853,7 @@ const PEOP = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM pp_pay WHERE ws=?1 AND id=?2").bind(me.ws, id), db.prepare("UPDATE links SET expires_at=?3 WHERE ws=?1 AND kind='payslip' AND target=?2").bind(me.ws, id, iso())]);
     return json({ ok: true, v });
   },
-  async "card/get"(db, me, b) {   // 명함 사진 — 연락처 동기화가 무거워지지 않게 따로 둡니다
+  async "card/get"(db, me, b) {   // 명함 사진 — 연락처 동기화가 무거워지지 않게 따로 둬요
     if (!isMgr(me)) return fail("forbidden", 403);
     const r = await db.prepare("SELECT img, at FROM pp_card WHERE ws=?1 AND contact_id=?2").bind(me.ws, clip(b.contact_id, 60)).first();
     return json({ ok: true, img: r ? r.img : "", at: r ? r.at : "" });
@@ -5886,10 +5886,10 @@ const PEOP = {
 };
 
 /* ═══════════ 마이마케팅 — 광고·홍보 채널, 캠페인, 성과, 콘텐츠, 키워드, 최적화·부스터 실행안 ═══════════
-   · 성과는 날짜 × 채널 × 캠페인 × 라벨(소재·광고그룹·키워드) 한 줄입니다. 같은 날짜·채널·캠페인을 다시 올리면 그 칸을 통째로 바꿔서 두 번 세지 않습니다.
-   · 진단(최적화)과 실행안(부스터) 계산은 화면에서 하고, 서버는 기록과 실행안 대기열을 맡습니다.
-   · 광고 계정 연결(네이버 검색광고·메타)은 선택입니다. 연결 정보는 MW_VAULT_KEY로 암호화해 두고 화면으로 다시 보내지 않습니다.
-     성과를 읽기만 하며, 광고 계정의 예산·입찰·소재는 바꾸지 않습니다. */
+   · 성과는 날짜 × 채널 × 캠페인 × 라벨(소재·광고그룹·키워드) 한 줄여요. 같은 날짜·채널·캠페인을 다시 올리면 그 칸을 통째로 바꿔서 두 번 세지 않아요.
+   · 진단(최적화)과 실행안(부스터) 계산은 화면에서 하고, 서버는 기록과 실행안 대기열을 맡아요.
+   · 광고 계정 연결(네이버 검색광고·메타)은 선택이에요. 연결 정보는 MW_VAULT_KEY로 암호화해 두고 화면으로 다시 보내지 않아요.
+     성과를 읽기만 하며, 광고 계정의 예산·입찰·소재는 바꾸지 않아요. */
 const MK_DDL = [
   "CREATE TABLE IF NOT EXISTS mk_chan(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'etc', cat TEXT NOT NULL DEFAULT 'etc', url TEXT, handle TEXT, ext TEXT, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS mk_camp(ws TEXT NOT NULL, id TEXT NOT NULL, chan_id TEXT NOT NULL, name TEXT NOT NULL, cat TEXT NOT NULL DEFAULT 'etc', goal TEXT NOT NULL DEFAULT 'lead', status TEXT NOT NULL DEFAULT 'live', mode TEXT NOT NULL DEFAULT '', budget INTEGER NOT NULL DEFAULT 0, budget_type TEXT NOT NULL DEFAULT 'month', start_date TEXT, end_date TEXT, target_cpa INTEGER, target_roas INTEGER, landing TEXT, audience TEXT, brand TEXT, store_id TEXT, project_id TEXT, ext_id TEXT, memo TEXT, created_by TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
@@ -5923,7 +5923,7 @@ const MK_KW_ST = ["use", "watch", "neg"];
 const MK_ACT_ST = ["todo", "done", "skip"];
 const MK_SRC = ["manual", "file", "naver", "meta", "yt", "ai"];
 const MK_LIMIT = { chans: 40, camps: 500, kws: 2000, acts: 300, posts: 3000 };
-const META_VER = "v26.0";   // 메타 그래프 API 버전 — 종료된 버전으로 부르면 메타가 가장 오래된 지원 버전으로 돌려 응답합니다
+const META_VER = "v26.0";   // 메타 그래프 API 버전 — 종료된 버전으로 부르면 메타가 가장 오래된 지원 버전으로 돌려 응답해요
 const mkUrl = u => { u = clip(u, 400); return /^https?:\/\//i.test(u) ? u : ""; };
 const mkInt = (v, max) => Math.max(0, Math.min(max, intOr(String(v ?? "").replace(/[^\d.-]/g, ""), 0)));
 const mkDec = v => { const n = Number(String(v ?? "").replace(/[^\d.-]/g, "")); return Number.isFinite(n) ? Math.max(0, Math.min(1e9, Math.round(n * 100) / 100)) : 0; };
@@ -5993,8 +5993,8 @@ function mkStatIn(r) {
 }
 const mkCampRow = (me, o, now) => Object.assign({ id: bulkId("mc"), chan_id: "", name: "", cat: "etc", goal: "lead", status: "live", mode: "", budget: 0, budget_type: "month", start_date: null, end_date: null, target_cpa: null, target_roas: null, landing: "", audience: "", brand: "", store_id: null, project_id: null, ext_id: null, memo: "", created_by: me.id, created_at: now, updated_at: now }, o);
 const mkChanRow = (o, now, sort) => Object.assign({ id: bulkId("mh"), name: "", kind: "etc", cat: "etc", url: "", handle: "", ext: {}, active: 1, sort: sort || 0, memo: "", created_at: now, updated_at: now }, o);
-/* 성과 줄 정리 — 캠페인은 id · 광고 계정의 캠페인 번호(ext_id) · 이름 순으로 찾고, 없으면 만들어 붙입니다.
-   같은 칸(날짜·채널·캠페인)에 합계 줄과 라벨 줄이 섞여 들어오면 라벨 줄만 남깁니다. */
+/* 성과 줄 정리 — 캠페인은 id · 광고 계정의 캠페인 번호(ext_id) · 이름 순으로 찾고, 없으면 만들어 붙여요.
+   같은 칸(날짜·채널·캠페인)에 합계 줄과 라벨 줄이 섞여 들어오면 라벨 줄만 남겨요. */
 function mkBuildStats(me, raw, opt) {
   const now = iso(), chans = opt.chans, camps = opt.camps.slice(), newCamps = [], extFix = [], cells = new Map();
   const byId = new Map(camps.map(c => [c.id, c])), byExt = new Map(camps.filter(c => c.ext_id).map(c => [c.chan_id + "|" + c.ext_id, c])), byName = new Map(camps.map(c => [c.chan_id + "|" + mkNm(c.name), c]));
@@ -6038,7 +6038,7 @@ async function mkRefs(db, ws) {
   const chanRows = (a && a.results) || [];
   return { chanRows, chans: new Map(chanRows.map(c => [c.id, c.cat])), camps: ((b && b.results) || []).map(c => ({ id: c.id, chan_id: c.chan_id, name: c.name, ext_id: c.ext_id })) };
 }
-/* ── 연결 정보 금고 — AES-GCM. 키는 Cloudflare 비밀값 MW_VAULT_KEY(16자 이상)에서 만듭니다 ── */
+/* ── 연결 정보 금고 — AES-GCM. 키는 Cloudflare 비밀값 MW_VAULT_KEY(16자 이상)에서 만들어요 ── */
 const vaultKey = env => { const k = env && typeof env.MW_VAULT_KEY === "string" ? env.MW_VAULT_KEY.trim() : ""; return k.length >= 16 ? k : ""; };
 const unhex = s => new Uint8Array((String(s || "").match(/../g) || []).map(h => parseInt(h, 16)));
 async function vaultCrypto(env) { return crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode("mw-vault:" + vaultKey(env))), "AES-GCM", false, ["encrypt", "decrypt"]); }
@@ -6068,7 +6068,7 @@ async function metaGet(pathOrUrl, query) {
   return { ok: r.ok, status: r.status, j: await r.json().catch(() => null) };
 }
 const META_CONV = { purchase: ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"], lead: ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead"], message: ["onsite_conversion.messaging_conversation_started_7d", "onsite_conversion.total_messaging_connection"] };
-function metaPick(list, types) {   // 같은 전환이 이름만 달리 여러 번 나오므로 앞선 이름 하나만 씁니다
+function metaPick(list, types) {   // 같은 전환이 이름만 달리 여러 번 나오므로 앞선 이름 하나만 써요
   const m = new Map((Array.isArray(list) ? list : []).map(a => [String(a && a.action_type), Number(a && a.value) || 0]));
   for (const t of types) if (m.has(t)) return m.get(t);
   return 0;
@@ -6088,7 +6088,7 @@ async function mkAiSummary(db, me) {
   const R = i => (rs[i] && rs[i].results) || [], s0 = R(0)[0], set = mkNorm(s0 ? parse(s0.v) : null);
   const chN = new Map(R(1).map(c => [c.id, c.name])), cpN = new Map(R(2).map(c => [c.id, c.name]));
   const m = x => { const cost = Number(x.cost) || 0, imp = Number(x.imp) || 0, clk = Number(x.clk) || 0, conv = Number(x.conv) || 0, rev = Number(x.rev) || 0; return { cost, impressions: imp, clicks: clk, conversions: conv, revenue: rev, ctr: imp ? Math.round(clk / imp * 10000) / 100 : null, cpc: clk ? Math.round(cost / clk) : null, cvr: clk ? Math.round(conv / clk * 10000) / 100 : null, cpa: conv ? Math.round(cost / conv) : null, roas: cost ? Math.round(rev / cost * 100) : null }; };
-  // 여러 캠페인을 묶은 ROAS는 매출을 기록한 캠페인의 광고비만 분모로 씁니다
+  // 여러 캠페인을 묶은 ROAS는 매출을 기록한 캠페인의 광고비만 분모로 써요
   const sum = (list, f) => { const t = { cost: 0, imp: 0, clk: 0, conv: 0, rev: 0 }; let rc = 0; for (const x of list) if (!f || f(x)) { for (const k of Object.keys(t)) t[k] += Number(x[k]) || 0; if (Number(x.rev) > 0) rc += Number(x.cost) || 0; } const o = m(t); o.roas = rc ? Math.round(t.rev / rc * 100) : null; return o; };
   const A30 = R(3), A7 = R(4);
   return {
@@ -6098,7 +6098,7 @@ async function mkAiSummary(db, me) {
     campaigns: R(2).map(c => ({ id: c.id, name: c.name, channel: chN.get(c.chan_id) || "", category: c.cat, goal: c.goal, status: c.status, mode: c.mode || set.mode, budget: c.budget, budgetType: c.budget_type, targetCpa: c.target_cpa, targetRoas: c.target_roas, last30: sum(A30, x => x.camp_id === c.id), last7: sum(A7, x => x.camp_id === c.id) })),
     openActions: R(5).map(a => ({ id: a.id, kind: a.kind, mode: a.mode, campaign: cpN.get(a.camp_id) || "", title: a.title, detail: clip(a.detail, 300), from: a.from_v || "", to: a.to_v || "", createdAt: a.created_at })),
     upcomingContent: R(6).map(p => ({ id: p.id, channel: chN.get(p.chan_id) || "", date: p.date || "", title: p.title, format: p.format || "", status: p.status })),
-    hint: "비용은 원, ctr·cvr은 %, roas는 %(매출÷광고비×100)입니다. 쓰기 토큰은 propose의 mk-action(실행안)·mk-post(콘텐츠 초안)로 제안할 수 있습니다."
+    hint: "비용은 원, ctr·cvr은 %, roas는 %(매출÷광고비×100)입니다. 쓰기 토큰은 propose의 mk-action(실행안)·mk-post(콘텐츠 초안)로 제안할 수 있어요."
   };
 }
 async function mkPropItems(db, me, prop) {   // AI 제안 → 실행안·콘텐츠 초안
@@ -6107,11 +6107,11 @@ async function mkPropItems(db, me, prop) {   // AI 제안 → 실행안·콘텐�
   if (prop.kind === "mk-action") {
     const cp = await findRow("mk_camp", p.campaign);
     const row = { id: bulkId("ma"), key: null, kind: p.kind, mode: "boost", camp_id: cp ? cp.id : "", chan_id: cp ? cp.chan_id : "", title: p.title, detail: p.detail, from_v: p.from, to_v: p.to, status: "todo", base: null, task_id: null, by: "ai", created_at: now, done_at: null, updated_at: now };
-    return { items: [actRow(me, `AI 제안으로 마케팅 실행안 "${row.title}"을(를) 더했습니다.`)], stmts: spBulk(db, "mk_act", me.ws, [row]).concat([bump]), applied: { actionId: row.id, title: row.title, campaign: cp ? cp.name : "" } };
+    return { items: [actRow(me, `AI 제안으로 마케팅 실행안 "${row.title}"을(를) 더했어요.`)], stmts: spBulk(db, "mk_act", me.ws, [row]).concat([bump]), applied: { actionId: row.id, title: row.title, campaign: cp ? cp.name : "" } };
   }
   const ch = await findRow("mk_chan", p.channel);
   const row = { id: bulkId("mp"), chan_id: ch ? ch.id : "", camp_id: "", date: p.date || null, time: "", title: p.title, body: p.body, format: p.format, status: "draft", url: "", tags: p.tags, view: 0, eng: 0, clk: 0, paid: 0, memo: "", created_by: me.id, created_at: now, updated_at: now };
-  return { items: [actRow(me, `AI 제안으로 콘텐츠 초안 "${row.title}"을(를) 더했습니다.`)], stmts: spBulk(db, "mk_post", me.ws, [row]).concat([bump]), applied: { postId: row.id, title: row.title, channel: ch ? ch.name : "" } };
+  return { items: [actRow(me, `AI 제안으로 콘텐츠 초안 "${row.title}"을(를) 더했어요.`)], stmts: spBulk(db, "mk_post", me.ws, [row]).concat([bump]), applied: { postId: row.id, title: row.title, channel: ch ? ch.name : "" } };
 }
 const MKT = {
   async data(db, me, b, req, url, env) {
@@ -6156,7 +6156,7 @@ const MKT = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE mk_chan SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, chan: await spOne(db, "mk_chan", me.ws, id) });
   },
-  async "chan/del"(db, me, b) {   // 캠페인·성과·콘텐츠가 붙어 있으면 지우지 않습니다 (대신 '쓰지 않음'으로)
+  async "chan/del"(db, me, b) {   // 캠페인·성과·콘텐츠가 붙어 있으면 지우지 않아요 (대신 '쓰지 않음'으로)
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     const u = await db.prepare("SELECT (SELECT COUNT(*) FROM mk_camp WHERE ws=?1 AND chan_id=?2) + (SELECT COUNT(*) FROM mk_stat WHERE ws=?1 AND chan_id=?2) + (SELECT COUNT(*) FROM mk_post WHERE ws=?1 AND chan_id=?2) AS n").bind(me.ws, id).first();
@@ -6181,11 +6181,11 @@ const MKT = {
     if ("name" in o && !o.name) return fail("bad-request");
     o.updated_at = now;
     const stmts = [db.prepare(`UPDATE mk_camp SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))];
-    if (o.chan_id && o.chan_id !== cur.chan_id) stmts.push(db.prepare("UPDATE mk_stat SET chan_id=?3 WHERE ws=?1 AND camp_id=?2").bind(me.ws, id, o.chan_id));   // 채널을 옮기면 성과도 따라갑니다
+    if (o.chan_id && o.chan_id !== cur.chan_id) stmts.push(db.prepare("UPDATE mk_stat SET chan_id=?3 WHERE ws=?1 AND camp_id=?2").bind(me.ws, id, o.chan_id));   // 채널을 옮기면 성과도 따라가요
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, camp: await spOne(db, "mk_camp", me.ws, id) });
   },
-  async "camp/del"(db, me, b) {   // 캠페인과 그 성과 기록을 함께 지웁니다. 실행안·콘텐츠는 남기고 연결만 뗍니다
+  async "camp/del"(db, me, b) {   // 캠페인과 그 성과 기록을 함께 지워요. 실행안·콘텐츠는 남기고 연결만 떼요
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     if (!id) return fail("bad-request");
@@ -6197,7 +6197,7 @@ const MKT = {
     ]);
     return json({ ok: true, v, stats: Number(rs[0] && rs[0].meta && rs[0].meta.changes) || 0 });
   },
-  // 성과 한 줄 — 직접 적을 때. 합계 줄을 적으려는 칸에 파일로 올린 상세 줄이 있으면 replace로 확인받고 바꿉니다
+  // 성과 한 줄 — 직접 적을 때. 합계 줄을 적으려는 칸에 파일로 올린 상세 줄이 있으면 replace로 확인받고 바꿔요
   async "stat/save"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const s = mkStatIn(b || {});
@@ -6209,7 +6209,7 @@ const MKT = {
     const ex = (await db.prepare("SELECT id, label FROM mk_stat WHERE ws=?1 AND date=?2 AND chan_id=?3 AND camp_id=?4").bind(me.ws, s.date, chanId, campId).all()).results || [];
     if (!s.label && ex.some(x => x.label) && !b.replace) return fail("has-detail", 409, { n: ex.filter(x => x.label).length });
     const row = Object.assign({ id: bulkId("ms"), chan_id: chanId, camp_id: campId, src: MK_SRC.includes(b.src) ? b.src : "manual", updated_at: iso() }, s);
-    const del = s.label ? "AND label IN ('',?5)" : "";   // 라벨 줄을 적으면 그 칸의 합계 줄은 지웁니다
+    const del = s.label ? "AND label IN ('',?5)" : "";   // 라벨 줄을 적으면 그 칸의 합계 줄은 지워요
     const { v } = await spRun(db, me, [db.prepare(`DELETE FROM mk_stat WHERE ws=?1 AND date=?2 AND chan_id=?3 AND camp_id=?4 ${del}`).bind(...[me.ws, s.date, chanId, campId].concat(s.label ? [s.label] : [])), ...spBulk(db, "mk_stat", me.ws, [row])]);
     return json({ ok: true, v, stat: await spOne(db, "mk_stat", me.ws, row.id), replaced: ex.length });
   },
@@ -6220,7 +6220,7 @@ const MKT = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM mk_stat WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2))").bind(me.ws, JSON.stringify(ids))]);
     return json({ ok: true, v, deleted: ids.length });
   },
-  // 광고 관리자에서 내려받은 보고서(엑셀·CSV)를 화면에서 읽어 보냅니다 — 날짜·채널·캠페인 칸 단위로 바꿔 넣습니다
+  // 광고 관리자에서 내려받은 보고서(엑셀·CSV)를 화면에서 읽어 보내요 — 날짜·채널·캠페인 칸 단위로 바꿔 넣어요
   async "stat/import"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const raw = (Array.isArray(b.rows) ? b.rows : []).slice(0, 5000);
@@ -6297,7 +6297,7 @@ const MKT = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE mk_kw SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, kw: await spOne(db, "mk_kw", me.ws, id) });
   },
-  // 키워드 여러 개 — 같은 낱말이 있으면 검색량·경쟁 정도만 새로 고칩니다 (묶음·상태·메모는 그대로)
+  // 키워드 여러 개 — 같은 낱말이 있으면 검색량·경쟁 정도만 새로 고쳐요 (묶음·상태·메모는 그대로)
   async "kw/import"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const now = iso(), seen = new Set(), rows = [];
@@ -6348,7 +6348,7 @@ const MKT = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE mk_act SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, act: await spOne(db, "mk_act", me.ws, id) });
   },
-  // 진단·부스터가 만든 실행안을 대기열에 넣습니다 — 같은 열쇠(key)는 한 번만 들어갑니다
+  // 진단·부스터가 만든 실행안을 대기열에 넣어요 — 같은 열쇠(key)는 한 번만 들어가요
   async "act/bulk"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const now = iso(), seen = new Set(), rows = [];
@@ -6370,7 +6370,7 @@ const MKT = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM mk_act WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  // 기획안 한 번에 만들기 — 기획 마법사와 클로드가 정리해 준 기획 파일(myworks-marketing/v1)이 같은 길을 씁니다
+  // 기획안 한 번에 만들기 — 기획 마법사와 클로드가 정리해 준 기획 파일(myworks-marketing/v1)이 같은 길을 써요
   async "plan/apply"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const now = iso(), refs = await mkRefs(db, me.ws), stmts = [], made = { chans: 0, camps: 0, posts: 0, acts: 0, kws: 0 };
@@ -6421,7 +6421,7 @@ const MKT = {
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, made });
   },
-  /* ── 광고 계정 연결 (선택) — 워크스페이스 관리자만 넣고 지웁니다 ── */
+  /* ── 광고 계정 연결 (선택) — 워크스페이스 관리자만 넣고 지워요 ── */
   async "conn/save"(db, me, b, req, url, env) {
     if (me.role !== "admin") return fail("forbidden", 403);
     if (!vaultKey(env)) return fail("no-vault", 400, { hint: "Cloudflare Pages → Settings → Variables and Secrets에 MW_VAULT_KEY(16자 이상)를 넣어 주세요." });
@@ -6493,7 +6493,7 @@ const MKT = {
           }
         });
       }
-      if (bad === list.length && list.length) return fail("upstream", 502, { status: 0, msg: "성과 조회가 모두 실패했습니다." });
+      if (bad === list.length && list.length) return fail("upstream", 502, { status: 0, msg: "성과 조회가 모두 실패했어요." });
       set.synced.naver = now;
     } else if (src === "meta") {
       const c = await mkSecret(env, (await mkConnRaw(db, me.ws)).meta); if (!c) return fail("no-conn");
@@ -6539,7 +6539,7 @@ const MKT = {
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, rows: r.rows.length, camps: r.newCamps.length, since, until: today, synced: set.synced });
   },
-  // 네이버 키워드 도구 — 연관 키워드와 월간 검색 수 (네이버 검색광고 연결이 있어야 합니다)
+  // 네이버 키워드 도구 — 연관 키워드와 월간 검색 수 (네이버 검색광고 연결이 있어야 해요)
   async kwtool(db, me, b, req, url, env) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const words = [...new Set((Array.isArray(b.words) ? b.words : []).map(w => String(w || "").replace(/\s+/g, "").slice(0, 40)).filter(Boolean))].slice(0, 5);
@@ -6547,7 +6547,7 @@ const MKT = {
     const c = await mkSecret(env, (await mkConnRaw(db, me.ws)).naver); if (!c) return fail("no-conn");
     const x = await naverSa(c, "GET", "/keywordstool", { hintKeywords: words.join(","), showDetail: "1" });
     if (!x.ok || !x.j || !Array.isArray(x.j.keywordList)) return upErr(x);
-    const num = v => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n) : 0; };   // 10 미만은 "< 10"으로 옵니다
+    const num = v => { const n = Number(String(v ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) ? Math.round(n) : 0; };   // 10 미만은 "< 10"으로 와요
     return json({ ok: true, items: x.j.keywordList.slice(0, 120).map(k => ({ word: clip(k.relKeyword, 40), vol_pc: num(k.monthlyPcQcCnt), vol_mo: num(k.monthlyMobileQcCnt), low: /</.test(String(k.monthlyPcQcCnt) + String(k.monthlyMobileQcCnt)), comp: clip(k.compIdx, 10), depth: num(k.plAvgDepth) })).filter(k => k.word) });
   },
   // 검색 관심도 추이 — 네이버 데이터랩 통합검색어 트렌드 (운영자가 NAVER_CLIENT_ID·NAVER_CLIENT_SECRET을 넣어 두었을 때)
@@ -6572,10 +6572,10 @@ const MKT = {
 
 /* ═══════════ 마이크리에이터 — 채널, 협찬·광고, 콘텐츠 제작, 수익, 단가표, 미디어킷 ═══════════
    · 협찬·광고 한 건(cr_deal)이 문의 → 협의 → 계약 → 제작 → 검수 → 게시 → 정산 → 완료로 흐릅니다.
-   · 입금을 확인하면 수익 기록(cr_inc)이 한 줄 생기고, 화면에서 그 줄을 돈 메뉴로 보냅니다.
-   · 공개 링크는 세 가지입니다. 미디어킷(cr-kit · 협찬 문의 접수), 협찬 조건 확인서(cr-deal · 브랜드가 확인·수정 요청), 결과 보고서(cr-report · 보기 전용).
-     미디어킷에는 금액이 나가지 않습니다(단가표는 켰을 때만). 메모(memo)는 어느 링크에도 넣지 않습니다.
-   · 세금 계산은 참고용입니다. 원천징수율은 설정에서 바꿀 수 있게 두었습니다. */
+   · 입금을 확인하면 수익 기록(cr_inc)이 한 줄 생기고, 화면에서 그 줄을 돈 메뉴로 보내요.
+   · 공개 링크는 세 가지예요. 미디어킷(cr-kit · 협찬 문의 접수), 협찬 조건 확인서(cr-deal · 브랜드가 확인·수정 요청), 결과 보고서(cr-report · 보기 전용).
+     미디어킷에는 금액이 나가지 않습니다(단가표는 켰을 때만). 메모(memo)는 어느 링크에도 넣지 않아요.
+   · 세금 계산은 참고용이에요. 원천징수율은 설정에서 바꿀 수 있게 두었어요. */
 const CR_DDL = [
   "CREATE TABLE IF NOT EXISTS cr_chan(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'etc', handle TEXT, url TEXT, topic TEXT, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, memo TEXT, created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS cr_snap(ws TEXT NOT NULL, id TEXT NOT NULL, chan_id TEXT NOT NULL, ym TEXT NOT NULL, subs INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, posts INTEGER NOT NULL DEFAULT 0, memo TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
@@ -6597,7 +6597,7 @@ Object.assign(SPC, {
   cr_inc: ["id", "date", "ym", "src", "chan_id", "deal_id", "title", "gross", "vat", "wht", "net", "cur", "fx_amount", "fx_rate", "memo", "created_at", "updated_at"],
   cr_rate: ["id", "name", "chan_id", "format", "price", "note", "active", "sort", "created_at", "updated_at"]
 });
-Object.assign(SPJ, { cr_deal: { d: "{}", result: "{}", terms: "null" }, cr_cont: { d: "{}" } });   // 자주 찾지 않는 칸은 d(JSON) 하나에 모읍니다 — 한 줄을 읽는 SQL이 길어지지 않게
+Object.assign(SPJ, { cr_deal: { d: "{}", result: "{}", terms: "null" }, cr_cont: { d: "{}" } });   // 자주 찾지 않는 칸은 d(JSON) 하나에 모아요 — 한 줄을 읽는 SQL이 길어지지 않게
 const CR_PLAT = ["youtube", "instagram", "tiktok", "naver_blog", "naver_clip", "chzzk", "soop", "threads", "x", "facebook", "newsletter", "brunch", "podcast", "webtoon", "etc"];
 const CR_TYPE = ["paid", "gift", "affil", "group", "appear", "license", "etc"];   // 유료 광고 · 제품 협찬 · 제휴(수수료) · 공동구매 · 출연·행사·강연 · 2차 활용(라이선스) · 기타
 const CR_STAGE = ["inquiry", "nego", "contract", "making", "review", "posted", "settle", "done", "lost"];   // 문의 · 협의 · 계약 · 제작 · 검수 · 게시 · 정산 대기 · 완료 · 무산
@@ -6608,7 +6608,7 @@ const CR_SRC = ["ads", "sponsor", "affil", "fan", "sales", "lecture", "license",
 const CR_CUR = ["KRW", "USD", "JPY", "EUR", "etc"];
 const CR_LIMIT = { chans: 30, deals: 3000, conts: 5000, incs: 6000, rates: 60, snaps: 2400 };
 const CR_TERM_KEYS = ["title", "type", "chan_id", "amount", "tax_mode", "draft_due", "post_due", "pay_due"], CR_TERM_D = ["gift_value", "items", "keep_until", "usage", "usage_until", "excl", "excl_until", "revisions", "guide", "cond"];   // 조건 확인서에 나가는 칸
-const crNum = v => numOrNull(typeof v === "string" ? v.replace(/[,\s]/g, "") : v);   // "1,385.5"처럼 쉼표가 든 숫자도 받습니다
+const crNum = v => numOrNull(typeof v === "string" ? v.replace(/[,\s]/g, "") : v);   // "1,385.5"처럼 쉼표가 든 숫자도 받아요
 const crPct = (v, d) => { const n = Number(v); return Number.isFinite(n) && v !== "" && v !== null ? Math.max(0, Math.min(300, Math.round(n))) : d; };
 function crNorm(s) {   // 설정 — 사업 형태·원천징수율, 견적 옵션, 미디어킷
   s = s && typeof s === "object" ? s : {};
@@ -6658,7 +6658,7 @@ function crDiscIn(d) {   // 광고 표기 — 어떻게 표시했는지와 점�
   d = d && typeof d === "object" ? d : {};
   return { how: clip(d.how, 120), ok: (Array.isArray(d.ok) ? d.ok : []).map(x => clip(x, 30)).filter(Boolean).slice(0, 20) };
 }
-/* 협찬 건 — 위 칸(col)과 d(JSON)에 나눠 담습니다. d는 고친 칸만 덮어씁니다 */
+/* 협찬 건 — 위 칸(col)과 d(JSON)에 나눠 담아요. d는 고친 칸만 덮어써요 */
 function crDealIn(b) {
   const o = {}, d = {};
   if ("brand" in b) o.brand = clip(b.brand, 60);
@@ -6772,7 +6772,7 @@ async function crAiSummary(db, me) {
     upcomingContent: R(3).map(c => ({ id: c.id, title: c.title, channel: chN.get(c.chan_id) || "", format: c.format, stage: c.stage, shootDate: c.shoot_date || "", postDate: c.post_date || "", sponsored: !!c.deal_id })),
     recentPosts: R(5).map(c => ({ title: c.title, channel: chN.get(c.chan_id) || "", format: c.format, postDate: c.post_date || "", views: c.view, likes: c.likes, comments: c.cmts })),
     income: { thisMonth: inc(ym), lastMonth: inc(pm) },
-    hint: "금액은 원입니다. gross는 세금 전(공급가), received는 실제 입금액입니다. 쓰기 토큰은 propose의 cr-idea(콘텐츠 아이디어)·cr-deal(협찬 건)로 제안할 수 있습니다."
+    hint: "금액은 원이에요. gross는 세금 전(공급가), received는 실제 입금액이에요. 쓰기 토큰은 propose의 cr-idea(콘텐츠 아이디어)·cr-deal(협찬 건)로 제안할 수 있어요."
   };
 }
 async function crPropItems(db, me, prop) {   // AI 제안 → 콘텐츠 아이디어 · 협찬 건
@@ -6780,10 +6780,10 @@ async function crPropItems(db, me, prop) {   // AI 제안 → 콘텐츠 아이�
   const ch0 = p.channel ? await db.prepare("SELECT id, name FROM cr_chan WHERE ws=?1 AND (id=?2 OR name=?2 OR name LIKE ?3) ORDER BY (id=?2) DESC, (name=?2) DESC, LENGTH(name) LIMIT 1").bind(me.ws, p.channel, likeArg(p.channel)).first() : null, ch = ch0 && (ch0.id === p.channel || likeHas(ch0.name, p.channel)) ? ch0 : null;
   if (prop.kind === "cr-idea") {
     const row = crContRow({ chan_id: ch ? ch.id : "", title: p.title, format: CR_FMT.includes(p.format) ? p.format : "etc", stage: "idea", post_date: p.date || null }, { memo: p.memo || "", by: me.id }, now);
-    return { items: [actRow(me, `AI 제안으로 콘텐츠 아이디어 "${row.title}"을(를) 더했습니다.`)], stmts: spBulk(db, "cr_cont", me.ws, [row]).concat([bump]), applied: { contentId: row.id, title: row.title, channel: ch ? ch.name : "" } };
+    return { items: [actRow(me, `AI 제안으로 콘텐츠 아이디어 "${row.title}"을(를) 더했어요.`)], stmts: spBulk(db, "cr_cont", me.ws, [row]).concat([bump]), applied: { contentId: row.id, title: row.title, channel: ch ? ch.name : "" } };
   }
   const row = crDealRow({ brand: p.brand, title: p.title, type: CR_TYPE.includes(p.type) ? p.type : "paid", stage: "nego", chan_id: ch ? ch.id : "", amount: p.amount, post_due: p.due || null }, { memo: p.memo || "", src: "ai", by: me.id }, now);
-  return { items: [actRow(me, `AI 제안으로 협찬 건 "${crDealName(row)}"을(를) 더했습니다.`)], stmts: spBulk(db, "cr_deal", me.ws, [row]).concat([bump]), applied: { dealId: row.id, brand: row.brand, title: row.title } };
+  return { items: [actRow(me, `AI 제안으로 협찬 건 "${crDealName(row)}"을(를) 더했어요.`)], stmts: spBulk(db, "cr_deal", me.ws, [row]).concat([bump]), applied: { dealId: row.id, brand: row.brand, title: row.title } };
 }
 const CREA = {
   async data(db, me) {
@@ -6831,7 +6831,7 @@ const CREA = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE cr_chan SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, chan: await spOne(db, "cr_chan", me.ws, id) });
   },
-  async "chan/del"(db, me, b) {   // 협찬·콘텐츠·수익이 붙어 있으면 지우지 않습니다 (대신 '쓰지 않음'으로). 월별 숫자는 함께 지웁니다
+  async "chan/del"(db, me, b) {   // 협찬·콘텐츠·수익이 붙어 있으면 지우지 않아요 (대신 '쓰지 않음'으로). 월별 숫자는 함께 지워요
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     if (!id) return fail("bad-request");
@@ -6840,7 +6840,7 @@ const CREA = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM cr_chan WHERE ws=?1 AND id=?2").bind(me.ws, id), db.prepare("DELETE FROM cr_snap WHERE ws=?1 AND chan_id=?2").bind(me.ws, id), db.prepare("UPDATE cr_rate SET chan_id='' WHERE ws=?1 AND chan_id=?2").bind(me.ws, id)]);
     return json({ ok: true, v });
   },
-  // 채널의 월별 숫자 — 같은 채널·같은 달은 한 줄만 둡니다 (다시 적으면 고칩니다)
+  // 채널의 월별 숫자 — 같은 채널·같은 달은 한 줄만 둬요 (다시 적으면 고쳐요)
   async "snap/save"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const chan = clip(b.chan_id, 60), ym = ymOk(b.ym);
@@ -6872,7 +6872,7 @@ const CREA = {
     if (!cur) return fail("not-found", 404);
     if ("brand" in o && !o.brand) return fail("bad-request");
     const cd = Object.assign(CR_DEAL_D0(), crD(cur));
-    // 브랜드가 수정을 요청한 뒤 조건을 고치면 다시 '확인 대기'로 돌립니다. 다시 확인받기(reply:"")로도 돌릴 수 있습니다
+    // 브랜드가 수정을 요청한 뒤 조건을 고치면 다시 '확인 대기'로 돌려요. 다시 확인받기(reply:"")로도 돌릴 수 있어요
     const touched = CR_TERM_KEYS.some(k => k in o && String(o[k] ?? "") !== String(cur[k] ?? "")) || CR_TERM_D.some(k => k in d && String(d[k] ?? "") !== String(cd[k] ?? ""));
     if ((cur.reply === "changed" && touched) || (b.reply === "" && cur.reply)) { o.reply = ""; d.reply_note = ""; d.reply_at = ""; }
     o.d = JSON.stringify(Object.assign(cd, d));
@@ -6885,7 +6885,7 @@ const CREA = {
     const { v } = await spRun(db, me, [db.prepare("UPDATE cr_deal SET seen=1 WHERE ws=?1 AND id=?2 AND seen=0").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  // 입금 확인 — 수익 기록 한 줄을 만들고(이미 있으면 고치고), 게시가 끝난 건은 '완료'로 넘깁니다
+  // 입금 확인 — 수익 기록 한 줄을 만들고(이미 있으면 고치고), 게시가 끝난 건은 '완료'로 넘겨요
   async "deal/paid"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), d = await spOne(db, "cr_deal", me.ws, id);
@@ -6903,7 +6903,7 @@ const CREA = {
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, deal: await spOne(db, "cr_deal", me.ws, id), inc: await spOne(db, "cr_inc", me.ws, inc.id) });
   },
-  async "deal/unpaid"(db, me, b) {   // 입금 확인 취소 — 수익 기록도 함께 지웁니다
+  async "deal/unpaid"(db, me, b) {   // 입금 확인 취소 — 수익 기록도 함께 지워요
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), d = await spOne(db, "cr_deal", me.ws, id);
     if (!d) return fail("not-found", 404);
@@ -6913,7 +6913,7 @@ const CREA = {
     ]);
     return json({ ok: true, v, deal: await spOne(db, "cr_deal", me.ws, id), incId: d.inc_id || "" });
   },
-  async "deal/del"(db, me, b) {   // 협찬 건을 지웁니다. 콘텐츠와 수익 기록은 남기고 연결만 떼며, 보낸 확인서·보고서 링크는 닫습니다
+  async "deal/del"(db, me, b) {   // 협찬 건을 지워요. 콘텐츠와 수익 기록은 남기고 연결만 떼며, 보낸 확인서·보고서 링크는 닫아요
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     if (!id) return fail("bad-request");
@@ -6941,7 +6941,7 @@ const CREA = {
     const cur = await spOne(db, "cr_cont", me.ws, id);
     if (!cur) return fail("not-found", 404);
     if ("title" in o && !o.title) return fail("bad-request");
-    if (o.stage === "posted" && !("post_date" in o ? o.post_date : cur.post_date)) o.post_date = kstToday();   // 게시로 옮기면 날짜가 비어 있을 때 오늘로 적습니다
+    if (o.stage === "posted" && !("post_date" in o ? o.post_date : cur.post_date)) o.post_date = kstToday();   // 게시로 옮기면 날짜가 비어 있을 때 오늘로 적어요
     o.d = JSON.stringify(Object.assign(CR_CONT_D0(), crD(cur), d));
     o.updated_at = now;
     const { v } = await spRun(db, me, [db.prepare(`UPDATE cr_cont SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
@@ -6962,7 +6962,7 @@ const CREA = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM cr_cont WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  // 수익 한 줄 — 외화는 금액과 환율을 함께 적으면 원화로 바꿔 둡니다. 받은 돈(net) = 세금 전 금액 + 부가세 − 원천징수
+  // 수익 한 줄 — 외화는 금액과 환율을 함께 적으면 원화로 바꿔 둬요. 받은 돈(net) = 세금 전 금액 + 부가세 − 원천징수
   async "inc/save"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), o = crIncIn(b || {}), now = iso();
@@ -6984,7 +6984,7 @@ const CREA = {
     }
     const u = { date: m.date, ym: m.ym, src: m.src, chan_id: m.chan_id, title: m.title, gross: m.gross, vat: m.vat, wht: m.wht, net: m.net, cur: m.cur, fx_amount: m.fx_amount, fx_rate: m.fx_rate, memo: m.memo, updated_at: now };
     const stmts = [db.prepare(`UPDATE cr_inc SET ${setCols(u, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(u))];
-    if (cur.deal_id) stmts.push(db.prepare("UPDATE cr_deal SET paid_at=?3, d=json_set(CASE WHEN json_valid(d) THEN d ELSE '{}' END,'$.paid_amount',?4) WHERE ws=?1 AND id=?2 AND inc_id=?5").bind(me.ws, cur.deal_id, m.date, m.net, id));   // 협찬 입금으로 생긴 줄을 고치면 협찬 건의 입금 기록도 맞춥니다
+    if (cur.deal_id) stmts.push(db.prepare("UPDATE cr_deal SET paid_at=?3, d=json_set(CASE WHEN json_valid(d) THEN d ELSE '{}' END,'$.paid_amount',?4) WHERE ws=?1 AND id=?2 AND inc_id=?5").bind(me.ws, cur.deal_id, m.date, m.net, id));   // 협찬 입금으로 생긴 줄을 고치면 협찬 건의 입금 기록도 맞춰요
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, inc: await spOne(db, "cr_inc", me.ws, id) });
   },
@@ -7038,7 +7038,7 @@ const LINK_KINDS = {
       const stmts = [db.prepare("UPDATE os_quote SET status=?3, reply_note=?4, approved_at=CASE WHEN ?3='approved' THEN ?5 ELSE approved_at END, replied_at=?5, replied_by=?6 WHERE ws=?1 AND id=?2").bind(l.ws, q.id, st, clip(note, 500), now, clip(by, 40))];
       const j = await spOneT(db, "os_job", l.ws, q.job_id);
       if (st === "approved") stmts.push(db.prepare("UPDATE os_job SET status=CASE WHEN status IN ('inquiry','quote') THEN 'active' ELSE status END, amount=CASE WHEN amount=0 THEN ?5 ELSE amount END, terms=?3, updated_at=?4 WHERE ws=?1 AND id=?2").bind(l.ws, q.job_id, JSON.stringify(osAccept(j, q, now, by)), now, q.total));
-      stmts.push(...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: clip(by, 40) || "고객", by: "", createdAt: now, text: josa(`견적 "${q.no || (j ? j.title : "")}"을(를) ${st === "approved" ? "승인했습니다" : "수정 요청했습니다"}.${note ? " — " + clip(note, 120) : ""}`) } }], ts()));
+      stmts.push(...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: clip(by, 40) || "고객", by: "", createdAt: now, text: josa(`견적 "${q.no || (j ? j.title : "")}"을(를) ${st === "approved" ? "승인했어요" : "수정 요청했어요"}.${note ? " — " + clip(note, 120) : ""}`) } }], ts()));
       stmts.push(db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(l.ws));
       await db.batch(stmts);
       return { ok: true, status: st };
@@ -7054,9 +7054,9 @@ const LINK_KINDS = {
     },
     act: async (db, l, action, note, by) => {
       const t = await entData(db, l.ws, "task", l.target); if (!t) return { error: "not-found" };
-      if (t.review === "approved" || (l.used_at && t.review !== "requested")) return { error: "bad-state" };   // 보낸 쪽이 다시 검수 요청해야 같은 링크로 또 답할 수 있습니다
+      if (t.review === "approved" || (l.used_at && t.review !== "requested")) return { error: "bad-state" };   // 보낸 쪽이 다시 검수 요청해야 같은 링크로 또 답할 수 있어요
       const now = iso(), d = { ...t, review: action === "approve" ? "approved" : "redo", reviewNote: clip(note, 500), reviewBy: clip(by, 40) || "고객", status: action === "approve" ? "완료" : (t.status === "완료" ? "완료" : "진행중"), updatedAt: now }; if (d.status === "완료" && t.status !== "완료") d.doneAt = now; else if (d.status !== "완료") delete d.doneAt;
-      await db.batch([...upserts(db, l.ws, [{ kind: "task", id: t.id, data: d }, { kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: clip(by, 40) || "고객", by: "", createdAt: now, text: josa(`납품 "${t.title}"을(를) ${action === "approve" ? "확인했습니다" : "수정 요청했습니다"}.${note ? " — " + clip(note, 120) : ""}`) } }], ts())]);
+      await db.batch([...upserts(db, l.ws, [{ kind: "task", id: t.id, data: d }, { kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: clip(by, 40) || "고객", by: "", createdAt: now, text: josa(`납품 "${t.title}"을(를) ${action === "approve" ? "확인했어요" : "수정 요청했어요"}.${note ? " — " + clip(note, 120) : ""}`) } }], ts())]);
       return { ok: true, status: action === "approve" ? "approved" : "changed" };
     }
   },
@@ -7092,7 +7092,7 @@ const LINK_KINDS = {
       return { ok: true, status: st === "confirmed" ? "approved" : "changed" };
     }
   },
-  payslip: {   // 임금명세서 — 근무자가 계정 없이 받아 보고 '받았습니다' 또는 '문의합니다'
+  payslip: {   // 임금명세서 — 근무자가 계정 없이 받아 보고 '받았어요' 또는 '문의해요'
     exists: async (db, me, id) => me.role === "admin" && !!(await db.prepare("SELECT 1 AS x FROM pp_pay WHERE ws=?1 AND id=?2 AND status<>'draft'").bind(me.ws, id).first()),
     view: async (db, l) => {
       const p = await spOneT(db, "pp_pay", l.ws, l.target); if (!p || p.status === "draft") return null;
@@ -7107,7 +7107,7 @@ const LINK_KINDS = {
       return { ok: true, status: action === "approve" ? "approved" : "changed" };
     }
   },
-  project: {   // 진행 상황 공유 — 계정 없이 보는 읽기 전용 페이지 (금액·메모·의견은 보내지 않습니다)
+  project: {   // 진행 상황 공유 — 계정 없이 보는 읽기 전용 페이지 (금액·메모·의견은 보내지 않아요)
     exists: async (db, me, id) => {
       const d = await entData(db, me.ws, "project", id); if (!d) return false;
       return me.role === "admin" || d.ownerId === me.id || (Array.isArray(d.memberIds) && d.memberIds.includes(me.id));
@@ -7140,12 +7140,12 @@ const LINK_KINDS = {
 };
 async function entData(db, ws, kind, id) { const r = await db.prepare("SELECT data FROM ent WHERE ws=?1 AND kind=?2 AND id=?3 AND deleted=0").bind(ws, kind, String(id)).first(); return r ? parse(r.data) : null; }
 const LINK_NT = {   // [확인했을 때, 수정·문의를 남겼을 때, 눌렀을 때 열 화면]
-  quote: ["견적이 승인되었습니다", "견적 수정 요청이 왔습니다", "#/outsourcing/quotes"],
-  delivery: ["납품을 확인했습니다", "납품 수정 요청이 왔습니다", "#/board"],
-  invoice: ["청구서를 확인했습니다", "청구서에 문의가 왔습니다", "#/outsourcing/bills"],
-  po: ["공급처가 발주서를 확인했습니다", "발주서 변경 요청이 왔습니다", "#/commerce/po"],
-  payslip: ["임금명세서를 받았다고 확인했습니다", "임금명세서에 문의가 왔습니다", "#/people/pay"],
-  "cr-deal": ["협찬 조건을 확인했습니다", "협찬 조건 수정 요청이 왔습니다", "#/creator/deal"]
+  quote: ["견적이 승인되었어요", "견적 수정 요청이 왔어요", "#/outsourcing/quotes"],
+  delivery: ["납품을 확인했어요", "납품 수정 요청이 왔어요", "#/board"],
+  invoice: ["청구서를 확인했어요", "청구서에 문의가 왔어요", "#/outsourcing/bills"],
+  po: ["공급처가 발주서를 확인했어요", "발주서 변경 요청이 왔어요", "#/commerce/po"],
+  payslip: ["임금명세서를 받았다고 확인했어요", "임금명세서에 문의가 왔어요", "#/people/pay"],
+  "cr-deal": ["협찬 조건을 확인했어요", "협찬 조건 수정 요청이 왔어요", "#/creator/deal"]
 };
 async function linkRow(db, t) {
   if (!/^[0-9a-f]{32}$/.test(String(t || ""))) return null;
@@ -7157,7 +7157,7 @@ PUBLIC["link/get"] = async function (db, b, req, url) {
   const l = await linkRow(db, url.searchParams.get("t"));
   if (!l) return fail("not-found", 404);
   const expired = l.expires_at < iso();
-  if (expired && !l.used_at) return fail("expired", 410);   // 쓰지 않은 채 기한이 지난(또는 새 링크로 대체된) 링크는 내용도 보여 주지 않습니다
+  if (expired && !l.used_at) return fail("expired", 410);   // 쓰지 않은 채 기한이 지난(또는 새 링크로 대체된) 링크는 내용도 보여 주지 않아요
   const v = await LINK_KINDS[l.kind].view(db, l);
   if (!v) return fail("not-found", 404);
   if (!expired) await db.prepare("UPDATE links SET views=views+1, last_view=?2 WHERE token=?1").bind(l.token, iso()).run();
@@ -7179,9 +7179,9 @@ PUBLIC["link/act"] = async function (db, b) {
 };
 
 /* ───────── 마이크리에이터 공개 링크 — 미디어킷 · 협찬 조건 확인서 · 결과 보고서 ─────────
-   · 미디어킷(cr-kit)은 워크스페이스에 하나입니다. 채널 숫자·대표 콘텐츠·협업 사례를 보여 주고 협찬 문의를 받습니다.
-   · 조건 확인서(cr-deal)는 브랜드 담당자가 가입 없이 조건을 확인하거나 수정을 요청합니다. 확인하면 그때의 조건을 그대로 남겨 둡니다.
-   · 결과 보고서(cr-report)는 보기 전용입니다. */
+   · 미디어킷(cr-kit)은 워크스페이스에 하나예요. 채널 숫자·대표 콘텐츠·협업 사례를 보여 주고 협찬 문의를 받아요.
+   · 조건 확인서(cr-deal)는 브랜드 담당자가 가입 없이 조건을 확인하거나 수정을 요청해요. 확인하면 그때의 조건을 그대로 남겨 둬요.
+   · 결과 보고서(cr-report)는 보기 전용이에요. */
 const crSender = async (db, ws, set) => { const w = await db.prepare("SELECT name FROM workspaces WHERE id=?1").bind(ws).first(); return { workspace: set.biz.name || (w && w.name) || "", name: set.biz.person, email: set.biz.email, phone: set.biz.phone }; };   // 활동명(없으면 워크스페이스 이름)과 담당자 이름
 const crTermsOf = (d, chName, set) => { const t = crTax(d.amount, d.tax_mode, set.biz.wht), x = crD(d); return { type: d.type, channel: chName || "", items: x.items || "", amount: d.amount, tax_mode: d.tax_mode, vat: t.vat, wht: t.wht, wht_pct: set.biz.wht, total: d.amount + t.vat, net: t.net, gift_value: x.gift_value || 0, draft_due: d.draft_due || "", post_due: d.post_due || "", pay_due: d.pay_due || "", keep_until: x.keep_until || "", usage: x.usage || "", usage_until: x.usage_until || "", excl: x.excl || "", excl_until: x.excl_until || "", revisions: x.revisions ?? null, guide: x.guide || "", cond: x.cond || "", disclosure: (x.disc && x.disc.how) || "" }; };
 Object.assign(LINK_KINDS, {
@@ -7200,7 +7200,7 @@ Object.assign(LINK_KINDS, {
       ]);
       const R = i => (rs[i] && rs[i].results) || [], chN = new Map(R(0).map(c => [c.id, c.name])), posted = R(2), since = addDaysS(kstToday(), -90);
       let asOf = "";
-      const channels = R(0).map(c => {   // 숫자를 하나도 적지 않은 채널은 빼고 보여 줍니다
+      const channels = R(0).map(c => {   // 숫자를 하나도 적지 않은 채널은 빼고 보여 줘요
         const sn = R(1).filter(s => s.chan_id === c.id), last = sn[0] || null, m3 = sn.slice(0, 3).filter(s => Number(s.views) > 0);
         const rec = posted.filter(p => p.chan_id === c.id && Number(p.view) > 0 && (p.post_date || "") >= since).slice(0, 10);
         if (last && last.ym > asOf) asOf = last.ym;
@@ -7219,7 +7219,7 @@ Object.assign(LINK_KINDS, {
     view: async (db, l) => {
       const d = await spOneT(db, "cr_deal", l.ws, l.target); if (!d) return null;
       const set = await crSettings(db, l.ws), ch = d.chan_id ? await db.prepare("SELECT name FROM cr_chan WHERE ws=?1 AND id=?2").bind(l.ws, d.chan_id).first() : null;
-      const agreed = d.reply === "approved" && d.terms && typeof d.terms === "object" ? d.terms : null;   // 확인을 마친 뒤에는 그때 확인한 조건을 보여 줍니다
+      const agreed = d.reply === "approved" && d.terms && typeof d.terms === "object" ? d.terms : null;   // 확인을 마친 뒤에는 그때 확인한 조건을 보여 줘요
       return { kind: "cr-deal", title: d.title || "협찬 조건", client: d.brand, company: crD(d).agency || "", sender: await crSender(db, l.ws, set), deal: agreed || crTermsOf(d, ch && ch.name, set), agreedAt: agreed ? agreed.at || "" : "", agreedBy: agreed ? agreed.by || "" : "", status: d.stage === "lost" ? "cancel" : d.reply === "approved" ? "approved" : d.reply === "changed" ? "changed" : "pending", reply_note: crD(d).reply_note || "" };
     },
     act: async (db, l, action, note, by) => {
@@ -7232,7 +7232,7 @@ Object.assign(LINK_KINDS, {
       const stmts = [ok
         ? db.prepare("UPDATE cr_deal SET reply='approved', d=?3, terms=?5, stage=CASE WHEN stage IN ('inquiry','nego') THEN 'contract' ELSE stage END, seen=0, updated_at=?4 WHERE ws=?1 AND id=?2").bind(l.ws, d.id, nd, now, JSON.stringify(Object.assign(crTermsOf(d, ch && ch.name, set), { at: now, by: who })))
         : db.prepare("UPDATE cr_deal SET reply='changed', d=?3, stage=CASE WHEN stage='inquiry' THEN 'nego' ELSE stage END, seen=0, updated_at=?4 WHERE ws=?1 AND id=?2").bind(l.ws, d.id, nd, now)];
-      stmts.push(...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: who || d.brand || "브랜드", by: "", createdAt: now, text: `협찬 "${crDealName(d)}" 조건을 ${ok ? "확인했습니다" : "수정 요청했습니다"}.${note ? " — " + clip(note, 120) : ""}` } }], ts()));
+      stmts.push(...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: who || d.brand || "브랜드", by: "", createdAt: now, text: `협찬 "${crDealName(d)}" 조건을 ${ok ? "확인했어요" : "수정 요청했어요"}.${note ? " — " + clip(note, 120) : ""}` } }], ts()));
       stmts.push(db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(l.ws));
       await db.batch(stmts);
       return { ok: true, status: ok ? "approved" : "changed" };
@@ -7253,12 +7253,12 @@ Object.assign(LINK_KINDS, {
     act: async () => ({ error: "bad-state" })
   }
 });
-// 미디어킷의 협찬 문의 — 가입 없이 적어 보내면 협찬의 '문의' 칸에 들어갑니다. 워크스페이스마다 하루 40건까지 받습니다
+// 미디어킷의 협찬 문의 — 가입 없이 적어 보내면 협찬의 '문의' 칸에 들어가요. 워크스페이스마다 하루 40건까지 받아요
 PUBLIC["link/inquiry"] = async function (db, b) {
   const l = await linkRow(db, b.t);
   if (!l || l.kind !== "cr-kit") return fail("not-found", 404);
   if (l.expires_at < iso()) return fail("expired", 410);
-  if (clip(b.hp, 10)) return json({ ok: true });   // 사람 눈에 보이지 않는 칸이 채워져 있으면 조용히 버립니다
+  if (clip(b.hp, 10)) return json({ ok: true });   // 사람 눈에 보이지 않는 칸이 채워져 있으면 조용히 버려요
   const set = await crSettings(db, l.ws);
   if (!set.kit.on || !set.kit.inquiry || !await crModOn(db, l.ws)) return fail("closed", 403);
   const name = clip(b.name, 40), company = clip(b.company, 60), email = clip(b.email, 80), phone = clip(b.phone, 30), message = clip(b.message, 2000), budget = clip(b.budget, 60);
@@ -7272,18 +7272,18 @@ PUBLIC["link/inquiry"] = async function (db, b) {
   await db.batch([
     ...spBulk(db, "cr_deal", l.ws, [row]),
     db.prepare("INSERT INTO mod_set(ws,mod,k,v) VALUES(?1,'cr','quota',?2) ON CONFLICT(ws,mod,k) DO UPDATE SET v=excluded.v").bind(l.ws, JSON.stringify({ d: today, inq: used + 1 })),
-    ...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: name || company, by: "", createdAt: now, text: `미디어킷으로 협찬 문의가 들어왔습니다 — ${company || name}` } }], ts()),
+    ...upserts(db, l.ws, [{ kind: "act", id: uid("a"), own: l.created_by, data: { id: uid("a"), ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: name || company, by: "", createdAt: now, text: `미디어킷으로 협찬 문의가 들어왔어요 — ${company || name}` } }], ts()),
     db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(l.ws)
   ]);
-  await notify(db, l.ws, [...new Set([l.created_by].concat(await whoIs(db, l.ws, ["admin"])))], { type: "reply", title: "미디어킷으로 협찬 문의가 들어왔습니다", body: company || name, url: "#/creator/deal", tag: "cr-inq" });
+  await notify(db, l.ws, [...new Set([l.created_by].concat(await whoIs(db, l.ws, ["admin"])))], { type: "reply", title: "미디어킷으로 협찬 문의가 들어왔어요", body: company || name, url: "#/creator/deal", tag: "cr-inq" });
   return json({ ok: true });
 };
 
 
 /* ───────── 초대 링크 — 사람마다 하나, 한 번만 쓰는 주소 (myworks.ai.kr/join/<토큰>) ─────────
-   · 관리자는 모든 역할로, 직원은 자기가 참여한 프로젝트에 협력사로만 초대합니다.
-   · 받은 사람이 아이디를 만들면 승인 없이 바로 로그인되고, 지정한 프로젝트의 참여자가 됩니다.
-   · 메시지는 서버가 보내지 않습니다. 보내는 사람이 자기 문자·메일·메신저로 링크를 보냅니다. */
+   · 관리자는 모든 역할로, 직원은 자기가 참여한 프로젝트에 협력사로만 초대해요.
+   · 받은 사람이 아이디를 만들면 승인 없이 바로 로그인되고, 지정한 프로젝트의 참여자가 돼요.
+   · 메시지는 서버가 보내지 않아요. 보내는 사람이 자기 문자·메일·메신저로 링크를 보내요. */
 const INV_DDL = [
   "CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, ws TEXT NOT NULL, created_by TEXT, role TEXT NOT NULL, projects TEXT NOT NULL DEFAULT '[]', contact_id TEXT, name TEXT, email TEXT, phone TEXT, msg TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, opened_at TEXT, used_at TEXT, member_id TEXT, login_id TEXT, revoked INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS idx_inv_ws ON invites(ws, created_at)"
@@ -7341,7 +7341,7 @@ Object.assign(PRIVATE, {
     if (!r || !r.meta || !r.meta.changes) return fail("not-found", 404);
     return json({ ok: true, expiresAt: op === "renew" ? exp : "" });
   },
-  /* 소개 링크 — 워크스페이스마다 코드 하나. 이 코드로 열린 워크스페이스 수를 보여 줍니다 */
+  /* 소개 링크 — 워크스페이스마다 코드 하나. 이 코드로 열린 워크스페이스 수를 보여 줘요 */
   async "ref/info"(db, me) {
     const code = await wsRef(db, me.ws), pl = await platform(db);
     const out = { ok: true, code, days: pl.refDays };
@@ -7390,7 +7390,7 @@ PUBLIC["invite/accept"] = async function (db, b) {
   if (r.contact_id) { const c = await entData(db, r.ws, "contact", r.contact_id); if (c) items.push({ kind: "contact", id: r.contact_id, data: { ...c, memberId: mid, joinedAt: now, updatedAt: now } }); }
   const pn = ps.map(x => `"${clip(x.d.name, 40)}"`).join(", ");
   const aid = uid("a");
-  items.push({ kind: "act", id: aid, own: r.created_by || null, data: { id: aid, ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: name, by: mid, createdAt: now, text: `${name}님이 초대를 받아 합류했습니다${pn ? ` — ${pn} 참여` : ""}.` } });
+  items.push({ kind: "act", id: aid, own: r.created_by || null, data: { id: aid, ts: now.slice(5, 16).replace("T", " ").replace("-", "/"), who: name, by: mid, createdAt: now, text: `${name}님이 초대를 받아 합류했어요${pn ? ` — ${pn} 참여` : ""}.` } });
   try {
     await db.batch([
       db.prepare("INSERT INTO accounts(login_id,ws,member_id,pw,status,role,is_owner,name,contact,note,created_at,agreed_at) VALUES(?1,?2,?3,?4,'active',?5,0,?6,?7,?8,?9,?9)").bind(lid, r.ws, mid, await makePw(b.pw), role, name, contact, "초대 링크로 합류", now),
@@ -7401,13 +7401,13 @@ PUBLIC["invite/accept"] = async function (db, b) {
     ]);
   } catch (e) { if (isUnique(e)) return fail("taken", 409); throw e; }
   for (const k of VIS.keys()) if (k.startsWith(r.ws + "|")) VIS.delete(k);
-  await notify(db, r.ws, r.created_by ? [r.created_by] : await whoIs(db, r.ws, ["admin"]), { type: "team", title: `${name} 님이 초대를 받아 합류했습니다`, body: pn ? pn + " 참여" : "", url: "#/members", tag: "inv-join" });
+  await notify(db, r.ws, r.created_by ? [r.created_by] : await whoIs(db, r.ws, ["admin"]), { type: "team", title: `${name} 님이 초대를 받아 합류했어요`, body: pn ? pn + " 참여" : "", url: "#/members", tag: "inv-join" });
   return json({ ok: true, token, workspace: r.wname, projects: ps.map(x => x.id) });
 };
 
 /* ───────── 소개(추천) 코드 ───────── */
 function refCode() { const a = new Uint8Array(7); crypto.getRandomValues(a); return [...a].map(x => INVITE_ABC[x % INVITE_ABC.length]).join(""); }
-async function wsRef(db, wsId) {   // 없으면 만들어 둡니다
+async function wsRef(db, wsId) {   // 없으면 만들어 둬요
   const r = await db.prepare("SELECT ref_code FROM workspaces WHERE id=?1").bind(wsId).first();
   if (!r) return "";
   if (r.ref_code) return r.ref_code;
@@ -7425,7 +7425,7 @@ async function refLookup(db, raw) {
   const r = await db.prepare("SELECT id FROM workspaces WHERE ref_code=?1 AND status='active'").bind(code).first();
   return r ? r.id : null;
 }
-// 소개로 열린 워크스페이스가 생기면 두 곳 모두 프로 기한을 늘립니다 (운영자가 정한 일수, 0이면 없음). 한 번만.
+// 소개로 열린 워크스페이스가 생기면 두 곳 모두 프로 기한을 늘려요 (운영자가 정한 일수, 0이면 없음). 한 번만.
 async function refReward(db, wsId) {
   const pl = await platform(db), days = pl.refDays;
   if (!days) return {};
@@ -7459,7 +7459,7 @@ const MCP_TOOLS = [
   { name: "myworks_commerce", description: "마이셀러: 발송할 주문, 답할 문의, 재고 부족, 발주·입고, 이달 매출", input: {} },
   { name: "myworks_marketing", description: "마이마케팅: 최근 30일·7일 광고비·노출·클릭·전환·매출과 채널·캠페인별 성과, 목표(CPA·ROAS), 남은 실행안, 예정된 콘텐츠", input: {} },
   { name: "myworks_creator", description: "마이크리에이터: 채널별 구독자·월 조회수, 진행 중인 협찬(단계·금액·마감·입금 예정), 챙길 것(새 문의·마감 지남·입금 지연·수정 요청), 독점 조건, 예정 콘텐츠, 최근 게시물 성과, 이달·지난달 수익", input: {} },
-  { name: "myworks_propose", description: "변경 제안 올리기(쓰기 토큰). kind: create-task(title, project|store, detail, due, priority, assignee) · update-status(task, status|due) · add-note(text, project|store|task) · create-contact(name, company, phone, email, kind) · create-job(title, client, detail, due, amount) · mk-action(title, detail, campaign, kind, from, to — 마케팅 실행안) · mk-post(title, body, channel, date, format, tags — 콘텐츠 초안) · cr-idea(title, channel, format, date, memo — 크리에이터 콘텐츠 아이디어) · cr-deal(brand, title, type, channel, amount, due, memo — 협찬 건) · ed-report(student, month, title, body — 마이에듀 월간 학습 리포트 초안) · ed-lead(name, phone, grade, subject, src, next, memo — 마이에듀 상담 문의). 관리자가 승인하면 반영됩니다", input: { kind: "string", payload: "object", reason: "string" }, required: ["kind", "payload"] }
+  { name: "myworks_propose", description: "변경 제안 올리기(쓰기 토큰). kind: create-task(title, project|store, detail, due, priority, assignee) · update-status(task, status|due) · add-note(text, project|store|task) · create-contact(name, company, phone, email, kind) · create-job(title, client, detail, due, amount) · mk-action(title, detail, campaign, kind, from, to — 마케팅 실행안) · mk-post(title, body, channel, date, format, tags — 콘텐츠 초안) · cr-idea(title, channel, format, date, memo — 크리에이터 콘텐츠 아이디어) · cr-deal(brand, title, type, channel, amount, due, memo — 협찬 건) · ed-report(student, month, title, body — 마이에듀 월간 학습 리포트 초안) · ed-lead(name, phone, grade, subject, src, next, memo — 마이에듀 상담 문의). 관리자가 승인하면 반영돼요", input: { kind: "string", payload: "object", reason: "string" }, required: ["kind", "payload"] }
 ];
 const mcpSchema = t => ({ type: "object", properties: Object.fromEntries(Object.entries(t.input).map(([k, v]) => [k, v === "object" ? { type: "object" } : { type: "string" }])), required: t.required || [] });
 const mcpFn = { myworks_me: "me", myworks_today: "today", myworks_projects: "projects", myworks_project: "project", myworks_stores: "stores", myworks_tasks: "tasks", myworks_search: "search", myworks_contacts: "contacts", myworks_space: "space", myworks_outsourcing: "outsourcing", myworks_commerce: "commerce", myworks_marketing: "marketing", myworks_creator: "creator", myworks_propose: "propose" };
@@ -7470,13 +7470,13 @@ async function mcp(db, request) {
   let body = null; try { body = await request.json(); } catch (e) { return rpc(null, null, { code: -32700, message: "parse error" }); }
   const one = async m => {
     const id = m && m.id !== undefined ? m.id : null, method = m && m.method;
-    if (method === "initialize") return { jsonrpc: "2.0", id, result: { protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "myworks", version: "4" }, instructions: "마이웍스 업무 데이터를 읽고(myworks_today, myworks_projects…), 쓰기 토큰이면 myworks_propose로 변경을 제안합니다. 제안은 관리자가 승인해야 반영됩니다." } };
+    if (method === "initialize") return { jsonrpc: "2.0", id, result: { protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "myworks", version: "4" }, instructions: "마이웍스 업무 데이터를 읽고(myworks_today, myworks_projects…), 쓰기 토큰이면 myworks_propose로 변경을 제안해요. 제안은 관리자가 승인해야 반영돼요." } };
     if (method === "notifications/initialized" || (typeof method === "string" && method.startsWith("notifications/"))) return null;
     if (method === "ping") return { jsonrpc: "2.0", id, result: {} };
     if (method === "tools/list") return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS.map(t => ({ name: t.name, description: t.description, inputSchema: mcpSchema(t) })) } };
     if (method === "tools/call") {
       const me = await aiAuth(db, request);
-      if (!me) return { jsonrpc: "2.0", id, error: { code: -32001, message: "unauthorized: Bearer mw_… 토큰이 필요합니다" } };
+      if (!me) return { jsonrpc: "2.0", id, error: { code: -32001, message: "unauthorized: Bearer mw_… 토큰이 필요해요" } };
       if (me.err) return { jsonrpc: "2.0", id, error: { code: -32002, message: "rate-limit" } };
       const name = m.params && m.params.name, fn = mcpFn[name];
       if (!fn) return { jsonrpc: "2.0", id, error: { code: -32602, message: "unknown tool" } };
@@ -7497,11 +7497,11 @@ const spOneT = spOne;
 
 
 /* ═════════ 알림 — 알림함 · 휴대폰 푸시(웹 푸시) · 예약 알림 ═════════
-   · 일이 생기면 notify()가 받는 사람의 알림함(nt_item)에 한 줄을 넣고, 푸시를 켠 기기가 있으면 함께 보냅니다.
-   · 푸시는 표준 웹 푸시(VAPID · aes128gcm)입니다. 서버 열쇠는 처음 쓸 때 만들어 mw_meta('vapid')에 둡니다.
-   · 운영자가 총괄관리에서 푸시를 열어야(feat.push) 기기를 등록할 수 있습니다. 알림함은 그와 관계없이 씁니다.
-   · 예약 알림(nt_sched): 앱이 앞으로 챙길 것(마감·입금 기한·세금 일정·아침 요약)을 맡겨 두면 tick이 때가 된 것을 보냅니다.
-   · tick은 누군가 앱을 쓰고 있으면 5분에 한 번 돌고, 바깥에서 /api/tick 을 불러도 됩니다(같은 5분 안에는 한 번만 일합니다). */
+   · 일이 생기면 notify()가 받는 사람의 알림함(nt_item)에 한 줄을 넣고, 푸시를 켠 기기가 있으면 함께 보내요.
+   · 푸시는 표준 웹 푸시(VAPID · aes128gcm)입니다. 서버 열쇠는 처음 쓸 때 만들어 mw_meta('vapid')에 둬요.
+   · 운영자가 총괄관리에서 푸시를 열어야(feat.push) 기기를 등록할 수 있어요. 알림함은 그와 관계없이 써요.
+   · 예약 알림(nt_sched): 앱이 앞으로 챙길 것(마감·입금 기한·세금 일정·아침 요약)을 맡겨 두면 tick이 때가 된 것을 보내요.
+   · tick은 누군가 앱을 쓰고 있으면 5분에 한 번 돌고, 바깥에서 /api/tick 을 불러도 됩니다(같은 5분 안에는 한 번만 일해요). */
 const NT_DDL = [
   "CREATE TABLE IF NOT EXISTS nt_item(ws TEXT NOT NULL, id TEXT NOT NULL, member_id TEXT NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL, body TEXT, url TEXT, at TEXT NOT NULL, read_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_nt_item_m ON nt_item(ws, member_id, at)",
@@ -7512,9 +7512,9 @@ const NT_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_nt_sched_due ON nt_sched(due)"
 ];
 const NT_TABLES = ["nt_item", "nt_sub", "nt_sched"];
-const ntDrop = (db, ws, memberId) => db.prepare("DELETE FROM nt_sub WHERE ws=?1 AND member_id=?2").bind(ws, memberId);   // 그 사람의 푸시 기기 등록을 모두 지웁니다
+const ntDrop = (db, ws, memberId) => db.prepare("DELETE FROM nt_sub WHERE ws=?1 AND member_id=?2").bind(ws, memberId);   // 그 사람의 푸시 기기 등록을 모두 지워요
 const NT_TYPES = ["reply", "task", "due", "money", "team", "ai", "store", "sys", "digest"];   // 회신·문의 · 업무 · 마감·일정 · 돈·세금 · 사람 · AI 제안 · 매장·현장 · 운영·공지 · 아침 요약
-const NT_PUSH_HOSTS = [".googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];   // 브라우저 회사의 푸시 서버만 받습니다
+const NT_PUSH_HOSTS = [".googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"];   // 브라우저 회사의 푸시 서버만 받아요
 const NT_MAX_DEVICES = 8, NT_MAX_PLAN = 80, NT_PUSH_BATCH = 40;
 const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => { s = String(s || "").replace(/-/g, "+").replace(/_/g, "/"); try { return Uint8Array.from(atob(s + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0)); } catch (e) { return new Uint8Array(0); } };
@@ -7531,20 +7531,20 @@ const pushHostOk = u => { try { const x = new URL(u); return x.protocol === "htt
 
 let VAPID = null;
 const VJWT = new Map();
-async function vapid(db) {   // 서버 열쇠 — 없으면 한 번 만들어 보관합니다
+async function vapid(db) {   // 서버 열쇠 — 없으면 한 번 만들어 보관해요
   if (VAPID) return VAPID;
   let r = await db.prepare("SELECT v FROM mw_meta WHERE k='vapid'").first(), o = r ? parse(r.v) : null;
   if (!o || !o.d || !o.x || !o.y) {
     const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
     const j = await crypto.subtle.exportKey("jwk", kp.privateKey);
     await db.prepare("INSERT OR IGNORE INTO mw_meta(k,v) VALUES('vapid',?1)").bind(JSON.stringify({ d: j.d, x: j.x, y: j.y })).run();
-    r = await db.prepare("SELECT v FROM mw_meta WHERE k='vapid'").first(); o = r ? parse(r.v) : null;   // 동시에 만들어졌으면 먼저 저장된 것을 씁니다
+    r = await db.prepare("SELECT v FROM mw_meta WHERE k='vapid'").first(); o = r ? parse(r.v) : null;   // 동시에 만들어졌으면 먼저 저장된 것을 써요
     if (!o) throw new Error("vapid");
   }
   const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", d: o.d, x: o.x, y: o.y, ext: true }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   return (VAPID = { key, pub: b64u(catBytes(new Uint8Array([4]), unb64u(o.x), unb64u(o.y))) });
 }
-async function vapidAuth(db, endpoint) {   // 푸시 서버마다 12시간짜리 서명 하나를 돌려 씁니다
+async function vapidAuth(db, endpoint) {   // 푸시 서버마다 12시간짜리 서명 하나를 돌려 써요
   const v = await vapid(db), aud = new URL(endpoint).origin, now = Math.floor(Date.now() / 1000), c = VJWT.get(aud);
   if (c && c.exp - now > 900) return `vapid t=${c.t}, k=${v.pub}`;
   const exp = now + 12 * 3600, head = b64u(enc.encode('{"typ":"JWT","alg":"ES256"}')), body = b64u(enc.encode(JSON.stringify({ aud, exp, sub: "https://" + CANON_HOST })));
@@ -7553,7 +7553,7 @@ async function vapidAuth(db, endpoint) {   // 푸시 서버마다 12시간짜리
   VJWT.set(aud, { t, exp }); if (VJWT.size > 20) VJWT.delete(VJWT.keys().next().value);
   return `vapid t=${t}, k=${v.pub}`;
 }
-async function pushBody(sub, data) {   // 내용 암호화 — RFC 8291 (aes128gcm). 푸시 서버는 내용을 읽지 못합니다
+async function pushBody(sub, data) {   // 내용 암호화 — RFC 8291 (aes128gcm). 푸시 서버는 내용을 읽지 못해요
   const ua = unb64u(sub.p256dh), auth = unb64u(sub.auth);
   if (ua.length !== 65 || auth.length < 16) throw new Error("bad-sub");
   const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
@@ -7574,14 +7574,14 @@ async function pushSend(db, sub, n) {   // 한 기기로 보내기 → HTTP 상�
     return r.status;
   } catch (e) { return 0; }
 }
-/* jobs: [{w, m, n}] — 받는 사람마다 보낼 내용. 푸시가 열려 있고, 기기를 등록했고, 그 종류를 끄지 않았고, 방해 금지 시간이 아닐 때만 보냅니다 */
+/* jobs: [{w, m, n}] — 받는 사람마다 보낼 내용. 푸시가 열려 있고, 기기를 등록했고, 그 종류를 끄지 않았고, 방해 금지 시간이 아닐 때만 보내요 */
 async function pushMany(db, jobs, force) {
   if (!jobs.length) return { sent: 0, failed: 0, devices: 0 };
   if (isStaging(db.env)) return { sent: 0, failed: 0, devices: 0, closed: true };
   const plat = await db.prepare("SELECT v FROM mw_meta WHERE k='platform'").first();
   if (!platformOf(plat && plat.v).feat.push) return { sent: 0, failed: 0, devices: 0, closed: true };
   const pairs = [...new Map(jobs.map(j => [j.w + "|" + j.m, { w: j.w, m: j.m }])).values()];
-  const subs = (await db.prepare("SELECT s.id, s.ws, s.member_id, s.endpoint, s.p256dh, s.auth, (SELECT v FROM ws_set WHERE ws=s.ws AND k='nt:'||s.member_id) AS pref FROM nt_sub s JOIN json_each(?1) j ON s.ws=json_extract(j.value,'$.w') AND s.member_id=json_extract(j.value,'$.m') JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id AND a.status='active' JOIN workspaces w ON w.id=s.ws AND w.status='active' WHERE s.seen_at>=?2").bind(JSON.stringify(pairs), new Date(Date.now() - SESSION_MS).toISOString()).all()).results || [];   // 꺼진 계정·멈춘 워크스페이스, 로그인한 앱이 30일 넘게 다녀가지 않은 기기로는 보내지 않습니다
+  const subs = (await db.prepare("SELECT s.id, s.ws, s.member_id, s.endpoint, s.p256dh, s.auth, (SELECT v FROM ws_set WHERE ws=s.ws AND k='nt:'||s.member_id) AS pref FROM nt_sub s JOIN json_each(?1) j ON s.ws=json_extract(j.value,'$.w') AND s.member_id=json_extract(j.value,'$.m') JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id AND a.status='active' JOIN workspaces w ON w.id=s.ws AND w.status='active' WHERE s.seen_at>=?2").bind(JSON.stringify(pairs), new Date(Date.now() - SESSION_MS).toISOString()).all()).results || [];   // 꺼진 계정·멈춘 워크스페이스, 로그인한 앱이 30일 넘게 다녀가지 않은 기기로는 보내지 않아요
   const by = new Map(); for (const s of subs) { const k = s.ws + "|" + s.member_id; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
   const hour = kstHour(), todo = [];
   for (const j of jobs) for (const s of by.get(j.w + "|" + j.m) || []) {
@@ -7594,17 +7594,17 @@ async function pushMany(db, jobs, force) {
   await Promise.all(todo.map(async ([s, n]) => { const st = await pushSend(db, s, n); if (st >= 200 && st < 300) sent++; else if (st === 404 || st === 410) dead.push(s.id); else bad.push(s.id); }));
   if (dead.length || bad.length) await db.batch([
     db.prepare("UPDATE nt_sub SET fails=fails+1 WHERE id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify([...new Set(bad)])),
-    db.prepare("DELETE FROM nt_sub WHERE id IN (SELECT value FROM json_each(?1)) OR fails>=10").bind(JSON.stringify([...new Set(dead)]))   // 지워진 구독(404·410)과 열 번 연속 실패한 기기는 정리합니다
+    db.prepare("DELETE FROM nt_sub WHERE id IN (SELECT value FROM json_each(?1)) OR fails>=10").bind(JSON.stringify([...new Set(dead)]))   // 지워진 구독(404·410)과 열 번 연속 실패한 기기는 정리해요
   ]);
   return { sent, failed: dead.length + bad.length, devices: subs.length };
 }
-/* 알림 한 건 — to: 받는 사람(구성원 id) 여럿. 본 흐름을 막지 않도록 실패해도 조용히 넘어갑니다 */
+/* 알림 한 건 — to: 받는 사람(구성원 id) 여럿. 본 흐름을 막지 않도록 실패해도 조용히 넘어가요 */
 async function notify(db, ws, to, n) {
   try {
     to = [...new Set((Array.isArray(to) ? to : [to]).filter(Boolean).map(String))].slice(0, 60);
     if (!ws || !to.length || !n || !n.title) return;
     const type = NT_TYPES.includes(n.type) ? n.type : "sys", one = Object.assign({}, n, { type });
-    if (n.once && await db.prepare("SELECT 1 AS x FROM nt_item WHERE ws=?1 AND type=?2 AND title=?3 AND read_at IS NULL AND at>?4 AND member_id IN (SELECT value FROM json_each(?5)) LIMIT 1").bind(ws, type, clip(n.title, 80), new Date(Date.now() - n.once * 60e3).toISOString(), JSON.stringify(to)).first()) return;   // 같은 알림이 읽히지 않은 채 있으면 또 보내지 않습니다
+    if (n.once && await db.prepare("SELECT 1 AS x FROM nt_item WHERE ws=?1 AND type=?2 AND title=?3 AND read_at IS NULL AND at>?4 AND member_id IN (SELECT value FROM json_each(?5)) LIMIT 1").bind(ws, type, clip(n.title, 80), new Date(Date.now() - n.once * 60e3).toISOString(), JSON.stringify(to)).first()) return;   // 같은 알림이 읽히지 않은 채 있으면 또 보내지 않아요
     await db.prepare("INSERT INTO nt_item(ws,id,member_id,type,title,body,url,at) SELECT ?1, ?2||'_'||j.key, j.value, ?3, ?4, ?5, ?6, ?7 FROM json_each(?8) j").bind(ws, uid("n"), type, clip(n.title, 80), clip(n.body, 240), clip(n.url, 200), iso(), JSON.stringify(to)).run();
     const p = pushMany(db, to.map(m => ({ w: ws, m, n: one }))).catch(() => {});
     if (db.wait) db.wait(p); else await p;
@@ -7627,14 +7627,14 @@ async function pushNotes(db, me, tasks, prev, cmts, lookup) {
     const dataOf = (m, id) => { const r = m.get(String(id || "")); return r ? parse(r.data) || {} : null; };
     const names = list => list.slice(0, 3).map(t => clip(t.title, 40)).join(" · ") + (list.length > 3 ? " 외" : "");
     let n = 0;
-    for (const [to, list] of give) { if (n++ >= 6) break; await notify(db, me.ws, [to], { type: "task", title: list.length > 1 ? `업무 ${list.length}건이 배정되었습니다` : "새 업무가 배정되었습니다", body: names(list), url: "#/board", tag: "task-give" }); }
+    for (const [to, list] of give) { if (n++ >= 6) break; await notify(db, me.ws, [to], { type: "task", title: list.length > 1 ? `업무 ${list.length}건이 배정되었어요` : "새 업무가 배정되었어요", body: names(list), url: "#/board", tag: "task-give" }); }
     const byOwner = new Map();
     for (const t of review) { const pj = dataOf(P, t.projectId), owner = String((pj && pj.ownerId) || ""); if (owner && owner !== me.id) { if (!byOwner.has(owner)) byOwner.set(owner, []); byOwner.get(owner).push(t); } }
-    for (const [to, list] of byOwner) { if (n++ >= 9) break; await notify(db, me.ws, [to], { type: "task", title: list.length > 1 ? `검토를 기다리는 업무가 ${list.length}건 있습니다` : "검토를 기다리는 업무가 있습니다", body: names(list), url: "#/dashboard", tag: "task-review" }); }
+    for (const [to, list] of byOwner) { if (n++ >= 9) break; await notify(db, me.ws, [to], { type: "task", title: list.length > 1 ? `검토를 기다리는 업무가 ${list.length}건 있어요` : "검토를 기다리는 업무가 있어요", body: names(list), url: "#/dashboard", tag: "task-review" }); }
     for (const c of cmts.slice(0, 4)) {
       const pj = c.data.projectId ? dataOf(P, c.data.projectId) : null, st = !pj && c.data.storeId ? dataOf(S, c.data.storeId) : null, d = pj || st; if (!d) continue;
       const to = [...new Set([pj ? d.ownerId : d.managerId].concat(Array.isArray(d.memberIds) ? d.memberIds : []).filter(x => x && x !== me.id).map(String))];
-      if (to.length) await notify(db, me.ws, to, { type: "task", title: `${me.name || "구성원"} 님이 의견을 남겼습니다`, body: `${clip(d.name, 30)} — ${clip(c.data.text, 80)}`, url: pj ? "#/project/" + c.data.projectId : "#/store/" + c.data.storeId, tag: "cmt" });
+      if (to.length) await notify(db, me.ws, to, { type: "task", title: `${me.name || "구성원"} 님이 의견을 남겼어요`, body: `${clip(d.name, 30)} — ${clip(c.data.text, 80)}`, url: pj ? "#/project/" + c.data.projectId : "#/store/" + c.data.storeId, tag: "cmt" });
     }
   } catch (e) {}
 }
@@ -7679,13 +7679,13 @@ Object.assign(PRIVATE, {
     const r = await db.prepare("SELECT COUNT(*) AS n FROM nt_sub WHERE ws=?1 AND member_id=?2").bind(me.ws, me.id).first();
     return json({ ok: true, devices: r ? Number(r.n) : 0 });
   },
-  async "nt/test"(db, me) {   // 내 기기로 시험 알림 — 방해 금지 시간이어도 보냅니다
-    const r = await pushMany(db, [{ w: me.ws, m: me.id, n: { type: "sys", title: "마이웍스 알림이 켜졌습니다", body: "일이 생기면 이렇게 알려 드립니다.", url: "#/dashboard", tag: "test" } }], true);
+  async "nt/test"(db, me) {   // 내 기기로 시험 알림 — 방해 금지 시간이어도 보내요
+    const r = await pushMany(db, [{ w: me.ws, m: me.id, n: { type: "sys", title: "마이웍스 알림이 켜졌어요", body: "일이 생기면 이렇게 알려 드려요.", url: "#/dashboard", tag: "test" } }], true);
     if (r.closed) return fail("push-closed", 403);
     if (!r.devices) return fail("no-device", 400);
     return json(Object.assign({ ok: true }, r));
   },
-  async "nt/plan"(db, me, b) {   // 앞으로 챙길 것 맡기기 — 묶음(ns)마다 보낼 때 통째로 바꿉니다
+  async "nt/plan"(db, me, b) {   // 앞으로 챙길 것 맡기기 — 묶음(ns)마다 보낼 때 통째로 바꿔요
     const ns = /^[a-z]{2,8}$/.test(b.ns) ? b.ns : "app";
     const now = Date.now(), seen = new Set(), rows = [];
     for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 300)) {
@@ -7701,7 +7701,7 @@ Object.assign(PRIVATE, {
     await db.batch(stmts);
     return json({ ok: true, planned: rows.length });
   },
-  async "nt/upcoming"(db, me) {   // 앞으로 2주 안에 날짜가 걸린 일(받을 돈·견적 유효기간·협찬 마감) — 앱이 아침 요약과 전날 알림을 짤 때 씁니다
+  async "nt/upcoming"(db, me) {   // 앞으로 2주 안에 날짜가 걸린 일(받을 돈·견적 유효기간·협찬 마감) — 앱이 아침 요약과 전날 알림을 짤 때 써요
     if (!isMgr(me)) return json({ ok: true, items: [], late: [] });
     const today = kstToday(), to = addDaysS(today, 14);
     const qs = [
@@ -7725,11 +7725,11 @@ Object.assign(PRIVATE, {
   }
 });
 
-/* ── tick — 때가 된 예약 알림을 보내고, 묵은 알림을 정리합니다. 5분 안에 여러 번 불려도 한 번만 일합니다 ── */
+/* ── tick — 때가 된 예약 알림을 보내고, 묵은 알림을 정리해요. 5분 안에 여러 번 불려도 한 번만 일해요 ── */
 const TICK_GAP = 240e3;
 let TICK_MEM = 0;
 function maybeTick(db) { const now = Date.now(); if (now - TICK_MEM < 300e3) return; TICK_MEM = now; const p = tick(db, true).catch(() => {}); if (db.wait) db.wait(p); }
-/* light: 다른 요청에 얹혀 돌 때 — 그 요청이 쓴 쿼리와 한도를 나눠 쓰므로 자동 작업은 한 번에 하나씩만 번갈아 돌립니다. /api/tick 으로 따로 불릴 때는 모두 돌립니다 */
+/* light: 다른 요청에 얹혀 돌 때 — 그 요청이 쓴 쿼리와 한도를 나눠 쓰므로 자동 작업은 한 번에 하나씩만 번갈아 돌려요. /api/tick 으로 따로 불릴 때는 모두 돌려요 */
 async function tick(db, light) {
   const now = Date.now(), nowIso = new Date(now).toISOString();
   const got = await db.prepare("UPDATE mw_meta SET v=?1 WHERE k='tick' AND v<?2").bind(ts(now), ts(now - TICK_GAP)).run();
@@ -7740,7 +7740,7 @@ async function tick(db, light) {
   const out = { ok: true, ran: true, due: 0, sent: 0 };
   const due = (await db.prepare("SELECT s.rowid AS rid, s.ws, s.member_id, s.due, s.type, s.title, s.body, s.url, a.status AS ast, w.status AS wst FROM nt_sched s LEFT JOIN accounts a ON a.ws=s.ws AND a.member_id=s.member_id LEFT JOIN workspaces w ON w.id=s.ws WHERE s.due<=?1 ORDER BY s.due LIMIT 60").bind(nowIso).all()).results || [];
   if (due.length) {
-    const live = due.filter(d => d.ast === "active" && d.wst === "active" && Date.parse(d.due) > now - 36 * 3600e3);   // 하루 반 넘게 늦은 것은 보내지 않고 지웁니다
+    const live = due.filter(d => d.ast === "active" && d.wst === "active" && Date.parse(d.due) > now - 36 * 3600e3);   // 하루 반 넘게 늦은 것은 보내지 않고 지워요
     const stmts = [db.prepare("DELETE FROM nt_sched WHERE rowid IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(due.map(d => d.rid)))];
     if (live.length) stmts.unshift(db.prepare("INSERT INTO nt_item(ws,id,member_id,type,title,body,url,at) SELECT json_extract(value,'$.ws'), ?2||'_'||key, json_extract(value,'$.member_id'), json_extract(value,'$.type'), json_extract(value,'$.title'), json_extract(value,'$.body'), json_extract(value,'$.url'), ?3 FROM json_each(?1)").bind(JSON.stringify(live), uid("n"), nowIso));
     await db.batch(stmts);
@@ -7749,7 +7749,7 @@ async function tick(db, light) {
   }
   const jobs = light && TICK_JOBS.length > 1 ? [TICK_JOBS[Math.floor(now / TICK_GAP) % TICK_JOBS.length]] : TICK_JOBS;
   for (const job of jobs) { try { Object.assign(out, await job(db, now)); } catch (e) { out.err = String((e && e.message) || e).slice(0, 120); } }
-  if (new Date(now).getUTCMinutes() < 5) await db.batch([   // 한 시간에 한 번쯤 — 45일 지난 알림, 때를 놓친 예약, 1년 지난 문자 기록, 90일 지난 수집 기록을 치웁니다
+  if (new Date(now).getUTCMinutes() < 5) await db.batch([   // 한 시간에 한 번쯤 — 45일 지난 알림, 때를 놓친 예약, 1년 지난 문자 기록, 90일 지난 수집 기록을 치워요
     db.prepare("DELETE FROM nt_item WHERE at<?1").bind(new Date(now - 45 * 864e5).toISOString()),
     db.prepare("DELETE FROM nt_sched WHERE due<?1").bind(new Date(now - 2 * 864e5).toISOString()),
     db.prepare("DELETE FROM msg_log WHERE at<?1").bind(new Date(now - MSG_KEEP_DAYS * 864e5).toISOString()),
@@ -7757,14 +7757,14 @@ async function tick(db, light) {
   ]);
   return out;
 }
-const TICK_JOBS = [];   // 문자 자동 안내 · 홈택스 자동 수집이 여기에 일을 겁니다
+const TICK_JOBS = [];   // 문자 자동 안내 · 홈택스 자동 수집이 여기에 일을 거요
 PUBLIC.tick = async function (db) { return json(await tick(db)); };
 
-/* ═════════ 문자·알림톡 — 내 발송 계정(솔라피)으로 고객·거래처에게 거래 안내를 보냅니다 ═════════
-   · 워크스페이스마다 자기 솔라피 계정의 API 키를 연결합니다. 키는 금고(MW_VAULT_KEY)로 암호화해 두고 화면으로 다시 보내지 않습니다.
-   · 보내는 것은 거래와 관련된 안내(견적·청구·납품·발주·명세서·예약 안내)뿐입니다. 광고 문자는 받지 않습니다.
+/* ═════════ 문자·알림톡 — 내 발송 계정(솔라피)으로 고객·거래처에게 거래 안내를 보내요 ═════════
+   · 워크스페이스마다 자기 솔라피 계정의 API 키를 연결해요. 키는 금고(MW_VAULT_KEY)로 암호화해 두고 화면으로 다시 보내지 않아요.
+   · 보내는 것은 거래와 관련된 안내(견적·청구·납품·발주·명세서·예약 안내)뿐이에요. 광고 문자는 받지 않아요.
    · 알림톡은 솔라피에서 심사받은 템플릿을 용도에 이어 두면 그 템플릿으로 나가고, 실패하면 문자로 대신 갑니다(솔라피의 대체 발송).
-   · 자동 안내(입금 기한·견적 회신·예약 전날)는 켠 워크스페이스만, 오전 9시~오후 8시 사이에, 보내기 직전에 상태를 다시 확인하고 보냅니다. */
+   · 자동 안내(입금 기한·견적 회신·예약 전날)는 켠 워크스페이스만, 오전 9시~오후 8시 사이에, 보내기 직전에 상태를 다시 확인하고 보내요. */
 const MSG_DDL = [
   "CREATE TABLE IF NOT EXISTS msg_log(ws TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, by_id TEXT, by_name TEXT, kind TEXT NOT NULL, to_no TEXT NOT NULL, to_name TEXT, text TEXT, tpl TEXT, ref_kind TEXT, ref_id TEXT, status TEXT NOT NULL, pid TEXT, err TEXT, auto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_msg_log_at ON msg_log(ws, at)",
@@ -7772,33 +7772,33 @@ const MSG_DDL = [
   "CREATE TABLE IF NOT EXISTS msg_auto(ws TEXT PRIMARY KEY, next_at TEXT NOT NULL)"
 ];
 const MSG_TABLES = ["msg_log", "msg_auto"];
-const MSG_AUTO_TRIES = 2;   // 같은 자동 안내는 실패해도 두 번까지만 시도합니다
-const MSG_KEEP_DAYS = 365;   // 보낸 기록은 1년 뒤에 지웁니다
+const MSG_AUTO_TRIES = 2;   // 같은 자동 안내는 실패해도 두 번까지만 시도해요
+const MSG_KEEP_DAYS = 365;   // 보낸 기록은 1년 뒤에 지워요
 const MSG_FIELDS = ["상호", "이름", "제목", "금액", "기한", "링크", "코드", "날짜", "시간", "지점", "안내"];
-/* 용도마다 기본 문구 — {이름}처럼 적은 자리는 보낼 때 채웁니다 */
+/* 용도마다 기본 문구 — {이름}처럼 적은 자리는 보낼 때 채워요 */
 const MSG_TPL = {
-  "link.quote": ["견적서 보내기", "[{상호}] {이름}님, 요청하신 견적서를 보내드립니다.\n{제목}\n{링크}"],
-  "link.invoice": ["청구서 보내기", "[{상호}] {이름}님, 청구서를 보내드립니다.\n{제목} {금액}\n입금 기한 {기한}\n{링크}"],
+  "link.quote": ["견적서 보내기", "[{상호}] {이름}님, 요청하신 견적서를 보내드려요.\n{제목}\n{링크}"],
+  "link.invoice": ["청구서 보내기", "[{상호}] {이름}님, 청구서를 보내드려요.\n{제목} {금액}\n입금 기한 {기한}\n{링크}"],
   "link.delivery": ["납품 확인 요청", "[{상호}] {이름}님, 납품물을 확인해 주세요.\n{제목}\n{링크}"],
-  "link.po": ["발주서 보내기", "[{상호}] 발주서를 보내드립니다. 확인 부탁드립니다.\n{제목}\n{링크}"],
+  "link.po": ["발주서 보내기", "[{상호}] 발주서를 보내드려요. 확인 부탁드려요.\n{제목}\n{링크}"],
   "link.payslip": ["임금명세서 보내기", "[{상호}] {이름}님, {제목}입니다.\n{링크}"],
-  "link.project": ["진행 상황 공유", "[{상호}] {제목} 진행 상황을 공유드립니다.\n{링크}"],
-  "link.cr-deal": ["협찬 조건 확인 요청", "[{상호}] {이름}님, 협의한 조건을 정리해 보내드립니다. 확인 부탁드립니다.\n{링크}"],
-  "invite": ["초대 링크 보내기", "[{상호}] {이름}님을 마이웍스에 초대합니다. 아래 주소에서 바로 참여할 수 있습니다.\n{링크}"],
+  "link.project": ["진행 상황 공유", "[{상호}] {제목} 진행 상황을 공유드려요.\n{링크}"],
+  "link.cr-deal": ["협찬 조건 확인 요청", "[{상호}] {이름}님, 협의한 조건을 정리해 보내드려요. 확인 부탁드려요.\n{링크}"],
+  "invite": ["초대 링크 보내기", "[{상호}] {이름}님을 마이웍스에 초대해요. 아래 주소에서 바로 참여할 수 있어요.\n{링크}"],
   "auto.invDue": ["입금 기한 전 안내", "[{상호}] {이름}님, {제목} 청구서의 입금 기한이 {기한}입니다.\n{링크}"],
-  "auto.invLate": ["입금 기한 지남 안내", "[{상호}] {이름}님, {제목} 청구서의 입금 기한({기한})이 지났습니다. 확인 부탁드립니다.\n{링크}"],
+  "auto.invLate": ["입금 기한 지남 안내", "[{상호}] {이름}님, {제목} 청구서의 입금 기한({기한})이 지났어요. 확인 부탁드려요.\n{링크}"],
   "auto.quoteNudge": ["견적 회신 요청", "[{상호}] {이름}님, 보내드린 견적서를 확인해 주세요.\n{제목}\n{링크}"],
-  "auto.resEve": ["예약 전날 안내", "[{상호}] {이름}님, 내일({날짜}) {시간} {지점} 예약 안내드립니다.\n{안내}"],
-  "link.ed-guard": ["보호자 페이지 보내기", "[{상호}] {이름} 학생의 시간표·출결·수강료를 한곳에서 보실 수 있는 페이지입니다.\n{링크}"],
-  "ed.bill": ["수강료 안내", "[{상호}] {이름} 학생 {제목} 안내드립니다.\n{금액} · 납부 기한 {기한}\n{안내}\n{링크}"],
+  "auto.resEve": ["예약 전날 안내", "[{상호}] {이름}님, 내일({날짜}) {시간} {지점} 예약 안내드려요.\n{안내}"],
+  "link.ed-guard": ["보호자 페이지 보내기", "[{상호}] {이름} 학생의 시간표·출결·수강료를 한곳에서 보실 수 있는 페이지예요.\n{링크}"],
+  "ed.bill": ["수강료 안내", "[{상호}] {이름} 학생 {제목} 안내드려요.\n{금액} · 납부 기한 {기한}\n{안내}\n{링크}"],
   "ed.att": ["출결 안내", "[{상호}] {이름} 학생이 {날짜} {제목} 수업에 {안내}"],
-  "ed.report": ["학습 리포트 안내", "[{상호}] {이름} 학생의 {제목}를 보내드립니다.\n{링크}"],
+  "ed.report": ["학습 리포트 안내", "[{상호}] {이름} 학생의 {제목}를 보내드려요.\n{링크}"],
   "auto.edDue": ["수강료 납부 기한 전 안내", "[{상호}] {이름} 학생 {제목} 납부 기한이 {기한}입니다. ({금액})\n{링크}"],
-  "auto.edLate": ["수강료 미납 안내", "[{상호}] {이름} 학생 {제목} 납부 기한({기한})이 지났습니다. 이미 보내셨다면 이 문자는 넘겨 주세요.\n{링크}"],
+  "auto.edLate": ["수강료 미납 안내", "[{상호}] {이름} 학생 {제목} 납부 기한({기한})이 지났어요. 이미 보내셨다면 이 문자는 넘겨 주세요.\n{링크}"],
   "free": ["직접 쓰기", ""]
 };
 const MSG_AUTO = { invDue: { on: false, days: 1 }, invLate: { on: false, days: 3 }, quoteNudge: { on: false, days: 3 }, resEve: { on: false, hour: 18, note: "" }, edDue: { on: false, days: 1 }, edLate: { on: false, days: 3 } };
-const MSG_AUTO_HOOKS = [];   // 확장판이 자동 안내 후보를 더합니다 — async (db, w, set, A, today, sign) => [후보]
+const MSG_AUTO_HOOKS = [];   // 확장판이 자동 안내 후보를 더해요 — async (db, w, set, A, today, sign) => [후보]
 const MSG_DAY_MAX = 2000, MSG_SEND_MAX = 50, MSG_AUTO_RUN = 30;
 const phoneKR = s => { let d = String(s || "").replace(/[^0-9]/g, ""); if (d.startsWith("82") && d.length >= 11) d = "0" + d.slice(2); return /^01[016789]\d{7,8}$/.test(d) ? d : ""; };   // 휴대폰 번호만
 const smsBytes = t => { let n = 0; for (const ch of String(t || "")) n += ch.codePointAt(0) <= 0x7f ? 1 : 2; return n; };
@@ -7853,7 +7853,7 @@ async function solapi(sec, method, path, body) {
 }
 const solErr = x => x.status === 0 ? "upstream" : (x.status === 401 || x.status === 403) ? "bad-key" : "upstream";
 async function msgSecret(env, c) { const t = c && c.sealed ? await unseal(env, c.sealed) : ""; const o = t ? parse(t) : null; return o && o.key && o.secret ? o : null; }
-/* 한 번에 여러 건 보내기 — items: [{to, name, text, tpl, ref_kind, ref_id, fields}] → 건마다 결과. 기록(msg_log)에 남길 줄도 함께 돌려줍니다 */
+/* 한 번에 여러 건 보내기 — items: [{to, name, text, tpl, ref_kind, ref_id, fields}] → 건마다 결과. 기록(msg_log)에 남길 줄도 함께 돌려줘요 */
 async function msgDispatch(sec, set, items, opt) {
   const useK = !!opt.kakao && set.kakao.on && !!set.kakao.pfId;
   const out = [], messages = [], idx = [];
@@ -7862,7 +7862,7 @@ async function msgDispatch(sec, set, items, opt) {
     out.push(row);
     const km = useK ? set.kakao.map[row.tpl] : null;
     let vars = null;
-    if (km) { vars = {}; for (const [vn, fv] of Object.entries(km.vars)) { const val = fv.startsWith("=") ? fv.slice(1) : String((it.fields && it.fields[fv]) ?? ""); if (!val) { vars = null; break; } vars["#{" + vn + "}"] = val; } }   // 빈 칸이 하나라도 있으면 알림톡 대신 문자로 보냅니다
+    if (km) { vars = {}; for (const [vn, fv] of Object.entries(km.vars)) { const val = fv.startsWith("=") ? fv.slice(1) : String((it.fields && it.fields[fv]) ?? ""); if (!val) { vars = null; break; } vars["#{" + vn + "}"] = val; } }   // 빈 칸이 하나라도 있으면 알림톡 대신 문자로 보내요
     if (vars) { row.kind = "ata"; messages.push({ to: it.to, from: set.from, kakaoOptions: { pfId: set.kakao.pfId, templateId: km.templateId, variables: vars } }); }
     else { const b = smsBytes(it.text); if (b > 2000) { row.err = "too-long"; continue; } row.kind = b <= 90 ? "sms" : "lms"; const m = { to: it.to, from: set.from, text: it.text, type: b <= 90 ? "SMS" : "LMS" }; if (b > 90 && set.sign) m.subject = set.sign.slice(0, 20); messages.push(m); }
     idx.push(out.length - 1);
@@ -7870,7 +7870,7 @@ async function msgDispatch(sec, set, items, opt) {
   if (!messages.length) return { rows: out, balance: null };
   const x = await solapi(sec, "POST", "/messages/v4/send-many/detail", { messages, showMessageList: true });
   if (!x.j || (!x.ok && !Array.isArray(x.j.failedMessageList) && !x.j.groupInfo)) { const e = x.j && (x.j.errorMessage || x.j.errorCode) ? clip(x.j.errorMessage || x.j.errorCode, 120) : solErr(x); for (const i of idx) out[i].err = e; return { rows: out, balance: null, fatal: solErr(x), detail: e, unknown: x.status === 0 || x.status >= 500 }; }   // unknown: 응답을 받지 못해 접수됐는지 알 수 없는 경우
-  // 접수에 실패한 건은 failedMessageList에 받는 번호와 함께 옵니다. 나머지는 접수된 것으로 봅니다
+  // 접수에 실패한 건은 failedMessageList에 받는 번호와 함께 와요. 나머지는 접수된 것으로 봐요
   const digits = v => String(v || "").replace(/[^0-9]/g, ""), g = x.j.groupInfo || {};
   const failed = new Map(); for (const f of x.j.failedMessageList || []) { const k = digits(f && f.to); if (!failed.has(k)) failed.set(k, []); failed.get(k).push(f); }
   const ml = new Map(); for (const m of (Array.isArray(x.j.messageList) ? x.j.messageList : Object.values(x.j.messageList || {}))) { const k = digits(m && m.to); if (k) { if (!ml.has(k)) ml.set(k, []); ml.get(k).push(m); } }
@@ -7898,9 +7898,9 @@ Object.assign(PRIVATE, {
     const n = r => Number((((r && r.results) || [])[0] || {}).n) || 0;
     return json({ ok: true, open: !!vaultKey(env), conn: msgConnPublic(st.conn), settings: st.set, today: n(a), month: n(c), log: (l && l.results) || [], tpl: Object.fromEntries(Object.entries(MSG_TPL).map(([k, v]) => [k, { name: v[0], text: v[1] }])), fields: MSG_FIELDS });
   },
-  async "msg/connect"(db, me, b, req, url, env) {   // 내 솔라피 API 키 연결 — 잔액과 발신번호를 읽어 키가 맞는지 확인합니다
+  async "msg/connect"(db, me, b, req, url, env) {   // 내 솔라피 API 키 연결 — 잔액과 발신번호를 읽어 키가 맞는지 확인해요
     if (me.role !== "admin") return fail("forbidden", 403);
-    if (!vaultKey(env)) return fail("no-vault", 400, { hint: "운영자가 Cloudflare에 MW_VAULT_KEY(16자 이상)를 넣어야 연결할 수 있습니다." });
+    if (!vaultKey(env)) return fail("no-vault", 400, { hint: "운영자가 Cloudflare에 MW_VAULT_KEY(16자 이상)를 넣어야 연결할 수 있어요." });
     const key = clip(b.key, 100), secret = clip(b.secret, 100);
     if (key.length < 8 || secret.length < 8) return fail("bad-request");
     const sec = { key, secret };
@@ -7961,7 +7961,7 @@ Object.assign(PRIVATE, {
       const to = phoneKR(x.to), text = String(x.text || "").replace(/\r/g, "").trim();
       if (!to) return fail("bad-phone", 400, { to: clip(x.to, 20) });
       if (!text) return fail("empty", 400);
-      if (/^\s*[\(\[（]\s*광고\s*[\)\]）]/.test(text)) return fail("ad-not-allowed", 400);   // 광고 문자는 수신 동의·수신거부 안내·야간 제한이 따로 있어 여기서는 보내지 않습니다
+      if (/^\s*[\(\[（]\s*광고\s*[\)\]）]/.test(text)) return fail("ad-not-allowed", 400);   // 광고 문자는 수신 동의·수신거부 안내·야간 제한이 따로 있어 여기서는 보내지 않아요
       if (smsBytes(text) > 2000) return fail("too-long", 400);
       const tpl = MSG_TPL[x.tpl] ? x.tpl : "free", k = to + "|" + tpl + "|" + clip(x.ref_id, 60);
       if (seen.has(k)) continue; seen.add(k);
@@ -7988,7 +7988,7 @@ Object.assign(PRIVATE, {
   }
 });
 
-/* ── 자동 안내 — tick에서 한 번에 워크스페이스 둘까지. 보내기 직전에 상태를 다시 읽습니다 ── */
+/* ── 자동 안내 — tick에서 한 번에 워크스페이스 둘까지. 보내기 직전에 상태를 다시 읽어요 ── */
 async function msgAutoRun(db, now) {
   const env = db.env, nowIso = new Date(now).toISOString();
   if (!vaultKey(env)) return {};
@@ -8033,7 +8033,7 @@ async function msgAutoWs(db, env, w, now) {
   });
   cand.push(...hk);
   if (!cand.length) return 0;
-  // 이미 보낸 것은 빼고, 오늘 한도 안에서. 보냈거나, 보냈는지 모르거나, 두 번 실패한 안내는 다시 보내지 않습니다
+  // 이미 보낸 것은 빼고, 오늘 한도 안에서. 보냈거나, 보냈는지 모르거나, 두 번 실패한 안내는 다시 보내지 않아요
   const [done, cnt, lk] = await db.batch([
     db.prepare("SELECT ref_id, tpl, SUM(CASE WHEN status IN ('sent','pending') THEN 1 ELSE 0 END) AS done, COUNT(*) AS n FROM msg_log WHERE ws=?1 AND auto=1 AND ref_id IN (SELECT value FROM json_each(?2)) GROUP BY ref_id, tpl").bind(w.ws, JSON.stringify([...new Set(cand.map(c => c.ref_id))])),
     db.prepare(msgCountSql).bind(w.ws, kstDayStart()),
@@ -8049,31 +8049,31 @@ async function msgAutoWs(db, env, w, now) {
   if (newLinks.length) await db.batch(newLinks);
   const items = list.map(c => ({ to: c.to, name: c.name, text: msgFill(msgTextOf(set, c.tpl), c.fields), tpl: c.tpl, ref_kind: c.ref_kind, ref_id: c.ref_id, fields: c.fields })).filter(x => x.text);
   if (!items.length) return 0;
-  /* 보내기 전에 먼저 적어 둡니다. 보낸 뒤 기록을 남기기 전에 끊기면 다음 차례에 같은 안내가 한 번 더 나가기 때문입니다.
-     먼저 적어 두면 끊겨도 ‘확인 필요’로 남을 뿐 고객에게 두 번 가지 않습니다. */
+  /* 보내기 전에 먼저 적어 둬요. 보낸 뒤 기록을 남기기 전에 끊기면 다음 차례에 같은 안내가 한 번 더 나가기 때문이에요.
+     먼저 적어 두면 끊겨도 ‘확인 필요’로 남을 뿐 고객에게 두 번 가지 않아요. */
   const hold = uid("mg"), at = iso();
   await db.prepare("INSERT INTO msg_log(ws,id,at,by_id,by_name,kind,to_no,to_name,text,tpl,ref_kind,ref_id,status,pid,err,auto) SELECT ?1, ?2||'_'||key, ?3, NULL, '자동', 'sms', json_extract(value,'$.to'), json_extract(value,'$.name'), json_extract(value,'$.text'), json_extract(value,'$.tpl'), json_extract(value,'$.ref_kind'), json_extract(value,'$.ref_id'), 'pending', '', '', 1 FROM json_each(?4)")
     .bind(w.ws, hold, at, JSON.stringify(items.map(x => ({ to: x.to, name: x.name || "", text: clip(x.text, 1000), tpl: x.tpl, ref_kind: x.ref_kind, ref_id: x.ref_id })))).run();
   const r = await msgDispatch(sec, set, items, { kakao: true });
-  if (r.unknown) {   // 접수됐는지 알 수 없으면 ‘확인 필요’로 둡니다 — 다시 보내지 않습니다
-    await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: "자동 안내를 보내다 연결이 끊겼습니다", body: `${items.length}건 — 보낸 기록에서 확인해 주세요`, url: "#/msg/log", tag: "msg-auto" });
+  if (r.unknown) {   // 접수됐는지 알 수 없으면 ‘확인 필요’로 둬요 — 다시 보내지 않아요
+    await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: "자동 안내를 보내다 연결이 끊겼어요", body: `${items.length}건 — 보낸 기록에서 확인해 주세요`, url: "#/msg/log", tag: "msg-auto" });
     return 0;
   }
   await db.prepare("UPDATE msg_log SET kind=json_extract(j.value,'$.kind'), status=json_extract(j.value,'$.status'), pid=json_extract(j.value,'$.pid'), err=json_extract(j.value,'$.err') FROM json_each(?3) AS j WHERE msg_log.ws=?1 AND msg_log.id=?2||'_'||j.key")
     .bind(w.ws, hold, JSON.stringify(r.rows.map(x => ({ kind: x.kind || "sms", status: x.status, pid: x.pid || "", err: x.err || "" })))).run();
   const sent = r.rows.filter(x => x.status === "sent").length, failed = r.rows.length - sent;
-  if (sent || failed) await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: `자동 안내 ${sent}건을 보냈습니다${failed ? ` · 실패 ${failed}건` : ""}`, body: [...new Set(r.rows.map(x => MSG_TPL[x.tpl] ? MSG_TPL[x.tpl][0] : ""))].filter(Boolean).join(" · "), url: "#/msg/log", tag: "msg-auto" });
+  if (sent || failed) await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: `자동 안내 ${sent}건을 보냈어요${failed ? ` · 실패 ${failed}건` : ""}`, body: [...new Set(r.rows.map(x => MSG_TPL[x.tpl] ? MSG_TPL[x.tpl][0] : ""))].filter(Boolean).join(" · "), url: "#/msg/log", tag: "msg-auto" });
   return sent;
 }
 TICK_JOBS.push(msgAutoRun);
 
 /* ═════════ 홈택스 자료 자동 수집 — 세금계산서·현금영수증 매출·매입을 증빙 대장으로 ═════════
-   · 홈택스에는 공개 API가 없어, 홈택스 수집 서비스(팝빌)를 거칩니다. 운영자가 팝빌과 연동 계약을 맺고
-     Cloudflare에 POPBILL_LINK_ID · POPBILL_SECRET_KEY 를 넣어야 열립니다. (POPBILL_TEST=1 이면 시험 환경)
+   · 홈택스에는 공개 API가 없어, 홈택스 수집 서비스(팝빌)를 거쳐요. 운영자가 팝빌과 연동 계약을 맺고
+     Cloudflare에 POPBILL_LINK_ID · POPBILL_SECRET_KEY 를 넣어야 열려요. (POPBILL_TEST=1 이면 시험 환경)
    · 사업자마다: ① 수집 서비스 가입(사업자 정보 전달) → ② 홈택스 ‘부서사용자’(조회 전용) 아이디·비밀번호 등록 → ③ 가져오기.
-     부서사용자 비밀번호는 팝빌에 등록만 하고 마이웍스에는 저장하지 않습니다.
-   · 가져온 자료는 승인번호로 겹치지 않게 증빙 대장(tx_doc)에 넣습니다. 지우거나 고친 것은 건드리지 않습니다.
-   · 수집은 요청 → 잠시 뒤 결과 확인의 두 걸음입니다. 화면이 몇 초마다 확인하고, 자동 수집은 tick이 이어 갑니다. */
+     부서사용자 비밀번호는 팝빌에 등록만 하고 마이웍스에는 저장하지 않아요.
+   · 가져온 자료는 승인번호로 겹치지 않게 증빙 대장(tx_doc)에 넣어요. 지우거나 고친 것은 건드리지 않아요.
+   · 수집은 요청 → 잠시 뒤 결과 확인의 두 걸음이에요. 화면이 몇 초마다 확인하고, 자동 수집은 tick이 이어 가요. */
 const HT_DDL = [
   "CREATE TABLE IF NOT EXISTS ht_job(ws TEXT NOT NULL, id TEXT NOT NULL, biz_id TEXT NOT NULL, svc TEXT NOT NULL, qtype TEXT NOT NULL, job_id TEXT NOT NULL, sdate TEXT NOT NULL, edate TEXT NOT NULL, state TEXT NOT NULL, added INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0, err TEXT, auto INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, done_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE INDEX IF NOT EXISTS idx_ht_job_state ON ht_job(ws, state, at)",
@@ -8087,14 +8087,14 @@ const pbOn = env => !!(env && typeof env.POPBILL_LINK_ID === "string" && env.POP
 const pbTest = env => !!(env && env.POPBILL_TEST && String(env.POPBILL_TEST) !== "0");
 const PB_TOK = new Map();
 const b64 = bytes => btoa(String.fromCharCode(...bytes));
-const pbFail = (j, status) => Object.assign(new Error("popbill"), { pb: true, code: j && j.code != null ? Number(j.code) : 0, msg: clip((j && j.message) || (status ? "HTTP " + status : "연결하지 못했습니다"), 200) });
+const pbFail = (j, status) => Object.assign(new Error("popbill"), { pb: true, code: j && j.code != null ? Number(j.code) : 0, msg: clip((j && j.message) || (status ? "HTTP " + status : "연결하지 못했어요"), 200) });
 /* 링크허브 토큰 — 사업자번호·서비스마다 하나. 서명: base64(HMAC-SHA256(비밀키, "POST\n본문해시\n시각\n*\n2.0\n/POPBILL/Token")) */
 async function pbToken(env, corp, scope) {
   const key = (pbTest(env) ? "T" : "P") + corp + ":" + scope, c = PB_TOK.get(key);
   if (c && c.exp - Date.now() > 120e3) return c.t;
   const uri = "/" + (pbTest(env) ? "POPBILL_TEST" : "POPBILL") + "/Token", body = JSON.stringify({ access_id: corp, scope: ["member", scope] }), xDate = new Date().toISOString();
   const digest = b64(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(body))));
-  let raw; try { raw = Uint8Array.from(atob(env.POPBILL_SECRET_KEY.trim()), ch => ch.charCodeAt(0)); } catch (e) { throw pbFail({ message: "POPBILL_SECRET_KEY 값이 올바르지 않습니다." }); }
+  let raw; try { raw = Uint8Array.from(atob(env.POPBILL_SECRET_KEY.trim()), ch => ch.charCodeAt(0)); } catch (e) { throw pbFail({ message: "POPBILL_SECRET_KEY 값이 올바르지 않아요." }); }
   const hk = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = b64(new Uint8Array(await crypto.subtle.sign("HMAC", hk, enc.encode("POST\n" + digest + "\n" + xDate + "\n*\n2.0\n" + uri))));
   let r; try { r = await fetch("https://auth.linkhub.co.kr" + uri, { method: "POST", headers: { "x-lh-date": xDate, "x-lh-version": "2.0", "x-lh-forwarded": "*", "Content-Type": "Application/json", Authorization: "LINKHUB " + env.POPBILL_LINK_ID.trim() + " " + sig }, body }); } catch (e) { throw pbFail(null, 0); }
@@ -8104,7 +8104,7 @@ async function pbToken(env, corp, scope) {
   PB_TOK.set(key, { t: j.session_token, exp: Number.isFinite(exp) ? exp : Date.now() + 600e3 }); if (PB_TOK.size > 200) PB_TOK.delete(PB_TOK.keys().next().value);
   return j.session_token;
 }
-/* 팝빌 요청 — scope 가 없으면 토큰 없이(가입 확인·가입). 실패하면 { pb, code, msg } 를 던집니다 */
+/* 팝빌 요청 — scope 가 없으면 토큰 없이(가입 확인·가입). 실패하면 { pb, code, msg } 를 던져요 */
 async function pb(env, corp, scope, method, path, body) {
   const h = { "Content-Type": "application/json;charset=utf-8" };
   if (scope) h.Authorization = "Bearer " + await pbToken(env, corp, scope);
@@ -8115,7 +8115,7 @@ async function pb(env, corp, scope, method, path, body) {
   return j;
 }
 const pbOut = e => e && e.pb ? fail("provider", 502, { detail: e.msg, code: e.code }) : null;
-function htNorm(s) {   // 사업자마다의 연결 상태 — 비밀번호는 들어 있지 않습니다
+function htNorm(s) {   // 사업자마다의 연결 상태 — 비밀번호는 들어 있지 않아요
   s = s && typeof s === "object" ? s : {}; const out = {};
   for (const [id, x] of Object.entries(s.biz && typeof s.biz === "object" ? s.biz : {}).slice(0, 30)) {
     if (!x || typeof x !== "object") continue;
@@ -8123,7 +8123,7 @@ function htNorm(s) {   // 사업자마다의 연결 상태 — 비밀번호는 �
   }
   return { biz: out };
 }
-/* 워크스페이스를 지울 때 — 팝빌에 남아 있는 부서사용자 등록을 지웁니다. 실패해도 삭제는 계속합니다 */
+/* 워크스페이스를 지울 때 — 팝빌에 남아 있는 부서사용자 등록을 지워요. 실패해도 삭제는 계속해요 */
 async function htForget(db, ws) {
   const env = db.env; if (!pbOn(env)) return;
   let st; try { st = await htState(db, ws); } catch (e) { return; }
@@ -8137,7 +8137,7 @@ const htSave = (db, ws, st) => db.prepare("INSERT INTO mod_set(ws,mod,k,v) VALUE
 const ymd8 = d => String(d || "").replace(/-/g, ""), d10 = s => /^\d{8}$/.test(String(s || "")) ? s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8) : "";
 const htTi = (x, sale) => ({ dir: sale ? "sale" : "buy", kind: x.taxType === "면세" ? "계산서" : "세금계산서", date: d10(x.writeDate), partner: sale ? x.invoiceeCorpName : x.invoicerCorpName, partner_no: sale ? x.invoiceeCorpNum : x.invoicerCorpNum, supply: x.supplyCostTotal, vat: x.taxTotal, total: x.totalAmount, item: x.itemName || "", approve_no: x.ntsconfirmNum, memo: x.modifyYN === true || x.modifyYN === "true" ? "수정세금계산서" : "" });
 const htCb = (x, sale) => { const neg = x.tradeType === "취소거래" ? -1 : 1, n = v => neg * intOr(String(v ?? "").replace(/[^\d.-]/g, ""), 0); return { dir: sale ? "sale" : "buy", kind: "현금영수증", date: d10(x.tradeDate), partner: sale ? (x.customerName || "") : (x.franchiseCorpName || ""), partner_no: sale ? "" : (x.franchiseCorpNum || ""), supply: n(x.supplyCost), vat: n(x.tax), total: n(x.totalAmount), item: x.tradeUsage || "", approve_no: x.ntsconfirmNum, memo: neg < 0 ? "취소거래" : "" }; };
-/* 증빙 대장에 넣기 — 승인번호(없으면 방향·날짜·상대·금액)가 같은 것은 건너뜁니다. 파일 올리기와 자동 수집이 같은 길을 씁니다 */
+/* 증빙 대장에 넣기 — 승인번호(없으면 방향·날짜·상대·금액)가 같은 것은 건너뛰어요. 파일 올리기와 자동 수집이 같은 길을 써요 */
 async function txDocAdd(db, me, rowsIn, bizId, source) {
   const rows = rowsIn.slice(0, 5000).map(r => txDocIn(r || {})).filter(r => r.date && (r.total || r.supply));
   if (!rows.length) return { added: 0, skipped: 0, v: null, empty: true };
@@ -8181,17 +8181,17 @@ async function htRequest(db, env, me, x, from, to, auto) {
   await db.batch(stmts);
   return { jobs, errs };
 }
-/* 결과 확인 — 끝난 작업의 자료를 증빙 대장에 넣습니다 */
+/* 결과 확인 — 끝난 작업의 자료를 증빙 대장에 넣어요 */
 async function htPoll(db, env, me, x) {
   const pend = (await db.prepare("SELECT id, svc, qtype, job_id, sdate, edate, at, auto FROM ht_job WHERE ws=?1 AND biz_id=?2 AND state='req' ORDER BY at LIMIT 8").bind(me.ws, x.b.id).all()).results || [];
   let added = 0, skipped = 0, left = 0, v = null; const upd = [], errs = [];
   for (const j of pend) {
     const S = HT_SVC[j.svc], sale = j.qtype === "SELL", now = iso();
-    if (Date.now() - Date.parse(j.at) > HT_JOB_TTL) { upd.push({ id: j.id, state: "fail", err: "시간이 지나 다시 요청해야 합니다", added: 0, skipped: 0, at: now }); continue; }
+    if (Date.now() - Date.parse(j.at) > HT_JOB_TTL) { upd.push({ id: j.id, state: "fail", err: "시간이 지나 다시 요청해야 해요", added: 0, skipped: 0, at: now }); continue; }
     try {
       const st = await pb(env, x.corp, S[1], "GET", `/HomeTax/${S[0]}/${j.job_id}/State`);
       if (Number(st.jobState) !== 3) { left++; continue; }
-      if (Number(st.errorCode) !== 1) { const m = clip(st.errorReason || "수집하지 못했습니다", 160); upd.push({ id: j.id, state: "fail", err: m, added: 0, skipped: 0, at: now }); errs.push(`${S[2]} ${sale ? "매출" : "매입"}: ${m}`); continue; }
+      if (Number(st.errorCode) !== 1) { const m = clip(st.errorReason || "수집하지 못했어요", 160); upd.push({ id: j.id, state: "fail", err: m, added: 0, skipped: 0, at: now }); errs.push(`${S[2]} ${sale ? "매출" : "매입"}: ${m}`); continue; }
       const rows = [];
       for (let page = 1; page <= 5; page++) {
         const r = await pb(env, x.corp, S[1], "GET", `/HomeTax/${S[0]}/${j.job_id}?${j.svc === "ti" ? "Type=N,M&TaxType=T,N,Z&PurposeType=R,C,N" : "TradeType=N,C&TradeUsage=P,C"}&Page=${page}&PerPage=1000&Order=A`);
@@ -8235,14 +8235,14 @@ Object.assign(TAX, {
         const id = "mw" + x.corp + rand(2), pw = "Mw" + rand(5) + "!7";
         const j = await pb(env, x.corp, "", "POST", "/Join", Object.assign({ ID: id, Password: pw, LinkID: env.POPBILL_LINK_ID.trim(), CorpNum: x.corp }, form));
         if (Number(j.code) !== 1) throw pbFail(j, 400);
-        account = { id, pw }; x.s.pbId = id;   // 비밀번호는 지금 한 번만 보여 주고 저장하지 않습니다
+        account = { id, pw }; x.s.pbId = id;   // 비밀번호는 지금 한 번만 보여 주고 저장하지 않아요
       }
       x.s.joined = true; x.s.err = "";
       await htSave(db, me.ws, x.st).run();
       return json({ ok: true, biz: x.st.biz, account, already: !account });
     } catch (e) { return pbOut(e) || (() => { throw e; })(); }
   },
-  async "ht/dept"(db, me, b, req, url, env) {   // 홈택스 부서사용자(조회 전용) 등록 — 비밀번호는 팝빌에만 전달합니다
+  async "ht/dept"(db, me, b, req, url, env) {   // 홈택스 부서사용자(조회 전용) 등록 — 비밀번호는 팝빌에만 전달해요
     if (me.role !== "admin") return fail("forbidden", 403);
     if (!pbOn(env)) return fail("ht-closed", 400);
     const x = await htBiz(db, me, b.biz_id); if (x.err) return x.err;
@@ -8260,7 +8260,7 @@ Object.assign(TAX, {
     if (!out.ti && !out.cb) return fail("provider", 502, { detail: errs.join(" / "), biz: x.st.biz });
     return json({ ok: true, biz: x.st.biz, warn: errs.join(" / ") });
   },
-  async "ht/disconnect"(db, me, b, req, url, env) {   // 부서사용자 등록을 지우고 자동 수집을 끕니다 (팝빌 가입은 남습니다)
+  async "ht/disconnect"(db, me, b, req, url, env) {   // 부서사용자 등록을 지우고 자동 수집을 꺼요 (팝빌 가입은 남아요)
     if (me.role !== "admin") return fail("forbidden", 403);
     const x = await htBiz(db, me, b.biz_id); if (x.err) return x.err;
     if (pbOn(env)) for (const svc of ["ti", "cb"]) { if (!x.s.dept[svc]) continue; try { await pb(env, x.corp, HT_SVC[svc][1], "DELETE", `/HomeTax/${HT_SVC[svc][0]}/DeptUser`); } catch (e) { if (!e.pb) throw e; } }
@@ -8304,7 +8304,7 @@ Object.assign(TAX, {
   }
 });
 
-/* ── 자동 수집 — tick 한 번에 사업자 하나씩(요청당 쿼리 한도 안에서). 요청해 둔 것이 있으면 결과부터 확인합니다 ── */
+/* ── 자동 수집 — tick 한 번에 사업자 하나씩(요청당 쿼리 한도 안에서). 요청해 둔 것이 있으면 결과부터 확인해요 ── */
 async function htAutoRun(db, now) {
   const env = db.env; if (!pbOn(env)) return {};
   const todo = (await db.prepare("SELECT a.ws, a.biz_id, w.status AS wst, w.plan, w.modules, w.limits, w.plan_until FROM ht_auto a JOIN workspaces w ON w.id=a.ws WHERE a.next_at<=?1 ORDER BY a.next_at LIMIT 1").bind(new Date(now).toISOString()).all()).results || [];
@@ -8320,7 +8320,7 @@ async function htAutoRun(db, now) {
         const r = await htPoll(db, env, me, x);
         if (r.finished && !r.pending) {
           htAdded += r.added;
-          if (r.added) await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: `홈택스에서 새 증빙 ${r.added}건을 가져왔습니다`, body: clip(x.b.name, 40) + " · 세금계산서·현금영수증", url: "#/tax/docs", tag: "ht:" + w.biz_id });
+          if (r.added) await notify(db, w.ws, await whoIs(db, w.ws, ["admin"]), { type: "money", title: `홈택스에서 새 증빙 ${r.added}건을 가져왔어요`, body: clip(x.b.name, 40) + " · 세금계산서·현금영수증", url: "#/tax/docs", tag: "ht:" + w.biz_id });
           next = htNextDay(now);
         } else if (!r.pending && !r.finished) {
           const today = kstToday();
@@ -8338,8 +8338,8 @@ TICK_JOBS.push(htAutoRun);
 
 /* ═════════ 총괄관리 — 운영자 전용 ═════════
    플랫폼 설정(가입 방식·시작 등급·가격표), 결제 기록, 베타 코드, 문의, 공지, 운영 기록·오류, 오픈 준비, 전체 백업.
-   · 워크스페이스의 업무 내용은 다루지 않습니다. 계정 목록과 기록 '개수'까지만 봅니다.
-   · 모든 운영 작업은 adm_log에 남깁니다. */
+   · 워크스페이스의 업무 내용은 다루지 않아요. 계정 목록과 기록 '개수'까지만 봐요.
+   · 모든 운영 작업은 adm_log에 남겨요. */
 const ADM_DDL = [
   "CREATE TABLE IF NOT EXISTS adm_pay(id TEXT PRIMARY KEY, ws TEXT, ws_name TEXT, paid_at TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 0, method TEXT, item TEXT, period_from TEXT, period_to TEXT, invoice INTEGER NOT NULL DEFAULT 0, memo TEXT, created_at TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS idx_pay_ws ON adm_pay(ws, paid_at)",
@@ -8370,7 +8370,7 @@ function platNorm(p) {
     contact: clip(p.contact, 80),
     prices: Object.fromEntries(PRICE_KEYS.map(k => [k, clampInt(pr[k], 0, 10000000, d.prices[k])])),
     refDays: clampInt(p.refDays, 0, 365, 0),   // 소개로 열린 워크스페이스와 소개한 워크스페이스에 더해 주는 프로 일수 (0 = 보상 없음)
-    feat: { push: !!(p.feat && typeof p.feat === "object" && p.feat.push) },   // 운영자가 여는 기능 — 휴대폰 푸시 알림(기기 등록). 꺼 두면 알림함만 씁니다
+    feat: { push: !!(p.feat && typeof p.feat === "object" && p.feat.push) },   // 운영자가 여는 기능 — 휴대폰 푸시 알림(기기 등록). 꺼 두면 알림함만 써요
     saved: !!p.saved
   };
 }
@@ -8396,11 +8396,11 @@ const codeUsable = c => !!(c && Number(c.active) && (!c.expires || c.expires >= 
 const codeOut = c => ({ code: c.code, label: c.label || "", plan: planOk(c.plan), modules: modulesOk(c.modules), days: Number(c.days) || 0, maxUses: Number(c.max_uses) || 0, uses: Number(c.uses) || 0, expires: c.expires || "", active: !!Number(c.active), usable: codeUsable(c), createdAt: c.created_at });
 const payOut = p => ({ id: p.id, ws: p.ws || "", wsName: p.ws_name || "", paidAt: p.paid_at, amount: Number(p.amount) || 0, method: p.method || "", item: p.item || "", from: p.period_from || "", to: p.period_to || "", invoice: !!Number(p.invoice), memo: p.memo || "", createdAt: p.created_at });
 const fbOut = f => ({ id: f.id, ws: f.ws, wsName: f.ws_name || "", loginId: f.login_id || "", name: f.name || "", role: f.role || "", kind: f.kind, body: f.body, page: f.page || "", ua: f.ua || "", contact: f.contact || "", status: f.status, reply: f.reply || "", replyAt: f.reply_at || "", memo: f.memo || "", createdAt: f.created_at, updatedAt: f.updated_at || "" });
-// 전체 백업에 넣는 표 — 로그인 세션(sess)과 오류 기록은 빼고, AI 토큰은 해시를 지웁니다
+// 전체 백업에 넣는 표 — 로그인 세션(sess)과 오류 기록은 빼고, AI 토큰은 해시를 지워요
 const EXPORT_TABLES = () => ["mw_meta", "workspaces", "accounts", "ent", "ws_set", "api_tokens", "links", "invites", "mod_set", ...SP_TABLES, ...OS_TABLES, ...CM_TABLES, ...TX_TABLES, ...PP_TABLES, ...MK_TABLES, ...CR_TABLES, ...ED_TABLES, "nt_sub", "msg_log", "msg_auto", "ht_job", "ht_auto", "adm_pay", "adm_code", "fb", "adm_log"];
 const EXPORT_PAGE = 800;
 /* ───────── 본사 운영팀 — 역할별 권한 ─────────
-   총괄(운영자 계정)이 운영자 워크스페이스의 구성원에게 역할을 줍니다. 모든 역할은 워크스페이스의 업무 내용은 보지 못합니다. */
+   총괄(운영자 계정)이 운영자 워크스페이스의 구성원에게 역할을 줘요. 모든 역할은 워크스페이스의 업무 내용은 보지 못해요. */
 const OP_ROLES = {
   owner: { name: "총괄", perms: ["see", "ws", "extend", "danger", "signup", "pay", "fb", "ann", "acct", "launch", "team"] },
   manager: { name: "운영 매니저", perms: ["see", "ws", "extend", "signup", "fb", "ann", "acct", "launch"] },
@@ -8413,7 +8413,7 @@ function opOf(r) { if (r && Number(r.is_owner)) return "owner"; const x = r && r
 const can = (me, p) => !!(me && me.op && OP_ROLES[me.op] && OP_ROLES[me.op].perms.includes(p));
 const opNeed = (me, p) => can(me, p) ? null : fail("forbidden", 403, { need: p });
 const ownerOnly = me => opNeed(me, "danger");
-// 운영자 보안 키 — Cloudflare Pages 환경 변수 MW_ADMIN_KEY (8자 이상일 때만 켜집니다)
+// 운영자 보안 키 — Cloudflare Pages 환경 변수 MW_ADMIN_KEY (8자 이상일 때만 켜져요)
 const adminKeyRaw = env => (env && typeof env.MW_ADMIN_KEY === "string") ? env.MW_ADMIN_KEY.trim() : "";
 const adminKey = env => { const k = adminKeyRaw(env); return k.length >= 8 ? k : ""; };
 async function keyMatch(env, input) { const k = adminKey(env); if (!k || typeof input !== "string" || !input) return false; return same(await sha256("mwk:" + k), await sha256("mwk:" + input.trim())); }
@@ -8476,7 +8476,7 @@ const ADMIN_API = {
     return json({ ok: true, accounts: rows(acc).map(a => ({ loginId: a.login_id, name: a.name || "", role: roleOk(a.role), status: a.status, owner: !!Number(a.is_owner), createdAt: a.created_at, lastLogin: a.last_login || "", contact: a.contact || "" })), tokens: rows(tok).map(t => ({ name: t.name || "", scope: t.scope, createdAt: t.created_at, lastUsed: t.last_used || "", revoked: !!Number(t.revoked) })), links: rows(lnk).map(l => ({ kind: l.kind, n: Number(l.n), used: Number(l.used) || 0 })), payments: can(me, "pay") ? rows(pay).map(payOut) : [], active7: Number((rows(act)[0] || {}).n) || 0 });
   },
 
-  /* 결제 기록 — 결제 연동 전까지 운영자가 직접 적습니다 */
+  /* 결제 기록 — 결제 연동 전까지 운영자가 직접 적어요 */
   async "admin/pay"(db, me, b) {
     const no = opNeed(me, "pay"); if (no) return no;
     const op = String(b.op || "list");
@@ -8508,7 +8508,7 @@ const ADMIN_API = {
     const id = prev ? prev.id : uid("pay");
     const stmts = [db.prepare("INSERT OR REPLACE INTO adm_pay(id,ws,ws_name,paid_at,amount,method,item,period_from,period_to,invoice,memo,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)").bind(id, w.id, w.name, paidAt, amount, PAY_METHODS.includes(b.method) ? b.method : "기타", clip(b.item, 60), from || null, to || null, b.invoice ? 1 : 0, clip(b.memo, 300), prev ? prev.created_at : iso())];
     let planUntil = w.plan_until || "";
-    if (b.apply && to) {   // 프로 기한을 결제 기간 끝으로 맞춥니다 (더 늦은 날짜가 있으면 그대로)
+    if (b.apply && to) {   // 프로 기한을 결제 기간 끝으로 맞춰요 (더 늦은 날짜가 있으면 그대로)
       const unlimited = w.plan === "pro" && !w.plan_until;
       if (!unlimited) { planUntil = w.plan === "pro" && w.plan_until && w.plan_until > to ? w.plan_until : to; stmts.push(db.prepare("UPDATE workspaces SET plan='pro', plan_until=?1 WHERE id=?2").bind(planUntil, w.id)); }
     }
@@ -8518,7 +8518,7 @@ const ADMIN_API = {
     return json({ ok: true, payment: payOut(row), planUntil });
   },
 
-  /* 베타 코드 — 코드가 있으면 승인 없이 바로 개설되고, 코드에 정한 등급으로 시작합니다 */
+  /* 베타 코드 — 코드가 있으면 승인 없이 바로 개설되고, 코드에 정한 등급으로 시작해요 */
   async "admin/codes"(db, me, b) {
     const no = opNeed(me, "signup"); if (no) return no;
     const op = String(b.op || "list");
@@ -8561,7 +8561,7 @@ const ADMIN_API = {
         admLog(db, "fb", { id: f.ws, name: f.ws_name }, `문의 ${{ new: "새 문의", doing: "처리 중", done: "완료" }[status]}${reply !== (f.reply || "") ? " · 답변 등록" : ""}`)
       ]);
       const row = await db.prepare("SELECT * FROM fb WHERE id=?1").bind(f.id).first();
-      if (reply && reply !== (f.reply || "")) await notify(db, f.ws, [f.member_id], { type: "sys", title: "문의에 답변이 달렸습니다", body: clip(reply, 120), url: "#/dashboard", tag: "fb-reply" });
+      if (reply && reply !== (f.reply || "")) await notify(db, f.ws, [f.member_id], { type: "sys", title: "문의에 답변이 달렸어요", body: clip(reply, 120), url: "#/dashboard", tag: "fb-reply" });
       return json({ ok: true, item: fbOut(row) });
     }
     const st = FB_ST.includes(b.status) ? b.status : "";
@@ -8569,7 +8569,7 @@ const ADMIN_API = {
     return json({ ok: true, items: ((r && r.results) || []).map(fbOut) });
   },
 
-  /* 앱 안 공지 — 기간·대상을 정해 모든 워크스페이스 화면 위에 띄웁니다 */
+  /* 앱 안 공지 — 기간·대상을 정해 모든 워크스페이스 화면 위에 띄워요 */
   async "admin/ann"(db, me, b) {
     const no = opNeed(me, "ann"); if (no) return no;
     const r = await db.prepare("SELECT v FROM mw_meta WHERE k='ann'").first();
@@ -8597,7 +8597,7 @@ const ADMIN_API = {
     const no = opNeed(me, "see"); if (no) return no;
     if (b.op === "save") {
       const keys = Object.keys(b.settings && typeof b.settings === "object" ? b.settings : {});
-      const no2 = keys.length && keys.every(k => k === "prices") && can(me, "pay") ? null : opNeed(me, "signup"); if (no2) return no2;   // 가격표만 바꿀 때는 재무 권한으로도 됩니다
+      const no2 = keys.length && keys.every(k => k === "prices") && can(me, "pay") ? null : opNeed(me, "signup"); if (no2) return no2;   // 가격표만 바꿀 때는 재무 권한으로도 돼요
       const cur = await platform(db);
       const next = platNorm(Object.assign({}, cur, b.settings && typeof b.settings === "object" ? b.settings : {}, { saved: true }));
       const changes = [];
@@ -8649,7 +8649,7 @@ const ADMIN_API = {
     return json({ ok: true, state, auto, host, lastExport: le });
   },
 
-  /* 전체 백업 — 표를 나눠 내려받아 브라우저에서 한 파일로 묶습니다 */
+  /* 전체 백업 — 표를 나눠 내려받아 브라우저에서 한 파일로 묶어요 */
   async "admin/export"(db, me, b) {
     const no = opNeed(me, "danger"); if (no) return no;
     if (b.op === "done") {
@@ -8677,7 +8677,7 @@ const ADMIN_API = {
     if (c && Number(c.n) >= 20) return fail("busy", 429);
     const id = uid("fb"), now = iso();
     await db.prepare("INSERT INTO fb(id,ws,ws_name,member_id,login_id,name,role,kind,body,page,ua,contact,status,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'new',?13,?13)").bind(id, me.ws, me.wname || "", me.id, me.lid || "", me.name || "", me.role, FB_KINDS.includes(b.kind) ? b.kind : "etc", body, clip(b.page, 120), clip(b.ua, 200), clip(b.contact, 80), now).run();
-    await notifyOps(db, "fb", { type: "sys", title: "새 문의가 들어왔습니다", body: `${me.wname || ""} · ${clip(body, 80)}`, url: "#/admin/fb", tag: "fb-new", once: 5 });
+    await notifyOps(db, "fb", { type: "sys", title: "새 문의가 들어왔어요", body: `${me.wname || ""} · ${clip(body, 80)}`, url: "#/admin/fb", tag: "fb-new", once: 5 });
     return json({ ok: true, id });
   },
   async "fb/mine"(db, me) {
@@ -8706,14 +8706,14 @@ Object.assign(PRIVATE, {
       return json({ ok: true, admOk: true });
     }
     const n = me.admFail + 1;
-    if (n >= 5) {   // 다섯 번 틀리면 이 로그인을 끝냅니다
+    if (n >= 5) {   // 다섯 번 틀리면 이 로그인을 끝내요
       await db.batch([db.prepare("DELETE FROM sess WHERE token=?1").bind(me.token), ntDrop(db, me.ws, me.id), admLog(db, "key-fail", null, "보안 키 5회 틀림 — 로그아웃")]);
       return fail("locked", 429);
     }
     await db.prepare("UPDATE sess SET adm_fail=?2 WHERE token=?1").bind(me.token, n).run();
     return fail("bad-key", 403, { left: 5 - n });
   },
-  /* 운영팀 — 운영자 워크스페이스 구성원에게 총괄관리 역할을 줍니다 */
+  /* 운영팀 — 운영자 워크스페이스 구성원에게 총괄관리 역할을 줘요 */
   async "admin/team"(db, me, b) {
     const no = opNeed(me, "see"); if (no) return no;
     if (b.op === "set") {
@@ -8725,7 +8725,7 @@ Object.assign(PRIVATE, {
       if (role && a.status !== "active") return fail("inactive");
       await db.batch([
         db.prepare("UPDATE accounts SET op_role=?1 WHERE login_id=?2").bind(role || null, lid),
-        db.prepare("UPDATE sess SET adm_ok=0 WHERE ws=?1 AND member_id=?2").bind(me.ws, a.member_id),   // 역할이 바뀌면 보안 키를 다시 확인합니다
+        db.prepare("UPDATE sess SET adm_ok=0 WHERE ws=?1 AND member_id=?2").bind(me.ws, a.member_id),   // 역할이 바뀌면 보안 키를 다시 확인해요
         admLog(db, "team", null, `${a.name || lid}(${lid}) — ${role ? OP_ROLES[role].name : "운영팀에서 뺌"}`)
       ]);
     }
@@ -8752,7 +8752,7 @@ Object.assign(PRIVATE, {
     const a = await db.prepare("SELECT a.*, w.name AS wname FROM accounts a LEFT JOIN workspaces w ON w.id=a.ws WHERE a.login_id=?1").bind(lid).first();
     if (!a) return fail("not-found", 404);
     if (lid === me.lid) return fail("self");
-    if ((Number(a.is_owner) || opOf(a)) && me.op !== "owner") return fail("forbidden", 403);   // 운영팀 계정은 총괄만 다룹니다
+    if ((Number(a.is_owner) || opOf(a)) && me.op !== "owner") return fail("forbidden", 403);   // 운영팀 계정은 총괄만 다뤄요
     const w = { id: a.ws, name: a.wname || "" };
     if (op === "unlock") {
       await db.batch([db.prepare("UPDATE accounts SET fails=0, lock_until=0 WHERE login_id=?1").bind(lid), admLog(db, "acct-unlock", w, `${lid} 로그인 잠금 풀기`)]);
@@ -8773,7 +8773,7 @@ Object.assign(PRIVATE, {
     }
     return fail("bad-request");
   },
-  /* 성장·확산 지표 — 개수만 셉니다 (업무 내용 없음) */
+  /* 성장·확산 지표 — 개수만 세요 (업무 내용 없음) */
   async "admin/growth"(db, me) {
     const no = opNeed(me, "see"); if (no) return no;
     const d30 = new Date(Date.now() - 30 * 864e5).toISOString(), d84 = new Date(Date.now() - 84 * 864e5).toISOString();
@@ -8809,7 +8809,7 @@ Object.assign(PRIVATE, {
     return json({ ok: true, schema: r.schema || "", owner: r.owner || "", ops: Number(r.ops) || 0, sessions7: Number(r.s7) || 0, tables: Object.fromEntries(T.map(t => [t, Number(r[t]) || 0])), keySet: !!adminKey(env), keyShort: !!raw && raw.length < 8, host: url.hostname, legacyDb: !!(env && env.SPACEDB) });
   }
 });
-/* 운영자 비밀번호 복구 — Cloudflare에 넣어 둔 보안 키(MW_ADMIN_KEY)로만. 다섯 번 틀리면 30분 막습니다 */
+/* 운영자 비밀번호 복구 — Cloudflare에 넣어 둔 보안 키(MW_ADMIN_KEY)로만. 다섯 번 틀리면 30분 막아요 */
 PUBLIC["owner-recover"] = async function (db, b, req, url, env) {
   if (!adminKey(env)) return fail("no-key", 404);
   const now = Date.now();
@@ -8833,12 +8833,12 @@ PUBLIC["owner-recover"] = async function (db, b, req, url, env) {
 };
 
 /* ═══════════════ 마이에듀 — 학원 · 교습소 · 과외 · 레슨 ═══════════════
-   · 반(수업)·수강생·수강 등록·출결·수업 기록·학생 기록·수강료·상담 문의를 여덟 표에 나눠 둡니다.
-   · 월 수강료는 청구일에 '초안'으로 만들어 둡니다. 원장이 확인하고 확정하기 전에는 보호자에게 아무것도 가지 않습니다.
-   · 회차권은 결제한 회차에서 출석·지각·보강(설정에 따라 무단 결석까지)을 뺀 만큼이 남습니다.
-   · 보호자 페이지(ed-guard)는 수강생마다 하나입니다. 가입 없이 시간표·출결·진도·수강료·영수증을 봅니다.
-     연락처·상담 기록·내부 메모는 보내지 않습니다.
-   · 강사를 '현장 근무자'로 초대하면 자기가 맡은 반의 출결과 수업 기록만 씁니다. 수강료와 연락처는 받지 않습니다. */
+   · 반(수업)·수강생·수강 등록·출결·수업 기록·학생 기록·수강료·상담 문의를 여덟 표에 나눠 둬요.
+   · 월 수강료는 청구일에 '초안'으로 만들어 둬요. 원장이 확인하고 확정하기 전에는 보호자에게 아무것도 가지 않아요.
+   · 회차권은 결제한 회차에서 출석·지각·보강(설정에 따라 무단 결석까지)을 뺀 만큼이 남아요.
+   · 보호자 페이지(ed-guard)는 수강생마다 하나예요. 가입 없이 시간표·출결·진도·수강료·영수증을 봐요.
+     연락처·상담 기록·내부 메모는 보내지 않아요.
+   · 강사를 '현장 근무자'로 초대하면 자기가 맡은 반의 출결과 수업 기록만 써요. 수강료와 연락처는 받지 않아요. */
 const ED_DDL = [
   "CREATE TABLE IF NOT EXISTS ed_class(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, subject TEXT, kind TEXT NOT NULL DEFAULT 'group', teacher_id TEXT NOT NULL DEFAULT '', room TEXT, cap INTEGER NOT NULL DEFAULT 0, sched TEXT NOT NULL DEFAULT '[]', fee INTEGER NOT NULL DEFAULT 0, fee_mode TEXT NOT NULL DEFAULT 'month', pack_n INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, d TEXT NOT NULL DEFAULT '{}', created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
   "CREATE TABLE IF NOT EXISTS ed_stu(ws TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'on', grade TEXT, school TEXT, phone TEXT, g_name TEXT, g_phone TEXT, minor INTEGER NOT NULL DEFAULT 0, start_date TEXT, end_date TEXT, d TEXT NOT NULL DEFAULT '{}', created_at TEXT, updated_at TEXT, PRIMARY KEY(ws,id))",
@@ -8914,7 +8914,7 @@ const edLast = ym => { const [y, m] = ym.split("-").map(Number); return new Date
 const edMon = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const edDow = ds => { const w = new Date(ds + "T00:00:00Z").getUTCDay(); return w === 0 ? 7 : w; };   // 월=1 … 일=7
 const edRound = (n, u) => Math.max(0, Math.floor((Number(n) || 0) / (u || 1)) * (u || 1));   // 원 단위 절사
-const edMinorGuess = g => /^(미취학|유치|유아|어린이집|초|[5-7]세)/.test(String(g || "").replace(/\s/g, "")) ? 1 : 0;   // 학년으로 만 14세 미만을 짐작 — 화면에서 고칠 수 있습니다
+const edMinorGuess = g => /^(미취학|유치|유아|어린이집|초|[5-7]세)/.test(String(g || "").replace(/\s/g, "")) ? 1 : 0;   // 학년으로 만 14세 미만을 짐작 — 화면에서 고칠 수 있어요
 function edSessions(sched, from, to) {   // from~to(포함) 사이에 시간표상 수업이 몇 번 있는지
   const per = new Map(); for (const x of sched || []) per.set(x.w, (per.get(x.w) || 0) + 1);
   if (!per.size || !from || !to || from > to) return 0;
@@ -8922,7 +8922,7 @@ function edSessions(sched, from, to) {   // from~to(포함) 사이에 시간표�
   return n;
 }
 const edSched = v => (Array.isArray(v) ? v : []).map(x => (x && typeof x === "object" && Number.isInteger(Number(x.w)) && Number(x.w) >= 1 && Number(x.w) <= 7 ? { w: Number(x.w), s: tOk(x.s), e: tOk(x.e) } : null)).filter(x => x && x.s).slice(0, 21).sort((a, b) => a.w - b.w || a.s.localeCompare(b.s));   // 요일(월=1…일=7)과 시작 시각이 있는 줄만
-/* 청구 대상 달 — '다음 달 분을 미리'로 두면 청구일에 다음 달 수강료를 만듭니다 */
+/* 청구 대상 달 — '다음 달 분을 미리'로 두면 청구일에 다음 달 수강료를 만들어요 */
 const edTarget = (set, today) => (set.bill.next ? edMon(today.slice(0, 7), 1) : today.slice(0, 7));
 
 function edClassIn(b) {
@@ -8941,7 +8941,7 @@ function edClassIn(b) {
   if ("memo" in b) d.memo = clip(b.memo, 1000);
   if ("color" in b) d.color = /^#[0-9a-f]{6}$/i.test(String(b.color || "")) ? b.color : "";
   if ("pack_days" in b) d.pack_days = clampInt(b.pack_days, 0, 730, 0);   // 회차권 유효기간(일, 0은 없음)
-  if ("young" in b) d.young = !!b.young;   // 초·중·고 학생 반 — 교습 시간 제한(조례) 점검에 씁니다
+  if ("young" in b) d.young = !!b.young;   // 초·중·고 학생 반 — 교습 시간 제한(조례) 점검에 써요
   return { o, d };
 }
 const ED_CLASS_D0 = () => ({ memo: "", color: "", pack_days: 0, young: true });
@@ -8970,7 +8970,7 @@ function edEnrIn(b) {
   const o = {}, d = {};
   if ("status" in b) o.status = ED_EST.includes(b.status) ? b.status : "on";
   if ("mode" in b) o.mode = ED_FEE.includes(b.mode) ? b.mode : "month";
-  if ("fee" in b) o.fee = b.fee === "" || b.fee === null || b.fee === undefined ? null : mkInt(b.fee, 1e9);   // 비우면 반의 수강료를 씁니다
+  if ("fee" in b) o.fee = b.fee === "" || b.fee === null || b.fee === undefined ? null : mkInt(b.fee, 1e9);   // 비우면 반의 수강료를 써요
   for (const k of ["start_date", "end_date"]) if (k in b) o[k] = dOk(b[k]) || null;
   if ("memo" in b) d.memo = clip(b.memo, 300);
   if ("base" in b) d.base = clampInt(b.base, -500, 500, 0);   // 회차권 — 마이에듀를 쓰기 전부터 남아 있던 회차
@@ -9057,7 +9057,7 @@ async function edPacks(db, ws, stuId) {
   return R(2).map(e => { const b = buy.get(k(e.s, e.c)) || 0, u = used.get(k(e.s, e.c)) || 0, base = Number(e.base) || 0; return { enr_id: e.id, stu_id: e.s, class_id: e.c, bought: b, used: u, base, left: base + b - u }; });
 }
 
-async function edAiSummary(db, me) {   // 클로드가 읽는 요약 — 연락처·보호자 이름은 넣지 않습니다
+async function edAiSummary(db, me) {   // 클로드가 읽는 요약 — 연락처·보호자 이름은 넣지 않아요
   const today = kstToday(), ym = today.slice(0, 7), w = edDow(today), since = addDaysS(today, -30), week = addDaysS(today, -7);
   const rs = await db.batch([
     db.prepare("SELECT v FROM mod_set WHERE ws=?1 AND mod='ed' AND k='settings'").bind(me.ws),
@@ -9094,21 +9094,21 @@ async function edAiSummary(db, me) {   // 클로드가 읽는 요약 — 연락�
     lowPacks: packs.filter(p => p.left <= set.pack.warn).slice(0, 40).map(p => ({ student: (sN.get(p.stu_id) || {}).name || "", class: cN.get(p.class_id) || "", left: p.left })),
     recentLessons: R(5).filter(l => l.status === "done" && (l.topic || l.hw)).map(l => ({ date: l.date, class: cN.get(l.class_id) || "", topic: l.topic || "", homework: l.hw || "" })),
     leads: R(7).map(l => ({ name: l.name, grade: l.grade || "", subject: l.subject || "", source: l.src, status: l.status, next: l.next_date || "" })),
-    hint: "금액은 원입니다. 수강생 연락처와 보호자 정보는 넣지 않았습니다. 쓰기 토큰은 propose의 ed-report(월간 학습 리포트 초안 — student, month, body)·ed-lead(상담 문의 — name, phone, grade, subject, memo)로 제안할 수 있습니다. 리포트는 초안으로만 들어가고, 원장이 확인해 보호자에게 공개합니다."
+    hint: "금액은 원이에요. 수강생 연락처와 보호자 정보는 넣지 않았어요. 쓰기 토큰은 propose의 ed-report(월간 학습 리포트 초안 — student, month, body)·ed-lead(상담 문의 — name, phone, grade, subject, memo)로 제안할 수 있어요. 리포트는 초안으로만 들어가고, 원장이 확인해 보호자에게 공개해요."
   };
 }
 async function edPropItems(db, me, prop) {   // AI 제안 → 학습 리포트 초안 · 상담 문의
   const p = prop.payload, now = iso(), bump = db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws);
   if (prop.kind === "ed-report") {
     const s = await db.prepare("SELECT id, name FROM ed_stu WHERE ws=?1 AND (id=?2 OR name=?2) AND status<>'left' ORDER BY (id=?2) DESC LIMIT 1").bind(me.ws, p.student).first();
-    if (!s) return { error: "not-found", hint: "수강생을 찾지 못했습니다." };
+    if (!s) return { error: "not-found", hint: "수강생을 찾지 못했어요." };
     const ym = p.month || kstToday().slice(0, 7), row = { id: bulkId("eo"), stu_id: s.id, kind: "report", date: kstToday(), ym, title: p.title || `${+ym.slice(5)}월 학습 리포트`, body: p.body, share: 0, who: "ai", created_at: now, updated_at: now };
-    return { items: [actRow(me, `AI 제안으로 ${s.name} 학생의 ${+ym.slice(5)}월 학습 리포트 초안을 더했습니다.`)], stmts: spBulk(db, "ed_note", me.ws, [row]).concat([bump]), applied: { noteId: row.id, student: s.name } };
+    return { items: [actRow(me, `AI 제안으로 ${s.name} 학생의 ${+ym.slice(5)}월 학습 리포트 초안을 더했어요.`)], stmts: spBulk(db, "ed_note", me.ws, [row]).concat([bump]), applied: { noteId: row.id, student: s.name } };
   }
   const row = Object.assign({ id: bulkId("el"), name: p.name, phone: edPhone(p.phone), grade: p.grade, subject: p.subject, src: ED_SRC.includes(p.src) ? p.src : "etc", status: "new", next_date: p.next || null, stu_id: "", created_at: now, updated_at: now }, { d: Object.assign(ED_LEAD_D0(), { memo: p.memo || "", by: "ai" }) });
-  return { items: [actRow(me, `AI 제안으로 상담 문의 "${row.name}"을(를) 더했습니다.`)], stmts: spBulk(db, "ed_lead", me.ws, [row]).concat([bump]), applied: { leadId: row.id, name: row.name } };
+  return { items: [actRow(me, `AI 제안으로 상담 문의 "${row.name}"을(를) 더했어요.`)], stmts: spBulk(db, "ed_lead", me.ws, [row]).concat([bump]), applied: { leadId: row.id, name: row.name } };
 }
-/* 앞으로 2주 안에 챙길 날 — 아침 요약과 전날 알림에 씁니다. 수강생이 많아도 날짜마다 한 줄로 묶습니다 */
+/* 앞으로 2주 안에 챙길 날 — 아침 요약과 전날 알림에 써요. 수강생이 많아도 날짜마다 한 줄로 묶어요 */
 async function edUpcoming(db, me, today, to) {
   const set = await edSettings(db, me.ws), tgt = edTarget(set, today), items = [], late = [];
   const rs = await db.batch([
@@ -9125,7 +9125,7 @@ async function edUpcoming(db, me, today, to) {
   if (set.set && !(Number(((R(2)[0]) || {}).n) > 0) && bday <= to) items.push({ k: "ed:gen:" + tgt, date: bday < today ? today : bday, type: "money", title: `${+tgt.slice(5)}월 수강료 청구서 만들기`, url: "#/edu/bill" });
   return { items, late };
 }
-/* 자동 안내 문자 — 납부 기한 전·지남. 보내기 직전에 상태를 다시 읽는 것은 msgAutoWs가 합니다 */
+/* 자동 안내 문자 — 납부 기한 전·지남. 보내기 직전에 상태를 다시 읽는 것은 msgAutoWs가 해요 */
 async function edMsgAuto(db, w, set, A, today, sign) {
   if (!(A.edDue && A.edDue.on) && !(A.edLate && A.edLate.on)) return [];
   if (!tierOf(w).modules.includes("edu")) return [];
@@ -9135,7 +9135,7 @@ async function edMsgAuto(db, w, set, A, today, sign) {
   for (const b of rows) {
     const to = phoneKR(b.g_phone) || phoneKR(b.phone); if (!to) continue;
     const isDue = A.edDue.on && b.due === d1;
-    if (!isDue && b.rep) continue;   // 보호자가 이미 보냈다고 알려 온 건에는 미납 안내를 보내지 않습니다
+    if (!isDue && b.rep) continue;   // 보호자가 이미 보냈다고 알려 온 건에는 미납 안내를 보내지 않아요
     out.push({ tpl: isDue ? "auto.edDue" : "auto.edLate", ref_kind: "ed-bill", ref_id: b.id, to, name: b.g_name || b.name, fields: { 상호: sign, 이름: b.name, 제목: b.title || "수강료", 금액: won(b.total), 기한: md(b.due) }, link: { kind: "ed-guard", target: b.sid } });
   }
   return out;
@@ -9147,7 +9147,7 @@ const EDU = {
     const today = kstToday(), now = iso();
     let set = await edSettings(db, me.ws), gen = null;
     const tgt = edTarget(set, today);
-    if (set.set && set.bill.auto && +today.slice(8) >= set.bill.day && set.gen !== tgt) {   // 청구일이 지났으면 그 달 초안을 한 번 만들어 둡니다(보내지는 않습니다)
+    if (set.set && set.bill.auto && +today.slice(8) >= set.bill.day && set.gen !== tgt) {   // 청구일이 지났으면 그 달 초안을 한 번 만들어 둡니다(보내지는 않아요)
       const rows = await edGen(db, me.ws, tgt, set);
       set = Object.assign({}, set, { gen: tgt });
       const r = await spRun(db, me, spBulk(db, "ed_bill", me.ws, rows, "ignore").concat([db.prepare("INSERT INTO mod_set(ws,mod,k,v) VALUES(?1,'ed','settings',?2) ON CONFLICT(ws,mod,k) DO UPDATE SET v=excluded.v").bind(me.ws, JSON.stringify(set))]));
@@ -9170,7 +9170,7 @@ const EDU = {
     ]);
     const R = i => (rs[i] && rs[i].results) || [];
     const links = {}; for (const l of R(8)) links[l.target] = { token: l.token, createdAt: l.created_at, expiresAt: l.expires_at, views: Number(l.views) || 0, lastView: l.last_view || "" };
-    const packs = { buy: R(9).map(x => [x.s, x.c, Number(x.q) || 0]), used: R(10).map(x => [x.s, x.c, Number(x.u) || 0]) };   // 회차권 — 400일보다 오래된 출석까지 셉니다
+    const packs = { buy: R(9).map(x => [x.s, x.c, Number(x.q) || 0]), used: R(10).map(x => [x.s, x.c, Number(x.u) || 0]) };   // 회차권 — 400일보다 오래된 출석까지 세요
     return rawJson({ ok: true, v: me.spv, today, settings: set, gen, links, packs },
       ',"classes":' + rawArr(rs[0]) + ',"stus":' + rawArr(rs[1]) + ',"enrs":' + rawArr(rs[2]) + ',"atts":' + rawArr(rs[3]) + ',"less":' + rawArr(rs[4]) + ',"notes":' + rawArr(rs[5]) + ',"bills":' + rawArr(rs[6]) + ',"leads":' + rawArr(rs[7]));
   },
@@ -9180,8 +9180,8 @@ const EDU = {
     const merged = Object.assign({}, cur, p);
     for (const k of ["biz", "bill", "pack", "guard", "ins", "staff"]) if (p[k] && typeof p[k] === "object") merged[k] = Object.assign({}, cur[k], p[k]);
     if (p.staff && typeof p.staff === "object") for (const [k, v] of Object.entries(p.staff)) if (!v || !v.crime) delete merged.staff[k];
-    delete merged.gen; merged.gen = cur.gen;   // 자동으로 만든 달은 서버만 적습니다
-    if (p.bill && (("day" in p.bill && p.bill.day !== cur.bill.day) || ("next" in p.bill && !!p.bill.next !== cur.bill.next))) merged.gen = "";   // 청구일을 바꾸면 다시 셉니다
+    delete merged.gen; merged.gen = cur.gen;   // 자동으로 만든 달은 서버만 적어요
+    if (p.bill && (("day" in p.bill && p.bill.day !== cur.bill.day) || ("next" in p.bill && !!p.bill.next !== cur.bill.next))) merged.gen = "";   // 청구일을 바꾸면 다시 세요
     const s = edNorm(merged);
     if (JSON.stringify(s).length > 20000) return fail("too-large", 413);
     const { v } = await spRun(db, me, [db.prepare("INSERT INTO mod_set(ws,mod,k,v) VALUES(?1,'ed','settings',?2) ON CONFLICT(ws,mod,k) DO UPDATE SET v=excluded.v").bind(me.ws, JSON.stringify(s))]);
@@ -9206,7 +9206,7 @@ const EDU = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE ed_class SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, cls: await spOne(db, "ed_class", me.ws, id) });
   },
-  async "class/del"(db, me, b) {   // 수강 등록이나 출결이 붙어 있으면 지우지 않습니다 (대신 '쉬는 반'으로)
+  async "class/del"(db, me, b) {   // 수강 등록이나 출결이 붙어 있으면 지우지 않아요 (대신 '쉬는 반'으로)
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
     if (!id) return fail("bad-request");
@@ -9223,7 +9223,7 @@ const EDU = {
       if (await edCount(db, me.ws, "ed_stu") >= ED_LIMIT.stus) return fail("limit", 409);
       if (!("minor" in o)) o.minor = edMinorGuess(o.grade);
       const row = edStuRow(o, d, now), enr = [];
-      for (const x of (Array.isArray(b.enroll) ? b.enroll : []).slice(0, 12)) {   // 등록하면서 반을 함께 고를 수 있습니다
+      for (const x of (Array.isArray(b.enroll) ? b.enroll : []).slice(0, 12)) {   // 등록하면서 반을 함께 고를 수 있어요
         const c = await db.prepare("SELECT id, fee_mode FROM ed_class WHERE ws=?1 AND id=?2").bind(me.ws, clip(x && x.class_id, 60)).first();
         if (!c || enr.some(e => e.class_id === c.id)) continue;
         const e = edEnrIn(Object.assign({ mode: c.fee_mode }, x));
@@ -9236,7 +9236,7 @@ const EDU = {
     if (!cur) return fail("not-found", 404);
     if ("name" in o && !o.name) return fail("bad-request");
     const stmts = [];
-    if (o.status === "left" && cur.status !== "left") {   // 그만두면 수강을 끝내고, 보호자 페이지를 닫습니다
+    if (o.status === "left" && cur.status !== "left") {   // 그만두면 수강을 끝내고, 보호자 페이지를 닫아요
       const end = o.end_date || kstToday(); o.end_date = end;
       stmts.push(db.prepare("UPDATE ed_enr SET status='end', end_date=COALESCE(end_date,?3), updated_at=?4 WHERE ws=?1 AND stu_id=?2 AND status<>'end'").bind(me.ws, id, end, now));
       stmts.push(db.prepare("UPDATE links SET expires_at=?3 WHERE ws=?1 AND kind='ed-guard' AND target=?2 AND expires_at>?3").bind(me.ws, id, new Date(Date.now() - 1000).toISOString()));
@@ -9247,7 +9247,7 @@ const EDU = {
     const { v } = await spRun(db, me, stmts);
     return json({ ok: true, v, stu: await spOne(db, "ed_stu", me.ws, id), enrs: (await db.prepare(spSel("ed_enr", "ws=?1 AND stu_id=?2")).bind(me.ws, id).all()).results.map(r => parse(r.j)) });
   },
-  /* 지우기 — 그 수강생의 출결·기록·청구서까지 함께 지웁니다(개인정보를 남기지 않으려면). 돈 메뉴에 적힌 줄은 앱이 따로 정리합니다 */
+  /* 지우기 — 그 수강생의 출결·기록·청구서까지 함께 지웁니다(개인정보를 남기지 않으려면). 돈 메뉴에 적힌 줄은 앱이 따로 정리해요 */
   async "stu/del"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60);
@@ -9261,7 +9261,7 @@ const EDU = {
     ]);
     return json({ ok: true, v, bills });
   },
-  /* 엑셀·명단에서 붙여 넣은 줄을 한 번에 — 이름과 보호자 연락처가 같은 사람은 건너뜁니다 */
+  /* 엑셀·명단에서 붙여 넣은 줄을 한 번에 — 이름과 보호자 연락처가 같은 사람은 건너뛰어요 */
   async "stu/import"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const list = (Array.isArray(b.rows) ? b.rows : []).slice(0, ED_LIMIT.import), now = iso();
@@ -9313,12 +9313,12 @@ const EDU = {
     const { v } = await spRun(db, me, [db.prepare(`UPDATE ed_enr SET ${setCols(o, 3)} WHERE ws=?1 AND id=?2`).bind(me.ws, id, ...Object.values(o))]);
     return json({ ok: true, v, enr: await spOne(db, "ed_enr", me.ws, id) });
   },
-  async "enr/del"(db, me, b) {   // 잘못 넣은 수강 등록 — 출결은 남깁니다
+  async "enr/del"(db, me, b) {   // 잘못 넣은 수강 등록 — 출결은 남겨요
     if (!isMgr(me)) return fail("forbidden", 403);
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM ed_enr WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  /* 출결 — 한 반·한 날짜를 통째로. 상태를 비우면 그 줄을 지웁니다. 휴강으로 적으면 그날 출결은 없앱니다 */
+  /* 출결 — 한 반·한 날짜를 통째로. 상태를 비우면 그 줄을 지워요. 휴강으로 적으면 그날 출결은 없애요 */
   async "att/save"(db, me, b) {
     const date = dOk(b.date), cid = clip(b.class_id, 60), today = kstToday();
     if (!date || date > addDaysS(today, 60) || date < addDaysS(today, -400)) return fail("bad-date");
@@ -9362,7 +9362,7 @@ const EDU = {
     const r = await db.prepare(spSel("ed_les", "ws=?1 AND date=?2 AND class_id=?3")).bind(me.ws, date, cid).first();
     return json({ ok: true, v, les: r ? parse(r.j) : null });
   },
-  /* 강사 화면 — 내가 맡은 반의 앞뒤 2주. 수강료·연락처는 보내지 않습니다 */
+  /* 강사 화면 — 내가 맡은 반의 앞뒤 2주. 수강료·연락처는 보내지 않아요 */
   async mine(db, me) {
     const today = kstToday(), from = addDaysS(today, -14), to = addDaysS(today, 14), all = isMgr(me);
     const cw = all ? "ws=?1 AND active=1" : "ws=?1 AND active=1 AND teacher_id=?2", cb = all ? [me.ws] : [me.ws, me.id];
@@ -9409,7 +9409,7 @@ const EDU = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM ed_note WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  /* 월 수강료 초안 만들기 — dry면 만들 목록만 돌려줍니다 */
+  /* 월 수강료 초안 만들기 — dry면 만들 목록만 돌려줘요 */
   async "bill/gen"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const ym = ymOk(b.ym) || kstToday().slice(0, 7), set = await edSettings(db, me.ws);
@@ -9475,7 +9475,7 @@ const EDU = {
     const { v } = await spRun(db, me, [db.prepare("UPDATE ed_bill SET status='issued', paid_at=NULL, method=NULL, d=?3, updated_at=?4 WHERE ws=?1 AND id=?2").bind(me.ws, id, d, iso())]);
     return json({ ok: true, v, bill: await spOne(db, "ed_bill", me.ws, id) });
   },
-  async "bill/void"(db, me, b) {   // 청구 취소 — 기록은 남깁니다. 초안은 그냥 지웁니다
+  async "bill/void"(db, me, b) {   // 청구 취소 — 기록은 남겨요. 초안은 그냥 지워요
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), cur = await spOne(db, "ed_bill", me.ws, id);
     if (!cur) return fail("not-found", 404);
@@ -9521,7 +9521,7 @@ const EDU = {
     const { v } = await spRun(db, me, [db.prepare("DELETE FROM ed_lead WHERE ws=?1 AND id=?2").bind(me.ws, clip(b.id, 60))]);
     return json({ ok: true, v });
   },
-  /* 등록으로 넘기기 — 상담 문의로 수강생을 만들고 반에 넣습니다 */
+  /* 등록으로 넘기기 — 상담 문의로 수강생을 만들고 반에 넣어요 */
   async "lead/convert"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const id = clip(b.id, 60), l = await spOne(db, "ed_lead", me.ws, id);
@@ -9542,13 +9542,13 @@ const EDU = {
 };
 function edLesStmts(db, me, date, cid, L, now) {
   const row = { id: bulkId("ls"), date, class_id: cid, status: L.status === "off" ? "off" : "done", topic: clip(L.topic, 300), hw: clip(L.hw, 300), note: clip(L.note, 1000), who: me.id, updated_at: now };
-  if (row.status === "done" && !row.topic && !row.hw && !row.note) return [db.prepare("DELETE FROM ed_les WHERE ws=?1 AND date=?2 AND class_id=?3").bind(me.ws, date, cid)];   // 빈 기록은 남기지 않습니다
+  if (row.status === "done" && !row.topic && !row.hw && !row.note) return [db.prepare("DELETE FROM ed_les WHERE ws=?1 AND date=?2 AND class_id=?3").bind(me.ws, date, cid)];   // 빈 기록은 남기지 않아요
   return spBulk(db, "ed_les", me.ws, [row], "ON CONFLICT(ws,date,class_id) DO UPDATE SET status=excluded.status, topic=excluded.topic, hw=excluded.hw, note=excluded.note, who=excluded.who, updated_at=excluded.updated_at");
 }
 
 /* ───────── 보호자 페이지 (ed-guard) ─────────
-   수강생마다 하나, 1년. 시간표·이번 달 출결·최근 진도와 과제·수강료·영수증·남은 회차·공개한 리포트를 보여 줍니다.
-   연락처·상담 기록·학습 메모·내부 메모는 보내지 않습니다. 설정에서 고른 것만 나갑니다. */
+   수강생마다 하나, 1년. 시간표·이번 달 출결·최근 진도와 과제·수강료·영수증·남은 회차·공개한 리포트를 보여 줘요.
+   연락처·상담 기록·학습 메모·내부 메모는 보내지 않아요. 설정에서 고른 것만 나가요. */
 Object.assign(LINK_KINDS, {
   "ed-guard": {
     exists: async (db, me, id) => isMgr(me) && hasMod(me, "edu") && !!(await db.prepare("SELECT 1 AS x FROM ed_stu WHERE ws=?1 AND id=?2 AND status<>'left'").bind(me.ws, id).first()),
@@ -9605,25 +9605,25 @@ PUBLIC["ed/guard"] = async function (db, b) {
     const bl = await spOne(db, "ed_bill", l.ws, clip(b.bill_id, 60));
     if (!bl || bl.stu_id !== s.id || bl.status !== "issued") return fail("bad-state", 409);
     stmts.push(db.prepare("UPDATE ed_bill SET d=?3, updated_at=?4 WHERE ws=?1 AND id=?2").bind(l.ws, bl.id, JSON.stringify(Object.assign(ED_BILL_D0(), edD(bl), { reported_at: now, reported_by: who })), now));
-    title = "보호자가 수강료를 보냈다고 알려 왔습니다"; body = `${s.name} · ${bl.title || "수강료"} ${(Number(bl.total) || 0).toLocaleString("ko-KR")}원 — 통장에서 확인해 주세요`;
+    title = "보호자가 수강료를 보냈다고 알려 왔어요"; body = `${s.name} · ${bl.title || "수강료"} ${(Number(bl.total) || 0).toLocaleString("ko-KR")}원 — 통장에서 확인해 주세요`;
   } else {
     const note = clip(b.note, 500);
     if (!note) return fail("note-required");
-    if (action === "absent" || action === "late") {   // 늦음은 출결을 미리 적지 않고, 원장님과 그 반 강사에게 알리기만 합니다
+    if (action === "absent" || action === "late") {   // 늦음은 출결을 미리 적지 않고, 원장님과 그 반 강사에게 알리기만 해요
       const date = dOk(b.date);
       if (!date || date < today || date > addDaysS(today, 30)) return fail("bad-date");
       const w = edDow(date), cls = ((await db.prepare("SELECT c.id, c.name, c.sched, c.teacher_id FROM ed_enr e JOIN ed_class c ON c.ws=e.ws AND c.id=e.class_id WHERE e.ws=?1 AND e.stu_id=?2 AND e.status='on'").bind(l.ws, s.id).all()).results || []).filter(c => (parse(c.sched) || []).some(x => x.w === w));
       if (action === "absent") {
         const rows = cls.map(c => ({ id: bulkId("ea"), date, class_id: c.id, stu_id: s.id, status: "exc", deduct: 0, note: clip("보호자 알림: " + note, 200), who: "guard", at: null, updated_at: now }));
-        if (rows.length) stmts.push(...spBulk(db, "ed_att", l.ws, rows, "ignore"));   // 이미 출결을 적었으면 그대로 둡니다
+        if (rows.length) stmts.push(...spBulk(db, "ed_att", l.ws, rows, "ignore"));   // 이미 출결을 적었으면 그대로 둬요
       }
       const md = `${+date.slice(5, 7)}/${+date.slice(8)}`, what = action === "absent" ? "결석" : "늦음";
       to = to.concat(cls.map(c => c.teacher_id).filter(Boolean));
       stmts.push(...spBulk(db, "ed_note", l.ws, [{ id: bulkId("eo"), stu_id: s.id, kind: "guard", date: today, ym: null, title: `${md} ${what} 예정`, body: note, share: 0, who: "guard:" + who, created_at: now, updated_at: now }]));
-      title = action === "absent" ? "보호자가 결석을 미리 알려 왔습니다" : "보호자가 늦는다고 알려 왔습니다"; body = `${s.name} · ${md}${cls.length ? " " + cls.map(c => c.name).join(", ") : ""} — ${note}`;
+      title = action === "absent" ? "보호자가 결석을 미리 알려 왔어요" : "보호자가 늦는다고 알려 왔어요"; body = `${s.name} · ${md}${cls.length ? " " + cls.map(c => c.name).join(", ") : ""} — ${note}`;
     } else {
       stmts.push(...spBulk(db, "ed_note", l.ws, [{ id: bulkId("eo"), stu_id: s.id, kind: "guard", date: today, ym: null, title: "보호자 메시지", body: note, share: 0, who: "guard:" + who, created_at: now, updated_at: now }]));
-      title = "보호자가 글을 남겼습니다"; body = `${s.name} — ${note}`;
+      title = "보호자가 글을 남겼어요"; body = `${s.name} — ${note}`;
     }
   }
   stmts.push(db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(l.ws));
@@ -9673,7 +9673,7 @@ function stagingResponse(res) {
 }
 
 export async function onRequest(context) {
-  const pend = [];   // 응답 뒤에 마저 할 일(푸시 보내기 등). Cloudflare에서는 waitUntil에 맡기고, 없는 곳(로컬 시험)에서는 끝날 때까지 기다립니다
+  const pend = [];   // 응답 뒤에 마저 할 일(푸시 보내기 등). Cloudflare에서는 waitUntil에 맡기고, 없는 곳(로컬 시험)에서는 끝날 때까지 기다려요
   const res = await route(context, p => { p = Promise.resolve(p).catch(() => {}); if (typeof context.waitUntil === "function") context.waitUntil(p); else pend.push(p); });
   if (pend.length) await Promise.allSettled(pend);
   return isStaging(context.env) || new URL(context.request.url).hostname === STAGING_HOST ? stagingResponse(res) : res;
@@ -9692,7 +9692,7 @@ async function route(context, wait) {
     MW_ADMIN_KEY: context.env.MW_STAGING_ADMIN_KEY
   } : context.env;
   const isMcp = url.pathname === "/mcp" || url.pathname === "/mcp/";
-  // 주소 통일 — 예전 주소와 www는 myworks.ai.kr로 옮깁니다. 서버(API)와 AI 접속(MCP)은 예전 주소로도 그대로 받습니다.
+  // 주소 통일 — 예전 주소와 www는 myworks.ai.kr로 옮겨요. 서버(API)와 AI 접속(MCP)은 예전 주소로도 그대로 받아요.
   if (MOVE_HOSTS.has(url.hostname) && !url.pathname.startsWith("/api/") && !isMcp && (request.method === "GET" || request.method === "HEAD"))
     return new Response(null, { status: 301, headers: { location: "https://" + CANON_HOST + url.pathname + url.search, "cache-control": "max-age=86400" } });
   if (!url.pathname.startsWith("/api/") && !isMcp) return next();
@@ -9702,7 +9702,7 @@ async function route(context, wait) {
   const filesPath = path.startsWith("files/");
   if (staging && (isMcp || path.startsWith("ai/") || (path.startsWith("tx/ht/") && path !== "tx/ht/state") || STAGING_EXTERNAL_ROUTES.has(path)))
     return fail("staging-integration-disabled", 403);
-  const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 씁니다
+  const D = env.DB, db = { prepare: q => D.prepare(q), batch: l => D.batch(l), exec: q => D.exec(q), env, wait };   // 요청마다 하나 — 뒤에서 env와 wait를 꺼내 써요
   if (isMcp) { try { await ensure(db); return await mcp(db, request); } catch (e) { return fail("server-error", 500, { detail: String((e && e.message) || e).slice(0, 300) }); } }
   let body = {};
   if (request.method === "POST" && !vaultPath && !filesPath && path !== "chat/attach") { try { body = await request.json(); } catch (e) { body = {}; } if (!body || typeof body !== "object") body = {}; }
@@ -9721,7 +9721,7 @@ async function route(context, wait) {
     }
     const MODS = { "sp/": ["space", SPACE], "os/": ["outsourcing", OUTS], "cm/": ["commerce", COMM], "tx/": ["tax", TAX], "pp/": ["people", PEOP], "mk/": ["marketing", MKT], "cr/": ["creator", CREA], "ed/": ["edu", EDU] };
     const mk = Object.keys(MODS).find(k => path.startsWith(k));
-    if (mk) {   // 업종 모듈 — 프로 워크스페이스에서 켠 모듈만, 협력사 역할은 쓰지 않습니다
+    if (mk) {   // 업종 모듈 — 프로 워크스페이스에서 켠 모듈만, 협력사 역할은 쓰지 않아요
       const [mod, H] = MODS[mk], fn = path.slice(3);
       if (!Object.prototype.hasOwnProperty.call(H, fn)) return fail("not-found", 404);
       const me = await auth(db, request);
@@ -9760,7 +9760,7 @@ async function route(context, wait) {
         if (body instanceof Response) return body;
       }
     }
-    if (!staging && (path === "sync" || path === "state")) maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙깁니다
+    if (!staging && (path === "sync" || path === "state")) maybeTick(db);   // 누군가 쓰고 있으면 5분에 한 번 예약 알림을 챙겨요
     if (path.startsWith("admin/")) {   // 총괄관리 — 운영팀만, 보안 키가 설정돼 있으면 이 로그인에서 한 번 확인한 뒤에만
       if (!me.op) return fail("forbidden", 403);
       if (adminKey(env) && !me.admOk && path !== "admin/gate" && path !== "admin/unlock") return fail("need-key", 403);

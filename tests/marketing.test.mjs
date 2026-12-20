@@ -12,7 +12,7 @@ async function call(p, body, token, method) {
   const req = new Request("https://myworks.ai.kr/api/" + p, { method: method || (body ? "POST" : "GET"), headers: Object.assign({ "content-type": "application/json" }, token ? { authorization: "Bearer " + token } : {}), body: body ? JSON.stringify(body) : undefined });
   DB.resetCount();
   const r = await onRequest({ request: req, env: ENV, next: async () => null });
-  if (p !== "owner-setup" && p !== "restore" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // 첫 요청(표 만들기)과 복원(표 비우기)은 exec 묶음이라 이 어댑터에서만 줄 수대로 세어집니다
+  if (p !== "owner-setup" && p !== "restore" && DB.queries > maxQ) { maxQ = DB.queries; maxQPath = p; }   // 첫 요청(표 만들기)과 복원(표 비우기)은 exec 묶음이라 이 어댑터에서만 줄 수대로 세어져요
   return { s: r.status, j: await r.json(), q: DB.queries };
 }
 const addDays = (ds, n) => { const d = new Date(ds + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -259,7 +259,7 @@ ok(sm.last30.cost === sumCost && sm.last30.cost > 0, "ai summary cost equals sta
   ok(v > 0 && c < sumCost && sm.last30.roas === Math.round(v / c * 100), "ai summary ROAS counts only campaigns that record revenue (" + sm.last30.roas + "%)"); }
 const c1 = sm.campaigns.find(c => c.name === "파티룸 지역 키워드"), c1rows = allStats.filter(x => x.camp_id === c1.id);
 ok(c1.last30.clicks === c1rows.reduce((s, x) => s + x.clk, 0) && c1.last30.cpa === Math.round(c1rows.reduce((s, x) => s + x.cost, 0) / c1rows.reduce((s, x) => s + x.conv, 0)) && c1.last30.ctr === Math.round(c1.last30.clicks / c1.last30.impressions * 10000) / 100, "ai summary campaign ratios");
-r = await call("ai/propose", { kind: "mk-action", payload: { title: "브랜드 검색 예산 유지, 지역 키워드 입찰 10% 낮추기", detail: "CPC가 2주 전보다 올랐습니다.", campaign: "파티룸 지역", kind: "bid", from: "700원", to: "630원" }, reason: "주간 점검" }, TK);
+r = await call("ai/propose", { kind: "mk-action", payload: { title: "브랜드 검색 예산 유지, 지역 키워드 입찰 10% 낮추기", detail: "CPC가 2주 전보다 올랐어요.", campaign: "파티룸 지역", kind: "bid", from: "700원", to: "630원" }, reason: "주간 점검" }, TK);
 ok(r.s === 200 && r.j.status === "pending", "propose mk-action");
 const pid = r.j.proposal.id;
 r = await call("ai/propose", { kind: "mk-action", payload: { detail: "제목 없음" } }, TK); ok(r.s === 400, "propose needs title");

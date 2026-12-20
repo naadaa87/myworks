@@ -115,7 +115,7 @@ r = await call("pp/pay/del", { id: py.id }, A); ok(r.s === 409, "paid not deleta
 r = await call("pp/staff/del", { id: sf.id }, A); ok(r.s === 409, "staff with records not deletable");
 r = await call("pp/staff/save", { id: sf.id, status: "end", end_date: today }, A); ok(r.j.staff.status === "end", "staff end");
 r = await call("pp/clock", { act: "in" }, W); ok(r.s === 404, "ended staff cannot clock");
-// 마이택스가 급여를 봅니다
+// 마이택스가 급여를 봐요
 r = await call("tx/data", null, A); ok(r.j.pay.length === 1 && r.j.pay[0].wh === 6600 && r.j.staffN === 1, "tax sees payroll " + JSON.stringify(r.j.pay));
 // 위치·설정
 r = await call("pp/settings", { set: { five: true, rates: { np: 4.75 } } }, S); ok(r.s === 403, "staff cannot change pay settings");

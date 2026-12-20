@@ -1,5 +1,5 @@
 // 문자·알림톡 서버 시험 — node tests/message.test.mjs
-// 솔라피는 흉내 냅니다. 흉내 서버가 요청의 서명(HMAC-SHA256)을 직접 다시 계산해 맞을 때만 받습니다.
+// 솔라피는 흉내 내요. 흉내 서버가 요청의 서명(HMAC-SHA256)을 직접 다시 계산해 맞을 때만 받아요.
 import fs from "node:fs"; import path from "node:path"; import { pathToFileURL } from "node:url"; import nodeCrypto from "node:crypto";
 import { makeD1 } from "./d1-local.mjs";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -26,9 +26,9 @@ globalThis.fetch = async (u, init = {}) => {
   if (url.hostname !== "api.solapi.com") throw new Error("unexpected fetch " + u);
   const auth = (init.headers && init.headers.authorization) || "", m = /^HMAC-SHA256 apiKey=([^,]+), date=([^,]+), salt=([^,]+), signature=([0-9a-f]+)$/.exec(auth);
   const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
-  if (!m) return J({ errorCode: "InvalidAuthorization", errorMessage: "헤더 형식이 올바르지 않습니다." }, 401);
+  if (!m) return J({ errorCode: "InvalidAuthorization", errorMessage: "헤더 형식이 올바르지 않아요." }, 401);
   const [, k, date, salt, sig] = m, secret = KEYS[k];
-  if (!secret || nodeCrypto.createHmac("sha256", secret).update(date + salt).digest("hex") !== sig) return J({ errorCode: "SignatureDoesNotMatch", errorMessage: "서명이 일치하지 않습니다." }, 403);
+  if (!secret || nodeCrypto.createHmac("sha256", secret).update(date + salt).digest("hex") !== sig) return J({ errorCode: "SignatureDoesNotMatch", errorMessage: "서명이 일치하지 않아요." }, 403);
   if (Math.abs(Date.parse(date) - realNow()) > 15 * 60e3 && Math.abs(Date.parse(date) - Date.now()) > 15 * 60e3) return J({ errorCode: "RequestTimeTooSkewed" }, 403);
   if (salt.length < 12 || sol.sigs.has(sig)) return J({ errorCode: "DuplicatedSignature" }, 403);
   sol.sigs.add(sig);
@@ -38,13 +38,13 @@ globalThis.fetch = async (u, init = {}) => {
   if (url.pathname === "/senderid/v1/numbers/active") return J(sol.senders.map(p => ({ phoneNumber: p, handleKey: "SID_" + p, status: "ACTIVE" })));
   if (url.pathname === "/kakao/v2/channels") return J({ channelList: [{ channelId: "KA01PF000000000000001", searchId: "@haru", channelName: "하루 디자인" }] });
   if (url.pathname === "/kakao/v2/templates/sendable") return J([
-    { templateId: "KA01TP000000000000001", name: "견적서 안내", channelId: "KA01PF000000000000001", content: "[#{상호}] #{이름}님, 견적서를 보내드립니다.\n건명: #{제목}", status: "APPROVED", variables: [{ name: "상호" }, { name: "이름" }, { name: "제목" }, { name: "코드" }], buttons: [{ buttonType: "WL", buttonName: "견적서 보기", linkMo: "https://myworks.ai.kr/link/#{코드}" }] },
+    { templateId: "KA01TP000000000000001", name: "견적서 안내", channelId: "KA01PF000000000000001", content: "[#{상호}] #{이름}님, 견적서를 보내드려요.\n건명: #{제목}", status: "APPROVED", variables: [{ name: "상호" }, { name: "이름" }, { name: "제목" }, { name: "코드" }], buttons: [{ buttonType: "WL", buttonName: "견적서 보기", linkMo: "https://myworks.ai.kr/link/#{코드}" }] },
     { templateId: "KA01TP000000000000002", name: "입금 기한 안내", channelId: "KA01PF000000000000001", content: "#{이름}님, #{제목} 입금 기한은 #{기한}입니다.", status: "APPROVED", variables: [{ name: "이름" }, { name: "제목" }, { name: "기한" }] }
   ]);
   if (url.pathname === "/messages/v4/send-many/detail") {
     const msgs = body.messages, failed = msgs.filter(x => sol.failTo.has(x.to)), good = msgs.filter(x => !sol.failTo.has(x.to));
     sol.balance -= good.length * 20;
-    return J({ groupInfo: { groupId: "G" + sol.calls.length, count: { total: msgs.length, registeredSuccess: good.length, registeredFailed: failed.length }, balance: sol.balance, point: 300 }, failedMessageList: failed.map(x => ({ to: x.to, statusCode: "1062", statusMessage: "발송 가능한 번호가 아닙니다." })), messageList: good.map((x, i) => ({ messageId: "M" + sol.calls.length + "_" + i, to: x.to, statusCode: "2000", statusMessage: "정상 접수" })) });
+    return J({ groupInfo: { groupId: "G" + sol.calls.length, count: { total: msgs.length, registeredSuccess: good.length, registeredFailed: failed.length }, balance: sol.balance, point: 300 }, failedMessageList: failed.map(x => ({ to: x.to, statusCode: "1062", statusMessage: "발송 가능한 번호가 아녀요." })), messageList: good.map((x, i) => ({ messageId: "M" + sol.calls.length + "_" + i, to: x.to, statusCode: "2000", statusMessage: "정상 접수" })) });
   }
   return J({ errorCode: "NotFound" }, 404);
 };
@@ -88,8 +88,8 @@ r = await call("msg/refresh", {}, S);
 ok(r.s === 200 && r.j.conn.channels.length === 1 && r.j.conn.channels[0].id === "KA01PF000000000000001" && r.j.conn.templates.length === 2 && r.j.conn.templates[0].vars.join() === "상호,이름,제목,코드", "channels and approved templates read");
 r = await call("msg/settings", { set: { from: "01099998888" } }, A); ok(r.s === 400 && r.j.error === "bad-sender", "sender must be one registered at the provider");
 r = await call("msg/settings", { set: { sign: "하루" } }, S); ok(r.s === 403, "staff cannot change settings");
-r = await call("msg/settings", { set: { sign: "  하루 디자인 스튜디오 아주 긴 이름입니다만  ", dayMax: 99999, tpl: { "link.quote": "[{상호}] {이름}님 견적입니다 {링크}", "nope": "x", "link.invoice": r.j && "" } } }, A);
-ok(r.s === 200 && r.j.settings.sign.length <= 20 && r.j.settings.dayMax === 2000 && r.j.settings.tpl["link.quote"] === "[{상호}] {이름}님 견적입니다 {링크}" && !("nope" in r.j.settings.tpl) && !("link.invoice" in r.j.settings.tpl), "settings cleaned");
+r = await call("msg/settings", { set: { sign: "  하루 디자인 스튜디오 아주 긴 이름입니다만  ", dayMax: 99999, tpl: { "link.quote": "[{상호}] {이름}님 견적이에요 {링크}", "nope": "x", "link.invoice": r.j && "" } } }, A);
+ok(r.s === 200 && r.j.settings.sign.length <= 20 && r.j.settings.dayMax === 2000 && r.j.settings.tpl["link.quote"] === "[{상호}] {이름}님 견적이에요 {링크}" && !("nope" in r.j.settings.tpl) && !("link.invoice" in r.j.settings.tpl), "settings cleaned");
 r = await call("msg/settings", { set: { sign: "하루 디자인", dayMax: 5, tpl: { "link.quote": "" } } }, A);
 ok(r.j.settings.sign === "하루 디자인" && r.j.settings.dayMax === 5, "settings merge");
 
@@ -100,15 +100,15 @@ r = await call("msg/send", { items: [{ to: "010-2222-3333", text: "(광고) 11�
 r = await call("msg/send", { items: [{ to: "010-2222-3333", text: "가".repeat(1001) }] }, A); ok(r.j.error === "too-long", "over 2,000 bytes refused");
 r = await call("msg/send", { items: [{ to: "010-2222-3333", text: "x" }] }, P); ok(r.s === 403, "partner cannot send");
 const n0 = sol.calls.length;
-r = await call("msg/send", { items: [{ to: "+82 10-2222-3333", name: "이고객", text: "[하루 디자인] 견적서를 보내드립니다. https://myworks.ai.kr/link/abc", tpl: "link.quote", ref_kind: "quote", ref_id: "q1" }] }, S);
+r = await call("msg/send", { items: [{ to: "+82 10-2222-3333", name: "이고객", text: "[하루 디자인] 견적서를 보내드려요. https://myworks.ai.kr/link/abc", tpl: "link.quote", ref_kind: "quote", ref_id: "q1" }] }, S);
 ok(r.s === 200 && r.j.sent === 1 && r.j.failed === 0 && r.j.results[0].kind === "sms" && r.j.results[0].status === "sent" && r.j.balance === 11980 && r.j.today === 1, "staff sends a short text " + JSON.stringify(r.j));
 let c = lastSend();
 ok(sol.calls.length === n0 + 1 && c.method === "POST" && c.body.showMessageList === true && c.body.messages.length === 1 && c.body.messages[0].to === "01022223333" && c.body.messages[0].from === "01011112222" && c.body.messages[0].type === "SMS" && !c.body.messages[0].subject, "one request, number cleaned, SMS under 90 bytes");
-r = await call("msg/send", { items: [{ to: "01022223333", name: "이고객", text: "[하루 디자인] 이고객님, 요청하신 견적서를 보내드립니다.\n브랜드 로고 디자인\nhttps://myworks.ai.kr/link/0123456789abcdef0123456789abcdef" }] }, A);
+r = await call("msg/send", { items: [{ to: "01022223333", name: "이고객", text: "[하루 디자인] 이고객님, 요청하신 견적서를 보내드려요.\n브랜드 로고 디자인\nhttps://myworks.ai.kr/link/0123456789abcdef0123456789abcdef" }] }, A);
 c = lastSend(); ok(r.j.results[0].kind === "lms" && c.body.messages[0].type === "LMS" && c.body.messages[0].subject === "하루 디자인", "longer text goes as LMS with the name as subject");
 sol.failTo.add("01000000000");
-r = await call("msg/send", { items: [{ to: "010-0000-0000", name: "없는 번호", text: "안내드립니다" }, { to: "010-4444-5555", name: "박거래", text: "안내드립니다" }, { to: "010-4444-5555", name: "박거래", text: "안내드립니다 (같은 번호 두 번)" }] }, A);
-ok(r.j.sent === 1 && r.j.failed === 1 && r.j.results.length === 2 && r.j.results[0].status === "failed" && r.j.results[0].err === "발송 가능한 번호가 아닙니다." && r.j.results[1].status === "sent", "per-recipient result; duplicate recipient dropped " + JSON.stringify(r.j.results));
+r = await call("msg/send", { items: [{ to: "010-0000-0000", name: "없는 번호", text: "안내드려요" }, { to: "010-4444-5555", name: "박거래", text: "안내드려요" }, { to: "010-4444-5555", name: "박거래", text: "안내드려요 (같은 번호 두 번)" }] }, A);
+ok(r.j.sent === 1 && r.j.failed === 1 && r.j.results.length === 2 && r.j.results[0].status === "failed" && r.j.results[0].err === "발송 가능한 번호가 아녀요." && r.j.results[1].status === "sent", "per-recipient result; duplicate recipient dropped " + JSON.stringify(r.j.results));
 r = await call("msg/data", null, A);
 ok(r.j.today === 3 && r.j.month === 3 && r.j.log.length === 4 && r.j.log.filter(x => x.status === "failed").length === 1 && r.j.log.some(x => x.to_name === "이고객" && x.ref_id === "q1" && x.by_name === "민 매니저" && x.auto === 0) && r.j.conn.balance === sol.balance, "log and balance updated");
 r = await call("msg/log", { ref_id: "q1" }, S); ok(r.j.log.length === 1 && r.j.log[0].tpl === "link.quote", "log by what it was about");
@@ -119,10 +119,10 @@ await call("msg/settings", { set: { dayMax: 300 } }, A);
 /* ── 알림톡 — 템플릿을 용도에 잇기 ── */
 r = await call("msg/settings", { set: { kakao: { on: true, pfId: "KA01PF000000000000001", map: { "link.quote": { templateId: "KA01TP000000000000001", name: "견적서 안내", vars: { 상호: "상호", 이름: "이름", 제목: "제목", 코드: "코드" } }, "auto.invDue": { templateId: "KA01TP000000000000002", name: "입금 기한 안내", vars: { 이름: "이름", 제목: "제목", 기한: "기한" } }, "weird": { templateId: "x" } } } } }, A);
 ok(r.s === 200 && r.j.settings.kakao.on && Object.keys(r.j.settings.kakao.map).join() === "link.quote,auto.invDue", "template mapping saved, unknown purpose dropped");
-r = await call("msg/send", { items: [{ to: "010-2222-3333", name: "이고객", text: "[하루 디자인] 이고객님, 견적서를 보내드립니다.", tpl: "link.quote", ref_kind: "quote", ref_id: "q2", fields: { 상호: "하루 디자인", 이름: "이고객", 제목: "브랜드 로고", 링크: "https://myworks.ai.kr/link/0123456789abcdef0123456789abcdef", 코드: "0123456789abcdef0123456789abcdef" } }] }, A);
+r = await call("msg/send", { items: [{ to: "010-2222-3333", name: "이고객", text: "[하루 디자인] 이고객님, 견적서를 보내드려요.", tpl: "link.quote", ref_kind: "quote", ref_id: "q2", fields: { 상호: "하루 디자인", 이름: "이고객", 제목: "브랜드 로고", 링크: "https://myworks.ai.kr/link/0123456789abcdef0123456789abcdef", 코드: "0123456789abcdef0123456789abcdef" } }] }, A);
 c = lastSend();
 ok(r.j.results[0].kind === "ata" && c.body.messages[0].kakaoOptions.pfId === "KA01PF000000000000001" && c.body.messages[0].kakaoOptions.templateId === "KA01TP000000000000001" && c.body.messages[0].kakaoOptions.variables["#{이름}"] === "이고객" && c.body.messages[0].kakaoOptions.variables["#{코드}"] === "0123456789abcdef0123456789abcdef" && c.body.messages[0].from === "01011112222" && !("text" in c.body.messages[0]), "mapped purpose goes as 알림톡 with #{…} variables and a sender for fallback");
-r = await call("msg/send", { items: [{ to: "010-2222-3333", name: "이고객", text: "[하루 디자인] 견적서를 보내드립니다.", tpl: "link.quote", ref_id: "q3", fields: { 상호: "하루 디자인", 이름: "이고객", 제목: "" } }] }, A);
+r = await call("msg/send", { items: [{ to: "010-2222-3333", name: "이고객", text: "[하루 디자인] 견적서를 보내드려요.", tpl: "link.quote", ref_id: "q3", fields: { 상호: "하루 디자인", 이름: "이고객", 제목: "" } }] }, A);
 c = lastSend(); ok(r.j.results[0].kind === "sms" && !c.body.messages[0].kakaoOptions, "a blank variable → sent as a text instead");
 r = await call("msg/send", { kakao: false, items: [{ to: "010-2222-3333", text: "문자로만", tpl: "link.quote", ref_id: "q4", fields: { 상호: "a", 이름: "b", 제목: "c", 코드: "d" } }] }, A);
 ok(r.j.results[0].kind === "sms", "caller can ask for a plain text");
@@ -131,7 +131,7 @@ ok(r.j.results[0].kind === "sms", "caller can ask for a plain text");
 const at = (h, m = 0) => Date.parse(kdReal(0) + "T00:00:00Z") + (h - 9) * 3600e3 + m * 60e3;   // 오늘 한국 시간 h시
 function kdReal(n) { return new Date(RealNow() + 9 * 3600e3 + n * 864e5).toISOString().slice(0, 10); }
 const setNow = ms => { Date.now = () => ms; };
-const tickNow = async () => { DB.raw.exec("UPDATE mw_meta SET v='00000000000000' WHERE k='tick'"); DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'"); return call("tick"); };   // 기다리지 않고 바로 돌려 봅니다
+const tickNow = async () => { DB.raw.exec("UPDATE mw_meta SET v='00000000000000' WHERE k='tick'"); DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'"); return call("tick"); };   // 기다리지 않고 바로 돌려 봐요
 setNow(at(12));
 await call("push", { ops: [{ kind: "contact", id: "c1", data: { id: "c1", name: "이고객", phone: "010-2222-3333", kind: "고객" } }, { kind: "contact", id: "c2", data: { id: "c2", name: "번호 없는 고객", phone: "", kind: "고객" } }] }, A);
 DB.raw.exec(`INSERT INTO os_job(ws,id,client_id,client_name,title,status,created_at,updated_at) VALUES('${WS}','j1','c1','이고객','브랜드 로고','billing','x','x'),('${WS}','j2','c2','번호 없는 고객','명함','billing','x','x')`);
@@ -152,17 +152,17 @@ ok(sol.calls.length === before + 1 && c.body.messages.length === 2, "one provide
 const mDue = c.body.messages.find(x => x.kakaoOptions), mLate = c.body.messages.find(x => !x.kakaoOptions);
 ok(mDue && mDue.kakaoOptions.templateId === "KA01TP000000000000002" && mDue.kakaoOptions.variables["#{기한}"] === kd(1).slice(5).replace("-", "/") && mDue.to === "01022223333", "due-tomorrow notice uses the mapped 알림톡 template");
 const linkTok = DB.raw.prepare("SELECT token FROM links WHERE ws=? AND kind='invoice' AND target='v2'").get(WS);
-ok(mLate && mLate.type === "LMS" && mLate.text.includes("입금 기한(" + kd(-3).slice(5).replace("-", "/") + ")이 지났습니다") && linkTok && mLate.text.includes("https://myworks.ai.kr/link/" + linkTok.token), "late notice is a text with a fresh confirm link");
+ok(mLate && mLate.type === "LMS" && mLate.text.includes("입금 기한(" + kd(-3).slice(5).replace("-", "/") + ")이 지났어요") && linkTok && mLate.text.includes("https://myworks.ai.kr/link/" + linkTok.token), "late notice is a text with a fresh confirm link");
 r = await call("link/get?t=" + linkTok.token); ok(r.s === 200 && r.j.view.kind === "invoice" && r.j.view.invoice.no === "INV-2", "that link opens the invoice");
 r = await call("msg/data", null, A); ok(r.j.log.filter(x => x.auto === 1 && x.status === "sent").length === 2 && r.j.log.find(x => x.auto === 1).by_name === "자동", "logged as automatic");
-r = await call("nt/list", null, A); ok(r.j.items[0].title === "자동 안내 2건을 보냈습니다" && r.j.items[0].url === "#/msg/log", "admin is told what went out");
+r = await call("nt/list", null, A); ok(r.j.items[0].title === "자동 안내 2건을 보냈어요" && r.j.items[0].url === "#/msg/log", "admin is told what went out");
 DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'");
 const b2 = sol.calls.length; r = await tickNow(); ok(r.j.autoSent === 0 && sol.calls.length === b2, "same notice is never sent twice");
-// 그 사이 입금되면 보내지 않습니다
+// 그 사이 입금되면 보내지 않아요
 DB.raw.exec(`UPDATE os_invoice SET due_date='${kd(1)}' WHERE ws='${WS}' AND id='v5'`); DB.raw.exec(`UPDATE os_invoice SET status='paid' WHERE ws='${WS}' AND id='v5'`);
 DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'");
 r = await tickNow(); ok(r.j.autoSent === 0, "paid in the meantime → not sent");
-/* ── 자동 안내는 먼저 적고 보냅니다 — 도중에 끊겨도 두 번 가지 않습니다 ── */
+/* ── 자동 안내는 먼저 적고 보내요 — 도중에 끊겨도 두 번 가지 않아요 ── */
 {
   DB.raw.exec(`INSERT INTO os_invoice(ws,id,job_id,no,amount,tax_mode,tax,net,due_date,status,created_at,updated_at) VALUES('${WS}','v9','j1','INV-9',300000,'none',0,300000,'${kd(1)}','issued','x','x')`);
   const n0 = sol.calls.length, realFetch2 = globalThis.fetch;
@@ -175,8 +175,8 @@ r = await tickNow(); ok(r.j.autoSent === 0, "paid in the meantime → not sent")
   r = await tickNow();
   ok(sol.calls.filter(c => /send-many/.test(c.path)).length === n1 && DB.raw.prepare("SELECT COUNT(*) AS n FROM msg_log WHERE ref_id='v9'").get().n === 1, "and it is not sent a second time");
   r = await call("msg/log", null, A); ok(r.j.log.some(x => x.ref_id === "v9" && x.status === "pending"), "the log shows it so the owner can check");
-  r = await call("nt/list", null, A); ok(r.j.items[0].title === "자동 안내를 보내다 연결이 끊겼습니다", "and the admin is told");
-  // 받는 쪽에서 거절한 안내는 두 번까지만 시도합니다
+  r = await call("nt/list", null, A); ok(r.j.items[0].title === "자동 안내를 보내다 연결이 끊겼어요", "and the admin is told");
+  // 받는 쪽에서 거절한 안내는 두 번까지만 시도해요
   await call("push", { ops: [{ kind: "contact", id: "c7", data: { id: "c7", name: "없는 번호 고객", phone: "010-9999-0000", kind: "고객" } }] }, A);
   DB.raw.exec(`INSERT INTO os_job(ws,id,client_id,client_name,title,status,created_at,updated_at) VALUES('${WS}','j7','c7','없는 번호 고객','간판','billing','x','x')`);
   DB.raw.exec(`INSERT INTO os_invoice(ws,id,job_id,no,amount,tax_mode,tax,net,due_date,status,created_at,updated_at) VALUES('${WS}','v7','j7','INV-7',10000,'none',0,10000,'${kd(1)}','issued','x','x')`);
@@ -188,7 +188,7 @@ r = await tickNow(); ok(r.j.autoSent === 0, "paid in the meantime → not sent")
   sol.failTo.delete("01099990000");
 }
 
-// 밤에는 쉽니다
+// 밤에는 쉬어요
 DB.raw.exec(`UPDATE os_invoice SET status='issued' WHERE ws='${WS}' AND id='v5'`);
 setNow(at(23)); DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'");
 const b3 = sol.calls.length; r = await tickNow();
@@ -209,14 +209,14 @@ c = lastSend(); ok(r.j.autoSent === 1 && c.body.messages[0].text.includes("보�
 await call("ws/modules", { modules: ["space"] }, A);
 await call("push", { ops: [{ kind: "store", id: "s1", data: { id: "s1", name: "홍대점", status: "운영중" } }] }, A);
 DB.raw.exec(`INSERT INTO sp_res(ws,id,branch_id,res_date,slot,resno,customer,phone,amount,status,start_t,created_at) VALUES('${WS}','r1','s1','${kd(1)}','night','R1','최손님','010-7777-8888',100000,'확정','19:00','x'),('${WS}','r2','s1','${kd(1)}','day','R2','취소 손님','010-7777-9999',1,'취소','12:00','x'),('${WS}','r3','s1','${kd(2)}','day','R3','모레 손님','010-7777-0000',1,'확정','12:00','x'),('${WS}','r4','s1','${kd(1)}','day','R4','번호 없음','',1,'확정','12:00','x')`);
-await call("msg/settings", { set: { auto: { quoteNudge: { on: false }, resEve: { on: true, hour: 18, note: "입실 10분 전부터 들어오실 수 있습니다. 주차는 건물 뒤편입니다." } } } }, A);
+await call("msg/settings", { set: { auto: { quoteNudge: { on: false }, resEve: { on: true, hour: 18, note: "입실 10분 전부터 들어오실 수 있어요. 주차는 건물 뒤편이에요." } } } }, A);
 setNow(at(14)); DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'"); r = await tickNow(); ok(r.j.autoSent === 0, "reservation notice waits for the set hour");
 setNow(at(18, 10)); DB.raw.exec("UPDATE msg_auto SET next_at='2000-01-01T00:00:00.000Z'"); r = await tickNow();
 c = lastSend();
-ok(r.j.autoSent === 1 && c.body.messages.length === 1 && c.body.messages[0].to === "01077778888" && c.body.messages[0].text.includes("최손님님, 내일(" + kd(1).slice(5).replace("-", "/") + ") 19:00 홍대점 예약 안내드립니다") && c.body.messages[0].text.includes("주차는 건물 뒤편"), "tomorrow's guest gets the note; cancelled, later, and phone-less ones do not: " + c.body.messages[0].text.replace(/\n/g, " / "));
+ok(r.j.autoSent === 1 && c.body.messages.length === 1 && c.body.messages[0].to === "01077778888" && c.body.messages[0].text.includes("최손님님, 내일(" + kd(1).slice(5).replace("-", "/") + ") 19:00 홍대점 예약 안내드려요") && c.body.messages[0].text.includes("주차는 건물 뒤편"), "tomorrow's guest gets the note; cancelled, later, and phone-less ones do not: " + c.body.messages[0].text.replace(/\n/g, " / "));
 Date.now = RealNow;
 
-/* ── 규칙을 모두 끄면 대기열에서 빠집니다 · 연결 끊기 ── */
+/* ── 규칙을 모두 끄면 대기열에서 빠져요 · 연결 끊기 ── */
 r = await call("msg/settings", { set: { auto: { resEve: { on: false } } } }, A); ok(DB.raw.prepare("SELECT COUNT(*) AS n FROM msg_auto").get().n === 0, "all rules off → dequeued");
 /* ── 백업에는 연결 정보가 없고, 복원해도 연결은 그대로 ── */
 r = await call("backup", null, A);
@@ -226,7 +226,7 @@ r = await call("restore", { data: r.j.backup }, A);
 const after = DB.raw.prepare("SELECT v FROM mod_set WHERE ws=? AND mod='msg' AND k='conn'").get(WS);
 ok(r.s === 200 && after && after.v === DB.raw.prepare("SELECT v FROM mod_set WHERE ws=? AND mod='msg' AND k='conn'").get(WS).v && (await call("msg/data", null, (await call("login", { loginId: "boss01", pw: "pass1234" })).j.token)).j.conn.on, "restore keeps the connection " + JSON.stringify(r.j).slice(0, 120));
 const A2 = (await call("login", { loginId: "boss01", pw: "pass1234" })).j.token;
-const S2 = (await call("login", { loginId: "staff01", pw: "pw123456" })).j.token;   // 복원하면 다른 구성원은 다시 로그인합니다
+const S2 = (await call("login", { loginId: "staff01", pw: "pw123456" })).j.token;   // 복원하면 다른 구성원은 다시 로그인해요
 r = await call("msg/disconnect", {}, S2); ok(r.s === 403, "only the admin disconnects");
 r = await call("msg/disconnect", {}, A2); ok(r.j.conn.on === false && !DB.raw.prepare("SELECT 1 AS x FROM mod_set WHERE ws=? AND mod='msg' AND k='conn'").get(WS), "disconnected: sealed key removed");
 r = await call("msg/send", { items: [{ to: "01022223333", text: "끊은 뒤" }] }, A2); ok(r.j.error === "not-connected", "cannot send after disconnecting");
@@ -234,7 +234,7 @@ r = await call("msg/data", null, A2); ok(r.j.log.length >= 9 && r.j.conn.on === 
 
 globalThis.fetch = realFetch;
 ok(maxQ < 50, `queries per request stay under 50 (max ${maxQ} at ${maxQPath})`);
-/* ── 보낸 기록은 1년 뒤에 지웁니다 ── */
+/* ── 보낸 기록은 1년 뒤에 지워요 ── */
 {
   const real = Date.now; setNow(at(12));   // 정각 — 한 시간에 한 번 도는 정리가 걸리는 때
   const oldAt = new Date(Date.now() - 366 * 864e5).toISOString(), newAt = new Date(Date.now() - 300 * 864e5).toISOString();

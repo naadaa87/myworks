@@ -189,7 +189,7 @@ test("standalone chat follows the staging gate and room membership", async t => 
     await post(owner, room.id, "존재하지 않는 인용", { quoteId: crypto.randomUUID(), status: 404 });
     await post(owner, room.id, "잘못된 인용 값", { quoteId: { id }, status: 400 });
     const quoteRequest = { requestId: crypto.randomUUID(), quoteId: id };
-    const quoted = (await post(owner, room.id, "이 메시지를 인용합니다", quoteRequest)).message;
+    const quoted = (await post(owner, room.id, "이 메시지를 인용해요", quoteRequest)).message;
     assert.equal(quoted.quoted, true);
     assert.deepEqual(quoted.quote, { id, authorName: sent.message.authorName, text });
     assert.equal((await post(owner, room.id, quoted.text, quoteRequest)).message.id, quoted.id);
