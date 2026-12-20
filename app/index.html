@@ -3281,6 +3281,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   html[data-page="chat"] body:has(.workspace-chat.has-room) main{padding-top:4px!important}
   #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - 63px - env(safe-area-inset-bottom,0px) - 6px)!important}
 }
+@media (max-width:820px){
+  /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
+  #topbar .m-ttl{opacity:1!important;font-size:17px}
+  #view .page-head h1,#view>h1,#view .hello h1,#view .menu-page .menu-title{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
+  html[data-page="dashboard"] #topbar .tb-logo-text{display:inline!important}
+}
 </style>
 </head>
 <body>
@@ -21707,7 +21713,7 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   const mob=()=>matchMedia("(max-width:820px)").matches;
   const tb=document.getElementById("topbar");if(!tb)return;
   const t=document.createElement("span");t.className="m-ttl";t.setAttribute("aria-hidden","true");tb.style.position=tb.style.position||"";tb.appendChild(t);
-  const onScroll=()=>{const h=document.querySelector("#view h1");if(!h||!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=h.textContent.trim();tb.classList.toggle("m-scrolled",h.getBoundingClientRect().bottom<tb.getBoundingClientRect().bottom);};
+  const onScroll=()=>{const h=document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":h.textContent.trim();tb.classList.add("m-scrolled");};
   addEventListener("scroll",onScroll,{passive:true});addEventListener("hashchange",()=>setTimeout(onScroll,50));
   const fold=()=>{const min=mob()?2:3;document.querySelectorAll("#view .page-head:not([data-m-more])").forEach(ph=>{
     ph.setAttribute("data-m-more","");
