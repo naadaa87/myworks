@@ -3333,6 +3333,25 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .store-detail-tools .back{display:none!important}
   .store-detail-header{grid-template-columns:0 minmax(0,1fr) auto auto;column-gap:0}
 }
+/* 목록 행: 링크 밑줄 대신 행 전체 눌림 배경 */
+.store-list-row,.project-list-row{transition:background-color .12s;-webkit-tap-highlight-color:transparent}
+.store-list-row:hover,.project-list-row:hover{background:var(--line-soft)}
+.store-list-row:active,.project-list-row:active{background:var(--line)}
+.store-card-link:hover,.project-list-name:hover{text-decoration:none!important}
+@container (max-width:680px){
+  .store-list-row{isolation:isolate}
+  .store-list-row::before{content:"";position:absolute;inset:0 -12px;border-radius:12px;z-index:-1;transition:background-color .12s}
+  .store-list-row:hover,.store-list-row:active{background:none!important}
+  .store-list-row:hover::before{background:var(--line-soft)}
+  .store-list-row:active::before{background:var(--line)}
+}
+@media (hover:none){.store-list-row:hover,.project-list-row:hover{background:none}.store-list-row:hover::before{background:none!important}.project-list-row:active,.store-list-row:active::before{background:var(--line-soft)!important}}
+/* 매장 화면 3단 필터: 칩 대신 가벼운 글자 필터 */
+#view .sp-bar .filters{gap:2px}
+#view .sp-bar .fchip{border:0!important;background:none!important;box-shadow:none!important;color:var(--faint);font-weight:500;padding:6px 8px;min-height:32px;border-radius:8px}
+#view .sp-bar .fchip:first-child{padding-left:2px}
+#view .sp-bar .fchip.on{color:var(--ink);font-weight:700}
+#view .sp-bar .fchip:active{background:var(--line-soft)!important}
 </style>
 </head>
 <body>
