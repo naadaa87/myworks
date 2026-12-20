@@ -879,9 +879,10 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-unread{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f04438;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;text-align:center;box-sizing:border-box}
 .workspace-chat-room-time{flex:none;margin-left:auto;padding-left:8px;font-size:12px;color:var(--sub);font-weight:400}
 .workspace-chat-new{position:relative;margin-left:auto}
-.workspace-chat-new-btn{list-style:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--ink);cursor:pointer}
+.workspace-chat-new-btn{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.workspace-chat-new-btn span{font-size:17px;line-height:1;font-weight:500}
 .workspace-chat-new-btn::-webkit-details-marker{display:none}
-.workspace-chat-new-btn:hover,.workspace-chat-new[open] .workspace-chat-new-btn{background:var(--line-soft)}
+.workspace-chat-new-btn:hover,.workspace-chat-new[open] .workspace-chat-new-btn{filter:brightness(.95)}
 .workspace-chat-new-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;min-width:160px;padding:6px;border-radius:12px;background:var(--card);box-shadow:0 8px 28px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05)}
 .workspace-chat-new-menu button{margin:0;min-height:40px;padding:0 12px;border:0;border-radius:8px;background:none;font:inherit;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
 .workspace-chat-new-menu button:hover{background:var(--paper)}
@@ -1037,9 +1038,7 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
   #view .workspace-chat>.workspace-chat-inbox{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important}
   #view .workspace-chat-page>.page-head{margin:0;min-height:0;padding:0}
   .workspace-chat-new{position:fixed;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:28;margin:0}
-  .workspace-chat-new-btn{width:56px;height:56px;background:var(--accent);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-  .workspace-chat-new-btn:hover,.workspace-chat-new[open] .workspace-chat-new-btn{background:var(--accent)}
-  .workspace-chat-new-btn svg{width:26px;height:26px}
+  .workspace-chat-new-btn{min-height:52px;padding:0 20px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
   .workspace-chat-new-menu{top:auto;bottom:calc(100% + 10px)}
   #view .workspace-chat>.workspace-chat-inbox>.store-page-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #view .workspace-chat-inbox .workspace-chat-room-link{gap:13px;padding:10px 2px;border-radius:0}
@@ -7542,7 +7541,7 @@ const WORKSPACE_CHAT=(()=>{
     const token=TOKEN;
     const actions=`<div class="store-page-controls"><button class="btn ${floating?"btn-sm":""}" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri ${floating?"btn-sm":""}" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>`;
     viewEl.innerHTML=`<div class="workspace-chat-page" ${marker}="${esc(id)}">
-      ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1><details class="workspace-chat-new"><summary class="workspace-chat-new-btn" aria-label="새 채팅" title="새 채팅"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.3-4.6A7.5 7.5 0 1 1 20 11.5z"/><path d="M12 8.5v6M9 11.5h6"/></svg></summary><div class="workspace-chat-new-menu" role="group" aria-label="새 채팅"><button type="button" data-chat-new-direct>1:1 채팅</button><button type="button" data-chat-new-group>단체방 만들기</button></div></details></div>`}
+      ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1><details class="workspace-chat-new"><summary class="workspace-chat-new-btn" aria-label="새 채팅"><span aria-hidden="true">+</span>새 채팅</summary><div class="workspace-chat-new-menu" role="group" aria-label="새 채팅"><button type="button" data-chat-new-direct>1:1 채팅</button><button type="button" data-chat-new-group>단체방 만들기</button></div></details></div>`}
       <div class="workspace-chat ${id?"has-room":""}">
         <section class="card workspace-chat-inbox" aria-label="내 대화">
           <div class="store-page-head"><h2 ${floating?'tabindex="-1" data-global-chat-focus':""}>내 대화</h2></div>
