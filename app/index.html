@@ -3258,6 +3258,16 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #view .workspace-chat.has-room .workspace-chat-log{flex:1;min-height:0;max-height:none!important;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;padding-right:14px;margin:0}
   #view .workspace-chat.has-room .chat-composer,#view .workspace-chat.has-room form[data-chat-send]{margin-top:auto;padding-top:8px}
 }
+/* 하단 탭: 아이콘·글자 한 단계 얇게 · 채팅방에선 상단 '채팅' 제목 숨김(방 이름이 바로 아래) */
+@media (max-width:820px){
+  #tabbar button{font-weight:500!important}
+  #tabbar button svg{stroke-width:1.6!important}
+  #tabbar button.on,#tabbar button[aria-current="page"]{font-weight:600!important}
+  #tabbar button.on svg,#tabbar button[aria-current="page"] svg{stroke-width:1.9!important}
+  body:has(#view .workspace-chat.has-room) #topbar .m-ttl{display:none}
+  html[data-page="chat"] body:has(.workspace-chat.has-room) main{padding-top:4px!important}
+  #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - 63px - env(safe-area-inset-bottom,0px) - 6px)!important}
+}
 </style>
 </head>
 <body>
