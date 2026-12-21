@@ -2183,7 +2183,9 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .su-q{display:flex;align-items:center;gap:8px}
 .su-q b{min-width:58px;text-align:center;font-family:var(--mono);font-size:15px}
 .su-q b em{font-style:normal;font-size:12px;color:var(--faint);margin-left:2px;font-family:var(--sans)}
-.su-a{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.su-a{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.su-a .su-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;color:var(--sub)}
+.su-a .su-icon:hover{color:var(--ink);background:var(--paper)}
 .sup-line{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
 .sup-line:last-child{border-bottom:0}
 .rv-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 16px;margin-bottom:9px}
@@ -6641,7 +6643,7 @@ const STORE_ORDERS=(()=>{
       const orders=result.orders.map((order,index)=>({...order,index}));
       panel.dataset.version=result.v??"";
       panel.innerHTML=store?`<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2>
-        <div class="store-page-controls"><button class="btn btn-sm" data-act="open-store-inbound">전체 매장 미입고</button><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
+        <button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button>
         </div>${orders.length?renderRows(orders):'<div class="empty"><b>등록된 발주가 없어요</b>＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있어요.</div>'}`:renderInbound(orders);
       panel.querySelector("[data-order-new]")?.addEventListener("click",()=>request(store));
       panel.querySelectorAll("[data-order-open]").forEach(button=>button.onclick=()=>openDetail(orders[Number(button.dataset.orderIndex)],button,panel));
@@ -11818,7 +11820,7 @@ function supplyRows(items,store,today,pending){
     <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
       ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
     <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
-    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-expiry="${esc(x.id)}">유통기한 관리</button><button class="btn btn-xs" data-sp-order="${esc(x.id)}">발주 요청</button>`:""}<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button></div>`:""}
+    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}" aria-label="${esc(x.name)} 발주">발주</button><button class="btn btn-xs btn-ghost su-icon" data-sp-expiry="${esc(x.id)}" aria-label="유통기한 관리" title="유통기한 관리"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon" data-sp-sedit="${esc(x.id)}" aria-label="${esc(x.name)} 품목 수정" title="품목 수정"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12.8 3.6l3.6 3.6-9 9H3.8v-3.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`:`<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button>`}</div>`:""}
   </div>`;}).join("");
 }
 function stockFailure(error){
@@ -11909,7 +11911,7 @@ function renderStoreStock(panel,store,result,selected,pending){
   const toOrder=pending?items.filter(x=>isLow(x)&&!pending.get(x.id)):[];
   const draw=()=>{
     const key=storeStockFilter.key,shown=items.filter(has[key]);
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><div class="store-page-controls"><button class="btn btn-sm" data-act="open-stock-overview">전체 매장 재고·유통기한</button><button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></div></div>
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></div>
       ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
       ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.map(([k,l])=>{const n=k==="all"?items.length:items.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
       ${items.length?(shown.length?supplyRows(shown,store,today,pending):empty("해당하는 품목이 없어요")):empty("등록된 재고가 없어요","이 매장에서 쓰는 소모품·식자재를 품목으로 추가하면, 부족할 때 바로 발주할 수 있어요.")}`;
