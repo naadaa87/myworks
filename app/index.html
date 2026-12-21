@@ -3648,6 +3648,73 @@ const FIN_KIND=["지출","수입"];
 const DEFAULT_EXP=["임대료","관리비","인건비","외주비","자재·비품","마케팅","수수료","세금·공과","기타"];
 const DEFAULT_INC=["매출","정산 입금","지원금","기타"];
 const fmtWon=n=>{n=Math.round(Number(n)||0);return n.toLocaleString("ko-KR")+"원";};
+/* 금액 입력칸 — 화면에는 6,292,000처럼 세 자리마다 쉼표를 보여 주고, 코드가 .value / .valueAsNumber로 읽을 때는 쉼표 없는 숫자를 돌려줍니다.
+   이름(라벨·placeholder·aria-label)에 원·금액·시재·단가·대금·급여 등이 들어간 숫자 칸을 자동으로 바꿉니다. 직접 지정하려면 data-money, 빼려면 data-money="off" */
+const MONEY_INPUT=(()=>{
+  const desc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+  // 라벨이 '(원)'·', 원)'으로 끝나면 금액. 그 밖에는 금액을 뜻하는 낱말이 있고 분·수량·%·날짜 같은 낱말이 없을 때만
+  const STRONG=/\(원\)|원\)|\(원,|\d원/;
+  const YES=/금액|시재|단가|대금|예약금|잔금|보증금|월세|임대료|매출|지출|수입|지급액|청구액|입금액|출금액|비용|예산|공급가액|세액|광고비|입찰가|객단가/;
+  const NO=/\(분\)|분\)|%|수량|개수|인원|\(명\)|\(일\)|주기|시간|횟수|비율|요율|급여일|\(매달\)/;
+  const labelText=el=>{
+    const parts=[el.placeholder,el.getAttribute("aria-label"),el.title];
+    if(el.labels)for(const l of el.labels)parts.push(l.textContent);
+    const prev=el.previousElementSibling;if(prev&&prev.tagName==="LABEL")parts.push(prev.textContent);
+    const box=el.parentElement;const own=box&&box.querySelector(":scope>label");if(own&&own!==el.labels?.[0])parts.push(own.textContent);
+    return parts.filter(Boolean).join(" ");
+  };
+  const isMoney=el=>{
+    if(el.dataset.money==="off")return false;
+    if(el.dataset.money!==undefined)return true;
+    const t=labelText(el);
+    if(/\(분\)|분\)|급여일/.test(t))return false;
+    if(STRONG.test(t)||el.placeholder.trim()==="원")return true;
+    if(el.step==="any")return false;
+    return YES.test(t)&&!NO.test(t);
+  };
+  const digits=v=>{const str=String(v??"").replace(/[^\d-]/g,""),neg=str.startsWith("-");const d=str.replace(/-/g,"").replace(/^0+(?=\d)/,"");return (neg&&d?"-":"")+d;};
+  const show=raw=>raw===""||raw==="-"?raw:(raw.startsWith("-")?"-":"")+raw.replace("-","").replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  function check(el){
+    const raw=digits(desc.get.call(el)),n=Number(raw);
+    let msg="";
+    if(raw!==""&&raw!=="-"){
+      if(el.dataset.moneyMin!==undefined&&n<Number(el.dataset.moneyMin))msg=`${show(String(el.dataset.moneyMin))} 이상으로 입력하세요.`;
+      else if(el.dataset.moneyMax!==undefined&&n>Number(el.dataset.moneyMax))msg=`${show(String(el.dataset.moneyMax))} 이하로 입력하세요.`;
+    }
+    el.setCustomValidity(msg);
+  }
+  function reformat(el){
+    const before=desc.get.call(el),caret=el.selectionStart??before.length;
+    const left=digits(before.slice(0,caret)).replace("-","").length;
+    const next=show(digits(before));
+    if(next!==before){
+      desc.set.call(el,next);
+      let pos=0,seen=0;while(pos<next.length&&seen<left){if(/\d/.test(next[pos]))seen++;pos++;}
+      if(document.activeElement===el)el.setSelectionRange(pos,pos);
+    }
+    check(el);
+  }
+  function upgrade(el){
+    if(el.dataset.moneyReady||!isMoney(el))return;
+    const start=el.value;
+    if(el.min!=="")el.dataset.moneyMin=el.min;
+    if(el.max!=="")el.dataset.moneyMax=el.max;
+    ["min","max","step"].forEach(a=>el.removeAttribute(a));
+    el.type="text";el.inputMode="numeric";el.autocomplete="off";el.setAttribute("role","spinbutton");
+    el.dataset.moneyReady="1";
+    Object.defineProperty(el,"value",{configurable:true,get(){const r=digits(desc.get.call(this));return r==="-"?"":r;},set(v){desc.set.call(this,show(digits(v)));check(this);}});
+    Object.defineProperty(el,"valueAsNumber",{configurable:true,get(){const r=this.value;return r===""?NaN:Number(r);},set(v){this.value=Number.isFinite(v)?String(v):"";}});
+    el.value=start;
+    el.addEventListener("input",()=>reformat(el));
+  }
+  const scan=root=>{if(root.matches?.('input[type="number"]'))upgrade(root);root.querySelectorAll?.('input[type="number"]').forEach(upgrade);};
+  function start(){
+    scan(document.body);
+    new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)if(n.nodeType===1)scan(n);}).observe(document.body,{childList:true,subtree:true});
+  }
+  return {start,isMoney,scan};
+})();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>MONEY_INPUT.start());else MONEY_INPUT.start();
 const monKey=d=>{d=d||todayStr();return d.slice(0,7);};
 const monLabel=k=>k.slice(0,4)+"년 "+Number(k.slice(5))+"월";
 function addDaysStr(ds,n){const d=new Date(ds);d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
