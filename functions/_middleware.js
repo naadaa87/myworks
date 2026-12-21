@@ -3379,6 +3379,32 @@ const SPACE = {
     return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
   /* 재고 품목 여러 개를 한 번에 삭제(요청 한 번, 한 트랜잭션). 유통기한이 붙은 수량은 0으로 소진한 뒤 지우고, 진행 중인 발주가 있는 품목은 남겨요 */
+  /* 재고 순서 한 번에 저장: items=[{id,sort}] (최대 2000개, 한 문장) */
+  async "sup/sort"(db, me, b) {
+    if (!isMgr(me)) return fail("forbidden", 403);
+    const items = (Array.isArray(b.items) ? b.items : []).map(x => ({ id: clip(x && x.id, 60), sort: intOr(x && x.sort, 0) })).filter(x => x.id);
+    if (!items.length || items.length > 2000) return fail("bad-request");
+    const [res, , version] = await db.batch([
+      db.prepare(`UPDATE sp_sup SET sort=CAST(json_extract(j.value,'$.sort') AS INTEGER) FROM json_each(?2) j
+        WHERE sp_sup.ws=?1 AND sp_sup.id=json_extract(j.value,'$.id') AND sp_sup.sort IS NOT CAST(json_extract(j.value,'$.sort') AS INTEGER)`).bind(me.ws, JSON.stringify(items)),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), changed: res.meta.changes || 0 });
+  },
+  /* 여러 품목의 카테고리를 한 번에 바꾸기(추가·이름 바꾸기·지우기 모두 이걸로): ids, category("" = 미분류) */
+  async "sup/cat"(db, me, b) {
+    if (!isMgr(me)) return fail("forbidden", 403);
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(x => clip(x, 60)).filter(Boolean))];
+    if (!ids.length || ids.length > 2000) return fail("bad-request");
+    const category = clip(String(b.category ?? "").trim(), 40);
+    const [res, , version] = await db.batch([
+      db.prepare("UPDATE sp_sup SET category=?3, updated_at=?4, updated_name=?5 WHERE ws=?1 AND id IN (SELECT value FROM json_each(?2)) AND COALESCE(category,'')<>?3").bind(me.ws, JSON.stringify(ids), category, iso(), me.name),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws)
+    ]);
+    return json({ ok: true, v: Number(spFirst(version)?.v), changed: res.meta.changes || 0, category });
+  },
   async "sup/del-many"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(x => clip(x, 60)).filter(Boolean))];
