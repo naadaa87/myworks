@@ -160,7 +160,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .workspace-nav-link[aria-current=page]{background:var(--accent-soft);color:#A8320D;font-weight:750}
 #workspace-frame{display:flex;align-items:flex-start;min-width:0;min-height:calc(100dvh - var(--topbar-end));margin-left:var(--rail-width)}
 #main{flex:1;min-width:0;width:100%;padding:24px var(--app-main-gutter) calc(48px + env(safe-area-inset-bottom,0px))}
-#view{max-width:1440px;margin-inline:auto}
+#view{max-width:1600px;margin-inline:auto}
 #stage-app:not(.hidden){margin-bottom:12px}
 #global-chat-panel[hidden]{display:none}
 #tabbar{display:none}
@@ -3235,9 +3235,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .m-more-list .btn{border:0!important;background:none!important;justify-content:flex-start;width:100%;box-shadow:none}
 .m-more-list .btn:hover{background:var(--paper)!important}
 @media (min-width:821px){
-  /* 내용 폭: 가운데 최대 1040px, 표·보드 화면만 넓게 */
-  #view{max-width:1104px}
-  #view:has(.kwrap,table.tbl,.file-table,.store-list-table,.store-cashflow-table){max-width:1440px}
+  /* 내용 폭: 모든 화면을 같은 최대 폭(1600px)으로 맞춥니다 */
   /* 층 구분: 바탕(베이지) 위 흰 카드, 테두리는 옅게 */
   .card{border-color:var(--line-soft,#EEF0F2);border-radius:16px}
   .dash-section{background:var(--card);border-radius:16px;padding:20px 22px;border:1px solid var(--line-soft,#EEF0F2)}
