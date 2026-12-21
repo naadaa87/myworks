@@ -12078,7 +12078,17 @@ async function supTemplate(items,store){
 async function supDelete(list,question){
   if(!list.length||!await confirm2(question,"삭제"))return;
   let done=0,ordered=0,failed=0;
-  if(list.length>1)toast(`삭제하는 중… (${list.length}개)`);
+  if(list.length>1){
+    // 여러 개는 서버에 한 번에 보내요(500개씩). 하나씩 보내면 오래 걸리고 중간에 끊길 수 있어요
+    toast(`삭제하는 중… (${list.length}개)`);
+    for(let i=0;i<list.length;i+=500){
+      const part=list.slice(i,i+500);
+      try{const r=await call("sup/del-many",{ids:part.map(x=>x.id)});const kept=new Set(r.kept||[]);SP.sup=SP.sup.filter(y=>!part.some(x=>x.id===y.id)||kept.has(y.id));done+=part.length-kept.size;ordered+=r.ordered||0;failed+=kept.size-(r.ordered||0);}
+      catch(e){failed+=part.length;}
+    }
+    closeModal();route();
+    return toast(`${done}개를 삭제했어요.${ordered?` 진행 중인 발주가 있는 ${ordered}개는 남겨 뒀어요.`:""}${failed?` ${failed}개는 삭제하지 못했어요. 다시 시도해 주세요.`:""}`);
+  }
   for(const x of list){
     try{await call("sup/del",{id:x.id});}
     catch(e){

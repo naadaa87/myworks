@@ -3372,6 +3372,22 @@ const SPACE = {
     if (row) return fail(row.pending ? "outstanding-orders" : "tracked-stock", 409);
     return json({ ok: true, v: Number(spFirst(version)?.v) });
   },
+  /* 재고 품목 여러 개를 한 번에 삭제(요청 한 번, 한 트랜잭션). 유통기한이 붙은 수량은 0으로 소진한 뒤 지우고, 진행 중인 발주가 있는 품목은 남겨요 */
+  async "sup/del-many"(db, me, b) {
+    if (!isMgr(me)) return fail("forbidden", 403);
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(x => clip(x, 60)).filter(Boolean))];
+    if (!ids.length || ids.length > 1000) return fail("bad-request");
+    const list = JSON.stringify(ids), inIds = "id IN (SELECT value FROM json_each(?2))";
+    const [, removed, , version, left] = await db.batch([
+      db.prepare(`UPDATE sp_sup SET qty=0 WHERE ws=?1 AND ${inIds} AND qty>0 AND NOT ${SP_ORDER_PENDING_STOCK} AND ${SP_TRACKED_STOCK}`).bind(me.ws, list),
+      db.prepare(`DELETE FROM sp_sup WHERE ws=?1 AND ${inIds} AND NOT ${SP_ORDER_PENDING_STOCK} AND NOT ${SP_TRACKED_STOCK}`).bind(me.ws, list),
+      spBumpChanged(db, me.ws),
+      spVersion(db, me.ws),
+      db.prepare(`SELECT id, ${SP_ORDER_PENDING_STOCK} AS pending FROM sp_sup WHERE ws=?1 AND ${inIds}`).bind(me.ws, list)
+    ]);
+    const rest = left.results || [];
+    return json({ ok: true, v: Number(spFirst(version)?.v), deleted: removed.meta.changes || 0, kept: rest.map(r => r.id), ordered: rest.filter(r => r.pending).length });
+  },
 
   /* 리뷰·문의 — 플랫폼에 달린 리뷰와 문의를 모아 답글을 관리해요 (관리자·직원) */
   async "rev/save"(db, me, b) {
