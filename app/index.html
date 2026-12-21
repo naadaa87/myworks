@@ -3468,6 +3468,21 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .store-order-table{min-width:640px}
 .store-order-table td.num,.store-order-table th.num{text-align:right;font-family:var(--mono);white-space:nowrap}
 .store-order-table .store-page-controls{display:flex;gap:6px;justify-content:flex-end}
+/* 매장 발주: 지표·섹션 */
+.order-kpis{margin-top:14px}
+.order-kpis .f.warn .v{color:var(--amber,#B26A00)}
+.order-kpis .f.minus .v{color:var(--late)}
+.order-sec{margin-top:22px}
+.order-sec h3,.order-sec-h h3{font-size:15px;margin:0;display:flex;gap:6px;align-items:center}
+.order-sec h3 .cnt{font:12px var(--mono);color:var(--sub)}
+.order-sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.order-sec-h select{width:auto;min-width:140px}
+.order-sec>.store-order-meta{margin-top:10px}
+.store-order-table .order-day-tr th{background:transparent;color:var(--ink);font-size:13px;padding:16px 10px 6px;border-bottom:1px solid var(--line)}
+.store-order-table .order-day-tr th .cnt{font:12px var(--mono);color:var(--faint);font-weight:400;margin-left:4px}
+.store-order-table tr:has(+ .order-day-tr) td{border-bottom:0}
+.store-order-table:not(.order-cycle-table){table-layout:fixed}
+.store-order-table:not(.order-cycle-table) thead th:nth-child(1){width:22%}.store-order-table:not(.order-cycle-table) thead th:nth-child(2){width:13%}.store-order-table:not(.order-cycle-table) thead :is(th:nth-child(3),th:nth-child(4),th:nth-child(5)){width:10%}.store-order-table:not(.order-cycle-table) thead th:nth-child(6){width:19%}
 </style>
 </head>
 <body>
@@ -6747,8 +6762,9 @@ const STORE_ORDERS=(()=>{
   }[error.code]||"처리 결과를 확인하지 못했어요. 잠시 후 다시 시도하세요.");
   const loading=()=>'<section class="card" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">발주 내역을 불러오는 중이에요.</p></section>';
 
-  function renderRows(orders,overview=false){
-    return `<div class="store-order-wrap"><table class="tbl store-order-table"><thead><tr><th>발주 품목</th><th>상태</th><th class="num">요청 수량</th><th class="num">입고 수량</th><th class="num">미입고</th><th>요청일</th><th><span class="sr-only">처리</span></th></tr></thead><tbody>${orders.map(order=>`<tr class="store-order-tr" data-order-id="${esc(order.id)}" data-order-status="${esc(order.status)}">
+  // groups: [[제목,목록],...]을 주면 표 하나 안에 날짜 같은 구분 줄을 넣어요
+  function renderRows(orders,overview=false,groups=null,dateHead="요청일"){
+    const row=order=>`<tr class="store-order-tr" data-order-id="${esc(order.id)}" data-order-status="${esc(order.status)}">
       <td><b>${esc(order.itemName)}</b></td>
       <td>${stateBadge(order.status)}</td>
       <td class="num">${quantity(order.requestedQty,order.unit)}</td>
@@ -6757,7 +6773,53 @@ const STORE_ORDERS=(()=>{
       <td class="nw store-order-meta">${orderDate(order.orderedAt||order.requestedAt)}</td>
       <td><div class="store-page-controls"><button class="btn btn-sm" data-order-open data-order-index="${order.index}" aria-label="${esc(order.itemName)} ${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}">${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}</button>
       ${overview?`<a class="btn btn-sm btn-ghost" data-store-original href="${esc(storeUrl(order.storeId,"orders","",{orderId:order.id}))}">발주 원본</a>`:""}</div></td>
-    </tr>`).join("")}</tbody></table></div>`;
+    </tr>`;
+    const body=groups?groups.map(([title,list])=>`<tr class="order-day-tr"><th colspan="7" scope="rowgroup">${title} <span class="cnt">${list.length}건</span></th></tr>${list.map(row).join("")}`).join(""):orders.map(row).join("");
+    return `<div class="store-order-wrap"><table class="tbl store-order-table"><thead><tr><th>발주 품목</th><th>상태</th><th class="num">요청 수량</th><th class="num">입고 수량</th><th class="num">미입고</th><th>${dateHead}</th><th><span class="sr-only">처리</span></th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  // 매장 발주: 발주 주기 지표 → 발주 필요(요청) → 발주 완료(날짜별) → 품목별 발주 주기
+  const doneMonth=new Map();
+  const dayKey=value=>{const t=Date.parse(value||"");return Number.isFinite(t)?new Date(t+9*3600e3).toISOString().slice(0,10):"";};
+  const dayLabel=key=>{const [y,m,d]=key.split("-").map(Number);const w="일월화수목금토"[new Date(Date.UTC(y,m-1,d)).getUTCDay()];return `${y!==new Date().getFullYear()?y+"년 ":""}${m}월 ${d}일 (${w})`;};
+  const dayDiff=(a,b)=>Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5);
+  const addDays=(key,n)=>new Date(Date.parse(key+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);
+  // 주기는 실제로 주문한 건(주문 완료·부분 입고·입고 완료)으로만 계산해요. 아직 요청만 된 품목은 '발주 요청됨'으로 표시
+  function cycles(orders,today){
+    const by=new Map(),pendingKeys=new Set(orders.filter(o=>o.status==="requested").map(o=>o.supplyId||o.itemName));
+    for(const o of orders.filter(o=>o.status!=="requested")){const k=o.supplyId||o.itemName,d=dayKey(o.orderedAt||o.requestedAt);if(!d)continue;if(!by.has(k))by.set(k,{name:o.itemName,unit:o.unit,days:new Set(),qty:0,n:0,pending:pendingKeys.has(k)});const g=by.get(k);g.days.add(d);g.qty+=Number(o.requestedQty)||0;g.n++;}
+    return [...by.values()].map(g=>{
+      const days=[...g.days].sort(),last=days[days.length-1],gaps=days.slice(1).map((d,i)=>dayDiff(days[i],d));
+      const avg=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):null;
+      const next=avg?addDays(last,avg):"",left=next?dayDiff(today,next):null;
+      return {...g,last,avg,next,left,state:g.pending?"req":left==null?"one":left<0?"late":left<=3?"soon":"ok",avgQty:Math.round(g.qty/g.n)};
+    }).sort((a,b)=>({late:0,soon:1,req:2,ok:3,one:4}[a.state]-{late:0,soon:1,req:2,ok:3,one:4}[b.state])||(a.left??1e9)-(b.left??1e9)||a.name.localeCompare(b.name,"ko"));
+  }
+  function renderStore(store,orders){
+    const today=dayKey(new Date().toISOString()),month=today.slice(0,7);
+    const need=orders.filter(o=>o.status==="requested"),done=orders.filter(o=>o.status!=="requested");
+    const cyc=cycles(orders,today),withAvg=cyc.filter(c=>c.avg);
+    const avgAll=withAvg.length?Math.round(withAvg.reduce((a,c)=>a+c.avg,0)/withAvg.length):null;
+    const thisMonth=done.filter(o=>dayKey(o.orderedAt||o.requestedAt).startsWith(month)).length;
+    const late=cyc.filter(c=>c.state==="late").length,soon=cyc.filter(c=>c.state==="soon").length,waiting=orders.filter(o=>o.status==="ordered"||o.status==="partial").length;
+    const months=[...new Set(done.map(o=>dayKey(o.orderedAt||o.requestedAt).slice(0,7)).filter(Boolean))].sort().reverse();
+    let sel=doneMonth.get(store.id)??"";if(sel&&!months.includes(sel))sel="";
+    const shownDone=done.filter(o=>!sel||dayKey(o.orderedAt||o.requestedAt).startsWith(sel));
+    const groups=new Map();for(const o of shownDone){const d=dayKey(o.orderedAt||o.requestedAt);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(o);}
+    const tile=(v,l,cls="")=>`<div class="f ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+    const cycState={late:["주기 지남","p-red"],soon:["곧 발주","p-amber"],req:["발주 요청됨","p-blue"],ok:["여유","p-green"],one:["기록 1회","p-gray"]};
+    return `<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
+      ${orders.length?`<div class="work-summary order-kpis" aria-label="발주 지표">
+        ${tile(need.length+"건","발주 필요")}${tile(waiting+"건","입고 대기")}${tile(thisMonth+"건","이번 달 발주")}${tile(avgAll?avgAll+"일":"—","평균 발주 주기")}${tile(soon+"개","3일 안에 발주할 품목",soon?"warn":"")}${tile(late+"개","주기 지난 품목",late?"minus":"")}
+      </div>`:""}
+      <section class="order-sec"><h3>발주 필요 <span class="cnt">${need.length}건</span></h3>
+        ${need.length?renderRows(need):`<p class="store-order-meta">${orders.length?"주문할 발주 요청이 없어요.":"등록된 발주가 없어요. ＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있어요."}</p>`}</section>
+      ${done.length?`<section class="order-sec"><div class="order-sec-h"><h3>발주 완료 <span class="cnt">${shownDone.length}건</span></h3>
+        <select data-order-month aria-label="발주 완료 기간"><option value="">전체 기간</option>${months.map(m=>`<option value="${m}" ${sel===m?"selected":""}>${Number(m.slice(0,4))}년 ${Number(m.slice(5))}월</option>`).join("")}</select></div>
+        ${shownDone.length?renderRows(shownDone,false,[...groups.entries()].map(([d,list])=>[esc(dayLabel(d)),list]),"발주일"):'<p class="store-order-meta">이 기간에 발주한 건이 없어요.</p>'}</section>`:""}
+      ${cyc.length?`<section class="order-sec"><h3>품목별 발주 주기 <span class="cnt">${cyc.length}개</span></h3>
+        <div class="store-order-wrap"><table class="tbl store-order-table order-cycle-table"><thead><tr><th>품목</th><th class="num">발주 횟수</th><th class="num">평균 수량</th><th>마지막 발주</th><th class="num">평균 주기</th><th>다음 예상</th><th>상태</th></tr></thead><tbody>
+        ${cyc.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${c.n}회</td><td class="num">${quantity(c.avgQty,c.unit)}</td><td class="nw">${esc(dayLabel(c.last))}</td><td class="num">${c.avg?c.avg+"일":"—"}</td><td class="nw">${c.next?`${esc(dayLabel(c.next))}<span class="hint"> · ${c.left<0?`${-c.left}일 지남`:c.left===0?"오늘":`${c.left}일 남음`}</span>`:'<span class="hint">발주가 2번 이상이면 계산해요</span>'}</td><td><span class="pill ${cycState[c.state][1]}">${cycState[c.state][0]}</span></td></tr>`).join("")}
+        </tbody></table></div></section>`:""}`;
   }
   function renderInbound(orders){
     const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name)).map(store=>[store.id,{store,orders:[]}]));
@@ -6776,9 +6838,18 @@ const STORE_ORDERS=(()=>{
       if(!panel.isConnected)return;
       const orders=result.orders.map((order,index)=>({...order,index}));
       panel.dataset.version=result.v??"";
-      panel.innerHTML=store?`<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2>
-        <button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button>
-        </div>${orders.length?renderRows(orders):'<div class="empty"><b>등록된 발주가 없어요</b>＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있어요.</div>'}`:renderInbound(orders);
+      if(store){
+        const draw=()=>{
+          panel.innerHTML=renderStore(store,orders,orderId);
+          panel.querySelector("[data-order-new]")?.addEventListener("click",()=>request(store));
+          panel.querySelectorAll("[data-order-open]").forEach(button=>button.onclick=()=>openDetail(orders[Number(button.dataset.orderIndex)],button,panel));
+          panel.querySelector("[data-order-month]")?.addEventListener("change",e=>{doneMonth.set(store.id,e.target.value);draw();panel.querySelector("[data-order-month]")?.focus();});
+        };
+        draw();
+        focusStoreRecord(panel,"data-order-id",orderId,"[data-order-open]","선택한 발주 기록을 찾을 수 없어요.");
+        return;
+      }
+      panel.innerHTML=renderInbound(orders);
       panel.querySelector("[data-order-new]")?.addEventListener("click",()=>request(store));
       panel.querySelectorAll("[data-order-open]").forEach(button=>button.onclick=()=>openDetail(orders[Number(button.dataset.orderIndex)],button,panel));
       if(store)focusStoreRecord(panel,"data-order-id",orderId,"[data-order-open]","선택한 발주 기록을 찾을 수 없어요.");
