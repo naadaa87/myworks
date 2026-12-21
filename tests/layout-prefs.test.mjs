@@ -2799,8 +2799,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await (await showStoreTab(mobile, "work")).tap();
     await atStorePage(mobile, storeB, "work");
     await storeRecord(mobile, storeB.task).waitFor();
-    // 다른 묶음의 탭은 묶음 첫 화면을 거쳐 열리므로 두 번 돌아가요
-    await mobile.goBack();
+    // 다른 묶음의 탭으로 옮겨도 뒤로 가기 한 번에 이전 탭으로 돌아가요
     await mobile.goBack();
     await atStorePage(mobile, storeB, "inventory");
     await storeRecord(mobile, storeB.supply).waitFor();
