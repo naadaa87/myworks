@@ -646,6 +646,18 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-page-more-menu :is(button,a):focus-visible{outline-offset:-2px}
 .store-detail-section{min-width:0;padding:18px 0;border-bottom:1px solid var(--line)}
 .store-detail-section:empty{display:none}
+/* 매장 상세의 카드(아일랜드): 섹션마다 흰 카드로 띄우고, 넓은 화면에서는 메모·의견을 나란히 둡니다 */
+html[data-page=store] #view>.store-detail-section{margin:0 0 12px;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px #0000000a}
+html[data-page=store] #view>.store-detail-section.hidden{display:none}
+@media (min-width:1000px){
+  html[data-page=store] #view:has(>[data-store-section=info]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-content:start;grid-auto-flow:row dense}
+  html[data-page=store] #view:has(>[data-store-section=info])>*{grid-column:1/-1}
+  html[data-page=store] #view:has(>[data-store-section=info])>[data-store-section=notes],
+  html[data-page=store] #view:has(>[data-store-section=info])>[data-store-section=comments]{grid-column:auto}
+}
+@media (max-width:600px){html[data-page=store] #view>.store-detail-section{padding:16px;border-radius:14px}}
+.store-info-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
+.store-info-top .store-info-dday{font-size:13px;font-weight:700;color:var(--accent-deep)}
 .store-section-title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0 0 10px;font-size:16px;font-weight:750;letter-spacing:-.01em}
 .store-section-title .cnt{color:var(--sub);font-size:12px;font-weight:600}
 .store-section-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
@@ -763,6 +775,12 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-res-toolbar input[type=date]{width:auto;min-height:34px;margin:0;padding-block:4px;font-size:13px}
 .store-booking-brief{width:100%;margin:-2px 0 0;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
 .store-booking-warn{color:var(--late);font-weight:600}
+.hours-pick{display:flex;gap:6px;align-items:center}
+.hours-pick .time-sel{width:auto;min-width:0;flex:1 1 0}
+.m-box .hours-pick #pf-24{flex:none;min-height:40px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+.m-box .hours-pick #pf-24[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sp-trow .time-sel{width:auto;min-width:92px}
+#pf-daily-row[hidden]{display:none!important}
 .store-set-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px 24px;margin:4px 0 0;font-size:13.5px}
 .store-set-list dt{color:var(--sub);font-size:12px;font-weight:600}
 .store-set-list dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
@@ -6531,6 +6549,9 @@ function vStoreDetail(st,page){
   const sections={
     info:`<section class="store-detail-section" data-store-section="info" aria-labelledby="store-info-heading">
     <h2 class="store-section-title" id="store-info-heading">기본 정보${editable?`<span class="store-section-actions"><button class="btn btn-sm btn-ghost" data-act="edit-store" data-id="${esc(st.id)}">수정</button></span>`:""}</h2>
+    ${(()=>{const d=st.openDate?Math.round((Date.parse(todayStr()+"T00:00:00Z")-Date.parse(st.openDate+"T00:00:00Z"))/864e5):null;
+      const dday=d==null||!isFinite(d)?"":d>=0?`오픈 ${d+1}일째`:`오픈까지 D-${-d}`;
+      return `<div class="store-info-top">${pill(st.status)}${dday?`<span class="store-info-dday">${dday}</span>`:""}${st.source==="claude"?'<span class="tag spp-claude">클로드 연동</span>':""}</div>`;})()}
     <dl class="store-info-list">
       <div><dt>법인·브랜드</dt><dd>${esc(st.brand||"기타")}</dd></div>
       <div><dt>지역</dt><dd>${esc(st.region||"지역 미지정")}</dd></div>
@@ -12058,7 +12079,7 @@ function vStoreSet(){
   const rows=[
     ["예약·점검·일 마감 관리",b.on?'<span class="pill p-green">켜짐</span>':'<span class="pill p-gray">꺼짐</span>'],
     ["업종",esc(type)],
-    ["영업시간",b.hours&&b.hours[0]?`${esc(b.hours[0])} ~ ${esc(b.hours[1])}`:'<span class="hint">미지정</span>'],
+    ["영업시간",is24h(b.hours)?"24시간":b.hours&&b.hours[0]?`${esc(b.hours[0])} ~ ${esc(b.hours[1])}`:'<span class="hint">미지정</span>'],
     ["지역(일괄 배정 권역)",esc(b.region||"-")],
     ["기본 담당",esc(who(b.worker)||"없음")],
     ["운영시간",slots.length?slots.map(([k,v])=>`${SL[k]} ${esc(v[0])}~${esc(v[1])}`).join(" · "):'<span class="hint">공통 운영 시간 따름</span>'],
@@ -12094,24 +12115,42 @@ function bindBranches(){
   $("#sb-add").onclick=()=>openBranch(null);
   $$("[data-sp-sbe]").forEach(b=>b.onclick=()=>openBranch(b.dataset.spSbe));
 }
+// 매장 설정의 시간은 10분 단위로 고릅니다. 저장된 값이 10분 단위가 아니면 그 값도 목록에 남겨 둡니다. 끝 시각에는 24:00(자정)도 고를 수 있어요
+function timeSelect(id,value,label,{end=false,blank="--:--"}={}){
+  const v=String(value||""),opts=[];
+  for(let m=0;m<=(end?1440:1430);m+=10)opts.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));
+  if(v&&!opts.includes(v))opts.push(v),opts.sort();
+  return `<select id="${id}" class="time-sel" aria-label="${label}"><option value="">${blank}</option>${opts.map(t=>`<option ${t===v?"selected":""}>${t}</option>`).join("")}</select>`;
+}
+const is24h=h=>Array.isArray(h)&&h[0]==="00:00"&&h[1]==="24:00";
 function openBranch(id){
   const b=id?bById(id):null,g=SP.settings,sl=(b&&b.slots)||{};
-  const row=(k,l)=>{const e=g.times[k]||["",""];const on=!!sl[k];return`<div class="sp-trow"><span class="tl">${l}</span><input type="time" id="pf-${k}0" value="${on?sl[k][0]:""}" aria-label="${l} 시작"><span class="hint">~</span><input type="time" id="pf-${k}1" value="${on?sl[k][1]:""}" aria-label="${l} 종료"><span class="ph">비우면 ${e[0]}~${e[1]}</span></div>`;};
+  const row=(k,l)=>{const e=g.times[k]||["",""];const on=!!sl[k];return`<div class="sp-trow"><span class="tl">${l}</span>${timeSelect(`pf-${k}0`,on?sl[k][0]:"",`${l} 시작`)}<span class="hint">~</span>${timeSelect(`pf-${k}1`,on?sl[k][1]:"",`${l} 종료`,{end:true})}<span class="ph">비우면 ${e[0]}~${e[1]}</span></div>`;};
+  const full=is24h(b&&b.hours);
   modal(b?`${esc(b.name)} · 운영 설정`:"새 지점 추가",`
     ${b?"":`<div class="m-grid2"><div><label>지점(매장) 이름</label><input id="sb-nm" maxlength="60" placeholder="예) 신촌 어반홀리"></div><div><label>브랜드</label><select id="sb-brand">${DB.brands.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div></div>`}
     <label class="sp-switch"><input type="checkbox" id="pf-on" ${!b||b.on?"checked":""}><span><b>이 매장에서 예약·점검·일 마감 관리</b><small>켜면 예약·점검·일 마감·손익 대상에 들어가요.</small></span></label>
     <div class="m-grid2"><div><label>업종</label><select id="pf-type"><option value="">기본 업종 따름${SP.settings.biz?` (${BTYPE[SP.settings.biz].name})`:" (공간대여·숙박)"}</option>${Object.entries(BTYPE).map(([k,t])=>`<option value="${k}" ${b&&b.type===k?"selected":""}>${t.name}</option>`).join("")}</select></div>
-      <div><label>영업시간</label><div style="display:flex;gap:6px;align-items:center"><input type="time" id="pf-h0" value="${b&&b.hours?esc(b.hours[0]):""}" aria-label="영업 시작"><span class="hint">~</span><input type="time" id="pf-h1" value="${b&&b.hours?esc(b.hours[1]):""}" aria-label="영업 마감"></div></div>
+      <div><label>영업시간</label><div class="hours-pick">${timeSelect("pf-h0",b&&b.hours?b.hours[0]:"","영업 시작")}<span class="hint">~</span>${timeSelect("pf-h1",b&&b.hours?b.hours[1]:"","영업 마감",{end:true})}<button type="button" id="pf-24" aria-pressed="${full}">24시간</button></div></div>
       <div><label>기본 시작 시재(원)</label><input type="number" id="pf-float" min="0" step="1000" value="${b&&b.float!=null?b.float:""}" placeholder="예) 100000"></div>
       <div><label>담당자 목록 <span style="font-weight:500;color:var(--faint)">(예약형·음식 — 쉼표로)</span></label><input id="pf-staff" maxlength="300" value="${b?esc(b.staff||""):""}" placeholder="예) 원장, 디자이너 민지 / 1번 테이블, 룸"></div></div>
-    <label class="adm-check" style="margin-top:8px"><input type="checkbox" id="pf-daily" ${b&&b.daily?"checked":""}> 공간대여 지점도 오픈·마감 점검과 일 마감 쓰기</label>
+    <label class="adm-check" id="pf-daily-row" style="margin-top:8px"><input type="checkbox" id="pf-daily" ${b&&b.daily?"checked":""}> 공간대여 지점도 오픈·마감 점검과 일 마감 쓰기</label>
     <div class="m-grid2"><div><label>지역 (일괄 배정 권역)</label><input id="pf-rg" maxlength="20" value="${b?esc(b.region||""):""}" placeholder="예) 신촌"></div><div><label>기본 담당</label><select id="pf-w">${peopleOpts(b?b.worker:"","없음")}</select></div>
       <div><label>지점 코드 (S코드)</label><input id="pf-sc" maxlength="40" value="${b?esc(b.scode||""):""}" placeholder="예) S-0012"></div><div><label>별칭 (쉼표로 구분)</label><input id="pf-al" maxlength="200" value="${b?esc(b.alias||""):""}" placeholder="예) 어반홀리,urban"></div></div>
-    <div class="m-grid3"><div><label>표준 청소(분)</label><input type="number" id="pf-std" min="10" max="720" value="${b&&b.std!=null?b.std:""}" placeholder="${+g.std_minutes||120}"></div><div><label>입실 전 버퍼(분)</label><input type="number" id="pf-buf" min="0" max="600" value="${b&&b.buf!=null?b.buf:""}" placeholder="${numOr(g.clean_before_min,30)}"></div><div><label>중간 정리 마감</label><input type="time" id="pf-mid" value="${b?esc(b.mid||""):""}"></div></div>
+    <div class="m-grid3"><div><label>표준 청소(분)</label><input type="number" id="pf-std" min="10" max="720" value="${b&&b.std!=null?b.std:""}" placeholder="${+g.std_minutes||120}"></div><div><label>입실 전 버퍼(분)</label><input type="number" id="pf-buf" min="0" max="600" value="${b&&b.buf!=null?b.buf:""}" placeholder="${numOr(g.clean_before_min,30)}"></div><div><label>중간 정리 마감</label>${timeSelect("pf-mid",b?b.mid||"":"","중간 정리 마감")}</div></div>
     <label>운영시간 <span style="font-weight:500;color:var(--faint)">— 이 지점만 다르게 쓸 때 입력</span></label>${row("day","낮타임")}${row("night","밤타임")}${row("allday","올데이")}
     <label>지점 특이규칙 <span style="font-weight:500;color:var(--faint)">— 이 지점 체크리스트 맨 위에 그대로 표시돼요</span></label><textarea id="pf-nt" maxlength="2000" placeholder="예) 분리수거는 건물 뒤편 전용 공간만 사용&#10;연박(같은 고객 연속) 시 침구 교체 생략 가능">${b?esc(b.rules||""):""}</textarea>
     <p class="hint" style="margin-top:8px">지점 코드는 호스트 예약 동기화에서 지점을 맞추는 가장 정확한 기준이에요. 예약 사이트에 적힌 코드를 그대로 넣어 두면 이름이 달라도 바로 연결돼요.</p>`,
     `<button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" id="pf-go">${b?"저장":"추가"}</button>`);
+  // 24시간: 누르면 00:00~24:00으로 두고 시간 상자를 잠급니다. 다시 누르면 풀어요
+  const h0=$("#pf-h0"),h1=$("#pf-h1"),b24=$("#pf-24");
+  const set24=on=>{b24.setAttribute("aria-pressed",String(on));h0.disabled=h1.disabled=on;if(on){h0.value="00:00";h1.value="24:00";}};
+  set24(full);
+  b24.onclick=()=>{const on=b24.getAttribute("aria-pressed")!=="true";set24(on);if(!on){h0.value="";h1.value="";h0.focus();}};
+  // 공간대여 업종일 때만 '오픈·마감 점검과 일 마감 쓰기'를 보여 줍니다
+  const typeSel=$("#pf-type"),dailyRow=$("#pf-daily-row");
+  const syncDaily=()=>{dailyRow.hidden=(typeSel.value||g.biz||"space")!=="space";};
+  typeSel.addEventListener("change",syncDaily);syncDaily();
   $("#pf-go").onclick=async()=>{
     const btn=$("#pf-go");
     let sid=id;
@@ -12130,7 +12169,7 @@ function openBranch(id){
       }
       const cur=bById(sid)||{};
       const h0=$("#pf-h0").value,h1=$("#pf-h1").value;
-      const r=await call("prof",{sid,on:$("#pf-on").checked?1:0,alias:$("#pf-al").value.trim(),scode:$("#pf-sc").value.trim(),worker:$("#pf-w").value,std:$("#pf-std").value,buf:$("#pf-buf").value,mid:$("#pf-mid").value,slots,rules:$("#pf-nt").value.trim(),sort:cur.sort||0,type:$("#pf-type").value,hours:h0&&h1?[h0,h1]:null,float:$("#pf-float").value,staff:$("#pf-staff").value.trim(),daily:$("#pf-daily").checked?1:0});
+      const r=await call("prof",{sid,on:$("#pf-on").checked?1:0,alias:$("#pf-al").value.trim(),scode:$("#pf-sc").value.trim(),worker:$("#pf-w").value,std:$("#pf-std").value,buf:$("#pf-buf").value,mid:$("#pf-mid").value,slots,rules:$("#pf-nt").value.trim(),sort:cur.sort||0,type:$("#pf-type").value,hours:h0&&h1?[h0,h1]:null,float:$("#pf-float").value,staff:$("#pf-staff").value.trim(),daily:!$("#pf-daily-row").hidden&&$("#pf-daily").checked?1:0});
       const i=SP.branches.findIndex(x=>x.id===sid),st2=storeById(sid)||{};
       const nb=Object.assign({id:sid,name:st2.name||cur.name||"",region,status:st2.status||"운영중",brand:st2.brand||""},r.prof);
       if(i>-1)SP.branches[i]=Object.assign(SP.branches[i],nb,{region});else SP.branches.push(nb);
