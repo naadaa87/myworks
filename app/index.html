@@ -3509,6 +3509,11 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .cm-acts{margin-left:auto;display:flex;gap:4px}
 .order-auto{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}
 .order-auto-note{margin:10px 0 0}
+/* 발주 화면: 지표·발주 필요·발주 완료·발주 주기를 각각 다른 카드로 */
+#store-page-data.order-islands{background:none;border:0;padding:0;box-shadow:none;display:flex;flex-direction:column;gap:14px}
+.order-islands>.order-island{margin:0}
+.order-islands>.order-sec{margin-top:0}
+.order-islands>.order-island .order-kpis{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -6841,17 +6846,18 @@ const STORE_ORDERS=(()=>{
     const groups=new Map();for(const o of shownDone){const d=dayKey(o.orderedAt||o.requestedAt);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(o);}
     const tile=(v,l,cls="")=>`<div class="f ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const cycState={late:["주기 지남","p-red"],soon:["곧 발주","p-amber"],req:["발주 요청됨","p-blue"],ok:["여유","p-green"],one:["기록 1회","p-gray"]};
-    return `<div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
+    return `<section class="card order-island"><div class="store-page-head"><h2>발주 <span class="cnt">${orders.length}건</span></h2><button class="btn btn-sm btn-pri" data-order-new>＋ 발주 요청</button></div>
       ${orders.length?`<div class="work-summary order-kpis" aria-label="발주 지표">
         ${tile(need.length+"건","발주 필요")}${tile(waiting+"건","입고 대기")}${tile(thisMonth+"건","이번 달 발주")}${tile(avgAll?avgAll+"일":"—","평균 발주 주기")}${tile(soon+"개","3일 안에 발주할 품목",soon?"warn":"")}${tile(late+"개","주기 지난 품목",late?"minus":"")}
       </div>`:""}
       ${waiting?`<p class="hint order-auto-note">주문 완료 후 ${AUTO_HOURS}시간이 지나면 남은 수량을 자동으로 입고 완료 처리해요(유통기한 없이 재고에 더해요). 먼저 받으면 '입고 기록'으로 직접 기록하세요.</p>`:""}
-      <section class="order-sec"><h3>발주 필요 <span class="cnt">${need.length}건</span></h3>
+      </section>
+      <section class="card order-island order-sec"><h3>발주 필요 <span class="cnt">${need.length}건</span></h3>
         ${need.length?renderRows(need):`<p class="store-order-meta">${orders.length?"주문할 발주 요청이 없어요.":"등록된 발주가 없어요. ＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있어요."}</p>`}</section>
-      ${done.length?`<section class="order-sec"><div class="order-sec-h"><h3>발주 완료 <span class="cnt">${shownDone.length}건</span></h3>
+      ${done.length?`<section class="card order-island order-sec"><div class="order-sec-h"><h3>발주 완료 <span class="cnt">${shownDone.length}건</span></h3>
         <select data-order-month aria-label="발주 완료 기간"><option value="">전체 기간</option>${months.map(m=>`<option value="${m}" ${sel===m?"selected":""}>${Number(m.slice(0,4))}년 ${Number(m.slice(5))}월</option>`).join("")}</select></div>
         ${shownDone.length?renderRows(shownDone,false,[...groups.entries()].map(([d,list])=>[esc(dayLabel(d)),list]),"발주일"):'<p class="store-order-meta">이 기간에 발주한 건이 없어요.</p>'}</section>`:""}
-      ${cyc.length?`<section class="order-sec"><h3>품목별 발주 주기 <span class="cnt">${cyc.length}개</span></h3>
+      ${cyc.length?`<section class="card order-island order-sec"><h3>품목별 발주 주기 <span class="cnt">${cyc.length}개</span></h3>
         <div class="store-order-wrap"><table class="tbl store-order-table order-cycle-table"><thead><tr><th>품목</th><th class="num">발주 횟수</th><th class="num">평균 수량</th><th>마지막 발주</th><th class="num">평균 주기</th><th>다음 예상</th><th>상태</th></tr></thead><tbody>
         ${cyc.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td class="num">${c.n}회</td><td class="num">${quantity(c.avgQty,c.unit)}</td><td class="nw">${esc(dayLabel(c.last))}</td><td class="num">${c.avg?c.avg+"일":"—"}</td><td class="nw">${c.next?`${esc(dayLabel(c.next))}<span class="hint"> · ${c.left<0?`${-c.left}일 지남`:c.left===0?"오늘":`${c.left}일 남음`}</span>`:'<span class="hint">발주가 2번 이상이면 계산해요</span>'}</td><td><span class="pill ${cycState[c.state][1]}">${cycState[c.state][0]}</span></td></tr>`).join("")}
         </tbody></table></div></section>`:""}`;
@@ -6869,10 +6875,11 @@ const STORE_ORDERS=(()=>{
     const old=orders.filter(o=>age(o)>=7).length,oldest=orders.length?Math.max(...orders.map(age)):0;
     const tile=(v,l,cls="")=>`<div class="f ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const shown=[...groups.values()].filter(g=>!inboundStore||g.store.id===inboundStore);
-    return `<div class="store-page-head"><h2>미입고 <span class="cnt">${orders.length}건</span></h2>
+    return `<section class="card order-island"><div class="store-page-head"><h2>미입고 <span class="cnt">${orders.length}건</span></h2>
       <select data-inbound-store aria-label="매장 고르기"><option value="">모든 매장</option>${stores.map(st=>`<option value="${esc(st.id)}" ${inboundStore===st.id?"selected":""}>${esc(st.name)} (${groups.get(st.id).orders.length})</option>`).join("")}</select></div>
       ${orders.length?`<div class="work-summary order-kpis" aria-label="미입고 지표">${tile(orders.length+"건","미입고")}${tile(waiting+"곳","입고 기다리는 매장")}${tile(partial+"건","부분 입고")}${tile(old+"건","7일 넘게 기다림",old?"minus":"")}${tile(oldest?oldest+"일":"—","가장 오래 기다린 발주",oldest>=7?"minus":oldest>=3?"warn":"")}</div>`:""}
-      <section class="order-sec">${renderRows([],true,shown.map(({store,orders})=>[esc(store.name),orders,`class="store-order-group" data-order-store="${esc(store.id)}"`,"미입고 건이 없어요."]),"발주일",today)}</section>`;
+      </section>
+      <section class="card order-island order-sec">${renderRows([],true,shown.map(({store,orders})=>[esc(store.name),orders,`class="store-order-group" data-order-store="${esc(store.id)}"`,"미입고 건이 없어요."]),"발주일",today)}</section>`;
   }
   async function fill(store,orderId=""){
     const panel=$("#store-page-data");
@@ -6882,6 +6889,7 @@ const STORE_ORDERS=(()=>{
       if(!panel.isConnected)return;
       const orders=result.orders.map((order,index)=>({...order,index}));
       panel.dataset.version=result.v??"";
+      panel.classList.remove("card");panel.classList.add("order-islands");
       if(store){
         const draw=()=>{
           panel.innerHTML=renderStore(store,orders,orderId);
@@ -6901,6 +6909,7 @@ const STORE_ORDERS=(()=>{
       else bindStoreOriginals(panel);
     }catch(error){
       if(!panel.isConnected)return;
+      panel.classList.remove("order-islands");if(store)panel.classList.add("card");
       panel.innerHTML='<p role="status">발주 내역을 불러오지 못했어요.</p><button class="btn btn-sm" data-order-retry>다시 불러오기</button>';
       panel.querySelector("[data-order-retry]").onclick=route;
     }finally{
