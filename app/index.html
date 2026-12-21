@@ -798,6 +798,12 @@ html[data-page=store] #view>.store-detail-section.hidden{display:none}
 .store-set-shared .store-inline-links{border-top:0;padding-top:0;margin-top:6px}
 .store-inline-facts{margin:2px 0 10px;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
 .store-inline-links{display:flex;flex-wrap:wrap;gap:4px;margin:10px -8px 0;padding-top:8px;border-top:1px solid var(--line-soft)}
+.vendor-list{display:grid;gap:0;margin:8px 0 4px;padding:0;list-style:none}
+.vendor-list>li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.vendor-list>li:last-child{border-bottom:0}
+.vendor-list>li>div{min-width:0}
+.vendor-acct{margin-top:3px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vendor-acct.none{color:var(--faint);font-weight:500}
 .vendor-payment-line{margin:0;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .store-booking-row .store-res-row{flex:1;min-width:140px;padding:0}
 .store-bookings-overview{container-type:inline-size}
@@ -9316,14 +9322,14 @@ const VENDOR_PAYABLES=(()=>{
         const rows=groups.get(store.id),shown=rows.filter(bill=>shows(bill,filter));
         const sum=rows.reduce((o,bill)=>{o.total+=bill.total;o.paid+=bill.paid;if(bill.remaining==null)o.review++;else o.left+=bill.remaining;return o;},{total:0,paid:0,left:0,review:0});
         panel.innerHTML=`<section class="card" data-vendor-store="${esc(store.id)}"><div class="store-page-head"><h2>업체 대금 <span class="cnt">${rows.length}건</span></h2>
-          <button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button></div>
+          <div class="store-page-controls"><button class="btn btn-sm" data-vendor-manage>업체 관리</button><button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button></div></div>
           ${rows.length?`<p class="store-inline-facts">총 ${fmtWon(sum.total)} · 지급 ${fmtWon(sum.paid)} · ${sum.left?`<span class="store-booking-warn">남은 ${fmtWon(sum.left)}</span>`:"남은 0원"}${sum.review?` · 연결 확인 ${sum.review}건`:""}</p>
           <div class="filters" style="margin:6px 0 4px">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>`:""}
           ${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없어요.":"등록된 업체 대금이 없어요. 거래처에 줄 돈을 등록하면 지급·남은 금액을 여기서 챙길 수 있어요."}</p>`}</section>`;
       }else{
       panel.innerHTML=`<section class="card"><div class="store-page-head"><h2>${jobId?esc(title||"거래에 연결된 대금"):"업체 대금 요약"}</h2>
         <div class="store-page-controls">${store||jobId?'<button class="btn btn-sm" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
-          ${stores.length?'<button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button>':""}</div></div>
+          <button class="btn btn-sm" data-vendor-manage>업체 관리</button>${stores.length?'<button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button>':""}</div></div>
         ${totals(all)}
         <div class="filters" style="margin:11px 0 0">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>
       </section>`+stores.map(s=>{
@@ -9334,6 +9340,7 @@ const VENDOR_PAYABLES=(()=>{
       }).join("");
       }
       panel.querySelector("[data-vendor-new]")?.addEventListener("click",()=>editBill(null,store?.id||"",jobId,panel));
+      panel.querySelector("[data-vendor-manage]")?.addEventListener("click",()=>manageVendors());
       panel.querySelectorAll("[data-vendor-detail]").forEach(button=>button.onclick=()=>detail(button.dataset.vendorDetail,panel,button));
       panel.querySelectorAll("[data-vendor-filter]").forEach(button=>button.onclick=()=>{filter=button.dataset.vendorFilter;draw();panel.querySelector(`[data-vendor-filter="${filter}"]`).focus();});
     };
@@ -9401,9 +9408,63 @@ const VENDOR_PAYABLES=(()=>{
     const vendors=[...seen.values()].map(b=>({key:"v:"+b.vendorName,name:b.vendorName,contactId:b.contactId||"",bank:b.bank,account:b.account,holder:b.holder,
       label:b.vendorName+(b.account?` · ${[b.bank,"끝자리 "+b.account.replace(/\D/g,"").slice(-4)].filter(Boolean).join(" ")}`:"")}));
     const named=new Set(vendors.map(v=>v.name));
-    const contacts=(DB.contacts||[]).map(c=>({key:"c:"+c.id,name:c.company||c.name,contactId:c.id,bank:"",account:"",holder:"",label:c.company?`${c.company} · ${c.name}`:c.name}))
+    const contacts=(DB.contacts||[]).map(c=>({key:"c:"+c.id,name:c.company||c.name,contactId:c.id,bank:c.bank||"",account:c.account||"",holder:c.holder||"",
+      label:(c.company?`${c.company} · ${c.name}`:c.name)+(c.account?` · ${[c.bank,"끝자리 "+c.account.replace(/\D/g,"").slice(-4)].filter(Boolean).join(" ")}`:"")}))
       .filter(c=>!named.has(c.name)||!vendors.some(v=>v.name===c.name&&v.contactId===c.contactId));
     return {vendors,contacts};
+  }
+  // 업체 관리 — 업체는 연락처(구분 '거래처'·'외주')로 저장합니다. 연락처는 관리자·직원만 받는 데이터라 입금 계좌도 여기에 둡니다
+  const isVendor=c=>c&&(c.kind==="거래처"||c.kind==="외주");
+  const acctText=c=>c.account?[c.bank,c.account].filter(Boolean).join(" ")+(c.holder?` (${c.holder})`:""):"";
+  function manageVendors(focusId){
+    const list=(DB.contacts||[]).filter(isVendor).sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,"ko"));
+    const known=new Set(list.flatMap(c=>[c.company,c.name].filter(Boolean).map(x=>x.trim())));
+    // 대금에는 있는데 아직 업체로 등록하지 않은 이름 — 눌러서 바로 등록
+    const loose=[];const seen=new Set();
+    for(const b of knownBills){const n=b.vendorName.trim();if(!n||known.has(n)||seen.has(n)||(b.contactId&&contactById(b.contactId)))continue;seen.add(n);loose.push(b);}
+    const dialog=show("업체 관리",`<p class="hint">대금을 주는 업체의 정보와 입금 계좌를 등록해 두면, 대금 등록 때 '업체 불러오기'로 계좌까지 한 번에 채워져요.</p>
+      ${list.length?`<ul class="vendor-list">${list.map(c=>`<li data-vendor-contact="${esc(c.id)}"><div><b>${esc(c.company||c.name)}</b>${c.company&&c.name&&c.name!==c.company?` <span class="hint">${esc(c.name)}</span>`:""}
+        <div class="hint">${[c.phone,c.bizNo?"사업자 "+c.bizNo:""].filter(Boolean).map(esc).join(" · ")||"연락처 미등록"}</div>
+        <div class="vendor-acct ${c.account?"":"none"}">${c.account?esc(acctText(c)):"입금 계좌 미등록"}</div></div>
+        <button type="button" class="btn btn-sm" data-vendor-edit="${esc(c.id)}" aria-label="${esc(c.company||c.name)} 수정">수정</button></li>`).join("")}</ul>`:'<p class="store-summary-note">등록한 업체가 없어요.</p>'}
+      ${loose.length?`<h3 class="vendor-form-sect">대금에만 있는 업체</h3><ul class="vendor-list">${loose.map((b,i)=>`<li><div><b>${esc(b.vendorName)}</b><div class="vendor-acct ${b.account?"":"none"}">${b.account?esc([b.bank,b.account].filter(Boolean).join(" ")+(b.holder?` (${b.holder})`:"")):"입금 계좌 미등록"}</div></div>
+        <button type="button" class="btn btn-sm" data-vendor-adopt="${i}">업체로 등록</button></li>`).join("")}</ul>`:""}`,
+      '<button type="button" class="btn btn-pri" data-vendor-add>＋ 업체 추가</button>');
+    dialog.querySelector("[data-vendor-add]").onclick=()=>editVendor(null);
+    dialog.querySelectorAll("[data-vendor-edit]").forEach(b=>b.onclick=()=>editVendor(contactById(b.dataset.vendorEdit)));
+    dialog.querySelectorAll("[data-vendor-adopt]").forEach(b=>b.onclick=()=>{const x=loose[+b.dataset.vendorAdopt];editVendor(null,{company:x.vendorName,bank:x.bank||"",account:x.account||"",holder:x.holder||""});});
+    if(focusId)dialog.querySelector(`[data-vendor-edit="${CSS.escape(focusId)}"]`)?.focus();
+  }
+  function editVendor(c,prefill={}){
+    const v=Object.assign({company:"",name:"",phone:"",email:"",bizNo:"",bank:"",account:"",holder:"",memo:"",kind:"거래처"},c||prefill);
+    const dialog=show(c?"업체 수정":"업체 추가",`
+      <div class="m-grid2"><div><label for="vd-company">업체명</label><input id="vd-company" maxlength="60" required value="${esc(v.company||(!c?"":v.name))}" placeholder="예) (주)OO케이터링"></div>
+      <div><label for="vd-name">담당자</label><input id="vd-name" maxlength="40" value="${esc(v.company?v.name:"")}" placeholder="예) 김OO 실장"></div></div>
+      <div class="m-grid2"><div><label for="vd-phone">연락처</label><input id="vd-phone" maxlength="40" value="${esc(v.phone||"")}" placeholder="010-0000-0000"></div>
+      <div><label for="vd-email">이메일</label><input id="vd-email" maxlength="80" value="${esc(v.email||"")}"></div></div>
+      <div class="m-grid2"><div><label for="vd-biz">사업자등록번호</label><input id="vd-biz" maxlength="20" inputmode="numeric" value="${esc(v.bizNo||"")}" placeholder="000-00-00000"></div>
+      <div><label for="vd-kind">구분</label><select id="vd-kind">${["거래처","외주"].map(k=>`<option ${k===v.kind?"selected":""}>${k}</option>`).join("")}</select></div></div>
+      <h3 class="vendor-form-sect">입금 계좌</h3>
+      <div class="m-grid2"><div><label for="vd-bank">은행</label><input id="vd-bank" maxlength="40" value="${esc(v.bank||"")}" placeholder="예) 국민은행"></div>
+      <div><label for="vd-holder">예금주</label><input id="vd-holder" maxlength="60" value="${esc(v.holder||"")}" placeholder="예) (주)OO케이터링"></div></div>
+      <label for="vd-account">계좌번호</label><input id="vd-account" maxlength="60" inputmode="numeric" value="${esc(v.account||"")}" placeholder="예) 123456-01-234567">
+      <label for="vd-memo">메모</label><textarea id="vd-memo" maxlength="500" placeholder="예) 매달 말일 정산, 세금계산서 발행">${esc(v.memo||"")}</textarea>`,
+      '<button type="button" class="btn btn-pri" data-vendor-contact-save>저장</button>');
+    const f=id=>dialog.querySelector(id),msg=dialog.querySelector(".store-order-error");
+    dialog.querySelector("[data-vendor-contact-save]").onclick=()=>{
+      const company=f("#vd-company").value.trim();
+      if(!company){msg.textContent="업체명을 입력하세요.";f("#vd-company").focus();return;}
+      const account=f("#vd-account").value.trim(),bank=f("#vd-bank").value.trim();
+      if(account&&!bank){msg.textContent="계좌번호가 있으면 은행도 입력하세요.";f("#vd-bank").focus();return;}
+      const data={company,name:f("#vd-name").value.trim()||company,phone:f("#vd-phone").value.trim(),email:f("#vd-email").value.trim(),bizNo:f("#vd-biz").value.trim(),
+        kind:f("#vd-kind").value,bank,account,holder:f("#vd-holder").value.trim(),memo:f("#vd-memo").value.trim(),updatedAt:new Date().toISOString()};
+      let id=c?.id;
+      if(c)Object.assign(c,data);
+      else{id=uid("ct");DB.contacts.push(Object.assign({id,tags:[],createdAt:data.updatedAt},data));}
+      logAct(c?`업체 "${company}" 정보를 수정했어요.`:`업체 "${company}"을(를) 등록했어요.`);
+      saveDB();toast("업체 정보를 저장했어요.");
+      manageVendors(id);
+    };
   }
   async function editBill(bill,storeId,jobId,panel){
     const before=$("#m-box").firstElementChild;
