@@ -12164,7 +12164,8 @@ function supUrl(v){
   try{return new URL(u).href;}catch(e){return"";}
 }
 // 링크를 뺀 나머지 구입처 글자(업체 이름 등)
-const supVendorText=v=>String(v||"").replace(/https?:\/\/[^\s<>"']+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|kr|co\.kr|shop|store|link|me|io|co|org|biz|info|app|page)(?:\/[^\s<>"']*)?/i,"").replace(/\s{2,}/g," ").trim();
+const SUP_LINK_WORD=/^(구매\s*링크(\s*열기)?|링크(\s*열기)?|바로\s*가기|구매\s*하기|주문\s*하기|사이트|홈페이지|열기|link|url|click|open)$/i;
+const supVendorText=v=>{const t=String(v||"").replace(/https?:\/\/[^\s<>"']+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|kr|co\.kr|shop|store|link|me|io|co|org|biz|info|app|page)(?:\/[^\s<>"']*)?/i,"").replace(/\s{2,}/g," ").trim();return SUP_LINK_WORD.test(t)?"":t;};
 function supplyRows(items,store,today,pending,opt={}){
   return items.map(x=>{
     const hide=!!opt.hideQty,hasUsable=store&&Number.isFinite(x.usable_qty),low=!hide&&(hasUsable?x.usable_qty<=x.min_qty:supLow(x)),wait=pending?.get(x.id);
@@ -12188,14 +12189,14 @@ function supCatModal(items,redraw){
   const cats=supCats(items),count=c=>items.filter(x=>(x.category||"")===c).length;
   let q="",picked=new Set();
   modal("카테고리",`<label for="cm-name">새 카테고리 이름</label><input id="cm-name" maxlength="40" placeholder="예) 원두·음료, 소모품, 청소용품">
-    <label style="margin-top:12px">이 카테고리에 넣을 품목 <span class="hint" id="cm-cnt">0개 선택</span></label>
+    <label style="margin-top:12px">이 카테고리에 넣을 품목 <span class="hint">(아직 카테고리가 없는 품목만 보여요)</span> <span class="hint" id="cm-cnt">0개 선택</span></label>
     <input type="search" id="cm-q" placeholder="품목 검색" aria-label="품목 검색">
     <div class="cm-pick" id="cm-pick" role="group" aria-label="품목 고르기"></div>
     ${cats.length?`<h3 class="cm-h">카테고리 목록</h3><ul class="cm-list">${cats.map(c=>`<li><b>${esc(c)}</b> <span class="hint">${count(c)}개</span><span class="cm-acts"><button type="button" class="btn btn-xs" data-cm-ren="${esc(c)}">이름 바꾸기</button><button type="button" class="btn btn-xs btn-ghost" data-cm-del="${esc(c)}" style="color:var(--late)">지우기</button></span></li>`).join("")}</ul>`:""}`,
     `<button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" id="cm-go">카테고리 만들기</button>`);
   const pick=$("#cm-pick"),cnt=$("#cm-cnt");
-  const drawPick=()=>{const nq=norm(q);const list=items.filter(x=>!nq||norm(x.name+" "+(x.category||"")).includes(nq)).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
-    pick.innerHTML=list.length?list.map(x=>`<label class="cm-item"><input type="checkbox" value="${esc(x.id)}" ${picked.has(x.id)?"checked":""}><span>${esc(x.name)}</span>${x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}</label>`).join(""):'<p class="hint" style="padding:10px">검색 결과가 없어요.</p>';
+  const drawPick=()=>{const nq=norm(q);const list=items.filter(x=>!x.category&&(!nq||norm(x.name).includes(nq))).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+    pick.innerHTML=!items.some(x=>!x.category)?'<p class="hint" style="padding:10px">모든 품목에 카테고리가 있어요. 다른 카테고리로 옮기려면 품목의 ✎ 수정에서 바꾸세요.</p>':list.length?list.map(x=>`<label class="cm-item"><input type="checkbox" value="${esc(x.id)}" ${picked.has(x.id)?"checked":""}><span>${esc(x.name)}</span>${x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}</label>`).join(""):'<p class="hint" style="padding:10px">검색 결과가 없어요.</p>';
     pick.querySelectorAll("input").forEach(i=>i.onchange=()=>{i.checked?picked.add(i.value):picked.delete(i.value);cnt.textContent=`${picked.size}개 선택`;});};
   drawPick();
   $("#cm-q").oninput=e=>{q=e.target.value;drawPick();};
@@ -12391,9 +12392,13 @@ function supImport(items,store){
       const buf=await f.arrayBuffer();
       const wb=/\.csv$/i.test(f.name)?XLSX.read(new TextDecoder().decode(buf).replace(/^\ufeff/,""),{type:"string",raw:true}):XLSX.read(buf,{type:"array"});
       let found=null,rows=[];
-      for(const n of wb.SheetNames){rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:""});found=supSheet(rows);if(found)break;}
+      let sheet=null;
+      for(const n of wb.SheetNames){sheet=wb.Sheets[n];rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:"",blankrows:true});found=supSheet(rows);if(found)break;}
       if(!found){out.innerHTML=`<div class="sp-box warn">머리글에서 <b>품목명</b>(또는 품목·이름·상품명) 칸을 찾지 못했어요. 첫 줄에 칸 이름을 적어 주세요.</div>`;return;}
       const {hi,H}=found,byName=new Map(items.map(x=>[norm(x.name),x])),seen=new Set(),add=[],edit=[],skip=[];
+      // 엑셀 셀에 걸린 하이퍼링크(보이는 글자는 '구매 링크 열기' 같은 것)도 읽어요. 구입처 칸 → 없으면 그 줄의 아무 칸
+      const range=sheet&&sheet["!ref"]?XLSX.utils.decode_range(sheet["!ref"]):{s:{r:0,c:0}};
+      const linkAt=(ri,ci)=>{const cell=sheet&&sheet[XLSX.utils.encode_cell({r:range.s.r+ri,c:range.s.c+ci})];const t=cell&&cell.l&&cell.l.Target;return t&&/^https?:/i.test(t)?t:"";};
       rows.slice(hi+1).forEach((r,i)=>{
         const line=hi+i+2,name=String(r[H.name]??"").trim().slice(0,80);
         if(!name)return;
@@ -12401,6 +12406,8 @@ function supImport(items,store){
         const row={name};let bad="";
         for(const f of ["qty","min_qty"])if(H[f]!=null){const n=num(r[H[f]]);if(Number.isNaN(n))bad=`${SUP_LABEL[f]}가 숫자가 아니에요`;else if(n!=null)row[f]=n;}
         for(const f of ["unit","vendor","memo","category"])if(H[f]!=null){const v=String(r[H[f]]??"").trim();if(v)row[f]=f==="category"?v.slice(0,40):v;}
+        {const ri=hi+1+i,url=(H.vendor!=null&&linkAt(ri,H.vendor))||r.map((_,ci)=>linkAt(ri,ci)).find(Boolean)||"",text=SUP_LINK_WORD.test(row.vendor||"")?"":(row.vendor||"");
+          if(url&&!supUrl(text))row.vendor=(text?text+" ":"")+url;else if(row.vendor&&!text)delete row.vendor;}
         if(bad){skip.push(`${line}행 "${name}": ${bad}`);return;}
         let expiry="";
         if(H.expiry!=null&&String(r[H.expiry]??"").trim()){expiry=supDate(r[H.expiry]);if(!expiry)skip.push(`${line}행 "${name}": 유통기한(${String(r[H.expiry]).trim().slice(0,20)})을 날짜로 읽지 못해 기한 없이 넣어요`);}
