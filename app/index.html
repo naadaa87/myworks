@@ -122,6 +122,19 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .tb-user .tb-ico.on{background:var(--accent-soft);color:var(--accent-deep)}
 .tb-user .nbadge{position:absolute;top:-5px;right:-5px}
 #top-chat[hidden]{display:none}
+/* 넓은 화면 상단바: 모바일처럼 상자 없이 아이콘만 */
+#topbar .m-ttl{display:none}
+@media (min-width:821px){
+  #topbar .tb-user{gap:2px}
+  #topbar .tb-ico,#topbar .app-account>summary{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border:0;border-radius:10px;background:none;color:var(--ink)}
+  #topbar .tb-ico:hover,#topbar .app-account>summary:hover,#topbar .app-account[open]>summary{background:var(--paper)}
+  #topbar .tb-ico svg{width:22px;height:22px}
+  #topbar .app-account>summary{position:relative}
+  #topbar .app-account #side-uname-t{display:none}
+  #topbar .app-account [data-account-icon]{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;line-height:1}
+  #topbar #sync-dot{position:absolute;right:4px;bottom:5px;margin:0;box-shadow:0 0 0 2px var(--card)}
+  #topbar .tb-user .nbadge{top:0;right:0}
+}
 #top-chat[aria-expanded=true]{background:var(--accent-soft);color:#A8320D;border-color:#F2C6B5}
 .app-chat-icon{position:relative;display:grid;place-items:center;width:18px;height:14px;border:1.5px solid currentColor;border-radius:8px;font-size:9px;line-height:1}
 .app-chat-icon::after{content:"";position:absolute;left:3px;bottom:-4px;width:4px;height:4px;border-left:1.5px solid currentColor;transform:skewY(-35deg)}
@@ -3174,7 +3187,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #view button:active,#tabbar button:active,.m-box button:active{transform:scale(.97)}
   #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   /* 스크롤하면 큰 제목이 상단바로 */
-  #topbar .m-ttl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;opacity:0;transition:opacity .15s;pointer-events:none}
+  #topbar .m-ttl{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:700;opacity:0;transition:opacity .15s;pointer-events:none}
   #topbar.m-scrolled .m-ttl{opacity:1}
   /* 채팅: 찾기·알림은 빼고, 대화방에서는 방 이름을 상단바 가운데, 구성원 아바타를 상단바 오른쪽에 */
   html[data-page="chat"] #topbar :is(.app-search,#top-nt,#top-chat){display:none!important}
