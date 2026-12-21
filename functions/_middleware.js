@@ -3976,7 +3976,7 @@ async function osCreateJobItems(db, me, p) {   // AI 제안 → 안건 만들기
     if (!client) { const c = { id: uid("ct"), name: p.client, company: "", phone: "", email: "", kind: "고객", memo: "", source: "ai", createdAt: now, updatedAt: now }; items.push({ kind: "contact", id: c.id, data: c }); client = { id: c.id, d: c }; }
   }
   const job = { id: uid("j"), client_id: client ? client.id : null, client_name: client ? client.d.name : "", title: p.title, status: "inquiry", detail: p.detail, due: p.due || null, amount: p.amount, terms: null, source: "ai", created_by: me.id, created_at: now, updated_at: now, closed_at: null };
-  items.push(actRow(me, `AI 제안으로 안건 "${job.title}"을(를) 만들었어요.`));
+  items.push(actRow(me, `AI 제안으로 거래 "${job.title}"을(를) 만들었어요.`));
   return { items, stmts: spBulk(db, "os_job", me.ws, [job]).concat([db.prepare("UPDATE workspaces SET sp_ver=sp_ver+1 WHERE id=?1").bind(me.ws)]), applied: { jobId: job.id, title: job.title, client: job.client_name } };
 }
 async function osAiSummary(db, me) {
@@ -7484,7 +7484,7 @@ const MCP_TOOLS = [
   { name: "myworks_search", description: "프로젝트·매장·업무·연락처를 한 번에 검색", input: { q: "string" }, required: ["q"] },
   { name: "myworks_contacts", description: "연락처(고객·거래처·외주) 목록", input: { q: "string" } },
   { name: "myworks_space", description: "마이스토어: 오늘·내일 예약, 청소·점검 확인 대기, 최근 일 마감, 시설 이슈, 소모품 부족, 답할 리뷰·문의", input: {} },
-  { name: "myworks_outsourcing", description: "거래: 진행 안건, 견적 회신 대기, 미수금, 이번 주 납기", input: {} },
+  { name: "myworks_outsourcing", description: "거래: 진행 중 거래, 견적 회신 대기, 미수금, 이번 주 납기", input: {} },
   { name: "myworks_commerce", description: "마이셀러: 발송할 주문, 답할 문의, 재고 부족, 발주·입고, 이달 매출", input: {} },
   { name: "myworks_marketing", description: "마이마케팅: 최근 30일·7일 광고비·노출·클릭·전환·매출과 채널·캠페인별 성과, 목표(CPA·ROAS), 남은 실행안, 예정된 콘텐츠", input: {} },
   { name: "myworks_creator", description: "마이크리에이터: 채널별 구독자·월 조회수, 진행 중인 협찬(단계·금액·마감·입금 예정), 챙길 것(새 문의·마감 지남·입금 지연·수정 요청), 독점 조건, 예정 콘텐츠, 최근 게시물 성과, 이달·지난달 수익", input: {} },

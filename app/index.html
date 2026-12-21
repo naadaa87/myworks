@@ -3737,7 +3737,7 @@ const KINDS=[["member","members"],["project","projects"],["store","stores"],["ta
 /* 등급·모듈 — 서버가 state/sync 로 알려 줘요. 구버전 서버라면 예전처럼 프로 + 스페이스로 봐요 */
 const TIER0=()=>({plan:"pro",modules:["space"],limits:{brands:1000,members:1000,tokens:0},planUntil:"",legacy:true});
 const MOD_LABEL={space:"마이스토어",outsourcing:"거래",commerce:"마이셀러",tax:"마이택스",people:"피플",marketing:"마이마케팅",creator:"마이크리에이터",edu:"마이에듀"};
-const MOD_DESC={space:"매장·공간 운영 — 예약·영업, 일 마감, 근무·점검, 시설, 지점별 손익",outsourcing:"고객·안건, 견적 승인, 납품 확인, 청구·입금·미수금",commerce:"온라인 판매 — 주문·발송, 재고·수발주, 문의, 정산·손익",tax:"매출·비용·이익 구조, 현금흐름, KPI, 부가세·종소세 신고 자료, 증빙, 세금 달력, 절세·지원사업",people:"파트너·레퍼런스·명함, 근무표·출퇴근, 급여 계산과 임금명세서",marketing:"광고·홍보 채널과 캠페인, 광고비·클릭·전환 성과, 콘텐츠 달력, 키워드, 남은 실행안",creator:"채널 구독자·조회수, 협찬 건(조건·마감·입금), 콘텐츠 제작 일정, 수익, 단가표",edu:"반·시간표, 출결과 수업 기록, 수강료 청구·납부, 회차권, 상담 문의 (연락처 제외)"};
+const MOD_DESC={space:"매장·공간 운영 — 예약·영업, 일 마감, 근무·점검, 시설, 지점별 손익",outsourcing:"고객·거래, 견적 승인, 납품 확인, 청구·입금·미수금",commerce:"온라인 판매 — 주문·발송, 재고·수발주, 문의, 정산·손익",tax:"매출·비용·이익 구조, 현금흐름, KPI, 부가세·종소세 신고 자료, 증빙, 세금 달력, 절세·지원사업",people:"파트너·레퍼런스·명함, 근무표·출퇴근, 급여 계산과 임금명세서",marketing:"광고·홍보 채널과 캠페인, 광고비·클릭·전환 성과, 콘텐츠 달력, 키워드, 남은 실행안",creator:"채널 구독자·조회수, 협찬 건(조건·마감·입금), 콘텐츠 제작 일정, 수익, 단가표",edu:"반·시간표, 출결과 수업 기록, 수강료 청구·납부, 회차권, 상담 문의 (연락처 제외)"};
 const EXT_ROUTES=["commerce","tax","marketing","creator","edu"];   // 확장판 (켜고 끄는 것). 거래(outsourcing)·피플(people)·마이스토어(space)는 기본 기능이에요
 const tier=()=>MODE==="cloud"?(CLOUD.tier||TIER0()):{plan:"local",modules:[],limits:{brands:1000,members:1000,tokens:0},planUntil:""};
 const modOn=m=>MODE==="cloud"&&tier().modules.includes(m);
@@ -5299,7 +5299,7 @@ function setReview(t,review,note,by){
   else if(review==="redo")t.status="진행중";
   t.updatedAt=new Date().toISOString();
 }
-const PROP_KIND={"create-task":"업무 추가","update-status":"상태 변경","add-note":"메모 추가","create-contact":"연락처 추가","create-job":"안건 추가","mk-action":"마케팅 실행안","mk-post":"콘텐츠 초안","cr-idea":"콘텐츠 아이디어","cr-deal":"협찬 건","ed-report":"학습 리포트 초안","ed-lead":"상담 문의"};
+const PROP_KIND={"create-task":"업무 추가","update-status":"상태 변경","add-note":"메모 추가","create-contact":"연락처 추가","create-job":"거래 추가","mk-action":"마케팅 실행안","mk-post":"콘텐츠 초안","cr-idea":"콘텐츠 아이디어","cr-deal":"협찬 건","ed-report":"학습 리포트 초안","ed-lead":"상담 문의"};
 function propText(p){
   const d=p.payload||{};
   switch(p.kind){
@@ -9488,7 +9488,7 @@ function vContacts(){
       ${c.memo?`<span class="m-cnt" style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc(c.memo)}</span>`:""}
     </div>`).join(""):`<div class="empty"><b>${q||F.ctKind!=="전체"||F.ctTag?"조건에 맞는 연락처가 없어요":"아직 연락처가 없어요"}</b>${q||F.ctKind!=="전체"||F.ctTag?"":`구글 연락처나 휴대폰 주소록을 한 번에 가져올 수 있어요.<div style="margin-top:12px"><button class="btn btn-sm btn-pri" data-pp="imp-open">연락처 가져오기</button></div>`}</div>`}
   </div>
-  <div class="card"><h2>안내</h2><div style="font-size:13.5px;color:var(--sub);line-height:1.8">연락처는 관리자·직원만 볼 수 있고, 협력사·현장 근무자 기기로는 전송되지 않아요. 아웃소싱 모듈의 안건·견적·청구서는 여기 등록한 고객을 기준으로 만들어져요.${pick?" 왼쪽 칸을 체크하면 여러 사람을 한 번에 초대할 수 있어요.":""}</div></div>`;
+  <div class="card"><h2>안내</h2><div style="font-size:13.5px;color:var(--sub);line-height:1.8">연락처는 관리자·직원만 볼 수 있고, 협력사·현장 근무자 기기로는 전송되지 않아요. 거래 메뉴의 거래·견적·청구서는 여기 등록한 고객을 기준으로 만들어져요.${pick?" 왼쪽 칸을 체크하면 여러 사람을 한 번에 초대할 수 있어요.":""}</div></div>`;
 }
 function vMembers(){
   const RO={admin:0,staff:1,facility:2,worker:3,partner:4};
@@ -10308,7 +10308,7 @@ async function planSave(id){
 }
 
 /* ═══════════ AI 접속 (토큰·MCP·자동 반영) ═══════════ */
-const AI_KIND_LABEL={"create-task":"업무 추가","update-status":"업무 상태·마감 변경","add-note":"메모·의견 추가","create-contact":"연락처 추가","create-job":"외주 안건 추가","mk-action":"마케팅 실행안 추가","mk-post":"콘텐츠 초안 추가","cr-idea":"콘텐츠 아이디어 추가","cr-deal":"협찬 건 추가","ed-report":"학습 리포트 초안 추가","ed-lead":"상담 문의 추가"};
+const AI_KIND_LABEL={"create-task":"업무 추가","update-status":"업무 상태·마감 변경","add-note":"메모·의견 추가","create-contact":"연락처 추가","create-job":"외주 거래 추가","mk-action":"마케팅 실행안 추가","mk-post":"콘텐츠 초안 추가","cr-idea":"콘텐츠 아이디어 추가","cr-deal":"협찬 건 추가","ed-report":"학습 리포트 초안 추가","ed-lead":"상담 문의 추가"};
 function loadTokens(force){
   if(!canFinance())return;
   if(!force&&TOKENS)return renderTokens();
@@ -12692,7 +12692,7 @@ const IV_ST={issued:["청구","p-blue"],paid:["입금","p-green"],void:["취소"
 const TAX={vat:"부가세 10% 별도 (세금계산서)",wh33:"원천징수 3.3% 공제",none:"세금 계산 없음"};
 const OS={ready:false,loading:null,err:"",v:-1,at:0,stale:false,settings:null,jobs:[],quotes:[],invoices:[]};
 const U={jobF:"open",q:"",qtF:"all",ivF:"issued",draft:null};
-const ERR={forbidden:"권한이 없어요.","not-found":"대상을 찾을 수 없어요. 새로고침 후 다시 시도하세요.",locked:"승인·입금이 끝난 항목은 고칠 수 없어요.","has-paid":"입금된 청구서가 있는 안건은 삭제할 수 없어요. 완료로 두세요.","bad-request":"입력 내용을 확인해 주세요.","module-off":"거래 기능을 쓸 수 없어요. 새로고침해 주세요.","plan-limit":"현재 등급에서는 쓸 수 없어요."};
+const ERR={forbidden:"권한이 없어요.","not-found":"대상을 찾을 수 없어요. 새로고침 후 다시 시도하세요.",locked:"승인·입금이 끝난 항목은 고칠 수 없어요.","has-paid":"입금된 청구서가 있는 거래는 삭제할 수 없어요. 완료로 두세요.","bad-request":"입력 내용을 확인해 주세요.","module-off":"거래 기능을 쓸 수 없어요. 새로고침해 주세요.","plan-limit":"현재 등급에서는 쓸 수 없어요."};
 const errMsg=e=>e&&e.code==="unauthorized"?"":(e&&ERR[e.code])||"처리하지 못했어요. 잠시 후 다시 시도하세요.";
 const failToast=e=>{const m=errMsg(e);if(m)toast(m);};
 const fmt=n=>Math.round(Number(n)||0).toLocaleString("ko-KR");
@@ -12729,7 +12729,7 @@ function onVersion(v){if(v==null||!OS.ready||v===OS.v)return;OS.stale=true;if(on
 function reset(){Object.assign(OS,{ready:false,loading:null,err:"",v:-1,at:0,stale:false,settings:null,jobs:[],quotes:[],invoices:[]});Object.assign(U,{jobF:"open",q:"",qtF:"all",ivF:"issued",draft:null});}
 
 /* ── 화면 뼈대 ── */
-const TABS=[["","현황"],["jobs","안건"],["quotes","견적"],["bills","청구·입금"],["set","설정"]];
+const TABS=[["","현황"],["jobs","거래 목록"],["quotes","견적"],["bills","청구·입금"],["set","설정"]];
 function shell(sub,inner,head){
   const replies=OS.quotes.filter(q=>q.status==="changed").length;
   const unpaid=OS.invoices.filter(v=>v.status==="issued"&&v.due_date&&v.due_date<todayStr()).length;
@@ -12737,7 +12737,7 @@ function shell(sub,inner,head){
   const h=head||{};
   $("#view").innerHTML=`
   <div class="page-head">
-    <div><h1><span class="bars"></span>${esc(h.title||"거래")}</h1><div class="desc">${h.desc||"고객·안건 → 견적 → 진행·납품 → 청구·입금을 한곳에서 관리해요."}</div></div>
+    <div><h1><span class="bars"></span>${esc(h.title||"거래")}</h1><div class="desc">${h.desc||"고객·거래 → 견적 → 진행·납품 → 청구·입금을 한곳에서 관리해요."}</div></div>
     ${h.actions||""}
   </div>
   <nav class="sp-tabs">${TABS.map(([k,l])=>`<button class="${sub===k?"on":""}" data-os="go" data-to="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>
@@ -12764,15 +12764,15 @@ function vDash(){
   const paidMonth=OS.invoices.filter(v=>v.status==="paid"&&String(v.paid_at||"").slice(0,7)===month).reduce((s,v)=>s+Number(v.net||0),0);
   const byStatus=JOB_ORDER.map(k=>[k,open.filter(j=>j.status===k).length]).filter(x=>x[1]&&x[0]!=="done");
   if(!OS.jobs.length&&!OS.quotes.length&&!OS.invoices.length){   // 아직 아무것도 없으면 빈 칸 대신 시작 안내 하나만
-    shell("",`${settingsHint()}<div class="card os-start"><div class="empty"><b>첫 안건을 만들어 보세요</b><p>문의가 들어오면 안건으로 올리고, 견적서를 링크로 보내 고객이 바로 승인하게 해요. 납품 확인·청구·입금까지 이 안건 하나로 이어져요.</p>
-      <ol class="os-steps"><li>안건 등록 — 고객과 할 일</li><li>견적 보내기 — 링크로 승인 받기</li><li>납품·청구 — 입금 확인까지</li></ol>
-      <div style="margin-top:14px"><button class="btn btn-pri" data-os="job-new">＋ 첫 안건 만들기</button></div></div></div>`);
+    shell("",`${settingsHint()}<div class="card os-start"><div class="empty"><b>첫 거래를 만들어 보세요</b><p>문의가 들어오면 거래로 올리고, 견적서를 링크로 보내 고객이 바로 승인하게 해요. 납품 확인·청구·입금까지 이 거래 하나로 이어져요.</p>
+      <ol class="os-steps"><li>거래 등록 — 고객과 할 일</li><li>견적 보내기 — 링크로 승인 받기</li><li>납품·청구 — 입금 확인까지</li></ol>
+      <div style="margin-top:14px"><button class="btn btn-pri" data-os="job-new">＋ 첫 거래 만들기</button></div></div></div>`);
     return;
   }
   shell("",`
   ${settingsHint()}
   <div class="sp-kpis">
-    <div class="stat"><div class="s-num">${open.length}<em>건</em></div><div class="s-lb">진행 중 안건</div><div class="s-sub">${byStatus.map(([k,n])=>`${JOB_ST[k][0]} ${n}`).join(" · ")||"없음"}</div></div>
+    <div class="stat"><div class="s-num">${open.length}<em>건</em></div><div class="s-lb">진행 중 거래</div><div class="s-sub">${byStatus.map(([k,n])=>`${JOB_ST[k][0]} ${n}`).join(" · ")||"없음"}</div></div>
     <div class="stat ${replies.length?"warn":""}"><div class="s-num">${awaiting.length+replies.length}<em>건</em></div><div class="s-lb">견적 회신 대기</div><div class="s-sub">${replies.length?`수정 요청 ${replies.length}건`:"고객 확인을 기다리는 견적"}</div></div>
     <div class="stat ${overdue.length?"warn":""}"><div class="s-num">${fmt(unpaidSum)}<em>원</em></div><div class="s-lb">미수금 ${issued.length}건</div><div class="s-sub">${overdue.length?`기한 지남 ${overdue.length}건`:"기한 내 청구"}</div></div>
     <div class="stat"><div class="s-num">${fmt(paidMonth)}<em>원</em></div><div class="s-lb">${+month.slice(5)}월 입금</div><div class="s-sub">입금 확인된 청구서 합계</div></div>
@@ -12783,10 +12783,10 @@ function vDash(){
   </div>`:""}
   <div class="sp-grid2">
     <div class="card"><h2><span class="bars"></span>이번 주 납기 <span class="cnt">${due.length}건</span></h2>
-      ${due.length?due.map(j=>`<div class="pj-line" data-os="job-open" data-id="${j.id}"><span class="pj-nm">${esc(j.title)}</span><span class="tag">${esc(clientOf(j))}</span>${pill(JOB_ST,j.status)}<span class="pj-fr" style="width:auto">${dateTag(j.due)}</span></div>`).join(""):`<div class="empty">7일 안에 납기인 안건이 없어요.</div>`}
+      ${due.length?due.map(j=>`<div class="pj-line" data-os="job-open" data-id="${j.id}"><span class="pj-nm">${esc(j.title)}</span><span class="tag">${esc(clientOf(j))}</span>${pill(JOB_ST,j.status)}<span class="pj-fr" style="width:auto">${dateTag(j.due)}</span></div>`).join(""):`<div class="empty">7일 안에 납기인 거래가 없어요.</div>`}
     </div>
-    <div class="card"><h2><span class="bars"></span>진행 중 안건 <span class="cnt">${open.length}건</span><button class="btn btn-sm btn-pri" data-os="job-new" style="margin-left:auto">＋ 안건</button></h2>
-      ${open.length?open.slice().sort((a,b)=>JOB_ORDER.indexOf(a.status)-JOB_ORDER.indexOf(b.status)||(a.due||"9999").localeCompare(b.due||"9999")).slice(0,8).map(j=>`<div class="pj-line" data-os="job-open" data-id="${j.id}"><span class="pj-nm">${esc(j.title)}</span><span class="tag">${esc(clientOf(j))}</span>${pill(JOB_ST,j.status)}<span class="pj-fr" style="width:auto;white-space:nowrap">${j.amount?fmt(j.amount)+"원":""}</span></div>`).join(""):empty("아직 안건이 없어요","문의가 들어오면 안건으로 등록하고 견적을 붙여 보내세요.")}
+    <div class="card"><h2><span class="bars"></span>진행 중 거래 <span class="cnt">${open.length}건</span><button class="btn btn-sm btn-pri" data-os="job-new" style="margin-left:auto">＋ 거래</button></h2>
+      ${open.length?open.slice().sort((a,b)=>JOB_ORDER.indexOf(a.status)-JOB_ORDER.indexOf(b.status)||(a.due||"9999").localeCompare(b.due||"9999")).slice(0,8).map(j=>`<div class="pj-line" data-os="job-open" data-id="${j.id}"><span class="pj-nm">${esc(j.title)}</span><span class="tag">${esc(clientOf(j))}</span>${pill(JOB_ST,j.status)}<span class="pj-fr" style="width:auto;white-space:nowrap">${j.amount?fmt(j.amount)+"원":""}</span></div>`).join(""):empty("아직 거래가 없어요","문의가 들어오면 거래로 등록하고 견적을 붙여 보내세요.")}
     </div>
   </div>`);
 }
@@ -12803,13 +12803,13 @@ function vJobs(sub){
   shell("jobs",`
   <div class="filters">
     ${JOB_FILTERS.map(([k,l])=>`<button class="fchip ${U.jobF===k?"on":""}" data-os="job-f" data-v="${k}">${l}</button>`).join("")}
-    <input type="search" placeholder="안건·고객 검색" value="${esc(U.q)}" data-osi="q" style="margin-left:auto">
+    <input type="search" placeholder="거래·고객 검색" value="${esc(U.q)}" data-osi="q" style="margin-left:auto">
   </div>
   <div class="card">
-    ${list.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>안건</th><th>고객</th><th>상태</th><th>납기</th><th class="r">금액</th><th class="r">견적·청구</th></tr></thead><tbody>
+    ${list.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>거래</th><th>고객</th><th>상태</th><th>납기</th><th class="r">금액</th><th class="r">견적·청구</th></tr></thead><tbody>
     ${list.map(j=>{const qs=jobQuotes(j.id),vs=jobInvs(j.id);const paid=vs.filter(v=>v.status==="paid").reduce((s,v)=>s+Number(v.net),0),bill=vs.filter(v=>v.status!=="void").reduce((s,v)=>s+Number(v.net),0);return`<tr data-os="job-open" data-id="${j.id}" style="cursor:pointer"><td><b>${esc(j.title)}</b>${j.source==="ai"?` <span class="pill p-line ai-tag">AI</span>`:""}${j.detail?`<div class="hint" style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.detail)}</div>`:""}</td><td>${esc(clientOf(j))}</td><td>${pill(JOB_ST,j.status)}</td><td>${dateTag(j.due,j.status==="done")}</td><td class="r num">${j.amount?fmt(j.amount)+"원":"—"}</td><td class="r hint">${qs.length?`견적 ${qs.length}`:""}${vs.length?`${qs.length?" · ":""}청구 ${fmt(bill)}${paid?` (입금 ${fmt(paid)})`:""}`:""}</td></tr>`;}).join("")}
-    </tbody></table></div>`:empty("조건에 맞는 안건이 없어요","문의가 들어오면 '＋ 안건'으로 등록하세요.")}
-  </div>`,{actions:`<button class="btn btn-pri" data-os="job-new">＋ 안건</button>`});
+    </tbody></table></div>`:empty("조건에 맞는 거래가 없어요","문의가 들어오면 '＋ 거래'로 등록하세요.")}
+  </div>`,{actions:`<button class="btn btn-pri" data-os="job-new">＋ 거래</button>`});
 }
 function vJob(j){
   const qs=jobQuotes(j.id),vs=jobInvs(j.id);
@@ -12818,7 +12818,7 @@ function vJob(j){
   const acc=terms&&terms.accepted_quote?quoteById(terms.accepted_quote):null;
   const paid=vs.filter(v=>v.status==="paid").reduce((s,v)=>s+Number(v.net),0),issued=vs.filter(v=>v.status==="issued").reduce((s,v)=>s+Number(v.net),0);
   shell("jobs",`
-  <button class="back" data-os="go" data-to="jobs">← 안건 목록</button>
+  <button class="back" data-os="go" data-to="jobs">← 거래 목록</button>
   <div class="card">
     <div class="pd-head">
       <div style="min-width:0">
@@ -12834,7 +12834,7 @@ function vJob(j){
         ${terms&&(terms.scope||terms.payment||terms.revisions)?`<div class="sp-box info" style="margin-top:12px;margin-bottom:0"><b>계약 조건</b>${terms.scope?`범위: ${esc(terms.scope)}<br>`:""}${terms.revisions?`수정 ${terms.revisions}회 포함<br>`:""}${terms.payment?`대금: ${esc(terms.payment)}<br>`:""}${terms.extra?esc(terms.extra):""}${acc?`<div class="hint">견적 ${esc(acc.no)} 승인 · ${fmt(acc.total)}원${terms.by?` · ${esc(terms.by)}`:""}</div>`:""}</div>`:""}
       </div>
       <div class="pd-ctl">
-        <select data-osc="job-status" data-id="${j.id}" aria-label="안건 상태">${JOB_ORDER.map(k=>`<option value="${k}" ${k===j.status?"selected":""}>${JOB_ST[k][0]}</option>`).join("")}</select>
+        <select data-osc="job-status" data-id="${j.id}" aria-label="거래 상태">${JOB_ORDER.map(k=>`<option value="${k}" ${k===j.status?"selected":""}>${JOB_ST[k][0]}</option>`).join("")}</select>
         ${canUseVendorPayables()?`<button class="btn btn-sm" data-act="open-store-payables" data-id="${esc(j.id)}">연결한 업체 대금</button>`:""}
         <button class="btn btn-sm" data-os="job-edit" data-id="${j.id}">수정</button>
         <button class="btn btn-sm btn-danger" data-os="job-del" data-id="${j.id}">삭제</button>
@@ -12884,7 +12884,7 @@ function vQuotes(){
   if(U.qtF!=="all")list=list.filter(q=>q.status===U.qtF);
   shell("quotes",`
   <div class="filters">${[["all","전체"],["draft","작성 중"],["sent","발송"],["changed","수정 요청"],["approved","승인"]].map(([k,l])=>`<button class="fchip ${U.qtF===k?"on":""}" data-os="qt-f" data-v="${k}">${l}</button>`).join("")}</div>
-  <div class="card">${list.length?list.map(q=>quoteRow(q,false)).join(""):empty("견적이 없어요","안건을 열어 '견적 만들기'를 누르세요.")}</div>`);
+  <div class="card">${list.length?list.map(q=>quoteRow(q,false)).join(""):empty("견적이 없어요","거래를 열어 '견적 만들기'를 누르세요.")}</div>`);
 }
 function vBills(){
   let list=OS.invoices.slice().sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999")||(b.created_at||"").localeCompare(a.created_at||""));
@@ -12898,7 +12898,7 @@ function vBills(){
     <div class="stat"><div class="s-num">${paid.filter(v=>!v.fin_id).length}<em>건</em></div><div class="s-lb">재무 미반영 입금</div></div>
   </div>
   <div class="filters">${[["issued","청구 중"],["paid","입금 완료"],["all","전체"]].map(([k,l])=>`<button class="fchip ${U.ivF===k?"on":""}" data-os="iv-f" data-v="${k}">${l}</button>`).join("")}</div>
-  <div class="card">${list.length?list.map(v=>invRow(v,false)).join(""):empty("청구서가 없어요","안건을 열어 '청구서'를 만드세요. 입금이 확인되면 재무에 수입으로 넘길 수 있어요.")}</div>`);
+  <div class="card">${list.length?list.map(v=>invRow(v,false)).join(""):empty("청구서가 없어요","거래를 열어 '청구서'를 만드세요. 입금이 확인되면 재무에 수입으로 넘길 수 있어요.")}</div>`);
 }
 function vSet(){
   const s=OS.settings||{},sd=s.sender||{},f=s.fees||{};
@@ -12948,8 +12948,8 @@ function jobModal(j){
   const isNew=!j;j=j||{title:"",client_id:"",client_name:"",detail:"",due:"",amount:0,status:"inquiry",terms:null};
   const t=j.terms&&typeof j.terms==="object"?j.terms:{};
   openModal(`
-  <h2><span class="bars"></span>${isNew?"안건 등록":"안건 수정"}</h2>
-  <label>안건 이름</label><input id="oj-title" value="${esc(j.title)}" maxlength="120" placeholder="예: 카페 공간 리브랜딩">
+  <h2><span class="bars"></span>${isNew?"거래 등록":"거래 수정"}</h2>
+  <label>거래 이름</label><input id="oj-title" value="${esc(j.title)}" maxlength="120" placeholder="예: 카페 공간 리브랜딩">
   <div class="m-grid2">
     <div><label>고객</label><select id="oj-client">${clientOpts(j.client_id)}</select></div>
     <div id="oj-cn-wrap" class="${j.client_id?"hidden":""}"><label>고객 이름 (직접 입력)</label><input id="oj-cname" value="${esc(j.client_id?"":(j.client_name||""))}" maxlength="60" placeholder="연락처에 없으면 이름만"></div>
@@ -12968,7 +12968,7 @@ function jobModal(j){
   <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-os="job-save" data-id="${isNew?"":j.id}">${isNew?"등록":"저장"}</button></div>`);
 }
 async function jobSave(id){
-  const title=$("#oj-title").value.trim();if(!title)return toast("안건 이름을 입력하세요.");
+  const title=$("#oj-title").value.trim();if(!title)return toast("거래 이름을 입력하세요.");
   let client_id=$("#oj-client").value,client_name=$("#oj-cname").value.trim();
   if(client_id==="__new"){client_id="";if(!client_name)return toast("고객 이름을 입력하세요.");}
   const ex=id?jobById(id):null;
@@ -12987,7 +12987,7 @@ async function jobSave(id){
   const old=ex&&ex.terms&&typeof ex.terms==="object"?ex.terms:{};
   if(scope||rev||pay||extra||old.accepted_quote)b.terms=Object.assign({},old,{scope,revisions:Number(rev)||0,payment:pay,extra});
   const btn=$('[data-os="job-save"]');if(btn)btn.disabled=true;
-  try{const r=await call("job/save",b);upd(OS.jobs,r.job);closeModal();go("#/outsourcing/jobs/"+r.job.id);if(onPage())route();toast(id?"저장했어요.":"안건을 등록했어요.");}
+  try{const r=await call("job/save",b);upd(OS.jobs,r.job);closeModal();go("#/outsourcing/jobs/"+r.job.id);if(onPage())route();toast(id?"저장했어요.":"거래를 등록했어요.");}
   catch(e){if(btn)btn.disabled=false;failToast(e);}
 }
 
@@ -13102,7 +13102,7 @@ document.addEventListener("click",async e=>{
     case"job-open":e.stopPropagation();go("#/outsourcing/jobs/"+id);break;
     case"job-edit":{const j=jobById(id);if(j)jobModal(j);break;}
     case"job-save":jobSave(id);break;
-    case"job-del":{const j=jobById(id);if(!j)break;if(!confirm(`"${j.title}" 안건과 견적·청구서를 모두 삭제할까요?`))break;try{await call("job/del",{id});OS.jobs=OS.jobs.filter(x=>x.id!==id);OS.quotes=OS.quotes.filter(x=>x.job_id!==id);OS.invoices=OS.invoices.filter(x=>x.job_id!==id);go("#/outsourcing/jobs");toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"job-del":{const j=jobById(id);if(!j)break;if(!confirm(`"${j.title}" 거래와 견적·청구서를 모두 삭제할까요?`))break;try{await call("job/del",{id});OS.jobs=OS.jobs.filter(x=>x.id!==id);OS.quotes=OS.quotes.filter(x=>x.job_id!==id);OS.invoices=OS.invoices.filter(x=>x.job_id!==id);go("#/outsourcing/jobs");toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"quote-new":quoteModal(null,b.dataset.jid);break;
     case"quote-open":{const q=quoteById(id);if(q)quoteModal(q);break;}
     case"qi-add":U.draft.items.push({title:"",qty:1,unit:0,note:""});renderItems(false);break;
@@ -13110,7 +13110,7 @@ document.addEventListener("click",async e=>{
     case"quote-save":quoteSave(id,b.dataset.jid,b.dataset.send==="1");break;
     case"quote-send":{try{const r=await call("quote/save",{id,status:"sent"});upd(OS.quotes,r.quote);const j=jobById(r.quote.job_id);if(j&&j.status==="inquiry")j.status="quote";if(onPage())route();makeLink("quote",id,"견적 확인 링크");}catch(err){failToast(err);}break;}
     case"quote-link":makeLink("quote",id,"견적 확인 링크");break;
-    case"quote-approve":{const q=quoteById(id);if(!q)break;if(!confirm("고객에게 구두·메신저로 승인받은 견적이면 여기서 승인 처리해요. 안건이 '진행'으로 바뀌어요. 계속할까요?"))break;try{const r=await call("quote/save",{id,status:"approved"});upd(OS.quotes,r.quote);await load();if(onPage())route();toast("승인 처리했어요.");}catch(err){failToast(err);}break;}
+    case"quote-approve":{const q=quoteById(id);if(!q)break;if(!confirm("고객에게 구두·메신저로 승인받은 견적이면 여기서 승인 처리해요. 거래가 '진행'으로 바뀌어요. 계속할까요?"))break;try{const r=await call("quote/save",{id,status:"approved"});upd(OS.quotes,r.quote);await load();if(onPage())route();toast("승인 처리했어요.");}catch(err){failToast(err);}break;}
     case"quote-del":{const q=quoteById(id);if(!q)break;if(!confirm(`견적 ${q.no||""}을(를) 삭제할까요?`))break;try{await call("quote/del",{id});OS.quotes=OS.quotes.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"inv-new":invModal(null,b.dataset.jid);break;
     case"inv-open":{const v=invById(id);if(v)invModal(v);break;}
@@ -13154,7 +13154,7 @@ function fillDash(){
   const awaiting=OS.quotes.filter(q=>q.status==="sent").length,replies=OS.quotes.filter(q=>q.status==="changed");
   const issued=OS.invoices.filter(v=>v.status==="issued"),unpaid=issued.reduce((s,v)=>s+Number(v.net||0),0),overdue=issued.filter(v=>v.due_date&&v.due_date<today);
   const due=open.filter(j=>j.due&&j.due>=today&&j.due<=wk).length,late=open.filter(j=>j.due&&j.due<today).length;
-  if(!OS.jobs.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">거래</b> — 들어온 문의를 안건으로 올리고 견적·청구서를 링크로 보내 보세요.</span><button class="btn btn-sm" data-nav="outsourcing">시작하기 →</button></div>`;}
+  if(!OS.jobs.length){el.innerHTML=`<div class="card dash-setup" style="padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--sub);flex:1;min-width:220px"><b style="color:var(--ink)">거래</b> — 들어온 문의를 거래로 올리고 견적·청구서를 링크로 보내 보세요.</span><button class="btn btn-sm" data-nav="outsourcing">시작하기 →</button></div>`;}
   else el.innerHTML=`<div class="card"><h2><span class="bars"></span>거래 현황 <span class="cnt">${open.length}건 진행</span><button class="btn btn-sm btn-ghost" data-nav="outsourcing" style="margin-left:auto">거래 열기 →</button></h2>
     <div class="sp-today"><span class="bchip ${late?"warn":""}" data-os="go" data-to="jobs"><b>${late}</b>납기 지남</span><span class="bchip" data-os="go" data-to="jobs"><b>${due}</b>7일 내 납기</span><span class="bchip ${replies.length?"warn":awaiting?"rev":""}" data-os="go" data-to="quotes"><b>${awaiting+replies.length}</b>견적 회신 대기</span><span class="bchip ${overdue.length?"warn":""}" data-os="go" data-to="bills"><b>${fmt(unpaid)}</b>미수금(원)</span></div></div>`;
   if(dec){
@@ -13174,7 +13174,7 @@ function weekText(s0,s1){
   const open=OS.jobs.filter(j=>!["done","hold"].includes(j.status));
   const paid=OS.invoices.filter(v=>v.status==="paid"&&v.paid_at>=s0&&v.paid_at<=s1).reduce((s,v)=>s+Number(v.net),0);
   const unpaid=OS.invoices.filter(v=>v.status==="issued").reduce((s,v)=>s+Number(v.net),0);
-  return`\n## 거래 (수주·납품)\n- 진행 중 안건 ${open.length}건 · 견적 회신 대기 ${OS.quotes.filter(q=>["sent","changed"].includes(q.status)).length}건\n- 이번 주 입금 ${fmtWon(paid)} · 미수금 ${fmtWon(unpaid)}\n`;
+  return`\n## 거래 (수주·납품)\n- 진행 중 거래 ${open.length}건 · 견적 회신 대기 ${OS.quotes.filter(q=>["sent","changed"].includes(q.status)).length}건\n- 이번 주 입금 ${fmtWon(paid)} · 미수금 ${fmtWon(unpaid)}\n`;
 }
 function msgInfo(kind,id){   // 문자·알림톡 창에 채울 받는 사람과 내용
   const x=(kind==="quote"?OS.quotes:OS.invoices).find(q=>q.id===id);if(!x)return null;
@@ -18581,7 +18581,7 @@ function vHome(){
       <div class="adm-kv">
         ${modUse.map(([m,n])=>`<div><span>${MOD_LABEL[m]} 사용</span><b>${n}곳</b></div>`).join("")}
         <div><span>프로젝트 · 업무</span><b>${fmt(tot("project"))} · ${fmt(tot("task"))}</b></div>
-        <div><span>예약 · 외주 안건 · 주문</span><b>${fmt(tot("res"))} · ${fmt(tot("job"))} · ${fmt(tot("order"))}</b></div>
+        <div><span>예약 · 외주 거래 · 주문</span><b>${fmt(tot("res"))} · ${fmt(tot("job"))} · ${fmt(tot("order"))}</b></div>
       </div>
     </div>
   </div>
@@ -18627,7 +18627,7 @@ function wsRow(w){
       <div class="w-nm"><button class="adm-link" data-adm="detail" data-id="${w.id}">${esc(w.name)}</button>${w.mine?`<span class="own-badge">운영자</span>`:""}${wsPill(w.status)}<span class="pill ${w.planNow==="pro"?"p-red":"p-gray"}">${w.planNow==="pro"?"프로":"베이직"}</span>${w.comp?`<span class="pill p-green">무료 제공</span>`:""}${w.plan==="pro"&&w.planNow!=="pro"?`<span class="pill p-amber">기한 만료</span>`:left!==null&&left<=7&&w.planNow==="pro"?`<span class="pill p-amber">D-${left}</span>`:""}</div>
       <div class="w-sub">관리자 ${esc(w.adminName||"-")} · <span class="mono">${esc(w.adminLogin||"-")}</span>${w.contact?` · ${esc(w.contact)}`:""}</div>
       <div class="w-sub">구성원 ${w.members}명 · 최근 활동 ${lastActive(w)?fmtWhen(lastActive(w)):"없음"} · 개설 ${fmtWhen(w.approvedAt||w.createdAt)}${w.planUntil?` · 프로 ~${esc(w.planUntil)}`:""}${(w.modules||[]).length?` · ${esc(modTxt(w.modules))}`:""}</div>
-      ${w.status==="active"?`<div class="w-sub">프로젝트 ${u.project||0} · 업무 ${u.task||0} · 매장 ${u.store||0} · 연락처 ${u.contact||0}${u.res?` · 예약 ${u.res}`:""}${u.job?` · 안건 ${u.job}`:""}${u.order?` · 주문 ${u.order}`:""}</div>`:""}
+      ${w.status==="active"?`<div class="w-sub">프로젝트 ${u.project||0} · 업무 ${u.task||0} · 매장 ${u.store||0} · 연락처 ${u.contact||0}${u.res?` · 예약 ${u.res}`:""}${u.job?` · 외주 거래 ${u.job}`:""}${u.order?` · 주문 ${u.order}`:""}</div>`:""}
       ${w.status==="pending"&&w.note?`<div class="r-note">${esc(w.note)}</div>`:""}
       ${w.opNote?`<div class="r-note adm-memo">메모 · ${esc(w.opNote)}</div>`:""}
     </div>
@@ -18685,7 +18685,7 @@ async function detail(id){
         <div class="adm-kv">
           <div><span>프로젝트 · 업무</span><b>${u.project||0} · ${u.task||0}</b></div>
           <div><span>매장 · 연락처 · 재무 기록</span><b>${u.store||0} · ${u.contact||0} · ${u.fin||0}</b></div>
-          <div><span>예약 · 외주 안건 · 주문</span><b>${u.res||0} · ${u.job||0} · ${u.order||0}</b></div>
+          <div><span>예약 · 외주 거래 · 주문</span><b>${u.res||0} · ${u.job||0} · ${u.order||0}</b></div>
           <div><span>확인 링크 (처리/발행)</span><b>${d.links.filter(l=>l.n).length?d.links.filter(l=>l.n).map(l=>`${{quote:"견적",delivery:"납품",invoice:"청구",project:"진행 공유",invite:"초대 수락"}[l.kind]||esc(l.kind)} ${l.used}/${l.n}`).join(" · "):"-"}</b></div>
         </div>
       </div>
@@ -19145,7 +19145,7 @@ function vTeam(){
         <div><span>워크스페이스 · 계정</span><b>${fmt(S.tables.workspaces)} · ${fmt(S.tables.accounts)}</b></div>
         <div><span>저장된 업무 데이터</span><b>${fmt(S.tables.ent)}건</b></div>
         <div><span>초대 · 링크 · AI 토큰</span><b>${fmt(S.tables.invites)} · ${fmt(S.tables.links)} · ${fmt(S.tables.api_tokens)}</b></div>
-        <div><span>예약 · 외주 안건 · 주문</span><b>${fmt(S.tables.sp_res)} · ${fmt(S.tables.os_job)} · ${fmt(S.tables.cm_order)}</b></div>
+        <div><span>예약 · 외주 거래 · 주문</span><b>${fmt(S.tables.sp_res)} · ${fmt(S.tables.os_job)} · ${fmt(S.tables.cm_order)}</b></div>
         <div><span>운영 기록 · 오류 기록</span><b>${fmt(S.tables.adm_log)} · ${fmt(S.tables.err_log)}</b></div>
       </div>
     </div>
@@ -21376,7 +21376,7 @@ const KINDS={
 };
 const STEPS={   // [할 일, 설명, 버튼, 가는 곳, 스스로 끝났는지 알 수 있으면 확인]
   contact:["고객 한 명 적기","이름과 휴대폰 번호만 있으면 돼요. 견적·청구·문자가 이 연락처로 이어져요.","연락처 열기",()=>{F.peopleTab="contacts";go("#/members");},()=>(DB.contacts||[]).length>0],
-  job:["들어온 일을 안건으로 올리기","문의가 오면 안건으로 올려요. 견적·납품·청구가 안건 하나에 붙어요.","거래 열기",()=>go("#/outsourcing/jobs")],
+  job:["들어온 일을 거래로 올리기","문의가 오면 거래로 올려요. 견적·납품·청구가 거래 하나에 붙어요.","거래 열기",()=>go("#/outsourcing/jobs")],
   quote:["견적을 링크로 보내 보기","상대는 가입 없이 링크에서 승인하거나 수정을 요청해요. 답이 오면 알림으로 알려 드려요.","견적 열기",()=>go("#/outsourcing/quotes")],
   store:["매장 등록하기","지점마다 하나씩 올려요. 예약·점검·손익이 매장별로 모여요.","매장 열기",()=>go("#/stores"),()=>DB.stores.length>0],
   space:["마이스토어에서 예약·점검 시작하기","예약을 넣으면 청소 배정과 체크리스트가 이어져요.","마이스토어 열기",()=>go("#/space")],
