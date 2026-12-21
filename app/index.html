@@ -164,6 +164,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 #stage-app:not(.hidden){margin-bottom:12px}
 #global-chat-panel[hidden]{display:none}
 #tabbar{display:none}
+@media (min-width:821px){.menu-tabbar-edit{display:none!important}}   /* 하단 탭은 휴대폰에서만 보이므로 PC에선 편집 버튼도 숨깁니다 */
 
 /* ── 공통 컴포넌트 ──────────────────────────────── */
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -4868,7 +4869,7 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   <button type="button" class="menu-me" data-g="settings"><span class="menu-av">${esc((ME?.name||"?").trim().charAt(0)||"?")}</span><span class="menu-me-t"><b>${esc(ME?.name||"")}</b><span>${esc($("#side-ws")?.textContent||"")} · 설정</span></span><span class="menu-chev" aria-hidden="true">›</span></button>
   <button type="button" class="menu-search" data-g="cmd">${CMD.SEARCH}<span>메뉴·업무·매장 찾기</span></button>
   ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
-  <div class="menu-foot"><button class="btn btn-sm" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
+  <div class="menu-foot"><button class="btn btn-sm menu-tabbar-edit" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
 }
 function route(){
   if(!ME){const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);if(lm)linkPage(lm[1]);const im=location.hash.match(/^#\/invite\/([0-9a-f]{32})$/);if(im)PPL.invitePage(im[1]);return;}
