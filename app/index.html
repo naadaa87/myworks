@@ -3524,6 +3524,15 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .su-more .m-more-list .btn svg{color:var(--sub);flex:none}
 .su-more .m-more-list .su-danger,.su-more .m-more-list .su-danger svg{color:var(--late)}
 .su-sep{border:0;border-top:1px solid var(--line-soft);margin:4px 2px}
+/* 순서 편집: 카테고리 묶음 */
+.ro-groups{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.ro-group{border:1px solid var(--line-soft);border-radius:12px;padding:4px 10px 6px;background:var(--card)}
+.ro-group.dragging{box-shadow:0 10px 26px #2620142e;position:relative;z-index:3}
+.ro-cat{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line-soft);font-size:14px}
+.ro-cat b{flex:none}
+.ro-cat .cnt{font:12px var(--mono);color:var(--faint);flex:1}
+.ro-cat .ro-cgrip{color:var(--sub)}
+.ro-groups .ro-list{margin:0}
 </style>
 </head>
 <body>
@@ -12208,6 +12217,12 @@ function supCatModal(items,redraw){
     try{await apply(items.filter(x=>x.category===c).map(x=>x.id),"");redraw();supCatModal(items,redraw);toast("카테고리를 지웠어요. 품목은 미분류로 옮겼어요.");}catch(e){failToast(e);}
   });
 }
+// 카테고리 묶음 순서: 묶음 안 품목의 가장 앞 순서값으로 정해요(순서 편집에서 카테고리를 통째로 옮기면 그대로 저장돼요). 미분류("")도 한 묶음
+function supGroupOrder(list){
+  const first=new Map();
+  for(const x of list||[]){const c=String(x.category||"").trim(),v=Number(x.sort)||0;if(!first.has(c)||v<first.get(c))first.set(c,v);}
+  return [...first.keys()].sort((a,b)=>first.get(a)-first.get(b)||(a===""?1:b===""?-1:a.localeCompare(b,"ko")));
+}
 const supCats=list=>[...new Set((list||[]).map(x=>String(x.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"));
 // 재고 수량을 바꾼 뒤 그 줄만 고쳐 그려요(화면 새로고침 없이). 기한 지난 입고분부터 소진되므로 가용 수량도 맞춰 줘요
 function supApply(x,supply){
@@ -12304,7 +12319,7 @@ async function supExport(items,store,today){
   try{
     if(!window.XLSX)await loadScript(LIB.xlsx);
     const cats=supCats(items),base=(a,b)=>(a.sort||0)-(b.sort||0)||a.name.localeCompare(b.name,"ko");
-    const list=cats.length?[...cats,""].flatMap(c=>items.filter(x=>(x.category||"")===c).sort(base)):items.slice().sort(base);
+    const list=cats.length?supGroupOrder(items).flatMap(c=>items.filter(x=>(x.category||"")===c).sort(base)):items.slice().sort(base);
     const usable=x=>Number.isFinite(x.usable_qty)?x.usable_qty:Number(x.qty)||0;
     const head=["카테고리","품목명","남은 수량","기준 수량","단위","상태","가용 수량","가장 이른 유통기한","구입처","메모","최근 수정"];
     const rows=list.map(x=>{const low=usable(x)<=(Number(x.min_qty)||0),exp=x.expiry_on?(x.expiry_on<today?"기한 지남":""):"";
@@ -12501,7 +12516,7 @@ function renderStoreStock(panel,store,result,selected,pending){
     const pool=items.filter(x=>inCat(x)&&(!q||norm([x.name,x.category,x.vendor,x.memo].join(" ")).includes(q)));
     const key=F2.key,shown=pool.filter(has[key]).sort(sorter[F2.sort]||sorter.base);
     const grouped=cats.length&&!F2.cat;
-    const listHtml=!shown.length?empty(q||F2.cat?"조건에 맞는 품목이 없어요":"해당하는 품목이 없어요"):grouped?[...cats,""].map(c=>{const g=shown.filter(x=>(x.category||"")===c);return g.length?`<div class="stock-cat-h">${esc(c||"미분류")} <span class="cnt">${g.length}</span></div>${supplyRows(g,store,today,pending,{hideQty})}`:"";}).join(""):supplyRows(shown,store,today,pending,{hideQty});
+    const listHtml=!shown.length?empty(q||F2.cat?"조건에 맞는 품목이 없어요":"해당하는 품목이 없어요"):grouped?supGroupOrder(items).map(c=>{const g=shown.filter(x=>(x.category||"")===c);return g.length?`<div class="stock-cat-h">${esc(c||"미분류")} <span class="cnt">${g.length}</span></div>${supplyRows(g,store,today,pending,{hideQty})}`:"";}).join(""):supplyRows(shown,store,today,pending,{hideQty});
     const tools=items.length?`<div class="stock-tools"><input type="search" id="su-q" placeholder="품목·카테고리·구입처 검색" value="${esc(F2.q||"")}" aria-label="재고 검색">
       ${cats.length?`<select id="su-cat" aria-label="카테고리"><option value="">모든 카테고리</option>${cats.map(c=>`<option value="${esc(c)}" ${F2.cat===c?"selected":""}>${esc(c)}</option>`).join("")}${items.some(x=>!x.category)?`<option value="__none" ${F2.cat==="__none"?"selected":""}>미분류</option>`:""}</select>`:""}
       <select id="su-sort" aria-label="정렬">${SORTS.filter(([k])=>!(hideQty&&(k==="low"||k==="high"))).map(([k,l])=>`<option value="${k}" ${F2.sort===k?"selected":""}>${l}</option>`).join("")}</select></div>`:"";
@@ -12527,27 +12542,32 @@ function renderStoreStock(panel,store,result,selected,pending){
   // 순서 편집: ⋮⋮ 손잡이를 끌거나(마우스·손가락) ▲▼로 옮기고, 저장하면 한 번에 보내요. 카테고리 안에서만 옮겨요
   function drawReorder(){
     const cats=supCats(items),base=(a,b)=>(a.sort||0)-(b.sort||0)||a.name.localeCompare(b.name,"ko");
-    const groups=cats.length?[...cats,""].map(c=>[c,items.filter(x=>(x.category||"")===c).sort(base)]).filter(([,g])=>g.length):[["",items.slice().sort(base)]];
+    const groups=cats.length?supGroupOrder(items).map(c=>[c,items.filter(x=>(x.category||"")===c).sort(base)]).filter(([,g])=>g.length):[["",items.slice().sort(base)]];
+    const grip=(label,cls="ro-grip")=>`<button type="button" class="${cls}" aria-label="${label} 끌어서 옮기기" title="끌어서 옮기기">⋮⋮</button>`;
+    const arrows=(label,attr)=>`<span class="ro-btns"><button type="button" class="btn btn-xs" ${attr}="-1" aria-label="${label} 위로">▲</button><button type="button" class="btn btn-xs" ${attr}="1" aria-label="${label} 아래로">▼</button></span>`;
     panel.innerHTML=`<div class="store-page-head"><h2>순서 편집 <span class="cnt">${items.length}종</span></h2><span class="ph-btns"><button class="btn btn-sm btn-ghost" id="ro-cancel">취소</button><button class="btn btn-sm btn-pri" id="ro-save">순서 저장</button></span></div>
-      <p class="hint ro-hint">⋮⋮ 손잡이를 끌어서 놓거나 ▲ ▼ 버튼으로 옮기세요. ${cats.length?"카테고리 안에서만 옮길 수 있어요. ":""}다 옮긴 뒤 <b>순서 저장</b>을 눌러요.</p>
-      ${groups.map(([c,g])=>`${cats.length?`<div class="stock-cat-h">${esc(c||"미분류")} <span class="cnt">${g.length}</span></div>`:""}<ol class="ro-list">${g.map(x=>`<li class="ro-row" data-id="${esc(x.id)}"><button type="button" class="ro-grip" aria-label="${esc(x.name)} 끌어서 옮기기" title="끌어서 옮기기">⋮⋮</button><span class="ro-nm">${esc(x.name)}</span><span class="ro-btns"><button type="button" class="btn btn-xs" data-ro="-1" aria-label="${esc(x.name)} 위로">▲</button><button type="button" class="btn btn-xs" data-ro="1" aria-label="${esc(x.name)} 아래로">▼</button></span></li>`).join("")}</ol>`).join("")}`;
+      <p class="hint ro-hint">⋮⋮ 손잡이를 끌어서 놓거나 ▲ ▼ 버튼으로 옮기세요.${cats.length?" <b>카테고리 제목의 손잡이</b>를 끌면 카테고리를 통째로 옮겨요. 품목은 카테고리 안에서만 옮길 수 있어요.":""} 다 옮긴 뒤 <b>순서 저장</b>을 눌러요.</p>
+      <div class="ro-groups">${groups.map(([c,g])=>`<section class="ro-group" data-cat="${esc(c)}">${cats.length?`<div class="ro-cat">${grip(`${esc(c||"미분류")} 카테고리`,"ro-grip ro-cgrip")}<b>${esc(c||"미분류")}</b><span class="cnt">${g.length}</span>${arrows(`${esc(c||"미분류")} 카테고리`,"data-ro-cat")}</div>`:""}<ol class="ro-list">${g.map(x=>`<li class="ro-row" data-id="${esc(x.id)}">${grip(esc(x.name))}<span class="ro-nm">${esc(x.name)}</span>${arrows(esc(x.name),"data-ro")}</li>`).join("")}</ol></section>`).join("")}</div>`;
     let dirty=false;
-    const move=(li,dir)=>{const to=dir<0?li.previousElementSibling:li.nextElementSibling;if(!to)return;dir<0?to.before(li):to.after(li);dirty=true;};
-    panel.querySelectorAll("[data-ro]").forEach(b=>b.onclick=()=>{const li=b.closest(".ro-row");move(li,Number(b.dataset.ro));b.focus();});
+    const move=(el,dir)=>{const to=dir<0?el.previousElementSibling:el.nextElementSibling;if(!to)return;dir<0?to.before(el):to.after(el);dirty=true;};
+    const target=g=>g.classList.contains("ro-cgrip")?g.closest(".ro-group"):g.closest(".ro-row");
+    panel.querySelectorAll("[data-ro]").forEach(b=>b.onclick=()=>{move(b.closest(".ro-row"),Number(b.dataset.ro));b.focus();});
+    panel.querySelectorAll("[data-ro-cat]").forEach(b=>b.onclick=()=>{move(b.closest(".ro-group"),Number(b.dataset.roCat));b.focus();b.scrollIntoView({block:"nearest"});});
     panel.querySelectorAll(".ro-grip").forEach(g=>{
-      g.onkeydown=e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();move(g.closest(".ro-row"),e.key==="ArrowUp"?-1:1);g.focus();}};
+      g.onkeydown=e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();move(target(g),e.key==="ArrowUp"?-1:1);g.focus();}};
+      // 품목 줄이든 카테고리 묶음이든 같은 방식: 같은 부모 안의 형제 사이에서 포인터 높이에 맞춰 자리를 바꿔요
       g.onpointerdown=e=>{
         if(e.button>0)return;e.preventDefault();
-        const li=g.closest(".ro-row"),list=li.parentElement,pid=e.pointerId;li.classList.add("dragging");
+        const el=target(g),box=el.parentElement,pid=e.pointerId;el.classList.add("dragging");
         const onMove=ev=>{
           if(ev.pointerId!==pid)return;ev.preventDefault();
-          const rows=[...list.children].filter(r=>r!==li);
-          const after=rows.find(r=>{const b=r.getBoundingClientRect();return ev.clientY<b.top+b.height/2;});
-          if(after){if(li.nextElementSibling!==after){after.before(li);dirty=true;}}else if(list.lastElementChild!==li){list.append(li);dirty=true;}
-          const top=60,bottom=innerHeight-60;if(ev.clientY<top)scrollBy(0,-12);else if(ev.clientY>bottom)scrollBy(0,12);
+          const sibs=[...box.children].filter(r=>r!==el);
+          const after=sibs.find(r=>{const b=r.getBoundingClientRect();return ev.clientY<b.top+Math.min(b.height/2,40);});
+          if(after){if(el.nextElementSibling!==after){after.before(el);dirty=true;}}else if(box.lastElementChild!==el){box.append(el);dirty=true;}
+          const top=60,bottom=innerHeight-60;if(ev.clientY<top)scrollBy(0,-14);else if(ev.clientY>bottom)scrollBy(0,14);
         };
-        // 줄을 옮기면 요소의 포인터 캡처가 풀리므로 문서 전체에서 따라가요
-        const onUp=ev=>{if(ev.pointerId!==pid)return;li.classList.remove("dragging");document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);document.removeEventListener("pointercancel",onUp);li.querySelector(".ro-grip")?.focus();};
+        // 요소를 옮기면 포인터 캡처가 풀리므로 문서 전체에서 따라가요
+        const onUp=ev=>{if(ev.pointerId!==pid)return;el.classList.remove("dragging");document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);document.removeEventListener("pointercancel",onUp);g.focus();};
         document.addEventListener("pointermove",onMove,{passive:false});document.addEventListener("pointerup",onUp);document.addEventListener("pointercancel",onUp);
       };
     });
