@@ -12031,8 +12031,24 @@ function supModal(x,store){
 }
 
 /* ── 재고 엑셀 가져오기: 머리글로 칸을 알아보고, 같은 이름은 고치고 새 이름은 추가 ── */
-const SUP_COLS={name:["품목명","품목","품명","이름","상품명","제품명","물품명","물품","자재명","소모품"],qty:["남은수량","현재고","현재수량","재고수량","재고","수량","잔량","잔여수량"],min_qty:["기준수량","최소수량","최소재고","안전재고","적정재고","발주점","발주기준","최소"],unit:["단위"],vendor:["구입처","구매처","거래처","업체명","업체","구매링크","링크"],memo:["메모","비고"]};
-const SUP_LABEL={name:"품목명",qty:"남은 수량",min_qty:"기준 수량",unit:"단위",vendor:"구입처",memo:"메모"};
+const SUP_COLS={name:["품목명","품목","품명","이름","상품명","제품명","물품명","물품","자재명","소모품"],qty:["남은수량","현재고","현재수량","재고수량","재고","수량","잔량","잔여수량"],min_qty:["기준수량","최소수량","최소재고","안전재고","적정재고","발주점","발주기준","최소"],unit:["단위"],vendor:["구입처","구매처","거래처","업체명","업체","구매링크","링크"],memo:["메모","비고"],expiry:["유통기한","소비기한","유효기한","유통기한일","만료일","기한"]};
+const SUP_LABEL={name:"품목명",qty:"남은 수량",min_qty:"기준 수량",unit:"단위",vendor:"구입처",memo:"메모",expiry:"유통기한"};
+// 엑셀 날짜: 일련번호(46000 같은 숫자)·2026-12-31·2026.12.31·2026/12/31·26.12.31·20261231 → YYYY-MM-DD, 못 읽으면 ""
+function supDate(v){
+  if(v===""||v==null)return"";
+  let y,m,d;
+  if(typeof v==="number"&&v>20000&&v<80000){const t=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);y=t.getUTCFullYear();m=t.getUTCMonth()+1;d=t.getUTCDate();}
+  else{
+    const x=String(v).trim().replace(/\s/g,"");let a;
+    if((a=x.match(/^(\d{4})(\d{2})(\d{2})$/)))[,y,m,d]=a;
+    else if((a=x.match(/^(\d{2}|\d{4})[-./년](\d{1,2})[-./월](\d{1,2})일?\.?$/))){[,y,m,d]=a;if(y.length===2)y="20"+y;}
+    else return"";
+    y=+y;m=+m;d=+d;
+  }
+  const t=new Date(Date.UTC(y,m-1,d));
+  if(t.getUTCFullYear()!==y||t.getUTCMonth()!==m-1||t.getUTCDate()!==d||y<2000||y>2100)return"";
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+}
 function supSheet(rows){
   const key=c=>String(c??"").replace(/\([^)]*\)/g,"").replace(/\s/g,"");
   for(let i=0;i<Math.min(rows.length,15);i++){
@@ -12043,7 +12059,7 @@ function supSheet(rows){
   return null;
 }
 function supImport(items,store){
-  modal("재고 엑셀 가져오기",`<p class="hint" style="margin:-4px 0 12px">첫 줄(머리글)에 <b>품목명</b>이 있으면 돼요. <b>수량 · 기준 수량(최소 수량) · 단위 · 구입처 · 메모</b> 칸은 있으면 함께 넣어요. 이 매장에 같은 이름의 품목이 있으면 새로 만들지 않고 값을 고쳐요.</p>
+  modal("재고 엑셀 가져오기",`<p class="hint" style="margin:-4px 0 12px">첫 줄(머리글)에 <b>품목명</b>이 있으면 돼요. <b>수량 · 기준 수량(최소 수량) · 단위 · 구입처 · 메모 · 유통기한</b> 칸은 있으면 함께 넣어요. 이 매장에 같은 이름의 품목이 있으면 새로 만들지 않고 값을 고쳐요.</p>
     <div class="drop" id="sx-drop"><b>엑셀 파일을 끌어다 놓거나 눌러서 선택</b>.xlsx · .xls · .csv<input type="file" id="sx-file" accept=".xlsx,.xls,.csv" class="hidden"></div>
     <div id="sx-result"></div>`,`<button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" id="sx-go" disabled>가져오기</button>`);
   const drop=$("#sx-drop"),inp=$("#sx-file"),out=$("#sx-result"),go=$("#sx-go");let plan=null;
@@ -12071,30 +12087,38 @@ function supImport(items,store){
         for(const f of ["qty","min_qty"])if(H[f]!=null){const n=num(r[H[f]]);if(Number.isNaN(n))bad=`${SUP_LABEL[f]}가 숫자가 아니에요`;else if(n!=null)row[f]=n;}
         for(const f of ["unit","vendor","memo"])if(H[f]!=null){const v=String(r[H[f]]??"").trim();if(v)row[f]=v;}
         if(bad){skip.push(`${line}행 "${name}": ${bad}`);return;}
-        const ex=byName.get(k);(ex?edit:add).push({row,ex});
+        let expiry="";
+        if(H.expiry!=null&&String(r[H.expiry]??"").trim()){expiry=supDate(r[H.expiry]);if(!expiry)skip.push(`${line}행 "${name}": 유통기한(${String(r[H.expiry]).trim().slice(0,20)})을 날짜로 읽지 못해 기한 없이 넣어요`);}
+        const ex=byName.get(k);(ex?edit:add).push({row,ex,expiry});
       });
       plan={add,edit};
       const cols=Object.keys(H).map(f=>SUP_LABEL[f]).join(" · ");
-      const li=(x,tag)=>`<li><b>${esc(x.row.name)}</b> <span class="hint">${tag}${x.row.qty!=null?` · 수량 ${x.ex&&x.ex.qty!==x.row.qty?`${x.ex.qty} → `:""}${x.row.qty}`:""}${x.row.min_qty!=null?` · 기준 ${x.row.min_qty}`:""}${x.row.unit?` · ${esc(x.row.unit)}`:""}</span></li>`;
+      const li=(x,tag)=>`<li><b>${esc(x.row.name)}</b> <span class="hint">${tag}${x.row.qty!=null?` · 수량 ${x.ex&&x.ex.qty!==x.row.qty?`${x.ex.qty} → `:""}${x.row.qty}`:""}${x.row.min_qty!=null?` · 기준 ${x.row.min_qty}`:""}${x.row.unit?` · ${esc(x.row.unit)}`:""}${x.expiry?` · 기한 ${fmtD(x.expiry)}`:""}</span></li>`;
       out.innerHTML=`<p class="hint" style="margin:12px 0 6px">읽은 칸: ${cols}</p>
-        <p style="margin:0 0 8px"><b>새로 추가 ${add.length}개</b> · <b>값 고침 ${edit.length}개</b>${skip.length?` · <b class="d-late">건너뜀 ${skip.length}개</b>`:""}</p>
+        <p style="margin:0 0 8px"><b>새로 추가 ${add.length}개</b> · <b>값 고침 ${edit.length}개</b>${skip.length?` · <b class="d-late">확인 필요 ${skip.length}줄</b>`:""}</p>
         <ul class="sx-list" style="max-height:240px;overflow:auto;margin:0;padding-left:18px;font-size:13.5px;line-height:1.8">${add.map(x=>li(x,"새 품목")).join("")}${edit.map(x=>li(x,"있는 품목")).join("")}</ul>
-        ${skip.length?`<details style="margin-top:8px"><summary class="hint">건너뛴 줄 보기</summary><ul class="hint" style="padding-left:18px">${skip.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`:""}`;
+        ${skip.length?`<details style="margin-top:8px"><summary class="hint">건너뛰거나 바꾼 줄 보기</summary><ul class="hint" style="padding-left:18px">${skip.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`:""}`;
       go.disabled=!(add.length+edit.length);
       go.textContent=`${add.length+edit.length}개 가져오기`;
     }catch(e){out.innerHTML=`<div class="sp-box warn">파일을 읽지 못했어요. 엑셀(.xlsx·.xls)이나 CSV 파일인지 확인해 주세요.</div>`;}
   }
   go.onclick=async()=>{
     if(!plan)return;go.disabled=true;
-    const todo=[...plan.add,...plan.edit];let done=0,fail=0,sort=SP.sup.length;
-    for(const {row,ex} of todo){
+    const todo=[...plan.add,...plan.edit];let done=0,fail=0,dated=0,undatedFail=0,sort=SP.sup.length;
+    for(const {row,ex,expiry} of todo){
       go.textContent=`가져오는 중… ${done+fail+1}/${todo.length}`;
       const body=ex?Object.assign({id:ex.id},row):Object.assign({branch_id:store.id,qty:0,min_qty:1,unit:"개",sort:++sort},row);
       if(ex){if(body.qty===Number(ex.qty))delete body.qty;else if("qty" in body)body.expectedQty=Number(ex.qty);}
-      try{const r=await call("sup/save",body);upd(SP.sup,r.supply);done++;}catch(e){fail++;}
+      let saved=null;
+      try{const r=await call("sup/save",body);upd(SP.sup,r.supply);saved=r.supply;done++;}catch(e){fail++;}
+      if(!saved||!expiry)continue;
+      // 기한 없는 수량에 이 유통기한을 붙여요(이미 기한이 붙은 수량은 그대로)
+      const newQty=Number(saved.qty)||0,tracked=ex?Math.min(newQty,Math.max(0,(Number(ex.qty)||0)-(Number(ex.undated_qty)||0))):0,lotQty=newQty-tracked;
+      if(lotQty<=0)continue;
+      try{const r=await api("sp/stock/lot/save",{storeId:store.id,supplyId:saved.id,expiresOn:expiry,qty:lotQty,requestId:typeof crypto.randomUUID==="function"?crypto.randomUUID():uid("lot")});if(r&&r.ok)dated++;else undatedFail++;}catch(e){undatedFail++;}
     }
     closeModal();route();
-    toast(fail?`${done}개를 가져왔고 ${fail}개는 저장하지 못했어요. 다시 시도해 주세요.`:`재고 ${done}개를 가져왔어요.`);
+    toast(`재고 ${done}개를 가져왔어요.${dated?` 유통기한 ${dated}개를 붙였어요.`:""}${fail?` ${fail}개는 저장하지 못했어요.`:""}${undatedFail?` ${undatedFail}개는 유통기한을 붙이지 못했어요.`:""}`);
   };
 }
 
