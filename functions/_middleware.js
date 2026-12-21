@@ -7876,6 +7876,59 @@ async function stockExpiryRun(db, now) {
 }
 TICK_JOBS.push(stockExpiryRun);
 
+/* ── 재고 부족 알림 — 유통기한 알림과 같은 방식: 하루 한 번(오전 8시 이후), 매장마다 한 줄
+   · 남은(쓸 수 있는) 수량이 기준 수량 이하인 품목 중, 오늘 새로 부족해진 것과 3일째 부족한데 아직 발주하지 않은 것만 알려요.
+   · 진행 중인 발주(요청·주문·부분 입고)가 있는 품목은 알리지 않아요.
+   · 언제부터 부족했는지는 워크스페이스마다 mw_meta('stock_low:<ws>')에 {품목 id: 처음 부족해진 날}로 기억해요. */
+async function stockLowRun(db, now) {
+  if (kstHour(now) < 8) return {};
+  const today = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  const got = await db.prepare("UPDATE mw_meta SET v=?1 WHERE k='stock_low' AND v<?1").bind(today).run();
+  if (!(got.meta && got.meta.changes)) {
+    const ins = await db.prepare("INSERT OR IGNORE INTO mw_meta(k,v) VALUES('stock_low',?1)").bind(today).run();
+    if (!(ins.meta && ins.meta.changes)) return {};
+  }
+  const rows = (await db.prepare(`SELECT s.ws, s.id, s.branch_id, e.data AS store, s.name, s.unit, s.qty, s.min_qty,
+      MAX(0,s.qty-COALESCE(SUM(CASE WHEN l.expires_on<?1 THEN l.remaining_qty END),0)) AS usable_qty,
+      EXISTS (SELECT 1 FROM sp_purchase_order o WHERE o.ws=s.ws AND o.supply_id=s.id AND o.status IN ('requested','ordered','partial')) AS ordered
+      FROM sp_sup s JOIN ent e ON e.ws=s.ws AND e.kind='store' AND e.id=s.branch_id AND e.deleted=0
+      JOIN workspaces w ON w.id=s.ws AND w.status='active'
+      LEFT JOIN sp_stock_lot l ON l.ws=s.ws AND l.supply_id=s.id AND l.remaining_qty>0
+      GROUP BY s.ws, s.id HAVING usable_qty<=s.min_qty ORDER BY s.ws, s.branch_id, s.sort, s.name LIMIT 5000`).bind(today).all()).results || [];
+  const prevRows = (await db.prepare("SELECT k, v FROM mw_meta WHERE k LIKE 'stock_low:%'").all()).results || [];
+  const prev = new Map(prevRows.map(r => [r.k.slice(10), parse(r.v) || {}]));
+  const byWs = new Map();
+  for (const r of rows) { if (!byWs.has(r.ws)) byWs.set(r.ws, []); byWs.get(r.ws).push(r); }
+  const save = [], mgrs = new Map();
+  for (const ws of new Set([...byWs.keys(), ...prev.keys()])) {
+    const list = byWs.get(ws) || [], old = prev.get(ws) || {}, next = {};
+    for (const r of list) next[r.id] = old[r.id] || today;
+    save.push(list.length ? db.prepare("INSERT OR REPLACE INTO mw_meta(k,v) VALUES(?1,?2)").bind("stock_low:" + ws, JSON.stringify(next)) : db.prepare("DELETE FROM mw_meta WHERE k=?1").bind("stock_low:" + ws));
+  }
+  if (save.length) await db.batch(save);
+  let sent = 0;
+  for (const [ws, list] of byWs) {
+    const old = prev.get(ws) || {};
+    const tell = list.filter(r => !r.ordered && (!old[r.id] || addDaysS(old[r.id], 3) === today));
+    const stores = new Map();
+    for (const r of tell) { if (!stores.has(r.branch_id)) stores.set(r.branch_id, []); stores.get(r.branch_id).push(r); }
+    for (const [storeId, items] of stores) {
+      const store = parse(items[0].store) || {};
+      if (!mgrs.has(ws)) mgrs.set(ws, await whoIs(db, ws, ["admin", "staff"]));
+      await notify(db, ws, [...mgrs.get(ws), store.managerId].filter(Boolean), {
+        type: "store",
+        title: `재고 부족 ${items.length}개 · ${clip(store.name || "매장", 30)}`,
+        body: items.slice(0, 8).map(r => `${r.name} ${r.usable_qty}${r.unit || ""} 남음(기준 ${r.min_qty}${old[r.id] ? ", 3일째 부족" : ""})`).join(" · ") + (items.length > 8 ? ` 외 ${items.length - 8}개` : ""),
+        url: "#/store/" + encodeURIComponent(storeId) + "/inventory",
+        tag: "stock-low-" + storeId
+      });
+      sent++;
+    }
+  }
+  return { stockLow: sent };
+}
+TICK_JOBS.push(stockLowRun);
+
 /* ═════════ 문자·알림톡 — 내 발송 계정(솔라피)으로 고객·거래처에게 거래 안내를 보내요 ═════════
    · 워크스페이스마다 자기 솔라피 계정의 API 키를 연결해요. 키는 금고(MW_VAULT_KEY)로 암호화해 두고 화면으로 다시 보내지 않아요.
    · 보내는 것은 거래와 관련된 안내(견적·청구·납품·발주·명세서·예약 안내)뿐이에요. 광고 문자는 받지 않아요.
