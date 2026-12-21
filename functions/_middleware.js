@@ -12,7 +12,7 @@
    · 스페이스: 예약 → 청소 배정 → 체크리스트 → 확인 → 손익. HOSTDB(읽기)는 운영자 워크스페이스에서만, SPACEDB(1회 가져오기)는 운영자만.
    · 무료 요금제 한도(요청당 쿼리 50회)를 넘지 않도록 여러 건의 쓰기는 한 문장으로 묶어 처리해요. */
 
-const SCHEMA = "31";
+const SCHEMA = "32";
 const PLANS = ["basic", "pro"];
 const MODULES = ["space", "outsourcing", "commerce", "tax", "people", "marketing", "creator", "edu"];
 const BASE_MODULES = ["outsourcing", "people", "space"];   // 거래·피플·마이스토어 — 기본 기능이라 등급과 관계없이 늘 켜져 있어요
@@ -191,7 +191,7 @@ async function ensure(db) {
   if (READY) return;
   let v = null;
   try { const r = await db.prepare("SELECT v FROM mw_meta WHERE k='schema'").first(); v = r && r.v; } catch (e) { v = null; }
-  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
+  if (![SCHEMA, "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"].includes(v)) {
     // 표 만들기는 묶음(exec)으로 — 무료 플랜의 요청당 쿼리 수 한도를 넘지 않도록
     for (const group of [DDL, SP_DDL, OS_DDL, CM_DDL, TX_DDL, PP_DDL, MK_DDL, CR_DDL, ED_DDL, ADM_DDL, INV_DDL, NT_DDL, MSG_DDL, HT_DDL]) await db.exec(group.join("\n"));
     const have = {};
@@ -206,7 +206,7 @@ async function ensure(db) {
     // 운영자 워크스페이스는 프로 + 스페이스로 시작해요 (처음 올릴 때 한 번)
     if (v !== "4") await db.prepare("UPDATE workspaces SET plan='pro', modules=CASE WHEN modules='[]' THEN '[\"space\"]' ELSE modules END WHERE id IN (SELECT ws FROM accounts WHERE is_owner=1)").run();
   }
-  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
+  if (![SCHEMA, "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"].includes(v)) {
     if (!["16", "17", "18", "19"].includes(v)) await db.exec(SP_ORDER_DDL.join("\n"));
     if (!["17", "18", "19"].includes(v)) await db.prepare(SP_RES_PAYMENT_DDL).run();
     if (!["18", "19"].includes(v)) await db.exec(OS_VENDOR_DDL.join("\n"));
@@ -216,18 +216,18 @@ async function ensure(db) {
     }
     await db.exec(SP_STORE_CHAT_DDL.join("\n"));
   }
-  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
+  if (![SCHEMA, "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"].includes(v)) {
     try { await db.prepare("ALTER TABLE accounts ADD COLUMN chat_identity TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
     await db.exec(WORKSPACE_CHAT_DDL.join("\n"));
     await db.prepare(WORKSPACE_CHAT_IDENTITY_TRIGGER).run();
     await db.prepare("UPDATE accounts SET chat_identity=lower(hex(randomblob(16))) WHERE chat_identity IS NULL").run();
   }
-  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
+  if (![SCHEMA, "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"].includes(v)) {
     try { await db.prepare("ALTER TABLE os_invoice ADD COLUMN store_id TEXT").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
-  if (![SCHEMA, "24", "25", "26", "27", "28", "29", "30"].includes(v)) {
+  if (![SCHEMA, "24", "25", "26", "27", "28", "29", "30", "31"].includes(v)) {
     if (v !== "23" && isStaging(db.env)) await db.exec(STORE_VAULT_DDL.join("\n"));
     for (const table of ["sp_store_chat", "wc_message"]) {
       try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN quote_id TEXT`).run(); }
@@ -285,6 +285,11 @@ async function ensure(db) {
     try { await db.prepare("ALTER TABLE wc_member ADD COLUMN read_sequence INTEGER NOT NULL DEFAULT 0").run(); }
     catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; added = false; }
     if (added) await db.prepare("UPDATE wc_member SET read_sequence=COALESCE((SELECT max(sequence) FROM wc_message m WHERE m.ws=wc_member.ws AND m.room_id=wc_member.room_id),0)").run();
+  }
+  if (v !== SCHEMA) {
+    // 32: 재고 품목 카테고리
+    try { await db.prepare("ALTER TABLE sp_sup ADD COLUMN category TEXT").run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
   }
   if (v !== SCHEMA) {
     await db.exec(FILES_DDL.join("\n"));
@@ -2173,7 +2178,7 @@ const SPC = {
   sp_read: ["notice_id", "member_id", "member_name", "read_at"],
   sp_log: ["ran_at", "by_name", "ok", "added", "updated", "removed", "skipped", "message"],
   sp_day: ["branch_id", "date", "sales", "guests", "cash_open", "cash_out", "cash_close", "note", "status", "closed_by", "closed_name", "closed_at", "check_by", "check_name", "check_at"],
-  sp_sup: ["id", "branch_id", "name", "unit", "qty", "min_qty", "vendor", "memo", "sort", "updated_at", "updated_name"],
+  sp_sup: ["id", "branch_id", "name", "unit", "qty", "min_qty", "vendor", "memo", "sort", "updated_at", "updated_name", "category"],
   sp_purchase_order: ["id", "branch_id", "supply_id", "item_name", "unit", "requested_qty", "received_qty", "status", "note", "requested_at", "requested_by", "requested_member_id", "ordered_at", "ordered_by", "completed_at", "request_id"],
   sp_purchase_receipt: ["id", "order_id", "qty", "at", "by_name", "member_id", "request_id"],
   sp_stock_lot: ["id", "store_id", "supply_id", "receipt_id", "qty", "remaining_qty", "expires_on", "original_expires_on", "received_at", "member_id", "request_id"],
@@ -2643,7 +2648,7 @@ function spCalendarDate(value) {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 }
 function spStockSummary(where) {
-  return `SELECT s.id,s.branch_id,s.name,s.unit,s.qty,s.min_qty,s.vendor,s.memo,s.sort,s.updated_at,s.updated_name,
+  return `SELECT s.id,s.branch_id,s.name,s.unit,s.qty,s.min_qty,s.vendor,s.memo,s.sort,s.updated_at,s.updated_name,s.category,
     MAX(0,s.qty-COALESCE(SUM(CASE WHEN l.expires_on<?2 THEN l.remaining_qty END),0)) AS usable_qty,
     MAX(0,s.qty-COALESCE(SUM(l.remaining_qty),0)) AS undated_qty, MIN(l.expires_on) AS expiry_on
     FROM sp_sup s ${SP_STOCK_STORE_JOIN}
@@ -3320,6 +3325,7 @@ const SPACE = {
       if ("min_qty" in b) o.min_qty = q(b.min_qty);
       if ("vendor" in b) o.vendor = clip(b.vendor, 300);
       if ("memo" in b) o.memo = clip(b.memo, 300);
+      if ("category" in b) o.category = clip(String(b.category ?? "").trim(), 40);
       if ("sort" in b) o.sort = intOr(b.sort, 0);
     }
     if ("qty" in b) o.qty = q(b.qty);
@@ -3355,7 +3361,7 @@ const SPACE = {
       return json({ ok: true, v: Number(spFirst(version)?.v), supply });
     }
     if (!o.name) return fail("bad-request");
-    const row = Object.assign({ id: uid("su"), branch_id: null, name: "", unit: "개", qty: 0, min_qty: 0, vendor: "", memo: "", sort: 99 }, o);
+    const row = Object.assign({ id: uid("su"), branch_id: null, name: "", unit: "개", qty: 0, min_qty: 0, vendor: "", memo: "", sort: 99, category: "" }, o);
     const { v } = await spRun(db, me, spBulk(db, "sp_sup", me.ws, [row]));
     return json({ ok: true, v, supply: row });
   },

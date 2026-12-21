@@ -1460,7 +1460,7 @@ async function checkOrderBrowser({ admin, staff, mobile, base, actors, supplies 
   await orderDialog(admin).getByLabel(/유통기한/).fill(expiresOn);
   await admin.locator("[data-order-receive]").click();
   await inboundA.getByText("부분 입고", { exact: true }).waitFor();
-  await inboundA.getByText("미입고 3 개", { exact: true }).waitFor();
+  await inboundA.locator("[data-order-remaining]").getByText("3 개", { exact: true }).waitFor();
   const partialStock = (await readStorePage(actors.admin, STORE_A, "inventory")).items.find(item => item.id === stockA.id);
   assert.equal(partialStock.qty, stockA.qty + 2);
   assert.equal(partialStock.expiry_on, expiresOn);
