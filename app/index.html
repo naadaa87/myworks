@@ -4192,6 +4192,7 @@ const canUseStoreOperations=()=>LAYOUT.operationsEnabled()&&modOn("space");
 const canUseStoreLabor=()=>LAYOUT.operationsEnabled()&&modOn("people");
 const canUseVendorPayables=()=>LAYOUT.operationsEnabled()&&modOn("outsourcing");
 const canUseStoreVault=()=>STAGING&&LAYOUT.enabled();
+let storeGroupLanding="";   // 매장 탭 묶음을 눌러 들어온 첫 화면 주소
 const storeSummaryUrl="#/stores";   // 매장 모아보기는 전체 매장 화면에 합쳤어요 (#/stores/summary는 이리로 옮겨요)
 let storeDirectoryScroll=0,storeDirectoryReturn="",focusedStoreRecordRoute="";
 let storeOriginalReturn=null;
@@ -4844,7 +4845,9 @@ const NAV_BACK=(()=>{   // 앱 안에서 지나온 화면 — 뒤로 가기가 �
   const track=h=>{if(stack[stack.length-1]===h)return;if(stack[stack.length-2]===h)stack.pop();else stack.push(h);save();};
   const parent=h=>{const [pg,a]=h.replace(/^#\/?/,"").split("/");const up={store:"#/stores",project:"#/projects",chat:"#/chat",space:"#/dashboard"};return a&&up[pg]?up[pg]:(pg==="stores"&&a?"#/stores":"#/dashboard");};
   const back=()=>{if(stack.length>1)history.back();else{const to=parent(location.hash);stack=[];save();go(to);}};
-  return {track,back};
+  // 지금 화면을 기록에 남기지 않고 바꿉니다 (뒤로 가기가 이 화면을 건너뜀)
+  const replace=h=>{if(stack[stack.length-1]===location.hash){stack.pop();save();}location.replace(h);};
+  return {track,back,replace};
 })();
 function menuSheet(){openModal(menuHtml());}
 const isPhone=()=>matchMedia("(max-width:820px)").matches&&!!$("#tabbar #tb-more");
@@ -21642,8 +21645,13 @@ document.addEventListener("click",e=>{
     case"open-store":e.stopPropagation();go(storeUrl(id));break;
     case"open-store-page":{
       const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeGroupPage||b.dataset.storeShortcut;
-      if(page==="my"&&b.dataset.storeSub!==undefined){go("#/store/"+encodeURIComponent(id)+"/my"+(b.dataset.storeSub?"/"+b.dataset.storeSub:""));break;}
-      go(storeUrl(id,page==="overview"?"info":page,current?.month,{day:current?.page==="reservations"?current.day:""}));break;
+      const url=page==="my"&&b.dataset.storeSub!==undefined?"#/store/"+encodeURIComponent(id)+"/my"+(b.dataset.storeSub?"/"+b.dataset.storeSub:""):storeUrl(id,page==="overview"?"info":page,current?.month,{day:current?.page==="reservations"?current.day:""});
+      // 묶음을 눌러 그 첫 화면에 들어온 직후 세부 탭을 고르면, 첫 화면을 기록에 남기지 않습니다 — 뒤로 가기 한 번에 이전 탭으로
+      const landed=storeGroupLanding&&location.hash.split("?")[0]===storeGroupLanding;
+      storeGroupLanding="";
+      if(b.dataset.storeGroupPage!==undefined&&!b.dataset.storePage){go(url);storeGroupLanding=url.split("?")[0];break;}
+      if(landed&&b.closest(".store-subnav")){if(url!==location.hash)NAV_BACK.replace(url);break;}
+      go(url);break;
     }
     case"retry-store-pages":LAYOUT.refreshMenu();break;
     case"open-store-inbound":if(canUseStoreOperations())go("#/stores/inbound");break;
