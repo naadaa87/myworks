@@ -1245,7 +1245,17 @@ async function checkVendorApi({ actors, workspace, otherWorkspace }) {
   assert.deepEqual(new Map(bills.map(row => [row.storeId, [row.paid, row.remaining]])), new Map([
     [STORE_A, [280000, 20000]], [STORE_B, [150000, 0]], [STORE_C, [0, 90000]],
   ]));
-  console.log("업체 대금 API 검증 통과: 거래·돈 출처, 지점과 권한, 중복 방지, 동시 지급과 연결 복구");
+  // 등록·수정 때 입금 계좌를 같이 저장하고, 계좌를 보내지 않는 수정은 저장된 계좌를 그대로 둬요
+  const account = { bank: "가상은행", account: "000-00-000000", holder: "가상 예금주" };
+  const current = (await vendorQuery(staff, "detail", { id: c.id })).bill;
+  const same = bill => ({ ...inputC, id: bill.id, title: bill.title, total: bill.total, billDate: bill.billDate, dueDate: bill.dueDate, contactId: bill.contactId, jobId: bill.jobId, requestId: crypto.randomUUID(), revision: bill.revision });
+  const { bill: withAccount } = await vendorAction(admin, "save", { ...same(current), ...account });
+  assert.deepEqual([withAccount.bank, withAccount.account, withAccount.holder], [account.bank, account.account, account.holder]);
+  const { bill: kept } = await vendorAction(admin, "save", same(withAccount));
+  assert.deepEqual([kept.bank, kept.account, kept.holder], [account.bank, account.account, account.holder]);
+  const { bill: cleared } = await vendorAction(admin, "save", { ...same(kept), bank: "", account: "", holder: "" });
+  assert.deepEqual([cleared.bank, cleared.account, cleared.holder], ["", "", ""]);
+  console.log("업체 대금 API 검증 통과: 거래·돈 출처, 지점과 권한, 중복 방지, 동시 지급과 연결 복구, 입금 계좌 저장");
   return { a: settledA, b, c, spareC };
 }
 
