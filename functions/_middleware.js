@@ -7837,6 +7837,45 @@ async function tick(db, light) {
 const TICK_JOBS = [];   // 문자 자동 안내 · 홈택스 자동 수집이 여기에 일을 거요
 PUBLIC.tick = async function (db) { return json(await tick(db)); };
 
+/* ── 재고 유통기한 임박 알림 — 하루 한 번(한국 시간 오전 8시 이후 첫 tick), 매장마다 한 줄로 알려요
+   · 기한이 3일 남은 날, 하루 남은 날, 당일, 지난 다음 날에만 그 입고분을 넣어요(같은 묶음을 매일 반복해 알리지 않도록).
+   · 받는 사람: 관리자·직원과 그 매장 담당자. 알림 종류는 '매장·현장'(store)이라 알림 설정에서 끌 수 있어요. */
+async function stockExpiryRun(db, now) {
+  if (kstHour(now) < 8) return {};
+  const today = new Date(now + 9 * 3600e3).toISOString().slice(0, 10);
+  const got = await db.prepare("UPDATE mw_meta SET v=?1 WHERE k='stock_exp' AND v<?1").bind(today).run();
+  if (!(got.meta && got.meta.changes)) {
+    const ins = await db.prepare("INSERT OR IGNORE INTO mw_meta(k,v) VALUES('stock_exp',?1)").bind(today).run();
+    if (!(ins.meta && ins.meta.changes)) return {};
+  }
+  const marks = { [addDaysS(today, 3)]: "3일 남음", [addDaysS(today, 1)]: "내일까지", [today]: "오늘까지", [addDaysS(today, -1)]: "어제 지남" };
+  const rows = (await db.prepare(`SELECT l.ws, s.branch_id, e.data AS store, s.name, s.unit, SUM(l.remaining_qty) AS qty, l.expires_on
+      FROM sp_stock_lot l JOIN sp_sup s ON s.ws=l.ws AND s.id=l.supply_id JOIN ent e ON e.ws=s.ws AND e.kind='store' AND e.id=s.branch_id AND e.deleted=0
+      JOIN workspaces w ON w.id=l.ws AND w.status='active'
+      WHERE l.remaining_qty>0 AND l.expires_on IN (SELECT value FROM json_each(?1))
+      GROUP BY l.ws, s.id, l.expires_on ORDER BY l.ws, s.branch_id, l.expires_on, s.name LIMIT 3000`).bind(JSON.stringify(Object.keys(marks))).all()).results || [];
+  const groups = new Map();
+  for (const r of rows) { const k = r.ws + "|" + r.branch_id; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const mgrs = new Map();
+  let sent = 0;
+  for (const list of groups.values()) {
+    const { ws, branch_id: storeId } = list[0], store = parse(list[0].store) || {};
+    if (!mgrs.has(ws)) mgrs.set(ws, await whoIs(db, ws, ["admin", "staff"]));
+    const to = [...mgrs.get(ws), store.managerId].filter(Boolean);
+    const late = list.filter(r => r.expires_on < today).length;
+    await notify(db, ws, to, {
+      type: "store",
+      title: `${late === list.length ? "유통기한 지난" : "유통기한 임박"} 재고 ${list.length}개 · ${clip(store.name || "매장", 30)}`,
+      body: list.slice(0, 8).map(r => `${r.name} ${r.qty}${r.unit || ""} ${marks[r.expires_on]}`).join(" · ") + (list.length > 8 ? ` 외 ${list.length - 8}개` : ""),
+      url: "#/store/" + encodeURIComponent(storeId) + "/inventory",
+      tag: "stock-exp-" + storeId
+    });
+    sent++;
+  }
+  return { stockExp: sent };
+}
+TICK_JOBS.push(stockExpiryRun);
+
 /* ═════════ 문자·알림톡 — 내 발송 계정(솔라피)으로 고객·거래처에게 거래 안내를 보내요 ═════════
    · 워크스페이스마다 자기 솔라피 계정의 API 키를 연결해요. 키는 금고(MW_VAULT_KEY)로 암호화해 두고 화면으로 다시 보내지 않아요.
    · 보내는 것은 거래와 관련된 안내(견적·청구·납품·발주·명세서·예약 안내)뿐이에요. 광고 문자는 받지 않아요.
