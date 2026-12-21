@@ -3507,6 +3507,8 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .cm-list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-soft)}
 .cm-list li:last-child{border-bottom:0}
 .cm-acts{margin-left:auto;display:flex;gap:4px}
+.order-auto{display:block;font-size:11.5px;color:var(--sub);margin-top:2px}
+.order-auto-note{margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -6786,6 +6788,13 @@ const STORE_ORDERS=(()=>{
   }[error.code]||"처리 결과를 확인하지 못했어요. 잠시 후 다시 시도하세요.");
   const loading=()=>'<section class="card" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">발주 내역을 불러오는 중이에요.</p></section>';
 
+  // 주문 완료 후 48시간이 지나면 서버가 남은 수량을 자동 입고해요(tick). 그때까지 남은 시간을 보여 줘요
+  const AUTO_HOURS=48;
+  const autoLeft=order=>{
+    if(!["ordered","partial"].includes(order.status)||!order.orderedAt)return"";
+    const h=Math.ceil((Date.parse(order.orderedAt)+AUTO_HOURS*3600e3-Date.now())/3600e3);
+    return Number.isFinite(h)?`<span class="order-auto" title="주문 후 ${AUTO_HOURS}시간이 지나면 남은 수량을 자동으로 입고 완료해요">${h>0?`자동 입고까지 ${h>=24?Math.floor(h/24)+"일 "+(h%24?h%24+"시간":""):h+"시간"}`:"곧 자동 입고"}</span>`:"";
+  };
   // groups: [[제목,목록],...]을 주면 표 하나 안에 날짜 같은 구분 줄을 넣어요
   function renderRows(orders,overview=false,groups=null,dateHead="요청일",today=""){
     const row=order=>`<tr class="store-order-tr" data-order-id="${esc(order.id)}" data-order-status="${esc(order.status)}">
@@ -6794,7 +6803,7 @@ const STORE_ORDERS=(()=>{
       <td class="num">${quantity(order.requestedQty,order.unit)}</td>
       <td class="num">${quantity(order.receivedQty,order.unit)}</td>
       <td class="num" data-order-remaining>${order.status==="requested"?"—":quantity(remaining(order),order.unit)}</td>
-      <td class="nw store-order-meta">${orderDate(order.orderedAt||order.requestedAt)}${today&&dayKey(order.orderedAt||order.requestedAt)?(d=>`<span class="order-age${d>=7?" late":""}">${d?`${d}일째`:"오늘"}</span>`)(dayDiff(dayKey(order.orderedAt||order.requestedAt),today)):""}</td>
+      <td class="nw store-order-meta">${orderDate(order.orderedAt||order.requestedAt)}${autoLeft(order)}${today&&dayKey(order.orderedAt||order.requestedAt)?(d=>`<span class="order-age${d>=7?" late":""}">${d?`${d}일째`:"오늘"}</span>`)(dayDiff(dayKey(order.orderedAt||order.requestedAt),today)):""}</td>
       <td><div class="store-page-controls"><button class="btn btn-sm" data-order-open data-order-index="${order.index}" aria-label="${esc(order.itemName)} ${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}">${order.status==="requested"?"주문 처리":order.status==="received"?"상세":"입고 기록"}</button>
       ${overview?`<a class="btn btn-sm btn-ghost" data-store-original href="${esc(storeUrl(order.storeId,"orders","",{orderId:order.id}))}">발주 원본</a>`:""}</div></td>
     </tr>`;
@@ -6836,6 +6845,7 @@ const STORE_ORDERS=(()=>{
       ${orders.length?`<div class="work-summary order-kpis" aria-label="발주 지표">
         ${tile(need.length+"건","발주 필요")}${tile(waiting+"건","입고 대기")}${tile(thisMonth+"건","이번 달 발주")}${tile(avgAll?avgAll+"일":"—","평균 발주 주기")}${tile(soon+"개","3일 안에 발주할 품목",soon?"warn":"")}${tile(late+"개","주기 지난 품목",late?"minus":"")}
       </div>`:""}
+      ${waiting?`<p class="hint order-auto-note">주문 완료 후 ${AUTO_HOURS}시간이 지나면 남은 수량을 자동으로 입고 완료 처리해요(유통기한 없이 재고에 더해요). 먼저 받으면 '입고 기록'으로 직접 기록하세요.</p>`:""}
       <section class="order-sec"><h3>발주 필요 <span class="cnt">${need.length}건</span></h3>
         ${need.length?renderRows(need):`<p class="store-order-meta">${orders.length?"주문할 발주 요청이 없어요.":"등록된 발주가 없어요. ＋ 발주 요청을 누르거나, 재고 탭에서 부족한 품목을 바로 발주할 수 있어요."}</p>`}</section>
       ${done.length?`<section class="order-sec"><div class="order-sec-h"><h3>발주 완료 <span class="cnt">${shownDone.length}건</span></h3>

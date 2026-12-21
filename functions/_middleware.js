@@ -7929,6 +7929,56 @@ async function stockLowRun(db, now) {
 }
 TICK_JOBS.push(stockLowRun);
 
+/* ── 자동 입고 확정 — 주문 완료(또는 부분 입고) 후 48시간이 지나도록 입고 기록이 끝나지 않은 발주는
+   남은 수량을 '자동 입고'로 받아 입고 완료로 바꿔요(온라인 장터의 자동 구매 확정처럼). 재고 수량도 함께 늘어요.
+   · 유통기한은 알 수 없어 기한 없이 들어가요. 매장마다 관리자·직원·담당자에게 알려요.
+   · 같은 발주는 request_id='auto-<발주 id>'로 한 번만 처리돼요. tick마다 최대 40건씩. */
+const SP_AUTO_RECEIVE_HOURS = 48;
+async function orderAutoReceiveRun(db, now) {
+  const cutoff = new Date(now - SP_AUTO_RECEIVE_HOURS * 3600e3).toISOString(), at = new Date(now).toISOString();
+  const due = (await db.prepare(`SELECT o.ws, o.branch_id, o.id, o.item_name, o.unit, o.requested_qty-o.received_qty AS left_qty, e.data AS store
+      FROM sp_purchase_order o JOIN ent e ON e.ws=o.ws AND e.kind='store' AND e.id=o.branch_id AND e.deleted=0
+      JOIN workspaces w ON w.id=o.ws AND w.status='active'
+      WHERE o.status IN ('ordered','partial') AND o.ordered_at IS NOT NULL AND o.ordered_at<?1 AND o.requested_qty>o.received_qty
+      ORDER BY o.ordered_at LIMIT 40`).bind(cutoff).all()).results || [];
+  if (!due.length) return {};
+  const stmts = [];
+  for (const o of due) {
+    const receiptId = crypto.randomUUID(), fresh = "EXISTS (SELECT 1 FROM sp_purchase_receipt WHERE ws=?1 AND id=?4)";
+    stmts.push(
+      db.prepare(`INSERT INTO sp_purchase_receipt(ws,id,order_id,qty,at,by_name,member_id,request_id)
+        SELECT o.ws,?4,o.id,?5,?6,'자동 입고','auto',?7 FROM sp_purchase_order o
+        JOIN sp_sup s ON s.ws=o.ws AND s.id=o.supply_id AND s.branch_id=o.branch_id
+        WHERE o.ws=?1 AND o.branch_id=?2 AND o.id=?3 AND o.status IN ('ordered','partial')
+        AND ?5=o.requested_qty-o.received_qty AND s.qty+?5<=${SP_STOCK_MAX} AND ${SP_ORDER_LIVE_STORE}
+        ON CONFLICT(ws,request_id) DO NOTHING`).bind(o.ws, o.branch_id, o.id, receiptId, o.left_qty, at, "auto-" + o.id),
+      db.prepare(`UPDATE sp_sup SET qty=qty+?5, updated_at=?6, updated_name='자동 입고'
+        WHERE ws=?1 AND branch_id=?2 AND id=(SELECT supply_id FROM sp_purchase_order WHERE ws=?1 AND id=?3) AND ${fresh}`).bind(o.ws, o.branch_id, o.id, receiptId, o.left_qty, at),
+      db.prepare(`UPDATE sp_purchase_order SET received_qty=received_qty+?5, status='received', completed_at=?6
+        WHERE ws=?1 AND branch_id=?2 AND id=?3 AND ${fresh}`).bind(o.ws, o.branch_id, o.id, receiptId, o.left_qty, at),
+      spBumpChanged(db, o.ws)
+    );
+  }
+  await db.batch(stmts);
+  const done = new Set((((await db.prepare("SELECT order_id FROM sp_purchase_receipt WHERE request_id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(due.map(o => "auto-" + o.id))).all()).results) || []).map(r => r.order_id));
+  const stores = new Map();
+  for (const o of due) if (done.has(o.id)) { const k = o.ws + "|" + o.branch_id; if (!stores.has(k)) stores.set(k, []); stores.get(k).push(o); }
+  const mgrs = new Map();
+  for (const list of stores.values()) {
+    const { ws, branch_id: storeId } = list[0], store = parse(list[0].store) || {};
+    if (!mgrs.has(ws)) mgrs.set(ws, await whoIs(db, ws, ["admin", "staff"]));
+    await notify(db, ws, [...mgrs.get(ws), store.managerId].filter(Boolean), {
+      type: "store",
+      title: `발주 ${list.length}건이 자동으로 입고 완료됐어요 · ${clip(store.name || "매장", 30)}`,
+      body: list.slice(0, 8).map(o => `${o.item_name} ${o.left_qty}${o.unit || ""}`).join(" · ") + (list.length > 8 ? ` 외 ${list.length - 8}건` : "") + ` — 주문 후 ${SP_AUTO_RECEIVE_HOURS}시간이 지나 재고에 더했어요.`,
+      url: "#/store/" + encodeURIComponent(storeId) + "/orders",
+      tag: "auto-receive-" + storeId
+    });
+  }
+  return { autoReceived: done.size };
+}
+TICK_JOBS.push(orderAutoReceiveRun);
+
 /* ═════════ 문자·알림톡 — 내 발송 계정(솔라피)으로 고객·거래처에게 거래 안내를 보내요 ═════════
    · 워크스페이스마다 자기 솔라피 계정의 API 키를 연결해요. 키는 금고(MW_VAULT_KEY)로 암호화해 두고 화면으로 다시 보내지 않아요.
    · 보내는 것은 거래와 관련된 안내(견적·청구·납품·발주·명세서·예약 안내)뿐이에요. 광고 문자는 받지 않아요.
