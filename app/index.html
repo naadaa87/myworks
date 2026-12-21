@@ -2215,8 +2215,13 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .su-nm{min-width:0}
 .su-nm b{margin-right:6px}
 .su-q{display:flex;align-items:center;gap:8px}
-.su-q b{min-width:58px;text-align:center;font-family:var(--mono);font-size:15px}
-.su-q b em{font-style:normal;font-size:12px;color:var(--faint);margin-left:2px;font-family:var(--sans)}
+.su-q b,.su-q .su-num{min-width:58px;text-align:center;font-family:var(--mono);font-size:15px;font-weight:700}
+.su-q .su-num{border:1px solid transparent;background:none;border-radius:8px;padding:4px 6px;cursor:text;color:inherit}
+.su-q .su-num:hover{border-color:var(--line);background:var(--paper)}
+.su-q .su-qin{width:84px;text-align:center;font-family:var(--mono);font-size:15px;padding:4px 6px}
+.su-nm .su-link{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-right:6px;vertical-align:-4px;border-radius:6px;color:var(--sub)}
+.su-nm .su-link:hover{color:var(--accent);background:var(--paper)}
+.su-q .su-num em,.su-q b em{font-style:normal;font-size:12px;color:var(--faint);margin-left:2px;font-family:var(--sans)}
 .su-a{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .su-a .su-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;color:var(--sub)}
 .su-a .su-icon:hover{color:var(--ink);background:var(--paper)}
@@ -11987,14 +11992,15 @@ function supView(){
   return`<div class="sp-bar"><span class="hint">${low?`<b class="d-late">부족 ${low}개</b> · `:""}남은 수량이 기준 이하이면 부족으로 표시하고 현황에 알려요.</span><span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="su-add">＋ 소모품</button>`:""}</div>
   ${groups.length?groups.map(([id,nm,a])=>`<div class="sp-sect">${esc(nm)} <span class="cnt">${a.length}</span></div><div class="card" style="padding:4px 16px">${supplyRows(a)}</div>`).join(""):empty("등록한 소모품이 없어요",mgr()?"원두·컵·휴지·세제처럼 떨어지면 곤란한 것을 넣어 두면, 근무자가 남은 수량을 고치고 부족하면 알려 줘요.":"관리자가 소모품을 등록하면 여기서 남은 수량을 고칠 수 있어요.")}`;
 }
-function supplyRows(items,store,today,pending){
+function supplyRows(items,store,today,pending,opt={}){
   return items.map(x=>{
-    const hasUsable=store&&Number.isFinite(x.usable_qty),low=hasUsable?x.usable_qty<=x.min_qty:supLow(x),wait=pending?.get(x.id);
+    const hide=!!opt.hideQty,hasUsable=store&&Number.isFinite(x.usable_qty),low=!hide&&(hasUsable?x.usable_qty<=x.min_qty:supLow(x)),wait=pending?.get(x.id);
+    const link=mgr()&&/^https?:/.test(x.vendor||"")?`<a class="su-link" href="${esc(x.vendor)}" target="_blank" rel="noopener" title="구매 링크 열기" aria-label="${esc(x.name)} 구매 링크 열기"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M11 3.5h5.5V9M16.2 3.8 9 11M14 11.5V16a.5.5 0 0 1-.5.5h-9A.5.5 0 0 1 4 16V7a.5.5 0 0 1 .5-.5H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`:"";
     return `<div class="sup-row ${low?"low":""}"${store?` data-supply-id="${esc(x.id)}"`:""}>
-    <div class="su-nm"><b>${esc(x.name)}</b>${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">기준 ${fmt(x.min_qty)}${esc(x.unit||"")}${hasUsable&&x.usable_qty!==x.qty?` · 가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:""}${x.updated_at?` · ${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:""}${mgr()&&x.memo?` · ${esc(x.memo)}`:""}</div>
+    <div class="su-nm"><b>${esc(x.name)}</b>${link}${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">${[hide?"":`기준 ${fmt(x.min_qty)}${esc(x.unit||"")}`,!hide&&hasUsable&&x.usable_qty!==x.qty?`가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:"",x.updated_at?`${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:"",mgr()&&x.memo?esc(x.memo):""].filter(Boolean).join(" · ")}</div>
       ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
-    <div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><b class="num">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></b><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>
-    ${mgr()?`<div class="su-a">${x.vendor?(/^https?:/.test(x.vendor)?`<a class="btn btn-xs" href="${esc(x.vendor)}" target="_blank" rel="noopener">주문하기 ↗</a>`:`<span class="hint">${esc(x.vendor)}</span>`):""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}" aria-label="${esc(x.name)} 발주">발주</button><button class="btn btn-xs btn-ghost su-icon" data-sp-expiry="${esc(x.id)}" aria-label="유통기한 관리" title="유통기한 관리"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon" data-sp-sedit="${esc(x.id)}" aria-label="${esc(x.name)} 품목 수정" title="품목 수정"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12.8 3.6l3.6 3.6-9 9H3.8v-3.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon su-del" data-sp-sdel="${esc(x.id)}" aria-label="${esc(x.name)} 삭제" title="삭제"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:`<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button>`}</div>`:""}
+    ${hide?"":`<div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><button type="button" class="num su-num" data-sp-qedit="${esc(x.id)}" title="눌러서 수량 직접 입력" aria-label="${esc(x.name)} 수량 ${fmt(x.qty)}${esc(x.unit||"")}, 눌러서 직접 입력">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></button><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>`}
+    ${mgr()?`<div class="su-a">${x.vendor&&!/^https?:/.test(x.vendor)?`<span class="hint">${esc(x.vendor)}</span>`:""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}" aria-label="${esc(x.name)} 발주">발주</button><button class="btn btn-xs btn-ghost su-icon" data-sp-expiry="${esc(x.id)}" aria-label="유통기한 관리" title="유통기한 관리"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon" data-sp-sedit="${esc(x.id)}" aria-label="${esc(x.name)} 품목 수정" title="품목 수정"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12.8 3.6l3.6 3.6-9 9H3.8v-3.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon su-del" data-sp-sdel="${esc(x.id)}" aria-label="${esc(x.name)} 삭제" title="삭제"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:`<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button>`}</div>`:""}
   </div>`;}).join("");
 }
 function stockFailure(error){
@@ -12003,7 +12009,15 @@ function stockFailure(error){
   else if(error.code==="stale-stock")toast("다른 재고 변경이 반영되었어요. 항목을 다시 열어 수량을 확인하세요.");
   else failToast(error);
 }
-function bindSup(items=SP.sup,store){
+// 재고 수량을 바꾼 뒤 그 줄만 고쳐 그려요(화면 새로고침 없이). 기한 지난 입고분부터 소진되므로 가용 수량도 맞춰 줘요
+function supApply(x,supply){
+  const old=Number(x.qty)||0;Object.assign(x,supply);const now=Number(x.qty)||0;
+  if(Number.isFinite(x.usable_qty)){const expired=Math.max(0,old-x.usable_qty);x.usable_qty=now-Math.max(0,expired-Math.max(0,old-now));}
+  if(Number.isFinite(x.undated_qty))x.undated_qty=Math.max(0,x.undated_qty+(now-old));
+  upd(SP.sup,Object.assign({},SP.sup.find(y=>y.id===x.id)||{},supply));
+}
+function bindSup(items=SP.sup,store,redraw){
+  const after=()=>{if(redraw)redraw();else route();};
   const root=store?$("#store-page-data"):$("#view");
   const ad=root.querySelector("#su-add");if(ad)ad.onclick=()=>supModal(null,store);
   root.querySelectorAll("[data-sp-sedit]").forEach(b=>b.onclick=()=>supModal(items.find(x=>x.id===b.dataset.spSedit),store));
@@ -12013,7 +12027,22 @@ function bindSup(items=SP.sup,store){
   root.querySelectorAll("[data-sp-sq]").forEach(b=>b.onclick=async()=>{
     const[id,dlt]=b.dataset.spSq.split("|"),x=items.find(y=>y.id===id);if(!x)return;
     b.disabled=true;
-    try{const r=await call("sup/save",{id,qtyDelta:Number(dlt)});upd(SP.sup,Object.assign({},x,r.supply));route();}catch(e){b.disabled=false;stockFailure(e);}
+    try{const r=await call("sup/save",{id,qtyDelta:Number(dlt)});supApply(x,r.supply);after();root.querySelector(`[data-sp-sq="${id}|${dlt}"]`)?.focus();}catch(e){b.disabled=false;stockFailure(e);}
+  });
+  root.querySelectorAll("[data-sp-qedit]").forEach(b=>b.onclick=()=>{
+    const x=items.find(y=>y.id===b.dataset.spQedit);if(!x)return;
+    const inp=document.createElement("input");inp.type="number";inp.min="0";inp.step="1";inp.inputMode="numeric";inp.className="su-qin";inp.value=x.qty;inp.setAttribute("aria-label",`${x.name} 수량 입력`);
+    b.replaceWith(inp);inp.focus();inp.select();
+    let busy=false;
+    const done=async ok=>{
+      if(busy)return;busy=true;
+      const n=Math.round(Number(inp.value));
+      if(!ok||inp.value===""||!Number.isFinite(n)||n<0||n===Number(x.qty))return after();
+      inp.disabled=true;
+      try{const r=await call("sup/save",{id:x.id,qty:n,expectedQty:Number(x.qty)||0});supApply(x,r.supply);after();}catch(e){stockFailure(e);after();}
+    };
+    inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();done(true);}else if(e.key==="Escape"){e.preventDefault();done(false);}};
+    inp.onblur=()=>done(true);
   });
 }
 function supModal(x,store){
@@ -12209,6 +12238,8 @@ async function storePendingOrders(store){
   }catch(e){return null;}
 }
 // 매장 재고 — 부족·기한·입고 대기를 칩으로 거르고, 부족한데 발주하지 않은 품목은 위 띠에서 한 번에 발주해요
+// '남은 수량 숨기기': 수량을 하나하나 세지 않는 매장용. 이 기기에만 기억해요
+function supHideQty(v){const K="mw-stock-hide-qty";try{if(v===undefined)return localStorage.getItem(K)==="1";if(v)localStorage.setItem(K,"1");else localStorage.removeItem(K);}catch(e){}return !!v;}
 const STOCK_CHIPS=[["all","전체"],["low","부족"],["soon","기한 임박"],["wait","입고 대기"]];
 let storeStockFilter={store:"",key:"all"};
 function renderStoreStock(panel,store,result,selected,pending){
@@ -12218,14 +12249,17 @@ function renderStoreStock(panel,store,result,selected,pending){
   if(storeStockFilter.store!==store.id)storeStockFilter={store:store.id,key:"all"};
   if(selected.supplyId)storeStockFilter.key="all";
   const chips=STOCK_CHIPS.filter(([k])=>k!=="wait"||pending);
-  const toOrder=pending?items.filter(x=>isLow(x)&&!pending.get(x.id)):[];
   const draw=()=>{
+    const hideQty=supHideQty();
+    const toOrder=pending&&!hideQty?items.filter(x=>isLow(x)&&!pending.get(x.id)):[];
+    if(hideQty&&storeStockFilter.key==="low")storeStockFilter.key="all";
     const key=storeStockFilter.key,shown=items.filter(has[key]);
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${items.length?`<button class="btn btn-sm btn-ghost" id="su-hideq" aria-pressed="${hideQty}">${hideQty?"남은 수량 보기":"남은 수량 숨기기"}</button>`:""}${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
       ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
-      ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.map(([k,l])=>{const n=k==="all"?items.length:items.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
-      ${items.length?(shown.length?supplyRows(shown,store,today,pending):empty("해당하는 품목이 없어요")):empty("등록된 재고가 없어요","이 매장에서 쓰는 소모품·식자재를 품목으로 추가하면, 부족할 때 바로 발주할 수 있어요.")}`;
-    bindSup(items,store);
+      ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.filter(([k])=>!(hideQty&&k==="low")).map(([k,l])=>{const n=k==="all"?items.length:items.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
+      ${items.length?(shown.length?supplyRows(shown,store,today,pending,{hideQty}):empty("해당하는 품목이 없어요")):empty("등록된 재고가 없어요","이 매장에서 쓰는 소모품·식자재를 품목으로 추가하면, 부족할 때 바로 발주할 수 있어요.")}`;
+    bindSup(items,store,draw);
+    panel.querySelector("#su-hideq")?.addEventListener("click",()=>{supHideQty(!hideQty);draw();panel.querySelector("#su-hideq")?.focus();});
     panel.querySelector("#su-xls")?.addEventListener("click",()=>supImport(items,store));
     panel.querySelector("#su-delall")?.addEventListener("click",()=>supDelete(items,`<b>${esc(store.name)}</b>의 재고 품목 <b>${items.length}개</b>를 모두 삭제할까요?<br><span class="hint">유통기한이 등록된 수량도 함께 지워요. 진행 중인 발주가 있는 품목은 남겨 둬요. 되돌릴 수 없어요.</span>`));
     panel.querySelector("[data-stock-bulk]")?.addEventListener("click",()=>STORE_ORDERS.requestMany(store,toOrder));
