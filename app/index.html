@@ -1038,6 +1038,17 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .workspace-chat-back{display:none}
 .store-my{margin-top:4px}
 .store-my-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.store-labor-empty{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:14px;padding:28px 16px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--sub);font-size:14px}
+.store-labor-empty p{margin:0}
+.store-labor-empty-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.store-labor-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0 4px}
+.store-labor-stats>div{min-width:0;padding:10px 14px;border-radius:10px;background:var(--paper)}
+.store-labor-stats dt{color:var(--sub);font-size:12.5px;font-weight:600}
+.store-labor-stats dd{margin:2px 0 0;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.store-labor-stats dd small{color:var(--sub);font-size:12.5px;font-weight:600}
+.store-labor-stats .warn dd{color:var(--accent-deep)}
+.store-labor-sec-head{display:flex;align-items:center;gap:2px;min-height:34px}
+.store-labor-sec-head h3{margin:0 auto 0 0}
 .vendor-form-sect{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:14px;font-weight:700}
 .vendor-ask-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
 .vendor-ask-box b{display:block;font-size:16px;letter-spacing:.02em}
@@ -9160,33 +9171,35 @@ const STORE_LABOR=(()=>{
       </li>`;
     }).join("")}</ul>`;
   }
-  // 매장 한 곳: 카드 하나에 월 이동 · 요약 한 줄 · 근무표/급여 목록 · 바로가기를 둬요
+  // 매장 한 곳: 월 이동 · 요약 숫자 · 근무표/급여 목록 (비어 있으면 안내 하나와 바로가기만)
   function renderStore(panel,store,month,{shifts,pays}){
     const now=monKey(),nav=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${value}" data-id="${esc(store.id)}" aria-label="${label}">${text}</button>`:"";
     const shiftsHere=shifts.filter(shift=>shift.store_id===store.id),paysHere=pays?.filter(pay=>pay.store_id===store.id);
     const outOfStore=pays?.some(pay=>pay.scope!=="store"&&pay.store_ids.includes(store.id));
     const people=new Set(shiftsHere.map(shift=>shift.staff_id)).size;
     const sum=status=>(paysHere||[]).filter(pay=>pay.status===status).reduce((total,pay)=>total+pay.net,0);
-    const facts=[`근무 ${shiftsHere.length}건 · ${people}명`];
+    const canPay=pays&&month<=now;
+    const openSched=(label,cls)=>`<button class="btn btn-sm ${cls}" data-act="open-people-from-store" data-page="sched" data-month="${month}">${label}</button>`;
+    const openPay=cls=>canPay?`<button class="btn btn-sm ${cls}" data-act="open-people-from-store" data-page="pay" data-month="${month}">급여 열기</button>`:"";
+    const staffLink=cls=>`<a class="btn btn-sm ${cls}" href="#/people/staff">근무자 관리</a>`;
+    const empty=!shiftsHere.length&&!(paysHere||[]).length;
+    const stats=[["근무",`${shiftsHere.length}건`,`${people}명`,""]];
     if(paysHere){
-      facts.push(`지급 완료 ${fmtWon(sum("paid"))}`);
-      if(sum("confirmed"))facts.push(`<span class="store-booking-warn">미지급 ${fmtWon(sum("confirmed"))}</span>`);
-      if(sum("draft"))facts.push(`미확정 ${fmtWon(sum("draft"))}`);
+      stats.push(["지급 완료",fmtWon(sum("paid")),"",""]);
+      stats.push(["미지급",fmtWon(sum("confirmed")),"",sum("confirmed")?"warn":""]);
+      if(sum("draft"))stats.push(["미확정",fmtWon(sum("draft")),"",""]);
     }
     panel.innerHTML=`<section class="card" data-labor-store="${esc(store.id)}">
       <div class="store-page-head"><h2>${pays?"근무·급여":"근무"}</h2>
         <div class="store-res-month">${nav(monShift(month,-1),"이전 달","〈")}<b class="store-month">${monLabel(month)}</b>${nav(monShift(month,1),"다음 달","〉")}${month!==now?nav(now,"이번 달","이번 달"):""}</div></div>
-      <p class="store-inline-facts">${facts.join(" · ")}</p>
+      ${empty?`<div class="store-labor-empty"><p>${monLabel(month)}에 등록된 근무${pays?"와 급여가":"가"} 없어요.</p>
+        <div class="store-labor-empty-acts">${openSched("근무표 열기","btn-pri")}${staffLink("")}</div></div>`:`
+      <dl class="store-labor-stats">${stats.map(([label,value,sub,tone])=>`<div class="${tone}"><dt>${label}</dt><dd>${value}${sub?` <small>${sub}</small>`:""}</dd></div>`).join("")}</dl>
       <div class="store-labor-grid">
-        <section><h3>근무표 <span class="cnt">${shiftsHere.length}건</span></h3>${shiftsHtml(shiftsHere)}</section>
-        ${paysHere?`<section><h3>급여 <span class="cnt">${paysHere.length}건</span></h3>${paysHtml(paysHere)}</section>`:""}
-      </div>
+        <section><div class="store-labor-sec-head"><h3>근무표</h3>${staffLink("btn-ghost")}${openSched("근무표 열기","btn-ghost")}</div>${shiftsHtml(shiftsHere)}</section>
+        ${paysHere?`<section><div class="store-labor-sec-head"><h3>급여</h3>${openPay("btn-ghost")}</div>${paysHtml(paysHere)}</section>`:""}
+      </div>`}
       ${outOfStore?'<p class="store-summary-note">이 매장 근무와 함께 기록된 여러 매장 급여는 전체 매장 화면에서 확인하세요.</p>':""}
-      <div class="store-inline-links">
-        <button class="btn btn-sm btn-ghost" data-act="open-people-from-store" data-page="sched" data-month="${month}">근무표 열기</button>
-        <a class="btn btn-sm btn-ghost" href="#/people/staff">근무자 관리</a>
-        ${pays&&month<=now?`<button class="btn btn-sm btn-ghost" data-act="open-people-from-store" data-page="pay" data-month="${month}">급여 열기</button>`:""}
-      </div>
     </section>`;
   }
   function render(panel,store,month,data){
