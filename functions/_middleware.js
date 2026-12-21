@@ -4237,13 +4237,17 @@ const OUTS = {
     const vendorName = clip(b.vendorName, 100) || clip(contact?.company || contact?.name, 100);
     if (!vendorName) return fail("bad-request");
     const newRevision = crypto.randomUUID(), now = iso();
-    const vals = [storeId, vendorName, contactId, title, total, billDate, dueDate, jobId, newRevision, now];
+    // 입금 계좌 — 보내지 않으면(예전 화면) 저장된 값을 그대로 둬요
+    const pay = k => b[k] === undefined || b[k] === null ? null : clip(String(b[k]), k === "bank" ? 40 : 60).trim();
+    const bank = pay("bank"), account = pay("account"), holder = pay("holder");
+    const vals = [storeId, vendorName, contactId, title, total, billDate, dueDate, jobId, newRevision, now, bank, account, holder];
     const matches = row => row.store_id === storeId && row.vendor_name === vendorName && row.contact_id === contactId && row.title === title && row.total === total &&
-      row.bill_date === billDate && row.due_date === dueDate && row.job_id === jobId;
+      row.bill_date === billDate && row.due_date === dueDate && row.job_id === jobId &&
+      (bank === null || (row.bank || "") === bank) && (account === null || (row.account || "") === account) && (holder === null || (row.holder || "") === holder);
     if (!id) {
       const [, , version, result] = await db.batch([
-        db.prepare(`INSERT INTO os_vendor_bill(ws,id,request_id,store_id,vendor_name,contact_id,title,total,bill_date,due_date,job_id,revision,created_at,updated_at)
-          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13 WHERE ${OS_VENDOR_LIVE_REFS}
+        db.prepare(`INSERT INTO os_vendor_bill(ws,id,request_id,store_id,vendor_name,contact_id,title,total,bill_date,due_date,job_id,revision,created_at,updated_at,bank,account,holder)
+          SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13,COALESCE(?14,''),COALESCE(?15,''),COALESCE(?16,'') WHERE ${OS_VENDOR_LIVE_REFS}
           ON CONFLICT(ws,request_id) DO NOTHING`).bind(me.ws, crypto.randomUUID(), requestId, ...vals),
         spBumpChanged(db, me.ws), spVersion(db, me.ws),
         db.prepare(osVendorSummary("b.ws=?1 AND b.request_id=?2")).bind(me.ws, requestId)
@@ -4255,7 +4259,8 @@ const OUTS = {
     }
     const [, , version, result] = await db.batch([
       db.prepare(`WITH current AS (${osVendorSummary("b.ws=?1 AND b.id=?2")})
-        UPDATE os_vendor_bill SET store_id=?4,vendor_name=?5,contact_id=?6,title=?7,total=?8,bill_date=?9,due_date=?10,job_id=?11,revision=?12,updated_at=?13
+        UPDATE os_vendor_bill SET store_id=?4,vendor_name=?5,contact_id=?6,title=?7,total=?8,bill_date=?9,due_date=?10,job_id=?11,revision=?12,updated_at=?13,
+          bank=COALESCE(?14,bank),account=COALESCE(?15,account),holder=COALESCE(?16,holder)
         WHERE ws=?1 AND id=?2 AND revision=?3 AND ${OS_VENDOR_LIVE_REFS} AND EXISTS(SELECT 1 FROM current c
           WHERE (?4=c.store_id OR c.link_count=0) AND (?8=c.total OR (c.issue_count=0 AND ?8>=c.paid)))`).bind(me.ws, id, revision, ...vals),
       spBumpChanged(db, me.ws), spVersion(db, me.ws), osVendorById(db, me, id)
