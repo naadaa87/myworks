@@ -1969,7 +1969,7 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   await admin.waitForURL(url => url.hash === `#/store/${storeA.id}/overview`);
   const details = admin.locator("#view > .store-detail-section[data-store-section]");
   await details.first().waitFor();
-  assert.ok(await details.count() >= 5);
+  assert.ok(await details.count() >= 4);
   const reply = admin.locator("#scmt-in + button");
   assert.equal(await reply.evaluate(button => getComputedStyle(button).whiteSpace), "nowrap");
   const metrics = admin.locator('[data-store-section="finance"] .store-detail-metrics');
@@ -2614,11 +2614,14 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     }
 
     const admin = await login("owner", `/store/${STORE_A}/overview`);
-    const defaultOrder = ["operations", "checks", "finance", "tasks", "notes", "comments"];
+    // 매장 탭이 있으면 매장 정보에는 기본 정보·매출·비용·메모·의견만 둡니다(정기 점검·매장 업무는 운영 > 업무·점검)
+    const defaultOrder = ["info", "finance", "notes", "comments"];
     const projectsNav = admin.locator("#nav-side [data-nav='projects']");
     await projectsNav.waitFor();
-    await section(admin, "tasks").waitFor();
-    await admin.locator("#sta-title").fill("메뉴 설정 중 업무 작성");
+    await section(admin, "notes").waitFor();
+    assert.equal(await section(admin, "tasks").count(), 0);
+    assert.equal(await section(admin, "checks").count(), 0);
+    await admin.locator("#st-notes").fill("메뉴 설정 중 메모 작성");
     const sidebarKeys = await admin.locator("#nav-side [data-nav]").evaluateAll(items => items.map(item => item.dataset.nav).sort());
     await openAccountSettings(admin);
     await menuSettings(admin).waitFor();
@@ -2639,7 +2642,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, ["projects"]);
     assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, { order: [], hidden: [] });
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
-    assert.equal(await admin.locator("#sta-title").inputValue(), "메뉴 설정 중 업무 작성");
+    assert.equal(await admin.locator("#st-notes").inputValue(), "메뉴 설정 중 메모 작성");
     await admin.goto(`${base}/app/#/projects`);
     await admin.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
     await admin.reload();
@@ -2650,26 +2653,23 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     console.log("배치 브라우저 검증: 설정의 메뉴 목록, 취소와 저장, 매장 화면 유지, 기존 주소와 재접속");
 
     await admin.goto(`${base}/app/#/store/${STORE_A}/overview`);
-    await section(admin, "tasks").waitFor();
+    await section(admin, "notes").waitFor();
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
-    await admin.locator("#sta-title").fill("저장 전 업무 입력");
     await admin.locator("#st-notes").fill("저장 전 메모 입력");
     await admin.locator(".store-profile summary").click();
     await admin.locator("[data-act='layout-store']").click();
-    const moveUp = row(admin, "tasks").locator("[data-layout-move='-1']");
+    const moveUp = row(admin, "notes").locator("[data-layout-move='-1']");
     await moveUp.focus();
     await admin.keyboard.press("Enter");
     assert.equal(await moveUp.evaluate(button => button === document.activeElement), true);
     await row(admin, "comments").locator("[data-layout-drag]").dragTo(row(admin, "notes"));
-    await row(admin, "checks").locator("input").click();
+    await row(admin, "finance").locator("input").click();
     await saveLayout(admin);
-    await section(admin, "checks").waitFor({ state: "hidden" });
-    assert.deepEqual(await sectionOrder(admin), ["operations", "tasks", "finance", "comments", "notes"]);
-    await section(admin, "tasks").getByText("A 지점 업무 보존", { exact: true }).waitFor();
-    assert.equal(await admin.locator("#sta-title").inputValue(), "저장 전 업무 입력");
+    await section(admin, "finance").waitFor({ state: "hidden" });
+    assert.deepEqual(await sectionOrder(admin), ["info", "comments", "notes"]);
     assert.equal(await admin.locator("#st-notes").inputValue(), "저장 전 메모 입력");
     const savedStoreLayout = (await readPrefs(actors.admin, STORE_A)).prefs;
-    assert.deepEqual(savedStoreLayout.hidden, ["checks"]);
+    assert.deepEqual(savedStoreLayout.hidden, ["finance"]);
 
     const [storeA, storeB] = STORE_PAGE_FIXTURES;
     await (await showStoreTab(admin, "work")).click();
@@ -2679,14 +2679,14 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     assert.equal(await storeRecord(admin, storeB.task).count(), 0);
     await (await showStoreTab(admin, "overview")).click();
     await atStorePage(admin, storeA, "overview");
-    await section(admin, "checks").waitFor({ state: "hidden" });
+    await section(admin, "finance").waitFor({ state: "hidden" });
     assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, savedStoreLayout);
 
     await admin.goto(`${base}/app/#/store/${STORE_B}/overview`);
     await admin.getByRole("heading", { name: "배치 B 지점", exact: true }).waitFor();
     assert.deepEqual(await sectionOrder(admin), defaultOrder);
     const staff = await login("staff", `/store/${STORE_A}/overview`);
-    await section(staff, "checks").waitFor();
+    await section(staff, "finance").waitFor();
     assert.deepEqual(await sectionOrder(staff), defaultOrder);
     assert.equal(await staff.locator("#nav-side [data-nav='projects']").count(), 1);
     await openAccountSettings(staff);
@@ -2700,7 +2700,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const mobileProjects = mobile.locator(".menu-grid [data-nav='projects']");
     const mobileSettings = mobile.locator(".menu-foot [data-g='settings']");
     const resetMenu = menuSettings(mobile).locator("[data-act='set-menu-reset']");
-    await section(mobile, "checks").waitFor({ state: "hidden" });
+    await section(mobile, "finance").waitFor({ state: "hidden" });
     await mobileMenu.tap();
     await mobileSettings.waitFor();
     assert.equal(await mobileProjects.count(), 0);
@@ -2720,7 +2720,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await menuSettings(mobile).waitFor({ state: "hidden" });
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, []);
     assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, savedStoreLayout);
-    await section(mobile, "checks").waitFor({ state: "hidden" });
+    await section(mobile, "finance").waitFor({ state: "hidden" });
     await mobileMenu.tap();
     await mobileProjects.tap();
     await mobile.locator("#view").getByRole("heading", { name: "프로젝트", exact: true }).waitFor();
@@ -2729,7 +2729,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await mobile.locator("[data-act='layout-store']").tap();
     await editor(mobile).locator("[data-layout-reset]").tap();
     await editor(mobile).locator("[data-layout-save]").tap();
-    await section(mobile, "checks").waitFor();
+    await section(mobile, "finance").waitFor();
     assert.deepEqual(await sectionOrder(mobile), defaultOrder);
     assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 

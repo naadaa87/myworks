@@ -576,6 +576,17 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .spp-links{display:flex;flex-direction:column;gap:3px}
 .spp-links a{color:var(--accent-deep);text-decoration:none;font-weight:600}
 .spp-links a:hover{text-decoration:underline}
+.store-profile-content>.spp-status:first-child{padding-top:0;border-top:0}
+.store-info-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px 20px;margin:4px 0 0;font-size:13.5px}
+.store-info-list>div{min-width:0}
+.store-info-list>div.wide{grid-column:1/-1}
+.store-info-list dt{color:var(--sub);font-size:12px;font-weight:600}
+.store-info-list dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.store-info-list .pd-members{margin-top:4px}
+.store-fin-add{margin-top:10px}
+.store-fin-add>summary{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border:1px dashed var(--line);border-radius:999px;cursor:pointer;list-style:none;font-size:13px;font-weight:600;color:var(--ink)}
+.store-fin-add>summary::-webkit-details-marker{display:none}
+.store-fin-add[open]>summary{margin-bottom:8px}
 .spp-status{display:flex;align-items:center;gap:10px;margin:0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);font-weight:500}
 .spp-status>span{flex:none;width:40px}
 .spp-status select{flex:1;min-width:0;margin:0;padding-block:6px;font-size:13px}
@@ -4225,11 +4236,14 @@ function storeCashflowUrl({month="",storeId="",scope="",direction=""}={}){
   return "#/stores/cashflow"+(query.size?"?"+query:"");
 }
 const moneyEntryUrl=(id,date)=>"#/money/entry?"+new URLSearchParams({id,month:monKey(date)});
+// 매장 탭(운영·예약·고객…)이 있으면 매장 정보에는 이 매장 자체의 정보만 둡니다. 마이스토어 요약·정기 점검·매장 업무는 운영 탭에 있습니다
+const storeTabsOn=()=>storePages().length>0;
 const STORE_SECTIONS=[
-  ["operations","예약·점검·일 마감 관리",()=>modOn("space")&&canFinance()],
-  ["checks","정기 점검"],
+  ["info","기본 정보"],
+  ["operations","예약·점검·일 마감 관리",()=>modOn("space")&&canFinance()&&!storeTabsOn()],
+  ["checks","정기 점검",()=>!storeTabsOn()],
   ["finance","매출·비용",canFinance],
-  ["tasks","매장 업무"],
+  ["tasks","매장 업무",()=>!storeTabsOn()],
   ["notes","메모"],
   ["comments","의견"]
 ];
@@ -6464,21 +6478,21 @@ function vStoreHeader(st,page){
       <div class="store-heading-title"><h1><span class="bars"></span>${esc(st.name)}</h1>${pill(st.status)}</div>
       <div class="store-header-actions">
         <button type="button" class="btn btn-sm btn-ghost store-pin-btn" data-store-pin="${esc(st.id)}" aria-pressed="${STORE_PINS.has(st.id)}" title="사이드바에 고정">${STORE_PINS.has(st.id)?"★ 고정됨":"☆ 고정"}</button>
-        <details class="store-profile"><summary class="store-profile-btn">매장 정보·설정</summary><div class="store-profile-content">
-        <div class="spp-head"><span class="spp-org">${esc(st.brand||"기타")}</span><span class="spp-dot" aria-hidden="true">·</span><span>${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag spp-claude">클로드 연동</span>`:""}</div>
+        <details class="store-profile"><summary class="store-profile-btn">${storeTabsOn()?"매장 설정":"매장 정보·설정"}</summary><div class="store-profile-content">
+        ${storeTabsOn()?"":`<div class="spp-head"><span class="spp-org">${esc(st.brand||"기타")}</span><span class="spp-dot" aria-hidden="true">·</span><span>${esc(st.region||"지역 미지정")}</span>${st.source==="claude"?`<span class="tag spp-claude">클로드 연동</span>`:""}</div>
         <dl class="spp-info">
           <div><dt>담당</dt><dd>${esc(memberName(st.managerId))}</dd></div>
           ${st.openDate?`<div><dt>오픈</dt><dd class="mono">${fmtD(st.openDate)}</dd></div>`:""}
           ${st.address?`<div><dt>주소</dt><dd>${esc(st.address)}</dd></div>`:""}
           ${(st.links||[]).length?`<div><dt>링크</dt><dd class="spp-links">${st.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||l.url)} ↗</a>`).join("")}</dd></div>`:""}
         </dl>
-        ${(st.memberIds||[]).length?`<div class="pd-members">${st.memberIds.map(memChip).join("")}</div>`:""}
+        ${(st.memberIds||[]).length?`<div class="pd-members">${st.memberIds.map(memChip).join("")}</div>`:""}`}
         ${editable?`<label class="spp-status"><span>상태</span><select data-act="store-status" data-id="${esc(st.id)}" aria-label="매장 상태">${stOpts(STORE_ST,st.status)}</select></label>`:""}
         <div class="spp-menu">
           ${editable?`<button class="btn btn-sm" data-act="edit-store" data-id="${esc(st.id)}">매장 정보 수정</button>`:""}
           ${editable?APP_FILES.uploadButton("store",st.id):""}${APP_FILES.link("store",st.id)}
           ${LAYOUT.enabled()&&isAdmin()?`<button class="btn btn-sm" data-act="store-tabs-edit" data-id="${esc(st.id)}">매장 탭 편집</button>`:""}
-          ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}">개요 카드 설정</button>`:""}
+          ${page==="overview"?`<button class="btn btn-sm ${LAYOUT.enabled()?"":"hidden"}" data-act="layout-store" data-id="${esc(st.id)}">매장 정보 카드 설정</button>`:""}
           ${canUseStoreVault()?`<a class="btn btn-sm" href="${esc(storeVaultUrl(st.id))}">매장 계정</a>`:""}
           ${isAdmin()?`<button class="btn btn-sm btn-danger" data-act="del-store" data-id="${esc(st.id)}">매장 삭제</button>`:""}
         </div></div></details>
@@ -6493,6 +6507,18 @@ function vStoreDetail(st,page){
   const editable=canEditStore(st),workable=canWorkStore(st);
   const ov=checkOver(st),lc=lastCheckDate(st);
   const sections={
+    info:`<section class="store-detail-section" data-store-section="info" aria-labelledby="store-info-heading">
+    <h2 class="store-section-title" id="store-info-heading">기본 정보${editable?`<span class="store-section-actions"><button class="btn btn-sm btn-ghost" data-act="edit-store" data-id="${esc(st.id)}">수정</button></span>`:""}</h2>
+    <dl class="store-info-list">
+      <div><dt>법인·브랜드</dt><dd>${esc(st.brand||"기타")}</dd></div>
+      <div><dt>지역</dt><dd>${esc(st.region||"지역 미지정")}</dd></div>
+      <div><dt>담당</dt><dd>${esc(memberName(st.managerId))}</dd></div>
+      ${st.openDate?`<div><dt>오픈</dt><dd class="mono">${fmtD(st.openDate)}</dd></div>`:""}
+      ${st.address?`<div class="wide"><dt>주소</dt><dd>${esc(st.address)}</dd></div>`:""}
+      ${(st.links||[]).length?`<div class="wide"><dt>링크</dt><dd class="spp-links">${st.links.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title||l.url)} ↗</a>`).join("")}</dd></div>`:""}
+      ${(st.memberIds||[]).length?`<div class="wide"><dt>구성원</dt><dd class="pd-members">${st.memberIds.map(memChip).join("")}</dd></div>`:""}
+    </dl>
+  </section>`,
     operations:`<section class="store-detail-section" id="sp-store-slot" data-store-section="operations" data-sid="${esc(st.id)}"></section>`,
     checks:`<section class="store-detail-section" data-store-section="checks" aria-labelledby="store-check-heading">
     <h2 class="store-section-title" id="store-check-heading">정기 점검</h2>
@@ -6519,7 +6545,7 @@ function vStoreDetail(st,page){
     </dl>
     ${tgt?`<div class="progress ${rate>=100?"p-done":""}" style="margin-bottom:6px"><i style="width:${Math.min(100,rate)}%"></i></div>`:""}
     ${finRows(list,true)}
-    ${finAddForm(`data-sid="${st.id}"`)}
+    <details class="store-fin-add"><summary>＋ 매출·비용 기록</summary>${finAddForm(`data-sid="${st.id}"`)}</details>
     <details class="store-finance-trend"><summary>6개월 매출 추이</summary>
       <div class="bar6">${bars.map(b=>`<div class="b ${b.k===mk?"cur":""}"><i style="height:${Math.max(4,Math.round(b.v/mx*70))}px" title="${fmtWon(b.v)}"></i><span>${Number(b.k.slice(5))}월</span></div>`).join("")}</div>
     </details>

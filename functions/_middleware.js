@@ -603,7 +603,7 @@ const PUBLIC = {
 
 /* ───────── 개인 화면 설정 ───────── */
 const UI_NAV_KEYS = ["dashboard", "plan", "projects", "stores", "board", "outsourcing", "money", "tax", "marketing", "creator", "edu", "space", "commerce", "members", "data", "ext", "admin", "chat", "files"];
-const UI_STORE_KEYS = ["operations", "checks", "finance", "tasks", "notes", "comments"];
+const UI_STORE_KEYS = ["info", "operations", "checks", "finance", "tasks", "notes", "comments"];
 // 매장 상세에서 숨길 수 있는 탭 — 워크스페이스 전체(모든 사람·모든 매장)에 적용하며 관리자만 바꿔요. 매장 정보(overview)는 늘 보여요
 const UI_STORE_TAB_KEYS = ["my:", "my:board", "my:clean", "my:day", "work", "my:fac", "my:res", "reservations", "my:chat", "chat", "my:mkt", "inventory", "orders", "staff", "payables", "my:kpi", "my:set"];
 const UI_PREF_LIST_MAX = 64;
