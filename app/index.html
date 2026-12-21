@@ -749,6 +749,11 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-res-toolbar input[type=date]{width:auto;min-height:34px;margin:0;padding-block:4px;font-size:13px}
 .store-booking-brief{width:100%;margin:-2px 0 0;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
 .store-booking-warn{color:var(--late);font-weight:600}
+.store-set-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px 24px;margin:4px 0 0;font-size:13.5px}
+.store-set-list dt{color:var(--sub);font-size:12px;font-weight:600}
+.store-set-list dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
+.store-set-shared h2{font-size:15px}
+.store-set-shared .store-inline-links{border-top:0;padding-top:0;margin-top:6px}
 .store-inline-facts{margin:2px 0 10px;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
 .store-inline-links{display:flex;flex-wrap:wrap;gap:4px;margin:10px -8px 0;padding-top:8px;border-top:1px solid var(--line-soft)}
 .vendor-payment-line{margin:0;color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -12027,7 +12032,34 @@ function revModal(r){
 }
 
 /* ── 설정: 운영 지점 · 운영 시간 · 근무자 · 연결 ── */
+// 매장 안의 설정 — 이 매장 것만 한 화면에 요약하고 [수정]으로 엽니다. 업종 기본값·운영 시간·근무자·연결은 워크스페이스 전체 설정이라 마이스토어 설정으로 보냅니다
+function vStoreSet(){
+  const b=bById(SCOPE),g=SP.settings;
+  if(!b){shell("set",empty("이 매장의 운영 설정을 찾을 수 없어요"));return;}
+  const SL={day:"낮타임",night:"밤타임",allday:"올데이"},slots=Object.entries(b.slots||{}).filter(([k,v])=>SL[k]&&v&&v[0]&&v[1]);
+  const type=b.type?BTYPE[b.type].name:`${BTYPE[g.biz||"space"].name} (기본)`;
+  const rows=[
+    ["예약·점검·일 마감 관리",b.on?'<span class="pill p-green">켜짐</span>':'<span class="pill p-gray">꺼짐</span>'],
+    ["업종",esc(type)],
+    ["영업시간",b.hours&&b.hours[0]?`${esc(b.hours[0])} ~ ${esc(b.hours[1])}`:'<span class="hint">미지정</span>'],
+    ["지역(일괄 배정 권역)",esc(b.region||"-")],
+    ["기본 담당",esc(who(b.worker)||"없음")],
+    ["운영시간",slots.length?slots.map(([k,v])=>`${SL[k]} ${esc(v[0])}~${esc(v[1])}`).join(" · "):'<span class="hint">공통 운영 시간 따름</span>'],
+    ...(isSpaceBr(b.id)?[["표준 청소",`${b.std!=null?b.std:(+g.std_minutes||120)}분${b.std!=null?"":" (공통)"}`]]:[]),
+    ...(b.daily||!isSpaceBr(b.id)?[["시작 시재",b.float!=null?fmtWon(b.float):'<span class="hint">미지정</span>']]:[]),
+    ...(b.staff?[["담당자 목록",esc(b.staff)]]:[]),
+    ["지점 코드·별칭",esc([b.scode,b.alias].filter(Boolean).join(" · ")||"-")]
+  ];
+  shell("set",`<div class="card"><h2><span class="bars"></span>이 매장 운영 설정<span style="margin-left:auto"><button class="btn btn-sm btn-pri" id="ss-edit">수정</button></span></h2>
+    <dl class="store-set-list">${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl></div>
+    <div class="card store-set-shared"><h2>모든 매장에 함께 쓰는 설정</h2>
+      <p class="hint">업종 기본값·공통 운영 시간·청소 규칙, 근무자·청소 단가, 예약 사이트 연결은 워크스페이스 전체에 적용돼요.</p>
+      <div class="store-inline-links">${[["1","업종·운영 규칙"],["2","근무자·단가"],["3","연결"]].map(([t,l])=>`<button type="button" class="btn btn-sm btn-ghost" data-ss-shared="${t}">${l} →</button>`).join("")}</div></div>`);
+  $("#ss-edit").onclick=()=>openBranch(b.id);
+  $$("[data-ss-shared]").forEach(x=>x.onclick=()=>{U.setTab=+x.dataset.ssShared;go("#/space/set");});
+}
 function vSet(){
+  if(SCOPE)return vStoreSet();
   const tabs=["운영 지점","업종·운영 규칙","근무자·단가","연결"],tb=U.setTab;
   shell("set",`<div class="seg" style="margin-bottom:14px">${tabs.map((t,i)=>`<button class="${tb===i?"on":""}" data-sp-stab="${i}">${t}</button>`).join("")}</div>${tb===0?setBranches():tb===1?setTimes():tb===2?setWorkers():setConnect()}`);
   $$("[data-sp-stab]").forEach(b=>b.onclick=()=>{U.setTab=+b.dataset.spStab;route();});
