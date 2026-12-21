@@ -12283,6 +12283,30 @@ function supSheet(rows){
   return null;
 }
 const SUP_TPL_HEAD=["카테고리","품목명","남은 수량","기준 수량","단위","구입처","메모","유통기한"];
+// 엑셀 파일을 만들어 내려받게 해요(양식·내려받기 공용)
+function supSaveXlsx(wb,name){
+  const blob=new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name.replace(/[\\/:*?"<>|]/g,"");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+// 재고 엑셀로 내려받기: 화면의 기본 순서(카테고리별)로 모든 품목. 머리글이 가져오기와 같아 고쳐서 다시 올릴 수 있어요
+async function supExport(items,store,today){
+  if(!items.length)return toast("내려받을 재고가 없어요.");
+  try{
+    if(!window.XLSX)await loadScript(LIB.xlsx);
+    const cats=supCats(items),base=(a,b)=>(a.sort||0)-(b.sort||0)||a.name.localeCompare(b.name,"ko");
+    const list=cats.length?[...cats,""].flatMap(c=>items.filter(x=>(x.category||"")===c).sort(base)):items.slice().sort(base);
+    const usable=x=>Number.isFinite(x.usable_qty)?x.usable_qty:Number(x.qty)||0;
+    const head=["카테고리","품목명","남은 수량","기준 수량","단위","상태","가용 수량","가장 이른 유통기한","구입처","메모","최근 수정"];
+    const rows=list.map(x=>{const low=usable(x)<=(Number(x.min_qty)||0),exp=x.expiry_on?(x.expiry_on<today?"기한 지남":""):"";
+      return [x.category||"",x.name,Number(x.qty)||0,Number(x.min_qty)||0,x.unit||"",[low?"부족":"",exp].filter(Boolean).join(" · ")||"여유",usable(x),x.expiry_on||"",x.vendor||"",x.memo||"",x.updated_at?`${String(x.updated_at).slice(0,10)} ${x.updated_name||""}`.trim():""];});
+    const ws=XLSX.utils.aoa_to_sheet([head,...rows]);
+    ws["!cols"]=[{wch:14},{wch:26},{wch:10},{wch:10},{wch:8},{wch:12},{wch:10},{wch:16},{wch:28},{wch:28},{wch:20}];
+    ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows.length,c:head.length-1}})};
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"재고");
+    supSaveXlsx(wb,`재고_${store.name||"매장"}_${today||todayStr()}.xlsx`);
+    toast(`재고 ${rows.length}개를 엑셀로 내려받았어요.`);
+  }catch(e){toast("엑셀 파일을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");}
+}
 async function supTemplate(items,store){
   try{
     if(!window.XLSX)await loadScript(LIB.xlsx);
@@ -12290,8 +12314,7 @@ async function supTemplate(items,store){
     const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:14},{wch:24},{wch:10},{wch:10},{wch:8},{wch:24},{wch:28},{wch:12}];
     const guide=XLSX.utils.aoa_to_sheet([["재고 양식 작성 방법"],[""],["· 첫 시트(재고)의 첫 줄 머리글은 그대로 두고, 둘째 줄부터 한 줄에 품목 하나씩 적어요."],["· 이름 칸은 꼭 적어야 해요. 나머지 칸은 비워 둬도 돼요."],["· 남은 수량·기준 수량은 숫자만 적어요. 남은 수량이 기준 수량 이하이면 '부족'으로 표시돼요."],["· 유통기한은 2027-01-31 같은 날짜로 적어요. 기한이 없는 수량에 붙어요."],["· 이 매장에 같은 이름의 품목이 있으면 새로 만들지 않고 값을 고쳐요."],["· 카테고리는 비워 두면 '미분류'로 들어가요. 같은 카테고리 이름끼리 묶여 보여요."],["· 예) 원두·음료 / 원두 1kg / 5 / 2 / 봉 / 원두상사 / 2주마다 주문 / 2027-01-31"]]);guide["!cols"]=[{wch:90}];
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"재고");XLSX.utils.book_append_sheet(wb,guide,"작성 방법");
-    const blob=new Blob([XLSX.write(wb,{type:"array",bookType:"xlsx"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`재고 양식_${String(store.name||"매장").replace(/[\\/:*?"<>|]/g,"")}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    supSaveXlsx(wb,`재고 양식_${store.name||"매장"}.xlsx`);
   }catch(e){toast("양식 파일을 만들지 못했어요. 잠시 후 다시 시도해 주세요.");}
 }
 // 재고 품목 삭제(하나·여러 개). 유통기한이 등록된 수량이 남았으면 수량을 0으로 만든 뒤 지워요. 진행 중인 발주가 있는 품목은 남겨요
@@ -12460,7 +12483,7 @@ function renderStoreStock(panel,store,result,selected,pending){
     const tools=items.length?`<div class="stock-tools"><input type="search" id="su-q" placeholder="품목·카테고리·구입처 검색" value="${esc(F2.q||"")}" aria-label="재고 검색">
       ${cats.length?`<select id="su-cat" aria-label="카테고리"><option value="">모든 카테고리</option>${cats.map(c=>`<option value="${esc(c)}" ${F2.cat===c?"selected":""}>${esc(c)}</option>`).join("")}${items.some(x=>!x.category)?`<option value="__none" ${F2.cat==="__none"?"selected":""}>미분류</option>`:""}</select>`:""}
       <select id="su-sort" aria-label="정렬">${SORTS.filter(([k])=>!(hideQty&&(k==="low"||k==="high"))).map(([k,l])=>`<option value="${k}" ${F2.sort===k?"selected":""}>${l}</option>`).join("")}</select>${mgr()&&items.length>1?'<button type="button" class="btn btn-sm" id="su-reorder">순서 편집</button>':""}</div>`:"";
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${items.length?`<button class="btn btn-sm btn-ghost" id="su-hideq" aria-pressed="${hideQty}">${hideQty?"남은 수량 보기":"남은 수량 숨기기"}</button>`:""}${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}${mgr()&&items.length?'<button class="btn btn-sm" id="su-cat-add">＋ 카테고리</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${items.length?`<button class="btn btn-sm btn-ghost" id="su-hideq" aria-pressed="${hideQty}">${hideQty?"남은 수량 보기":"남은 수량 숨기기"}</button>`:""}${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${items.length?'<button class="btn btn-sm" id="su-xls-out">엑셀로 내려받기</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}${mgr()&&items.length?'<button class="btn btn-sm" id="su-cat-add">＋ 카테고리</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
       ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
       ${tools}
       ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.filter(([k])=>!(hideQty&&k==="low")).map(([k,l])=>{const n=k==="all"?pool.length:pool.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
@@ -12474,6 +12497,7 @@ function renderStoreStock(panel,store,result,selected,pending){
     panel.querySelector("#su-reorder")?.addEventListener("click",()=>{reorder=true;draw();panel.querySelector(".ro-row .ro-grip")?.focus();});
     panel.querySelector("#su-cat-add")?.addEventListener("click",()=>supCatModal(items,draw));
     panel.querySelector("#su-xls")?.addEventListener("click",()=>supImport(items,store));
+    panel.querySelector("#su-xls-out")?.addEventListener("click",()=>supExport(items,store,today));
     panel.querySelector("#su-delall")?.addEventListener("click",()=>supDelete(items,`<b>${esc(store.name)}</b>의 재고 품목 <b>${items.length}개</b>를 모두 삭제할까요?<br><span class="hint">유통기한이 등록된 수량도 함께 지워요. 진행 중인 발주가 있는 품목은 남겨 둬요. 되돌릴 수 없어요.</span>`));
     panel.querySelector("[data-stock-bulk]")?.addEventListener("click",()=>STORE_ORDERS.requestMany(store,toOrder));
     panel.querySelectorAll("[data-stock-chip]").forEach(b=>b.onclick=()=>{storeStockFilter.key=b.dataset.stockChip;draw();panel.querySelector(`[data-stock-chip="${storeStockFilter.key}"]`)?.focus();});
