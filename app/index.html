@@ -3486,6 +3486,27 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .order-age{display:inline-block;margin-left:6px;font-size:11.5px;color:var(--sub);background:var(--paper);border-radius:99px;padding:0 7px}
 .order-age.late{color:var(--late);background:#FBEAE8}
 .store-page-head [data-inbound-store]{width:auto;min-width:160px}
+/* 재고 순서 편집·카테고리 창 */
+.ro-hint{margin:10px 0 4px}
+.ro-list{list-style:none;margin:4px 0 0;padding:0}
+.ro-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line-soft);background:var(--card)}
+.ro-row:not(:has(+ .ro-row)){border-bottom:0}
+.ro-row.dragging{box-shadow:0 6px 18px #26201429;border-radius:10px;position:relative;z-index:2;opacity:.95}
+.ro-grip{border:0;background:none;cursor:grab;touch-action:none;font-size:16px;letter-spacing:-3px;color:var(--faint);width:30px;height:30px;border-radius:6px;flex:none}
+.ro-grip:hover,.ro-grip:focus-visible{background:var(--paper);color:var(--ink)}
+.ro-row.dragging .ro-grip{cursor:grabbing}
+.ro-nm{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ro-btns{display:flex;gap:4px}
+.cm-pick{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px;padding:4px}
+.m-box label.cm-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;color:var(--ink);margin:0}
+.m-box label.cm-item:hover{background:var(--paper)}
+.cm-item input{width:16px;height:16px;flex:none}
+.cm-item span:first-of-type{flex:1;min-width:0}
+.cm-h{font-size:14px;margin:18px 0 6px}
+.cm-list{list-style:none;margin:0;padding:0}
+.cm-list li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.cm-list li:last-child{border-bottom:0}
+.cm-acts{margin-left:auto;display:flex;gap:4px}
 </style>
 </head>
 <body>
@@ -12114,6 +12135,40 @@ function stockFailure(error){
   else if(error.code==="stale-stock")toast("다른 재고 변경이 반영되었어요. 항목을 다시 열어 수량을 확인하세요.");
   else failToast(error);
 }
+// '＋ 카테고리': 새 카테고리를 만들고 품목을 골라 넣기, 기존 카테고리 이름 바꾸기·지우기. 모두 sup/cat 한 번으로 저장
+function supCatModal(items,redraw){
+  const cats=supCats(items),count=c=>items.filter(x=>(x.category||"")===c).length;
+  let q="",picked=new Set();
+  modal("카테고리",`<label for="cm-name">새 카테고리 이름</label><input id="cm-name" maxlength="40" placeholder="예) 원두·음료, 소모품, 청소용품">
+    <label style="margin-top:12px">이 카테고리에 넣을 품목 <span class="hint" id="cm-cnt">0개 선택</span></label>
+    <input type="search" id="cm-q" placeholder="품목 검색" aria-label="품목 검색">
+    <div class="cm-pick" id="cm-pick" role="group" aria-label="품목 고르기"></div>
+    ${cats.length?`<h3 class="cm-h">카테고리 목록</h3><ul class="cm-list">${cats.map(c=>`<li><b>${esc(c)}</b> <span class="hint">${count(c)}개</span><span class="cm-acts"><button type="button" class="btn btn-xs" data-cm-ren="${esc(c)}">이름 바꾸기</button><button type="button" class="btn btn-xs btn-ghost" data-cm-del="${esc(c)}" style="color:var(--late)">지우기</button></span></li>`).join("")}</ul>`:""}`,
+    `<button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" id="cm-go">카테고리 만들기</button>`);
+  const pick=$("#cm-pick"),cnt=$("#cm-cnt");
+  const drawPick=()=>{const nq=norm(q);const list=items.filter(x=>!nq||norm(x.name+" "+(x.category||"")).includes(nq)).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
+    pick.innerHTML=list.length?list.map(x=>`<label class="cm-item"><input type="checkbox" value="${esc(x.id)}" ${picked.has(x.id)?"checked":""}><span>${esc(x.name)}</span>${x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}</label>`).join(""):'<p class="hint" style="padding:10px">검색 결과가 없어요.</p>';
+    pick.querySelectorAll("input").forEach(i=>i.onchange=()=>{i.checked?picked.add(i.value):picked.delete(i.value);cnt.textContent=`${picked.size}개 선택`;});};
+  drawPick();
+  $("#cm-q").oninput=e=>{q=e.target.value;drawPick();};
+  const apply=async(ids,category)=>{const r=await call("sup/cat",{ids,category});const set=new Set(ids);items.forEach(x=>{if(set.has(x.id))x.category=r.category;});SP.sup.forEach(x=>{if(set.has(x.id))x.category=r.category;});return r;};
+  $("#cm-go").onclick=async()=>{
+    const name=$("#cm-name").value.trim();
+    if(!name)return toast("새 카테고리 이름을 적어 주세요.");
+    if(!picked.size)return toast("카테고리에 넣을 품목을 하나 이상 골라 주세요.");
+    try{await apply([...picked],name);closeModal();redraw();toast(`'${name}' 카테고리에 품목 ${picked.size}개를 넣었어요.`);}catch(e){failToast(e);}
+  };
+  document.querySelectorAll("[data-cm-ren]").forEach(b=>b.onclick=async()=>{
+    const old=b.dataset.cmRen,name=(prompt(`'${old}' 카테고리의 새 이름`,old)||"").trim().slice(0,40);
+    if(!name||name===old)return;
+    try{await apply(items.filter(x=>x.category===old).map(x=>x.id),name);redraw();supCatModal(items,redraw);toast("카테고리 이름을 바꿨어요.");}catch(e){failToast(e);}
+  });
+  document.querySelectorAll("[data-cm-del]").forEach(b=>b.onclick=async()=>{
+    const c=b.dataset.cmDel;
+    if(!await confirm2(`<b>${esc(c)}</b> 카테고리를 지울까요?<br><span class="hint">품목 ${count(c)}개는 지워지지 않고 '미분류'로 옮겨져요.</span>`,"지우기"))return supCatModal(items,redraw);
+    try{await apply(items.filter(x=>x.category===c).map(x=>x.id),"");redraw();supCatModal(items,redraw);toast("카테고리를 지웠어요. 품목은 미분류로 옮겼어요.");}catch(e){failToast(e);}
+  });
+}
 const supCats=list=>[...new Set((list||[]).map(x=>String(x.category||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"));
 // 재고 수량을 바꾼 뒤 그 줄만 고쳐 그려요(화면 새로고침 없이). 기한 지난 입고분부터 소진되므로 가용 수량도 맞춰 줘요
 function supApply(x,supply){
@@ -12359,7 +12414,9 @@ function renderStoreStock(panel,store,result,selected,pending){
   const qtyOf=x=>Number.isFinite(x.usable_qty)?x.usable_qty:+x.qty||0;
   const sorter={base:(a,b)=>(a.sort||0)-(b.sort||0)||a.name.localeCompare(b.name,"ko"),name:(a,b)=>a.name.localeCompare(b.name,"ko"),low:(a,b)=>qtyOf(a)-qtyOf(b)||a.name.localeCompare(b.name,"ko"),high:(a,b)=>qtyOf(b)-qtyOf(a)||a.name.localeCompare(b.name,"ko"),expiry:(a,b)=>(a.expiry_on||"9999").localeCompare(b.expiry_on||"9999")||a.name.localeCompare(b.name,"ko"),recent:(a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))};
   const chips=STOCK_CHIPS.filter(([k])=>k!=="wait"||pending);
+  let reorder=false;
   const draw=()=>{
+    if(reorder)return drawReorder();
     const hideQty=supHideQty();
     const toOrder=pending&&!hideQty?items.filter(x=>isLow(x)&&!pending.get(x.id)):[];
     if(hideQty&&storeStockFilter.key==="low")storeStockFilter.key="all";
@@ -12373,8 +12430,8 @@ function renderStoreStock(panel,store,result,selected,pending){
     const listHtml=!shown.length?empty(q||F2.cat?"조건에 맞는 품목이 없어요":"해당하는 품목이 없어요"):grouped?[...cats,""].map(c=>{const g=shown.filter(x=>(x.category||"")===c);return g.length?`<div class="stock-cat-h">${esc(c||"미분류")} <span class="cnt">${g.length}</span></div>${supplyRows(g,store,today,pending,{hideQty})}`:"";}).join(""):supplyRows(shown,store,today,pending,{hideQty});
     const tools=items.length?`<div class="stock-tools"><input type="search" id="su-q" placeholder="품목·카테고리·구입처 검색" value="${esc(F2.q||"")}" aria-label="재고 검색">
       ${cats.length?`<select id="su-cat" aria-label="카테고리"><option value="">모든 카테고리</option>${cats.map(c=>`<option value="${esc(c)}" ${F2.cat===c?"selected":""}>${esc(c)}</option>`).join("")}${items.some(x=>!x.category)?`<option value="__none" ${F2.cat==="__none"?"selected":""}>미분류</option>`:""}</select>`:""}
-      <select id="su-sort" aria-label="정렬">${SORTS.filter(([k])=>!(hideQty&&(k==="low"||k==="high"))).map(([k,l])=>`<option value="${k}" ${F2.sort===k?"selected":""}>${l}</option>`).join("")}</select></div>`:"";
-    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${items.length?`<button class="btn btn-sm btn-ghost" id="su-hideq" aria-pressed="${hideQty}">${hideQty?"남은 수량 보기":"남은 수량 숨기기"}</button>`:""}${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
+      <select id="su-sort" aria-label="정렬">${SORTS.filter(([k])=>!(hideQty&&(k==="low"||k==="high"))).map(([k,l])=>`<option value="${k}" ${F2.sort===k?"selected":""}>${l}</option>`).join("")}</select>${mgr()&&items.length>1?'<button type="button" class="btn btn-sm" id="su-reorder">순서 편집</button>':""}</div>`:"";
+    panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns">${items.length?`<button class="btn btn-sm btn-ghost" id="su-hideq" aria-pressed="${hideQty}">${hideQty?"남은 수량 보기":"남은 수량 숨기기"}</button>`:""}${mgr()&&items.length?'<button class="btn btn-sm btn-ghost su-delall" id="su-delall">전체 삭제</button>':""}${mgr()?'<button class="btn btn-sm" id="su-xls">엑셀로 가져오기</button>':""}${mgr()&&items.length?'<button class="btn btn-sm" id="su-cat-add">＋ 카테고리</button>':""}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
       ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
       ${tools}
       ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.filter(([k])=>!(hideQty&&k==="low")).map(([k,l])=>{const n=k==="all"?pool.length:pool.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
@@ -12385,11 +12442,48 @@ function renderStoreStock(panel,store,result,selected,pending){
     panel.querySelector("#su-cat")?.addEventListener("change",e=>{storeStockFilter.cat=e.target.value;draw();panel.querySelector("#su-cat")?.focus();});
     panel.querySelector("#su-sort")?.addEventListener("change",e=>{storeStockFilter.sort=e.target.value;draw();panel.querySelector("#su-sort")?.focus();});
     panel.querySelector("#su-hideq")?.addEventListener("click",()=>{supHideQty(!hideQty);draw();panel.querySelector("#su-hideq")?.focus();});
+    panel.querySelector("#su-reorder")?.addEventListener("click",()=>{reorder=true;draw();panel.querySelector(".ro-row .ro-grip")?.focus();});
+    panel.querySelector("#su-cat-add")?.addEventListener("click",()=>supCatModal(items,draw));
     panel.querySelector("#su-xls")?.addEventListener("click",()=>supImport(items,store));
     panel.querySelector("#su-delall")?.addEventListener("click",()=>supDelete(items,`<b>${esc(store.name)}</b>의 재고 품목 <b>${items.length}개</b>를 모두 삭제할까요?<br><span class="hint">유통기한이 등록된 수량도 함께 지워요. 진행 중인 발주가 있는 품목은 남겨 둬요. 되돌릴 수 없어요.</span>`));
     panel.querySelector("[data-stock-bulk]")?.addEventListener("click",()=>STORE_ORDERS.requestMany(store,toOrder));
     panel.querySelectorAll("[data-stock-chip]").forEach(b=>b.onclick=()=>{storeStockFilter.key=b.dataset.stockChip;draw();panel.querySelector(`[data-stock-chip="${storeStockFilter.key}"]`)?.focus();});
   };
+  // 순서 편집: ⋮⋮ 손잡이를 끌거나(마우스·손가락) ▲▼로 옮기고, 저장하면 한 번에 보내요. 카테고리 안에서만 옮겨요
+  function drawReorder(){
+    const cats=supCats(items),base=(a,b)=>(a.sort||0)-(b.sort||0)||a.name.localeCompare(b.name,"ko");
+    const groups=cats.length?[...cats,""].map(c=>[c,items.filter(x=>(x.category||"")===c).sort(base)]).filter(([,g])=>g.length):[["",items.slice().sort(base)]];
+    panel.innerHTML=`<div class="store-page-head"><h2>순서 편집 <span class="cnt">${items.length}종</span></h2><span class="ph-btns"><button class="btn btn-sm btn-ghost" id="ro-cancel">취소</button><button class="btn btn-sm btn-pri" id="ro-save">순서 저장</button></span></div>
+      <p class="hint ro-hint">⋮⋮ 손잡이를 끌어서 놓거나 ▲ ▼ 버튼으로 옮기세요. ${cats.length?"카테고리 안에서만 옮길 수 있어요. ":""}다 옮긴 뒤 <b>순서 저장</b>을 눌러요.</p>
+      ${groups.map(([c,g])=>`${cats.length?`<div class="stock-cat-h">${esc(c||"미분류")} <span class="cnt">${g.length}</span></div>`:""}<ol class="ro-list">${g.map(x=>`<li class="ro-row" data-id="${esc(x.id)}"><button type="button" class="ro-grip" aria-label="${esc(x.name)} 끌어서 옮기기" title="끌어서 옮기기">⋮⋮</button><span class="ro-nm">${esc(x.name)}</span><span class="ro-btns"><button type="button" class="btn btn-xs" data-ro="-1" aria-label="${esc(x.name)} 위로">▲</button><button type="button" class="btn btn-xs" data-ro="1" aria-label="${esc(x.name)} 아래로">▼</button></span></li>`).join("")}</ol>`).join("")}`;
+    let dirty=false;
+    const move=(li,dir)=>{const to=dir<0?li.previousElementSibling:li.nextElementSibling;if(!to)return;dir<0?to.before(li):to.after(li);dirty=true;};
+    panel.querySelectorAll("[data-ro]").forEach(b=>b.onclick=()=>{const li=b.closest(".ro-row");move(li,Number(b.dataset.ro));b.focus();});
+    panel.querySelectorAll(".ro-grip").forEach(g=>{
+      g.onkeydown=e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();move(g.closest(".ro-row"),e.key==="ArrowUp"?-1:1);g.focus();}};
+      g.onpointerdown=e=>{
+        if(e.button>0)return;e.preventDefault();
+        const li=g.closest(".ro-row"),list=li.parentElement,pid=e.pointerId;li.classList.add("dragging");
+        const onMove=ev=>{
+          if(ev.pointerId!==pid)return;ev.preventDefault();
+          const rows=[...list.children].filter(r=>r!==li);
+          const after=rows.find(r=>{const b=r.getBoundingClientRect();return ev.clientY<b.top+b.height/2;});
+          if(after){if(li.nextElementSibling!==after){after.before(li);dirty=true;}}else if(list.lastElementChild!==li){list.append(li);dirty=true;}
+          const top=60,bottom=innerHeight-60;if(ev.clientY<top)scrollBy(0,-12);else if(ev.clientY>bottom)scrollBy(0,12);
+        };
+        // 줄을 옮기면 요소의 포인터 캡처가 풀리므로 문서 전체에서 따라가요
+        const onUp=ev=>{if(ev.pointerId!==pid)return;li.classList.remove("dragging");document.removeEventListener("pointermove",onMove);document.removeEventListener("pointerup",onUp);document.removeEventListener("pointercancel",onUp);li.querySelector(".ro-grip")?.focus();};
+        document.addEventListener("pointermove",onMove,{passive:false});document.addEventListener("pointerup",onUp);document.addEventListener("pointercancel",onUp);
+      };
+    });
+    panel.querySelector("#ro-cancel").onclick=async()=>{if(dirty&&!await confirm2("바꾼 순서를 저장하지 않고 나갈까요?","나가기"))return;reorder=false;draw();};
+    panel.querySelector("#ro-save").onclick=async e=>{
+      const btn=e.currentTarget,ids=[...panel.querySelectorAll(".ro-row")].map(li=>li.dataset.id);
+      const list=ids.map((id,i)=>({id,sort:(i+1)*10}));btn.disabled=true;btn.textContent="저장하는 중…";
+      try{await call("sup/sort",{items:list});const by=new Map(list.map(x=>[x.id,x.sort]));items.forEach(x=>{if(by.has(x.id))x.sort=by.get(x.id);});SP.sup.forEach(x=>{if(by.has(x.id))x.sort=by.get(x.id);});reorder=false;storeStockFilter.sort="base";draw();toast("순서를 저장했어요.");}
+      catch(err){btn.disabled=false;btn.textContent="순서 저장";failToast(err);}
+    };
+  }
   draw();
   focusStoreRecord(panel,"data-supply-id",selected.supplyId,"[data-sp-expiry]","선택한 재고 품목을 찾을 수 없어요.");
 }
