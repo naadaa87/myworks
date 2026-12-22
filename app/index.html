@@ -212,7 +212,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .hello{margin-bottom:12px}
 .hello .h-date{font-family:var(--mono);font-size:13px;color:var(--sub);margin-bottom:4px}
 .hello h1{font-size:25px;font-weight:760;letter-spacing:-.025em;line-height:1.35;overflow-wrap:anywhere}
-.dash-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;padding:10px 0;margin:0;border-block:1px solid var(--line)}
+.dash-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px 14px;padding:10px 0;margin:0;border-block:1px solid var(--line)}
 .dash-summary dt{color:var(--sub);font-size:12px}
 .dash-summary dd{margin:1px 0 0;font-family:var(--mono);font-size:22px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
 .dash-summary dd span{margin-left:2px;font-size:12px;font-weight:500}
@@ -1712,6 +1712,14 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 .sp-start b{font-size:14px;display:block;margin-bottom:3px}
 .sp-start p{font-size:13px;color:var(--sub);line-height:1.6}
 .sp-today{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
+.dash-modules .bchip[hidden]{display:none}
+.dash-activity>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer}
+.dash-activity>summary::-webkit-details-marker{display:none}
+.dash-activity>summary h2{margin:0}
+.dash-activity>summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--sub);border-bottom:1.5px solid var(--sub);transform:rotate(45deg)}
+.dash-activity[open]>summary{margin-bottom:8px}
+.dash-activity[open]>summary::after{transform:rotate(225deg)}
+.dash-summary .dash-net .linkbtn{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .sp-today .bchip{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
 .sp-today .bchip b{font-family:var(--mono);font-size:14px}
 .sp-today .bchip.warn{border-color:#F3B9AE;color:var(--late)}
@@ -5346,7 +5354,7 @@ function route(){
     if(focused)requestAnimationFrame(()=>{if(focused.isConnected)focused.scrollIntoView({block:"nearest"});});
   }
   if(pg==="data"){wireDropzone();if(MODE==="cloud"&&canFinance()){if(modOn("space"))SPACE.prefetch(weekRange(1)[0],weekRange(0)[1]);loadTokens();loadWsSet();}}
-  if(pg==="dashboard"){if(modOn("space"))SPACE.fillDash();if(modOn("outsourcing"))OUTS.fillDash();if(modOn("commerce"))COMM.fillDash();if(modOn("tax"))TX.fillDash();if(modOn("people"))MP.fillDash();if(modOn("marketing"))MK.fillDash();if(modOn("creator"))CR.fillDash();if(modOn("edu"))ED.fillDash();}
+  if(pg==="dashboard"){DASH_TIDY.watch();if(modOn("space"))SPACE.fillDash();if(modOn("outsourcing"))OUTS.fillDash();if(modOn("commerce"))COMM.fillDash();if(modOn("tax"))TX.fillDash();if(modOn("people"))MP.fillDash();if(modOn("marketing"))MK.fillDash();if(modOn("creator"))CR.fillDash();if(modOn("edu"))ED.fillDash();}
   if(pg==="admin")ADM.view(arg);
   if(pg==="members"&&MODE==="cloud"&&isAdmin())loadReqs();
   if(pg==="members"&&MODE==="cloud"&&canFinance()&&F.peopleTab!=="contacts"){PPL.loadInvites(true).then(()=>{const c=$("#iv-card");if(c)c.outerHTML=PPL.invitesCard();});PPL.fillRef();}
@@ -5525,6 +5533,17 @@ function ctSave(id){
 }
 
 /* ═══════════ 대시보드 ═══════════ */
+// 홈의 업무별 현황 카드에서 숫자가 0인 칩은 숨겨요(0/1처럼 진행 정도를 보여 주는 칩은 그대로)
+const DASH_TIDY=(()=>{
+  let obs=null;
+  const tidy=root=>root.querySelectorAll(".bchip").forEach(chip=>{const b=chip.querySelector("b");chip.hidden=!!b&&b.textContent.trim()==="0";});
+  function watch(){
+    const box=$("#view .dash-modules");if(!box)return;
+    obs?.disconnect();tidy(box);
+    obs=new MutationObserver(()=>tidy(box));obs.observe(box,{childList:true,subtree:true});
+  }
+  return {watch};
+})();
 function vDashboard(){
   const vis=visibleProjects();
   const visStores=visibleStores();
@@ -5536,7 +5555,6 @@ function vDashboard(){
   const late=open.filter(t=>t.due&&dday(t.due)<0).length;
   const week=open.filter(t=>t.due&&dday(t.due)>=0&&dday(t.due)<=7).length;
   const allT=isAdmin()?DB.tasks:DB.tasks.filter(t=>visIds.has(t.projectId));
-  const pct=allT.length?Math.round(allT.filter(t=>t.status==="완료").length/allT.length*100):0;
   const revCnt=scope.filter(t=>t.status==="검토").length;
   const dueToday=scope.filter(t=>t.status!=="완료"&&t.due&&dday(t.due)===0).length;
   const todaySrc=F.dashMine?scope.filter(t=>t.assigneeId===ME.id):scope;
@@ -5546,14 +5564,16 @@ function vDashboard(){
   const dateStr=d.getFullYear()+". "+(d.getMonth()+1)+". "+d.getDate()+". "+["일","월","화","수","목","금","토"][d.getDay()]+"요일";
   const dec=decisionItems();
   const plan=DB.plans.filter(p=>p.memberId===ME.id&&p.scope==="d"&&p.key===todayStr()&&p.type==="item");
+  const finance=canFinance();
+  const monthSum=finance?finSum(DB.finance.filter(f=>monKey(f.date)===monKey())):null;
+  const overBudget=finance?vis.filter(p=>p.budget>0&&projSpend(p.id)>=p.budget*0.8):[];
+  // 홈 숫자 줄 — 오늘·이번 주 업무와 진행 중 프로젝트, 그리고 이달 손익(돈을 보는 사람만)
   const metrics=[
     ["오늘 마감",dueToday,"건"],
     ["지연 업무",late,"건",late>0],
     ["이번 주 마감",week,"건"],
-    ["진행 중 프로젝트",running,"개"],
-    ["업무 완료율",pct,"%"]
+    ["진행 중 프로젝트",running,"개"]
   ];
-  const finance=canFinance();
   const modules=[["space","sp"],["outsourcing","os"],["commerce","cm"],["tax","tx"],["people","pp"],["marketing","mk"],["creator","cr"],["edu","ed"]];
   const startHtml=START.card(),fresh=startHtml.includes("data-start=\"pick\"")||startHtml.includes("data-start=pick");   // 하는 일을 아직 고르지 않은 새 워크스페이스
   const empty=!allT.length&&!vis.length;
@@ -5566,11 +5586,13 @@ function vDashboard(){
   ${fresh?startHtml:""}
   ${empty?"":`<dl class="dash-summary${metrics.every(m=>!m[1])?" all-zero":""}" aria-label="업무 요약">
     ${metrics.map(([label,value,unit,warning])=>`<div${value?"":' class="z"'}><dt>${label}</dt><dd${warning?' class="d-late"':""}>${value}<span>${unit}</span></dd></div>`).join("")}
+    ${monthSum?`<div class="dash-net${monthSum.net?"":" z"}"><dt><button type="button" class="linkbtn" data-nav="money">이달 손익</button></dt><dd class="${monthSum.net>0?"dash-positive":monthSum.net<0?"d-late":""}">${(monthSum.net>0?"+":"")+fmtWon(monthSum.net)}</dd></div>`:""}
   </dl>`}
   <div class="dash-quick">
     ${revCnt?`<button type="button" class="dash-review dash-attention" data-act="brief-review">검토 대기 <b>${revCnt}</b></button>`:""}
     <button type="button" class="dash-attention ${dec.count?"":"hidden"}" data-act="brief-dec">결정할 것 <b>${dec.count}</b></button>
     ${plan.length?`<button type="button" data-act="brief-plan">오늘 할 일 <b>${plan.filter(p=>p.done).length}/${plan.length}</b></button>`:""}
+    ${overBudget.length?`<button type="button" class="dash-attention" data-nav="projects" title="${esc(overBudget.map(p=>p.name).join(", "))}">예산 주의 <b>${overBudget.length}</b></button>`:""}
     ${MODE==="cloud"&&CLOUD.op&&CLOUD.badges.pendingWs?`<button type="button" class="dash-attention" data-act="brief-admin">가입 승인 대기 <b>${CLOUD.badges.pendingWs}</b></button>`:""}
     ${MODE==="cloud"&&isAdmin()&&CLOUD.badges.joinReq?`<button type="button" class="dash-attention" data-act="brief-req">합류 요청 <b>${CLOUD.badges.joinReq}</b></button>`:""}
   </div>
@@ -5602,7 +5624,6 @@ function vDashboard(){
     <div id="dec-os"></div>
   </div>`:(finance&&modOn("outsourcing")?`<div id="dec-os"></div>`:"")}
   ${PPL.partnerCard()}
-  ${fresh?"":startHtml}
   ${MODE!=="cloud"&&isAdmin()&&!DB.projects.length&&!DB.stores.length?`<div class="card welcome">
     <h2><span class="bars"></span>시작하기</h2>
     <div style="font-size:13.5px;color:var(--sub);margin:-4px 0 12px">워크스페이스가 준비되었어요. 아래 순서로 시작해 보세요.</div>
@@ -5625,22 +5646,7 @@ function vDashboard(){
             <span class="pj-fr">${pr.d}/${pr.n}</span>
           </button>`;}).join(""):`<p class="dash-empty">진행 중인 프로젝트가 없어요. <a href="#/projects">프로젝트 열기</a></p>`}
       </section>
-      ${finance?(()=>{
-        const mk=monKey(),s=finSum(DB.finance.filter(f=>monKey(f.date)===mk));
-        const over=vis.filter(p=>p.budget>0&&projSpend(p.id)>=p.budget*0.8);
-        return `<section class="dash-section" aria-labelledby="dash-money-title">
-          <div class="dash-section-head">
-            <h2 id="dash-money-title">이달 손익 <span class="cnt mono">${monLabel(mk)}</span></h2>
-            <button type="button" class="btn btn-sm btn-ghost" data-nav="money">돈 열기 →</button>
-          </div>
-          <dl class="dash-money">
-            <div><dt>수입</dt><dd class="${s.inc?"dash-positive":""}">${fmtWon(s.inc)}</dd></div>
-            <div><dt>지출</dt><dd class="${s.exp?"d-late":""}">${fmtWon(s.exp)}</dd></div>
-            <div><dt>손익</dt><dd class="${s.net>0?"dash-positive":s.net<0?"d-late":""}">${(s.net>0?"+":"")+fmtWon(s.net)}</dd></div>
-          </dl>
-          ${over.length?`<p class="hint"><b class="d-late">예산 주의</b> ${over.map(p=>`<a href="${esc(projectUrl(p.id))}">${esc(p.name)}</a>`).join(", ")}</p>`:""}
-        </section>`;
-      })():""}
+
     </div>
     <div>
     ${visStores.length?`<section class="dash-section" aria-labelledby="dash-stores-title">
@@ -5657,13 +5663,14 @@ function vDashboard(){
           <span class="pj-fr">${oc?oc+"건":""}</span>
         </button>`;}).join("")}
     </section>`:""}
-    <section class="dash-section" data-m-fold aria-labelledby="dash-activity-title">
-      <h2 id="dash-activity-title">최근 활동</h2>
-      ${DB.activity.slice(0,10).map(a=>`<div class="act-line"><span class="a-ts">${esc(a.ts)}</span><span class="a-tx"><b>${esc(a.who)}</b> ${esc(josa(a.text))}</span></div>`).join("")||`<p class="dash-empty">아직 활동 기록이 없어요.</p>`}
-    </section>
     </div>
   </div>
-  ${finance?`<div class="dash-modules"><h2 class="dash-setup-title">시작하기 <span class="cnt">해 두면 좋은 일</span></h2>${modules.filter(([module])=>modOn(module)).map(([,slot])=>`<div id="${slot}-dash-slot"></div>`).join("")}</div>`:""}
+  ${finance?`<div class="dash-modules"><h2 class="dash-setup-title">업무별 현황</h2>${modules.filter(([module])=>modOn(module)).map(([,slot])=>`<div id="${slot}-dash-slot"></div>`).join("")}</div>`:""}
+  ${fresh?"":startHtml}
+  <details class="dash-section dash-activity" aria-labelledby="dash-activity-title">
+    <summary><h2 id="dash-activity-title">최근 활동</h2><span class="cnt">${DB.activity.length?Math.min(10,DB.activity.length)+"건":""}</span></summary>
+    ${DB.activity.slice(0,10).map(a=>`<div class="act-line"><span class="a-ts">${esc(a.ts)}</span><span class="a-tx"><b>${esc(a.who)}</b> ${esc(josa(a.text))}</span></div>`).join("")||`<p class="dash-empty">아직 활동 기록이 없어요.</p>`}
+  </details>
   </div>`;
 }
 
