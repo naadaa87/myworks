@@ -1058,6 +1058,29 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .store-labor-stats .warn dd{color:var(--accent-deep)}
 .store-labor-sec-head{display:flex;align-items:center;gap:2px;min-height:34px}
 .store-labor-sec-head h3{margin:0 auto 0 0}
+.vendor-pick-row{position:relative}
+.vendor-pick-field{min-width:0}
+.vendor-pick{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.5;text-align:left;cursor:pointer}
+.vendor-pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vendor-pick .ph{color:var(--sub)}
+.vendor-pick::after{content:"";flex:none;width:6px;height:6px;margin-right:2px;border-right:1.5px solid var(--sub);border-bottom:1.5px solid var(--sub);transform:translateY(-2px) rotate(45deg)}
+.vendor-pick[aria-expanded=true]{border-color:var(--ink)}
+.vendor-pick[aria-expanded=true]::after{transform:translateY(1px) rotate(225deg)}
+.vendor-pop{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:5;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 12px 32px #191F2829}
+.vendor-pop[hidden],.vendor-pop-q[hidden]{display:none}
+.vendor-pop .vendor-pop-q{width:100%;margin:0 0 6px}
+.vendor-pop-list{position:relative;max-height:min(300px,42dvh);overflow-y:auto;overscroll-behavior:contain;outline:0}
+.vendor-pop-title{padding:8px 10px 4px;color:var(--sub);font-size:12px;font-weight:700}
+.vendor-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14.5px}
+.vendor-opt>div{min-width:0;overflow-wrap:anywhere}
+.vendor-opt .who{color:var(--sub);font-size:13px}
+.vendor-opt .vendor-acct{margin-top:2px;color:var(--sub);font-weight:500}
+.vendor-opt .vendor-acct.none{color:var(--faint)}
+.vendor-opt.on{background:var(--paper)}
+.vendor-opt[aria-selected=true]::after{content:"";flex:none;width:6px;height:11px;margin-right:4px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg)}
+.vendor-opt.manual{margin-top:6px;color:var(--sub);font-weight:600}
+.vendor-pop-none{margin:0;padding:18px 10px;color:var(--sub);font-size:14px;text-align:center}
+@media (max-width:820px){.vendor-pick{font-size:16px}}
 .vendor-form-sect{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:14px;font-weight:700}
 .vendor-ask-box{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
 .vendor-ask-box b{display:block;font-size:16px;letter-spacing:.02em}
@@ -9487,24 +9510,82 @@ const VENDOR_PAYABLES=(()=>{
   const readValue=(dialog,selector)=>dialog.querySelector(selector).value;
   function validFields(dialog){return [...dialog.querySelectorAll("input,select")].every(field=>field.reportValidity());}
 
-  // 업체 불러오기 — 이전에 등록한 업체(최근 대금의 계좌 포함)와 연락처
+  // 업체 불러오기 — 업체 관리에 등록한 업체 → 대금에만 있는 업체(최근 계좌) → 그 밖의 연락처
   let knownBills=[];
   function vendorSources(){
-    const seen=new Map();
+    const past=new Map();
     for(const b of knownBills){   // 최근 청구일 순으로 와요
       const k=b.vendorName.trim();if(!k)continue;
-      const prev=seen.get(k);
-      if(!prev)seen.set(k,{...b});
-      else if(!prev.account&&b.account)Object.assign(prev,{bank:b.bank,account:b.account,holder:b.holder});
-      if(prev&&!prev.contactId&&b.contactId)prev.contactId=b.contactId;
+      const prev=past.get(k);
+      if(!prev){past.set(k,{...b});continue;}
+      if(!prev.account&&b.account)Object.assign(prev,{bank:b.bank,account:b.account,holder:b.holder});
+      if(!prev.contactId&&b.contactId)prev.contactId=b.contactId;
     }
-    const vendors=[...seen.values()].map(b=>({key:"v:"+b.vendorName,name:b.vendorName,contactId:b.contactId||"",bank:b.bank,account:b.account,holder:b.holder,
-      label:b.vendorName+(b.account?` · ${[b.bank,"끝자리 "+b.account.replace(/\D/g,"").slice(-4)].filter(Boolean).join(" ")}`:"")}));
-    const named=new Set(vendors.map(v=>v.name));
-    const contacts=(DB.contacts||[]).map(c=>({key:"c:"+c.id,name:c.company||c.name,contactId:c.id,bank:c.bank||"",account:c.account||"",holder:c.holder||"",
-      label:(c.company?`${c.company} · ${c.name}`:c.name)+(c.account?` · ${[c.bank,"끝자리 "+c.account.replace(/\D/g,"").slice(-4)].filter(Boolean).join(" ")}`:"")}))
-      .filter(c=>!named.has(c.name)||!vendors.some(v=>v.name===c.name&&v.contactId===c.contactId));
-    return {vendors,contacts};
+    const fromContact=c=>{
+      const name=(c.company||c.name||"").trim(),old=past.get(name),acct=c.account?c:old?.account&&(!old.contactId||old.contactId===c.id)?old:{};
+      return {key:"c:"+c.id,name,person:c.company&&c.name&&c.name.trim()!==name?c.name:"",contactId:c.id,bank:acct.bank||"",account:acct.account||"",holder:acct.holder||""};
+    };
+    const byName=(a,b)=>a.name.localeCompare(b.name,"ko");
+    const all=DB.contacts||[],registered=all.filter(isVendor).map(fromContact).sort(byName);
+    const names=new Set(registered.map(v=>v.name)),ids=new Set(registered.map(v=>v.contactId));
+    const bills=[...past.values()].filter(b=>!names.has(b.vendorName.trim())&&!ids.has(b.contactId))
+      .map(b=>({key:"v:"+b.vendorName,name:b.vendorName.trim(),person:"",contactId:b.contactId||"",bank:b.bank||"",account:b.account||"",holder:b.holder||""}));
+    const billIds=new Set(bills.map(b=>b.contactId).filter(Boolean));
+    const others=all.filter(c=>!isVendor(c)&&!billIds.has(c.id)).map(fromContact).sort(byName);
+    return [["등록한 업체",registered],["이전 대금의 업체",bills],["연락처",others]].filter(([,rows])=>rows.length);
+  }
+  // 업체 고르기 드롭다운 — 업체명과 계좌를 두 줄로 보여 주고, 업체가 많으면 검색해요
+  const vendorPickerHtml=`<div class="vendor-pick-field"><label for="vp-source" id="vp-source-label">업체 불러오기</label>
+      <button type="button" class="vendor-pick" id="vp-source" aria-haspopup="listbox" aria-expanded="false" aria-controls="vp-source-list" aria-labelledby="vp-source-label vp-source"></button></div>
+      <div class="vendor-pop" id="vp-source-pop" hidden><input type="search" class="vendor-pop-q" placeholder="업체명·담당자 검색" aria-label="업체 검색" role="combobox" aria-expanded="true" aria-controls="vp-source-list" autocomplete="off">
+        <div class="vendor-pop-list" id="vp-source-list" role="listbox" aria-labelledby="vp-source-label" tabindex="-1"></div></div>`;
+  function vendorPicker(dialog,groups,initial,onPick){
+    const trigger=dialog.querySelector("#vp-source"),pop=dialog.querySelector("#vp-source-pop"),q=pop.querySelector("input"),list=dialog.querySelector("#vp-source-list");
+    const all=groups.flatMap(([,rows])=>rows);
+    let current=initial||null,active=-1;
+    q.hidden=all.length<7;
+    const entry=()=>q.hidden?list:q,options=()=>[...list.querySelectorAll('[role="option"]')];
+    const face=()=>{trigger.innerHTML=current?`<span>${esc(current.name)}</span>`:'<span class="ph">업체 선택</span>';};
+    const mark=n=>{
+      const rows=options();active=rows.length?(n+rows.length)%rows.length:-1;
+      rows.forEach((row,i)=>row.classList.toggle("on",i===active));
+      if(active<0)entry().removeAttribute("aria-activedescendant");
+      else{
+        const row=rows[active];entry().setAttribute("aria-activedescendant",row.id);
+        if(row.offsetTop<list.scrollTop)list.scrollTop=active?row.offsetTop-6:0;
+        else if(row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight+6;
+      }
+    };
+    const draw=()=>{
+      const word=q.value.trim().toLowerCase();let n=0;
+      const row=v=>`<div role="option" id="vp-opt-${n++}" class="vendor-opt" data-vendor-key="${esc(v.key)}" aria-selected="${v.key===current?.key}">
+        <div><b>${esc(v.name)}</b>${v.person?` <span class="who">${esc(v.person)}</span>`:""}<div class="vendor-acct ${v.account?"":"none"}">${v.account?esc([v.bank,v.account].filter(Boolean).join(" ")):"입금 계좌 미등록"}</div></div></div>`;
+      const body=groups.map(([title,rows],g)=>{
+        const hit=rows.filter(v=>!word||(v.name+" "+v.person).toLowerCase().includes(word));
+        return hit.length?`<div role="group" aria-labelledby="vp-group-${g}"><div class="vendor-pop-title" id="vp-group-${g}">${title}</div>${hit.map(row).join("")}</div>`:"";
+      }).join("");
+      const manual=current&&!word?`<div role="option" id="vp-opt-${n++}" class="vendor-opt manual" data-vendor-key="" aria-selected="false">지우고 직접 입력</div>`:"";
+      list.innerHTML=body+manual||`<p class="vendor-pop-none">${word?"찾는 업체가 없어요.":"불러올 업체가 없어요. '업체 관리'에서 등록해 주세요."}</p>`;
+      mark(Math.max(0,options().findIndex(x=>x.getAttribute("aria-selected")==="true")));
+    };
+    const close=focus=>{if(pop.hidden)return;pop.hidden=true;trigger.setAttribute("aria-expanded","false");if(focus)trigger.focus();};
+    const open=()=>{pop.hidden=false;trigger.setAttribute("aria-expanded","true");q.value="";draw();entry().focus({preventScroll:true});pop.scrollIntoView({block:"nearest"});};
+    const choose=row=>{if(!row)return;current=all.find(v=>v.key===row.dataset.vendorKey)||null;face();close(true);onPick(current);};
+    trigger.onclick=()=>pop.hidden?open():close(true);
+    trigger.onkeydown=e=>{if(pop.hidden&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();open();}};
+    q.oninput=draw;
+    list.onclick=e=>choose(e.target.closest('[role="option"]'));
+    list.onpointermove=e=>{const n=options().indexOf(e.target.closest('[role="option"]'));if(n>=0&&n!==active)mark(n);};
+    pop.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();mark(active+(e.key==="ArrowDown"?1:-1));}
+      else if(e.key==="Enter"){e.preventDefault();e.stopPropagation();choose(options()[active]);}
+      else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close(true);}
+      else if(e.key==="Tab")close(true);
+    };
+    dialog.addEventListener("pointerdown",e=>{if(!pop.contains(e.target)&&!trigger.contains(e.target))close(false);});
+    face();
+    return {clear(){current=null;face();}};
   }
   // 업체 관리 — 업체는 연락처(구분 '거래처'·'외주')로 저장합니다. 연락처는 관리자·직원만 받는 데이터라 입금 계좌도 여기에 둡니다
   const isVendor=c=>c&&(c.kind==="거래처"||c.kind==="외주");
@@ -9566,15 +9647,12 @@ const VENDOR_PAYABLES=(()=>{
     const job=bill?.jobId||jobId,contact=bill?.contactId||"",requestId=key();
     const option=(value,label,selected)=>`<option value="${esc(value)}" ${value===selected?"selected":""}>${esc(label)}</option>`;
     const store=bill?.storeId||storeId;
-    const {vendors,contacts}=vendorSources();
-    const sources=[...vendors,...contacts];
+    const groups=vendorSources(),sources=groups.flatMap(([,rows])=>rows);
     const people=DB.members.filter(m=>m.active!==false&&m.role!=="partner"&&m.role!=="worker"&&m.role!=="facility");
     const savedJob=job&&!jobs.some(j=>j.id===job)?option(job,bill?.jobTitle||"연결된 거래",job):"";
     const dialog=show(bill?"업체 대금 수정":"업체 대금 등록",`
-      <div class="m-grid2"><div><label for="vp-store">매장</label><select id="vp-store" required><option value="">매장 선택</option>${visibleStores().map(s=>option(s.id,s.name,store)).join("")}</select></div>
-      <div><label for="vp-source">업체 불러오기</label><select id="vp-source"><option value="">직접 입력</option>
-        ${vendors.length?`<optgroup label="이전에 등록한 업체">${vendors.map(v=>option(v.key,v.label,"")).join("")}</optgroup>`:""}
-        ${contacts.length?`<optgroup label="연락처">${contacts.map(c=>option(c.key,c.label,"")).join("")}</optgroup>`:""}</select></div></div>
+      <div class="m-grid2 vendor-pick-row"><div><label for="vp-store">매장</label><select id="vp-store" required><option value="">매장 선택</option>${visibleStores().map(s=>option(s.id,s.name,store)).join("")}</select></div>
+      ${vendorPickerHtml}</div>
       <label for="vp-name">업체명</label><input id="vp-name" required maxlength="80" value="${esc(bill?.vendorName||"")}" placeholder="예) 케이터링 업체명">
       <label for="vp-title">지급 내용</label><input id="vp-title" required maxlength="120" value="${esc(bill?.title||"")}" placeholder="예) 건대점 행사 출장뷔페">
       <label for="vp-total">지급할 총액(원)</label><input type="number" inputmode="numeric" id="vp-total" min="1" max="1000000000" step="1" required value="${bill?.total??""}">
@@ -9591,13 +9669,15 @@ const VENDOR_PAYABLES=(()=>{
       '<button class="btn btn-pri" type="button" data-vendor-save>대금 저장</button>');
     let contactId=contact,pickedName=bill?.vendorName||"";
     const field=id=>dialog.querySelector(id);
-    field("#vp-source").onchange=event=>{
-      const picked=sources.find(x=>x.key===event.target.value);
-      if(!picked)return;
-      field("#vp-name").value=pickedName=picked.name;contactId=picked.contactId||"";
-      if(picked.account||picked.bank||picked.holder){field("#vp-bank").value=picked.bank||"";field("#vp-account").value=picked.account||"";field("#vp-holder").value=picked.holder||"";}
-    };
-    field("#vp-name").oninput=()=>{if(field("#vp-name").value.trim()!==pickedName.trim())contactId="";};
+    const setAccount=v=>{field("#vp-bank").value=v?.bank||"";field("#vp-account").value=v?.account||"";field("#vp-holder").value=v?.holder||"";};
+    const picker=vendorPicker(dialog,groups,bill&&sources.find(v=>contact?v.contactId===contact:v.name===pickedName.trim()),picked=>{
+      const before=pickedName.trim();
+      field("#vp-name").value=pickedName=picked?.name||"";contactId=picked?.contactId||"";
+      // 다른 업체로 바꾸면 앞 업체의 계좌가 남지 않게 계좌가 없어도 비워요
+      if(!picked||picked.account||(before&&before!==picked.name))setAccount(picked);
+      if(!picked)field("#vp-name").focus();
+    });
+    field("#vp-name").oninput=()=>{if(field("#vp-name").value.trim()!==pickedName.trim()){contactId="";picker.clear();}};
     field("#vp-ask-to").onchange=()=>{field("#vp-account").required=!!field("#vp-ask-to").value;};
     const button=dialog.querySelector("[data-vendor-save]");
     let pending=null;
