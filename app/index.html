@@ -1058,6 +1058,17 @@ button.workspace-chat-room-link{width:100%;text-align:left;border:0;background:n
 .store-labor-stats .warn dd{color:var(--accent-deep)}
 .store-labor-sec-head{display:flex;align-items:center;gap:2px;min-height:34px}
 .store-labor-sec-head h3{margin:0 auto 0 0}
+/* 드롭다운 목록 — select는 그대로 두고 마우스·키보드로 열 때 나오는 목록만 직접 그려요 (DROPDOWN) */
+select[data-dd-open]{border-color:var(--ink)}
+.dd-pop{position:fixed;z-index:500;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 12px 32px #191F2829;overflow-y:auto;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
+.dd-title{padding:8px 10px 4px;color:var(--sub);font-size:12px;font-weight:700}
+.dd-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;padding:7px 10px;border-radius:8px;font-size:14px;line-height:1.45;cursor:pointer}
+.dd-opt>span{min-width:0;overflow-wrap:anywhere}
+.dd-opt.on{background:var(--paper)}
+.dd-opt[aria-selected=true]{font-weight:700}
+.dd-opt[aria-selected=true]::after{content:"";flex:none;width:5px;height:10px;margin-right:3px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg)}
+.dd-opt[aria-disabled=true]{color:var(--faint);cursor:default}
+@media print{.dd-pop{display:none}}
 .vendor-pick-row{position:relative}
 .vendor-pick-field{min-width:0}
 .vendor-pick{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:38px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px;line-height:1.5;text-align:left;cursor:pointer}
@@ -22783,6 +22794,103 @@ document.addEventListener("change",e=>{
     case"f-ct-tag":F.ctTag=el.value;route();break;
   }
 });
+/* ═══════════ 드롭다운 — 모든 select의 목록을 같은 디자인으로 ═══════════
+   select와 값·change 이벤트는 그대로 쓰고, 마우스나 키보드로 열 때만 시스템 목록 대신 우리 목록을 띄워요.
+   터치에서는 기기 기본 선택창을 써요. 초점은 계속 select에 있어서 모달·패널의 바깥 누름 처리에 걸리지 않아요. */
+const DROPDOWN=(()=>{
+  let sel=null,pop=null,items=[],active=-1,touch=false,word="",wordAt=0;
+  const usable=el=>el&&!el.disabled&&!el.multiple&&el.size<2&&!el.matches(":disabled");
+  function close(){
+    if(!sel)return;
+    sel.removeAttribute("data-dd-open");sel.removeAttribute("aria-expanded");sel.removeAttribute("aria-controls");sel.removeAttribute("aria-activedescendant");
+    pop.remove();sel=pop=null;items=[];active=-1;
+  }
+  function mark(n){
+    active=n;items.forEach((x,i)=>x.row.classList.toggle("on",i===n));
+    if(n<0){sel.removeAttribute("aria-activedescendant");return;}
+    const row=items[n].row;sel.setAttribute("aria-activedescendant",row.id);
+    if(row.offsetTop-6<pop.scrollTop)pop.scrollTop=n?row.offsetTop-6:0;
+    else if(row.offsetTop+row.offsetHeight+6>pop.scrollTop+pop.clientHeight)pop.scrollTop=row.offsetTop+row.offsetHeight+6-pop.clientHeight;
+  }
+  function step(from,dir){for(let n=from+dir;n>=0&&n<items.length;n+=dir)if(!items[n].off){mark(n);return;}}
+  function place(){
+    const r=sel.getBoundingClientRect(),gap=6,edge=8,below=innerHeight-r.bottom-gap-edge,above=r.top-gap-edge;
+    pop.style.minWidth=Math.min(r.width,innerWidth-edge*2)+"px";pop.style.maxWidth=Math.min(Math.max(r.width,360),innerWidth-edge*2)+"px";
+    pop.style.maxHeight="320px";
+    const up=below<Math.min(pop.offsetHeight,200)&&above>below,h=Math.min(320,Math.max(up?above:below,80));
+    pop.style.maxHeight=h+"px";
+    pop.style.left=Math.max(edge,Math.min(r.left,innerWidth-edge-pop.offsetWidth))+"px";
+    pop.style.top=(up?r.top-gap-pop.offsetHeight:r.bottom+gap)+"px";
+  }
+  function open(el){
+    close();sel=el;
+    pop=document.createElement("div");pop.className="dd-pop";pop.id="dd-pop";pop.setAttribute("role","listbox");
+    const name=el.labels?.[0]?.textContent.trim()||el.getAttribute("aria-label");if(name)pop.setAttribute("aria-label",name);
+    const add=(o,box,groupOff)=>{
+      if(o.hidden)return;
+      const row=document.createElement("div"),text=document.createElement("span"),off=o.disabled||groupOff;
+      row.className="dd-opt";row.id="dd-opt-"+items.length;row.setAttribute("role","option");row.setAttribute("aria-selected",String(o.selected));
+      if(off)row.setAttribute("aria-disabled","true");
+      text.textContent=o.label||"\u00a0";row.append(text);box.append(row);items.push({o,row,off});
+    };
+    for(const node of el.children){
+      if(node.tagName==="OPTION")add(node,pop,false);
+      else if(node.tagName==="OPTGROUP"&&!node.hidden){
+        const box=document.createElement("div"),title=document.createElement("div");
+        box.setAttribute("role","group");box.setAttribute("aria-label",node.label);title.className="dd-title";title.textContent=node.label;title.setAttribute("aria-hidden","true");
+        box.append(title);for(const o of node.children)add(o,box,node.disabled);pop.append(box);
+      }
+    }
+    if(!items.length){sel=pop=null;return;}
+    document.body.append(pop);el.dataset.ddOpen="";el.setAttribute("aria-expanded","true");el.setAttribute("aria-controls","dd-pop");
+    place();mark(items.findIndex(x=>x.o.selected));
+  }
+  function choose(n){
+    const el=sel,item=items[n];if(!item||item.off)return;
+    close();
+    if(!el.isConnected||!item.o.isConnected||item.o.selected)return;
+    item.o.selected=true;
+    el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  const inside=e=>pop&&e.target instanceof Node&&pop.contains(e.target);
+  const rowAt=e=>items.findIndex(x=>x.row.contains(e.target));
+  const swallow=e=>{e.preventDefault();e.stopImmediatePropagation();};
+  addEventListener("pointerdown",e=>{touch=e.pointerType==="touch";if(inside(e))e.stopImmediatePropagation();},true);
+  addEventListener("pointerup",e=>{if(inside(e))e.stopImmediatePropagation();},true);
+  addEventListener("mousedown",e=>{
+    if(inside(e)){swallow(e);return;}   // 초점을 select에 남겨 둬요
+    const el=e.target instanceof Element?e.target.closest("select"):null;
+    if(sel&&el===sel){e.preventDefault();close();return;}
+    close();
+    if(touch||e.button||!usable(el))return;
+    e.preventDefault();el.focus({preventScroll:true});open(el);
+  },true);
+  addEventListener("click",e=>{if(inside(e)){swallow(e);const n=rowAt(e);if(n>=0)choose(n);}},true);
+  addEventListener("mousemove",e=>{if(!inside(e))return;const n=rowAt(e);if(n>=0&&n!==active&&!items[n].off)mark(n);},true);
+  addEventListener("keydown",e=>{
+    if(e.isComposing||e.ctrlKey||e.metaKey)return;
+    if(!sel){
+      const el=e.target;
+      if(el instanceof HTMLSelectElement&&usable(el)&&(e.key===" "||e.key==="ArrowDown"||e.key==="ArrowUp")){swallow(e);open(el);}
+      return;
+    }
+    if(!sel.isConnected){close();return;}
+    if(e.key==="Tab"){close();return;}
+    if(e.key==="Escape"){swallow(e);close();return;}
+    if(e.key==="Enter"||(e.key===" "&&(!word||Date.now()-wordAt>800))){swallow(e);active<0?close():choose(active);return;}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){swallow(e);step(active<0&&e.key==="ArrowUp"?items.length:active,e.key==="ArrowDown"?1:-1);return;}
+    if(e.key==="Home"||e.key==="End"){swallow(e);e.key==="Home"?step(-1,1):step(items.length,-1);return;}
+    if(e.key.length===1&&!e.altKey){   // 글자를 누르면 그 글자로 시작하는 항목으로
+      swallow(e);const now=Date.now();word=(now-wordAt>800?"":word)+e.key.toLowerCase();wordAt=now;
+      const n=items.findIndex(x=>!x.off&&x.o.label.trim().toLowerCase().startsWith(word));if(n>=0)mark(n);
+    }
+  },true);
+  addEventListener("scroll",e=>{if(sel&&!inside(e))close();},true);
+  addEventListener("resize",close);addEventListener("blur",close);addEventListener("hashchange",close);
+  document.addEventListener("focusout",e=>{if(e.target===sel)close();});
+  new MutationObserver(()=>{if(sel&&!sel.isConnected)close();}).observe(document.body,{childList:true,subtree:true});
+  return {close};
+})();
 document.addEventListener("input",e=>{
   const el=e.target.closest('[data-act="f-pj-q"],[data-act="f-st-q"],[data-act="f-ct-q"],[data-act="mn-q"]');
   if(!el)return;

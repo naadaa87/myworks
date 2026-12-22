@@ -1755,6 +1755,19 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await picker.click();
   await admin.keyboard.press("Escape");
   await admin.locator("#vp-source-pop").waitFor({ state: "hidden" });
+  // 일반 드롭다운도 직접 그린 목록으로 열리고, 고르면 select 값이 바뀌어요
+  const storeSelect = admin.locator("#vp-store"), list = admin.locator(".dd-pop");
+  await storeSelect.click();
+  await list.locator('.dd-opt[aria-selected="true"]').waitFor();
+  await list.locator(".dd-opt").nth(await storeSelect.locator("option").evaluateAll((all, id) => all.findIndex(option => option.value === id), STORE_B)).click();
+  assert.deepEqual([await storeSelect.inputValue(), await list.count()], [STORE_B, 0]);
+  await storeSelect.press("ArrowDown");
+  await admin.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "매", bubbles: true })));
+  await admin.keyboard.press("Enter");
+  assert.equal(await storeSelect.inputValue(), "");
+  await storeSelect.click();
+  await admin.keyboard.press("Escape");
+  assert.deepEqual([await list.count(), await admin.locator(".vendor-pay-dialog").isVisible()], [0, true]);
   await admin.locator(".vendor-pay-dialog [data-g='modal-close']").click();
   await admin.evaluate(() => { DB.contacts = DB.contacts.filter(c => !c.id.startsWith("c_pick_")); });
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
