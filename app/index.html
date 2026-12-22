@@ -1068,6 +1068,8 @@ select[data-dd-open]{border-color:var(--ink)}
 .dd-opt[aria-selected=true]{font-weight:700}
 .dd-opt[aria-selected=true]::after{content:"";flex:none;width:5px;height:10px;margin-right:3px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg)}
 .dd-opt[aria-disabled=true]{color:var(--faint);cursor:default}
+/* 터치 기기: 터치가 select에 직접 닿지 않게 해서 기기 기본 선택창이 뜨지 않아요. 그 자리의 터치는 DROPDOWN이 받아요 */
+@media (hover:none) and (pointer:coarse){html[data-dd] select:not([multiple]){pointer-events:none}.dd-opt{min-height:46px;padding:9px 12px;font-size:16px}.dd-title{padding:10px 12px 4px;font-size:13px}}
 @media print{.dd-pop{display:none}}
 .vendor-pick-row{position:relative}
 .vendor-pick-field{min-width:0}
@@ -22795,11 +22797,19 @@ document.addEventListener("change",e=>{
   }
 });
 /* ═══════════ 드롭다운 — 모든 select의 목록을 같은 디자인으로 ═══════════
-   select와 값·change 이벤트는 그대로 쓰고, 마우스나 키보드로 열 때만 시스템 목록 대신 우리 목록을 띄워요.
-   터치에서는 기기 기본 선택창을 써요. 초점은 계속 select에 있어서 모달·패널의 바깥 누름 처리에 걸리지 않아요. */
+   select와 값·change 이벤트는 그대로 쓰고, 마우스·키보드·터치로 열 때 시스템 목록 대신 우리 목록을 띄워요.
+   마우스·키보드는 초점을 select에 남겨 모달·패널의 바깥 누름 처리에 걸리지 않게 해요.
+   터치는 초점을 옮기지 않아요 — 아이폰은 select에 초점이 가면 기본 선택창이 뜰 수 있어요. */
 const DROPDOWN=(()=>{
-  let sel=null,pop=null,items=[],active=-1,touch=false,word="",wordAt=0;
+  let sel=null,pop=null,items=[],active=-1,touch=false,word="",wordAt=0,tap=null,settle=0;
+  document.documentElement.dataset.dd="";
   const usable=el=>el&&!el.disabled&&!el.multiple&&el.size<2&&!el.matches(":disabled");
+  // 터치 기기에서는 select가 터치를 받지 않으니, 누른 요소 안에서 그 자리에 있는 select를 찾아요
+  function at(target,x,y){
+    if(!(target instanceof Element))return null;
+    const direct=target.closest("select");if(direct)return direct;
+    return [...target.querySelectorAll("select")].find(el=>{const r=el.getBoundingClientRect();return r.width&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;})||null;
+  }
   function close(){
     if(!sel)return;
     sel.removeAttribute("data-dd-open");sel.removeAttribute("aria-expanded");sel.removeAttribute("aria-controls");sel.removeAttribute("aria-activedescendant");
@@ -22859,7 +22869,7 @@ const DROPDOWN=(()=>{
   addEventListener("pointerup",e=>{if(inside(e))e.stopImmediatePropagation();},true);
   addEventListener("mousedown",e=>{
     if(inside(e)){swallow(e);return;}   // 초점을 select에 남겨 둬요
-    const el=e.target instanceof Element?e.target.closest("select"):null;
+    const el=at(e.target,e.clientX,e.clientY);
     if(sel&&el===sel){e.preventDefault();close();return;}
     close();
     if(touch||e.button||!usable(el))return;
@@ -22885,8 +22895,33 @@ const DROPDOWN=(()=>{
       const n=items.findIndex(x=>!x.off&&x.o.label.trim().toLowerCase().startsWith(word));if(n>=0)mark(n);
     }
   },true);
-  addEventListener("scroll",e=>{if(sel&&!inside(e))close();},true);
-  addEventListener("resize",close);addEventListener("blur",close);addEventListener("hashchange",close);
+  // 터치: 끌지 않고 뗀 것만 누름으로 보고, 뒤따르는 click은 막아요 (바깥을 누르면 목록만 닫혀요)
+  addEventListener("touchstart",e=>{
+    const t=e.touches[0];tap=e.touches.length===1?{x:t.clientX,y:t.clientY}:null;
+    if(inside(e))e.stopImmediatePropagation();
+  },{capture:true,passive:true});
+  addEventListener("touchmove",e=>{
+    const t=e.touches[0];if(tap&&Math.hypot(t.clientX-tap.x,t.clientY-tap.y)>10)tap=null;
+    if(inside(e))e.stopImmediatePropagation();
+  },{capture:true,passive:true});
+  addEventListener("touchcancel",()=>{tap=null;},true);
+  addEventListener("touchend",e=>{
+    const hit=tap;tap=null;
+    if(inside(e)){e.stopImmediatePropagation();if(hit){e.preventDefault();const n=rowAt(e);if(n>=0)choose(n);}return;}
+    if(!hit)return;
+    const el=at(e.target,hit.x,hit.y);
+    if(sel){swallow(e);const same=el===sel;close();if(same||!usable(el))return;}
+    else if(!el)return;
+    swallow(e);if(!usable(el))return;
+    const typing=document.activeElement;if(typing?.matches("input,textarea,[contenteditable]"))typing.blur();   // 키보드를 내려요
+    if(!el.isConnected)return;
+    settle=Date.now()+700;open(el);
+  },{capture:true,passive:false});
+  // 터치로 연 직후에는 키보드가 내려가며 화면이 움직일 수 있어 닫지 않고 자리만 다시 맞춰요
+  const moved=()=>{if(!sel)return;if(Date.now()<settle)place();else close();};
+  addEventListener("scroll",e=>{if(sel&&!inside(e))moved();},true);
+  addEventListener("resize",moved);addEventListener("blur",moved);addEventListener("hashchange",close);
+  window.visualViewport?.addEventListener("resize",()=>{if(sel&&Date.now()<settle)place();});
   document.addEventListener("focusout",e=>{if(e.target===sel)close();});
   new MutationObserver(()=>{if(sel&&!sel.isConnected)close();}).observe(document.body,{childList:true,subtree:true});
   return {close};
