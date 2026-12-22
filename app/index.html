@@ -1755,7 +1755,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 }
 @media print{
   body,#app{background:#fff}
-  #sidebar,#topbar,#workspace-nav,#global-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.page-head{display:none!important}
+  #sidebar,#topbar,#workspace-nav,#global-chat-panel,#tabbar,#toast,.noprint,.sp-tabs,.people-hub,.page-head{display:none!important}
   #app #workspace-frame{display:block;margin:0!important}
   #main{margin:0!important;padding:0!important;max-width:none}
   .bday{break-inside:avoid;border-color:#bbb}
@@ -4923,10 +4923,12 @@ const WORKSPACE_NAV=(()=>{
       return [["",links]];
     }
     if(source==="members"&&canFinance()&&MODE==="cloud"&&modOn("people")){
-      const links=[["#/members","구성원",page==="members"],["#/people","인력 현황",page==="people"&&!sub],
-        ["#/people/staff","고용·근무자",sub==="staff"],["#/people/sched","근무표",sub==="sched"],["#/people/att","출퇴근",sub==="att"]];
+      const contacts=F.peopleTab==="contacts";
+      const who=[["#/members","구성원",page==="members"&&!contacts,"people-tab","members"],["#/members","연락처·파트너",page==="members"&&contacts,"people-tab","contacts"]];
+      const links=[["#/people","근무 현황",page==="people"&&!sub],
+        ["#/people/staff","근무자",sub==="staff"],["#/people/sched","근무표",sub==="sched"],["#/people/att","출퇴근",sub==="att"]];
       if(isAdmin())links.push(["#/people/pay","급여",sub==="pay"]);
-      return [["",links]];
+      return [["사람",who],["근무",links]];
     }
     return [];
   }
@@ -4995,6 +4997,12 @@ const WORKSPACE_NAV=(()=>{
   wide.addEventListener("change",()=>{close();placeWorkspaceNav();});
   document.addEventListener("click",event=>{
     if(event.target.closest("[data-workspace-nav-fold]")){setFolded(!folded());return;}
+    // 구성원과 연락처는 주소가 같아서, 어느 쪽인지 먼저 정하고 이미 그 화면이면 바로 다시 그려요
+    const who=event.target.closest("[data-workspace-people-tab]");
+    if(who&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){
+      F.peopleTab=who.dataset.workspacePeopleTab;
+      if(location.hash==="#/members"){event.preventDefault();close(true);route();return;}
+    }
     const side=panel();
     if(!side?.hasAttribute("data-expanded"))return;
     if(event.target.closest('[data-workspace-nav-close]')){close(true);return;}
@@ -9813,6 +9821,7 @@ function vContacts(){
     ${allTags.length?`<select data-act="f-ct-tag" aria-label="그룹" style="width:auto;min-width:120px"><option value="">그룹 전체</option>${allTags.map(t=>`<option ${t===F.ctTag?"selected":""}>${esc(t)}</option>`).join("")}</select>`:""}
     <input type="search" placeholder="이름·회사·연락처·그룹 검색" value="${esc(F.ctQ)}" data-act="f-ct-q" style="margin-left:auto">
   </div>
+  ${!q&&F.ctKind==="전체"&&!F.ctTag?MP.partnersTop():""}
   <div id="ct-selbar-slot">${PPL.contactsHead()}</div>
   <div class="card">
     ${list.length?list.map(c=>`
@@ -16099,10 +16108,17 @@ function calcPay(s,ym){
 const payOf=(sid,ym)=>S.pays.find(p=>p.staff_id===sid&&p.period===ym)||null;
 const ackOf=id=>S.acks.find(a=>a.id===id)||null;
 
-/* ── 화면 뼈대 — 사람 메뉴(구성원·연락처)와 같은 탭 줄을 써요 ── */
+/* ── 화면 뼈대 — 매장 화면처럼 두 단계 탭: 사람(구성원·연락처) / 근무(현황·근무자·근무표·출퇴근·급여) ── */
 function tabsHtml(cur){
-  const T=[["members","구성원",DB.members.length],["contacts","연락처·파트너",(DB.contacts||[]).length],["home","한눈에"],["staff","고용·근무자"],["sched","근무표"],["att","출퇴근"]].concat(adm()?[["pay","급여"]]:[]);
-  return`<nav class="sp-tabs">${T.map(([k,l,n])=>`<button class="${cur===k?"on":""}" data-mp="tab" data-v="${k}">${l}${n!=null?` <span class="cnt mono" style="font-weight:500;font-size:12px">${n}</span>`:""}</button>`).join("")}</nav>`;
+  const groups=[
+    ["who","사람",[["members","구성원",DB.members.length],["contacts","연락처·파트너",(DB.contacts||[]).length]]],
+    ["work","근무",[["home","근무 현황"],["staff","근무자"],["sched","근무표"],["att","출퇴근"]].concat(adm()?[["pay","급여"]]:[])]
+  ];
+  const on=groups.find(([, ,items])=>items.some(([k])=>k===cur))||groups[0];
+  return`<div class="store-tabs-wrap stores-hub people-hub">
+    <nav class="store-pages store-page-nav" aria-label="피플 메뉴">${groups.map(([g,l,items])=>`<button type="button" data-people-group="${g}" data-mp="tab" data-v="${items[0][0]}" ${g===on[0]?'aria-current="true"':""}>${l}</button>`).join("")}</nav>
+    <nav class="store-subnav" aria-label="${on[1]} 세부 메뉴">${on[2].map(([k,l,n])=>`<button type="button" data-mp="tab" data-v="${k}" ${k===cur?'aria-current="page"':""}>${l}${n!=null?` <span class="cnt mono" style="font-weight:500;font-size:12px">${n}</span>`:""}</button>`).join("")}</nav>
+  </div>`;
 }
 function shell(sub,inner,head){
   const h=head||{};
@@ -16112,7 +16128,7 @@ const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
 const act=()=>S.staff.filter(s=>s.status!=="end");
 const docWarn=s=>{const d=s.docs||{},w=[];if(!d.contract&&s.kind!=="free")w.push("근로계약서");if(d.health&&d.health<addDaysStr(todayStr(),30))w.push(d.health<todayStr()?"보건증 만료":"보건증 곧 만료");return w;};
 
-/* ── 한눈에 ── */
+/* ── 근무 현황 ── */
 function vHome(){
   const t=todayStr(),A=act(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
   const sh=S.shifts.filter(x=>x.date===t),at=S.att.filter(a=>a.date===t);
@@ -16123,7 +16139,6 @@ function vHome(){
   const wkCost=adm()?wkSh.reduce((n,x)=>{const s=staffById(x.staff_id);return n+(s&&s.pay_type==="hour"?shiftMin(x)/60*(s.rate||0):0);},0):0;
   const dw=A.map(s=>({s,w:docWarn(s)})).filter(x=>x.w.length);
   const ym=t.slice(0,7),unpaid=adm()?A.filter(s=>{const p=payOf(s.id,monthPrev(ym));return!p||p.status!=="paid";}).length:0;
-  const partners=(DB.contacts||[]).filter(c=>c.rating||c.again).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,5);
   shell("home",`
   ${!A.length?`<div class="card mp-start"><h2>아직 등록된 근무자가 없어요</h2><p class="hint">아르바이트·직원·건당 근무자를 등록하면 근무표, 출퇴근, 급여 계산이 여기에 모여요.</p><button type="button" class="btn btn-pri" data-mp="tab" data-v="staff">근무자 등록하러 가기</button></div>`:`<div class="sp-kpis">
     <div class="stat"><div class="s-num">${rows.length}<em>명</em></div><div class="s-lb">오늘 근무</div><div class="s-sub">출근 ${rows.filter(r=>r.a.length).length}명</div></div>
@@ -16131,7 +16146,7 @@ function vHome(){
     <div class="stat"><div class="s-num">${hrs(wkMin)}<em>시간</em></div><div class="s-lb">이번 주 근무표</div><div class="s-sub">${adm()&&wkCost?`시급제 예상 ${won(Math.round(wkCost))}`:`${wkSh.length}칸`}</div></div>
     <div class="stat ${dw.length?"warn":""}"><div class="s-num">${dw.length}<em>명</em></div><div class="s-lb">서류 확인</div><div class="s-sub">계약서·보건증</div></div>
   </div>`}
-  <div class="sp-grid2">
+  <div class="${dw.length||(adm()&&A.length)?"sp-grid2":""}">
     <div class="card"><h2><span class="bars"></span>오늘 <span class="cnt">${fmtD(t)}</span><button class="btn btn-sm btn-ghost" data-mp="tab" data-v="att" style="margin-left:auto">출퇴근 →</button></h2>
       ${rows.length?rows.map(r=>{const a=r.a[0],sh0=r.my[0];return`<div class="pj-line"><span class="pj-nm"><b>${esc(r.s.name)}</b> <span class="hint">${esc(KIND[r.s.kind]||"")}</span></span>${sh0?`<span class="mono hint">${sh0.t_start}–${sh0.t_end}</span>`:""}${a?`<span class="pill ${a.out_at?"p-green":"p-blue"}">${a.out_at?"퇴근 "+hm(a.out_at):"근무 중 · "+hm(a.in_at)}</span>`:sh0&&tmin(sh0.t_start)+10<nowMin?`<span class="pill p-red">출근 기록 없음</span>`:`<span class="pill p-gray">예정</span>`}</div>`;}).join(""):`<div class="empty" style="padding:16px">오늘 근무표에 있는 사람이 없어요.</div>`}
       ${open.filter(a=>a.date<t).length?`<div class="sp-box warn" style="margin-top:10px"><b>퇴근을 찍지 않은 기록 ${open.filter(a=>a.date<t).length}건</b>출퇴근 탭에서 퇴근 시각을 넣어 주세요.</div>`:""}
@@ -16139,16 +16154,20 @@ function vHome(){
     <div>
       ${dw.length?`<div class="card"><h2><span class="bars"></span>서류 확인</h2>${dw.map(x=>`<div class="pj-line" data-mp="staff-open" data-id="${x.s.id}" style="cursor:pointer"><span class="pj-nm"><b>${esc(x.s.name)}</b></span>${x.w.map(w=>`<span class="tag">${esc(w)}</span>`).join("")}</div>`).join("")}<div class="hint" style="margin-top:8px">근로계약서는 일을 시작할 때 써서 한 부를 주는 것이 법으로 정해져 있어요. 음식점은 보건증(건강진단결과서)이 필요해요.</div></div>`:""}
       ${adm()&&A.length?`<div class="card"><h2><span class="bars"></span>급여 <button class="btn btn-sm btn-ghost" data-mp="tab" data-v="pay" style="margin-left:auto">급여 →</button></h2><div class="pj-line"><span class="pj-nm">${monLabel(monthPrev(ym))}분 지급 마치지 않음</span><span class="tag">${unpaid}명</span></div><div class="hint">급여는 출퇴근·건당 기록으로 자동 계산하고, 명세서는 링크로 보내요.</div></div>`:""}
-      <div class="card"><h2><span class="bars"></span>믿을 만한 파트너 <button class="btn btn-sm btn-ghost" data-mp="tab" data-v="contacts" style="margin-left:auto">연락처·파트너 →</button></h2>
-        ${partners.length?partners.map(c=>`<div class="pj-line" data-mp="partner" data-id="${esc(c.id)}" style="cursor:pointer"><span class="pj-nm"><b>${esc(c.name)}</b> <span class="hint">${esc([c.company,c.title].filter(Boolean).join(" · "))}</span></span>${stars(c.rating)}${c.again==="yes"?`<span class="pill p-green">다시 함께</span>`:c.again==="no"?`<span class="pill p-gray">보류</span>`:""}</div>`).join(""):`<div class="empty" style="padding:16px">연락처를 열어 평가·레퍼런스·협업 이력을 남기면 여기에 모여요.</div>`}
-      </div>
     </div>
   </div>`,{actions:S.staff.some(x=>x.member_id===ME.id&&x.status!=="end")?`<div class="ph-btns"><button class="btn" data-mp="me">내 출퇴근</button></div>`:""});
 }
 const monthPrev=ym=>monShift(ym,-1);
 const stars=n=>n?`<span class="mp-stars" aria-label="평가 ${n}점">${"★".repeat(n)}<i>${"★".repeat(5-n)}</i></span>`:"";
 
-/* ── 고용·근무자 ── */
+// 연락처·파트너 탭 위에 두는 카드 — 평가를 남긴 파트너가 있을 때만
+function partnersTop(){
+  const list=(DB.contacts||[]).filter(c=>c.rating||c.again).sort((a,b)=>(b.rating||0)-(a.rating||0)).slice(0,5);
+  if(!usable()||!list.length)return"";
+  return`<div class="card" data-partners-top style="margin-bottom:14px"><h2><span class="bars"></span>믿을 만한 파트너</h2>${list.map(c=>`<div class="pj-line" data-mp="partner" data-id="${esc(c.id)}" style="cursor:pointer"><span class="pj-nm"><b>${esc(c.name)}</b> <span class="hint">${esc([c.company,c.title].filter(Boolean).join(" · "))}</span></span>${stars(c.rating)}${c.again==="yes"?`<span class="pill p-green">다시 함께</span>`:c.again==="no"?`<span class="pill p-gray">보류</span>`:""}</div>`).join("")}</div>`;
+}
+
+/* ── 근무자 ── */
 function vStaff(){
   let list=S.staff.slice();
   if(U.sf==="active")list=list.filter(s=>s.status!=="end");else if(U.sf==="end")list=list.filter(s=>s.status==="end");
@@ -16269,7 +16288,7 @@ function vSched(){
   ${A.length?`<div class="card mp-sched"><div class="tblwrap"><table class="tbl"><thead><tr><th>근무자</th>${days.map((d,i)=>`<th class="${d===t?"today":""}">${WD[i]} <span class="hint">${+d.slice(8)}</span></th>`).join("")}<th class="r">합계</th></tr></thead><tbody>
   ${A.map(s=>{const my=sh.filter(x=>x.staff_id===s.id),m=my.reduce((n,x)=>n+shiftMin(x),0);return`<tr><td class="nw"><b>${esc(s.name)}</b><div class="hint">${esc(KIND[s.kind])}</div></td>${days.map(d=>{const c=my.filter(x=>x.date===d);return`<td class="mp-cell ${d===t?"today":""}" data-mp="cell" data-s="${s.id}" data-d="${d}">${c.map(x=>`<span class="mp-shift" data-mp="shift" data-id="${x.id}">${x.t_start}–${x.t_end}</span>`).join("")}${c.length?"":`<span class="mp-add" aria-hidden="true">＋</span>`}</td>`;}).join("")}<td class="r num">${hrs(m)}h${s.week_hours&&Math.abs(hrs(m)-s.week_hours)>=1?`<div class="hint">계약 ${s.week_hours}h</div>`:""}</td></tr>`;}).join("")}
   </tbody></table></div></div>
-  <div class="hint">칸을 누르면 근무를 넣고, 근무를 누르면 고치거나 지워요. 근무자는 본인 휴대폰의 ‘내 근무’에서 이번 주와 다음 주 근무표를 봐요.</div>`:`<div class="card">${empty("근무자가 없어요","고용·근무자 탭에서 먼저 등록하세요.")}</div>`}`);
+  <div class="hint">칸을 누르면 근무를 넣고, 근무를 누르면 고치거나 지워요. 근무자는 본인 휴대폰의 ‘내 근무’에서 이번 주와 다음 주 근무표를 봐요.</div>`:`<div class="card">${empty("근무자가 없어요","근무자 탭에서 먼저 등록하세요.")}</div>`}`);
 }
 function shiftModal(x,sid,date){
   const isNew=!x;const s=staffById(x?x.staff_id:sid);if(!s)return;
@@ -16360,7 +16379,7 @@ function vPay(){
   </div>
   <div class="card">${rows.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>근무자</th><th>근무</th><th class="r">지급액</th><th class="r">공제</th><th class="r">실지급</th><th>상태</th><th>명세서</th></tr></thead><tbody>
     ${rows.map(({s,p,c})=>{const ak=p?ackOf(p.id):null;return`<tr data-mp="pay-open" data-id="${s.id}" data-ym="${ym}" style="cursor:pointer"><td><b>${esc(s.name)}</b><div class="hint">${esc(PAYT[s.pay_type])} ${fmt(s.rate)}원 · ${esc(INS[s.ins])}</div>${c.warn.length?`<div class="hint" style="color:var(--late)">${esc(c.warn[0])}</div>`:""}</td><td class="nw">${c.days}일${c.workMin?` · ${hrs(c.workMin)}h`:""}</td><td class="r num">${fmt(p?p.gross:c.gross)}</td><td class="r num">${fmt(p?p.ded:c.ded)}</td><td class="r num"><b>${fmt(p?p.net:c.gross-c.ded)}</b></td><td>${p?`<span class="pill ${PST[p.status][1]}">${PST[p.status][0]}</span>`:`<span class="pill p-line">미리보기</span>`}${p&&p.status!=="draft"&&(p.gross!==c.gross)&&p.status!=="paid"?`<div class="hint">기록이 바뀜</div>`:""}</td><td>${ak?(ak.result==="changed"?`<span class="pill p-red" title="${esc(ak.note)}">문의 있음</span>`:`<span class="pill p-green">받음</span>`):p&&p.status!=="draft"?`<span class="hint">보내기 전</span>`:""}</td></tr>`;}).join("")}
-  </tbody></table></div>`:empty("이 달에 급여를 줄 사람이 없어요","고용·근무자 탭에서 근무자를 등록하세요.")}</div>
+  </tbody></table></div>`:empty("이 달에 급여를 줄 사람이 없어요","근무자 탭에서 먼저 등록하세요.")}</div>
   <div class="hint">급여는 출퇴근·건당 기록으로 계산한 참고값이에요. 소득세는 근로소득 간이세액표 금액을 근무자 정보에 적어 두면 그대로 써요. 확정한 뒤 명세서 링크를 보내면 임금명세서 교부 기록이 남고, ‘지급 완료’를 누르면 돈 메뉴에 인건비로 기록돼요.</div>`);
 }
 function payModal(s,ym){
@@ -16424,7 +16443,7 @@ function vMe(){
   const D=M.data;
   const head=`<div class="page-head"><div><h1><span class="bars"></span>내 근무</h1><div class="desc">출근·퇴근을 찍고, 근무표와 명세서를 봐요.</div></div>${mgr()?`<div class="ph-btns"><button class="btn" data-mp="tab" data-v="home">피플로</button></div>`:""}</div>`;
   if(!D){$("#view").innerHTML=head+`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`;return;}
-  if(!D.staff.length){$("#view").innerHTML=head+`<div class="card"><div class="empty"><b>연결된 근무자 정보가 없어요</b>관리자에게 피플 → 고용·근무자에서 이 계정을 연결해 달라고 요청하세요.</div></div>`;return;}
+  if(!D.staff.length){$("#view").innerHTML=head+`<div class="card"><div class="empty"><b>연결된 근무자 정보가 없어요</b>관리자에게 피플 → 근무자에서 이 계정을 연결해 달라고 요청하세요.</div></div>`;return;}
   const t=D.today||todayStr(),me=D.staff[0],open=D.att.find(a=>!a.out_at),todayAtt=D.att.filter(a=>a.date===t);
   const mon=monday(t),wk=[...Array(14)].map((_,i)=>addDaysStr(mon,i)),sh=D.shifts;
   const ym=t.slice(0,7),mMin=D.att.filter(a=>a.date.startsWith(ym)&&a.out_at).reduce((n,a)=>n+attMin(a),0),tsh=sh.filter(x=>x.date===t);
@@ -16682,7 +16701,7 @@ function openFromStore(page,month){
   else return;
   go("#/people/"+page);
 }
-return{view,fillDash,onVersion,reset,refresh,weekText,partnerModal,parseCard,ctBadge,tabs:tabsHtml,usable,slipHtml,kindLabel,shiftEndLabel,openFromStore};
+return{view,fillDash,onVersion,reset,refresh,weekText,partnerModal,parseCard,ctBadge,partnersTop,tabs:tabsHtml,usable,slipHtml,kindLabel,shiftEndLabel,openFromStore};
 })();
 
 /* ═══════════ 마이마케팅 — 광고·홍보 채널과 캠페인, 성과, 콘텐츠, 키워드, 최적화·부스터 ═══════════
