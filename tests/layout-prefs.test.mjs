@@ -1738,6 +1738,25 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   const entries = admin.locator(".fin-row").filter({ hasText: memo });
   await entries.waitFor();
   assert.equal(await entries.count(), 1);
+  // 업체 불러오기: 등록한 업체를 고르면 계좌가 채워지고, 계좌 없는 업체로 바꾸면 앞 업체의 계좌가 남지 않아요
+  await admin.goto(`${base}/app/#/store/${STORE_A}/payables`);
+  await admin.locator("[data-vendor-new]").first().waitFor();
+  await admin.evaluate(() => DB.contacts.push(
+    { id: "c_pick_a", kind: "거래처", company: "계좌 있는 업체", name: "계좌 있는 업체", bank: "가상은행", account: "111-22-333333", holder: "가상 예금주" },
+    { id: "c_pick_b", kind: "거래처", company: "계좌 없는 업체", name: "담당자" }));
+  await admin.locator("[data-vendor-new]").first().click();
+  const picker = admin.locator("#vp-source"), picked = () => Promise.all(["name", "bank", "account", "holder"].map(id => admin.locator(`#vp-${id}`).inputValue()));
+  await picker.click();
+  await admin.getByRole("option", { name: /^계좌 있는 업체/ }).click();
+  assert.deepEqual(await picked(), ["계좌 있는 업체", "가상은행", "111-22-333333", "가상 예금주"]);
+  await picker.click();
+  await admin.getByRole("option", { name: /^계좌 없는 업체/ }).click();
+  assert.deepEqual(await picked(), ["계좌 없는 업체", "", "", ""]);
+  await picker.click();
+  await admin.keyboard.press("Escape");
+  await admin.locator("#vp-source-pop").waitFor({ state: "hidden" });
+  await admin.locator(".vendor-pay-dialog [data-g='modal-close']").click();
+  await admin.evaluate(() => { DB.contacts = DB.contacts.filter(c => !c.id.startsWith("c_pick_")); });
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
