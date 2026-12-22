@@ -3330,6 +3330,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   #topbar .app-search{display:inline-flex!important;grid-column:auto}
   #topbar .app-search .app-search-label,#topbar .app-search kbd{display:none}
   #topbar .app-search svg,#topbar .tb-ico svg{width:23px;height:23px}
+  /* 휴대폰 상단 아이콘의 숫자 배지는 아이콘 오른쪽 위에 겹쳐 둡니다 — 화면 맨 위 선에 닿지 않게 */
+  #topbar .tb-user .tb-ico .nbadge{top:5px;right:4px;min-width:18px;height:18px;padding:0 5px;font-size:11px;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--card)}
   #topbar .app-context-trigger::before{content:none!important}
   #topbar .app-context-trigger .m-ico{display:inline-flex}
   #topbar .app-context-trigger .m-ico svg{width:24px;height:24px}
