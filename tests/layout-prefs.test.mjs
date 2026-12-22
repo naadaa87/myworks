@@ -1770,6 +1770,20 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.deepEqual([await list.count(), await admin.locator(".vendor-pay-dialog").isVisible()], [0, true]);
   await admin.locator(".vendor-pay-dialog [data-g='modal-close']").click();
   await admin.evaluate(() => { DB.contacts = DB.contacts.filter(c => !c.id.startsWith("c_pick_")); });
+  // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
+  await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
+  await mobile.locator("[data-vendor-new]").first().tap();
+  const touchSelect = mobile.locator("#vp-store"), touchList = mobile.locator(".dd-pop");
+  const touchCenter = async target => { const box = await target.boundingBox(); await mobile.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); };
+  await touchSelect.waitFor();
+  await touchCenter(touchSelect);
+  await touchList.locator(".dd-opt").nth(await touchSelect.locator("option").evaluateAll((all, id) => all.findIndex(option => option.value === id), STORE_B)).tap();
+  assert.deepEqual([await touchSelect.inputValue(), await touchList.count()], [STORE_B, 0]);
+  await touchCenter(touchSelect);
+  await touchList.waitFor();
+  await touchCenter(mobile.locator("#vendor-dialog-title"));
+  assert.deepEqual([await touchList.count(), await mobile.locator(".vendor-pay-dialog").isVisible()], [0, true]);
+  await mobile.locator(".vendor-pay-dialog [data-g='modal-close']").tap();
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
