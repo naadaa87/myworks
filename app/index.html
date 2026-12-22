@@ -12341,7 +12341,7 @@ function supCatModal(items,redraw){
     <input type="search" id="cm-q" placeholder="품목 검색" aria-label="품목 검색">
     <div class="cm-pick" id="cm-pick" role="group" aria-label="품목 고르기"></div>
     ${cats.length?`<h3 class="cm-h">카테고리 목록</h3><ul class="cm-list">${cats.map(c=>`<li><b>${esc(c)}</b> <span class="hint">${count(c)}개</span><span class="cm-acts"><button type="button" class="btn btn-xs" data-cm-ren="${esc(c)}">이름 바꾸기</button><button type="button" class="btn btn-xs btn-ghost" data-cm-del="${esc(c)}" style="color:var(--late)">지우기</button></span></li>`).join("")}</ul>`:""}`,
-    `<button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" id="cm-go">카테고리 만들기</button>`);
+    `<button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn btn-pri" id="cm-go">저장</button>`);
   const pick=$("#cm-pick"),cnt=$("#cm-cnt");
   const drawPick=()=>{const nq=norm(q);const list=items.filter(x=>!x.category&&(!nq||norm(x.name).includes(nq))).sort((a,b)=>a.name.localeCompare(b.name,"ko"));
     pick.innerHTML=!items.some(x=>!x.category)?'<p class="hint" style="padding:10px">모든 품목에 카테고리가 있어요. 다른 카테고리로 옮기려면 품목의 ✎ 수정에서 바꾸세요.</p>':list.length?list.map(x=>`<label class="cm-item"><input type="checkbox" value="${esc(x.id)}" ${picked.has(x.id)?"checked":""}><span>${esc(x.name)}</span>${x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}</label>`).join(""):'<p class="hint" style="padding:10px">검색 결과가 없어요.</p>';
