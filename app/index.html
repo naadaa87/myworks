@@ -506,6 +506,9 @@ details.schema pre{margin-top:10px}
 .store-filter-fields>*,.store-profile-content>*{min-width:0}
 .store-filter-fields label{font-size:12px;color:var(--sub)}
 .store-filter-fields label select{width:100%}
+.stores-hub{margin:-2px 0 16px}
+.stores-hub .store-page-nav{margin-top:0}
+.stores-hub .store-page-nav>button{display:inline-flex;align-items:center;gap:5px}
 .store-hub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-4px 0 16px}
 .store-hub-label{margin-right:4px;color:var(--sub);font-size:13px;font-weight:700}
 .store-hub-link{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -5221,7 +5224,7 @@ function route(){
     setNav("stores");
     if(canUseVendorPayables()){
       const jobId=new URLSearchParams(arg.split("?")[1]).get("job")||"";
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 업체 대금</h1></div>`+VENDOR_PAYABLES.loading();
+      v.innerHTML=`${storesHubHead("payables","전체 매장 업체 대금")}`+VENDOR_PAYABLES.loading();
       VENDOR_PAYABLES.fill(null,jobId);
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">업체 대금을 불러오는 중이에요. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -5231,7 +5234,7 @@ function route(){
   if(page==="stores"&&arg.split("?")[0]==="staff"){
     setNav("stores");
     if(canUseStoreLabor()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 알바·근무</h1></div>`+STORE_LABOR.loading();
+      v.innerHTML=`${storesHubHead("staff","전체 매장 알바·근무")}`+STORE_LABOR.loading();
       STORE_LABOR.fill(null,new URLSearchParams(arg.split("?")[1]).get("month"));
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 근무표를 불러오는 중이에요. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -5241,7 +5244,7 @@ function route(){
   if(page==="stores"&&arg.split("?")[0]==="reservations"){
     setNav("stores");
     if(canUseStoreOperations()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 예약·수납</h1></div><div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">예약과 수납을 불러오는 중이에요.</p></div>`;
+      v.innerHTML=`${storesHubHead("reservations","전체 매장 예약·수납")}<div class="store-summary-overview" id="store-page-data" aria-busy="true"><p class="is-loading hint" role="status">예약과 수납을 불러오는 중이에요.</p></div>`;
       STORE_BOOKINGS.fill(new URLSearchParams(arg.split("?")[1]).get("month"));
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 예약을 불러오는 중이에요. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -5251,7 +5254,7 @@ function route(){
   if(page==="stores"&&arg==="inbound"){
     setNav("stores");
     if(canUseStoreOperations()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 미입고</h1></div>`+STORE_ORDERS.loading();
+      v.innerHTML=`${storesHubHead("inbound","전체 매장 미입고")}`+STORE_ORDERS.loading();
       STORE_ORDERS.fill(null);
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">매장 발주를 불러오는 중이에요. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -5261,7 +5264,7 @@ function route(){
   if(page==="stores"&&arg==="stock"){
     setNav("stores");
     if(canUseStoreOperations()){
-      v.innerHTML=`<button class="back" data-act="back-stores">← 매장 목록</button><div class="page-head"><h1><span class="bars"></span>전체 매장 재고·유통기한</h1></div>`+STORE_STOCK.loading();
+      v.innerHTML=`${storesHubHead("stock","전체 매장 재고·유통기한")}`+STORE_STOCK.loading();
       STORE_STOCK.fill();
     }else if(!LAYOUT.ready()){
       v.innerHTML='<div class="card" role="status">재고 현황을 불러오는 중이에요. <button class="btn btn-sm" data-act="retry-store-pages">다시 확인</button></div>';
@@ -6436,7 +6439,7 @@ function vStores(){
       ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
     </div>
   </div>
-  ${LAYOUT.enabled()?vStoreHub():""}
+  ${LAYOUT.enabled()?storesHub("list"):""}
   <div class="store-list-toolbar">
     <input type="search" placeholder="매장 검색" aria-label="매장 검색" value="${esc(F.stQ)}" data-act="f-st-q">
     <select data-act="f-st-status" aria-label="매장 상태 필터">${["전체",...STORE_ST].map(status=>`<option value="${status}" ${F.stStatus===status?"selected":""}>${status==="전체"?"전체 상태":status}</option>`).join("")}</select>
@@ -6556,11 +6559,11 @@ const STORE_ATTENTION=(()=>{
       const empty=scope==="mine"&&!stores.size?"내가 담당하는 매장이 없어요.":"확인할 일이 없어요.";
       body.innerHTML=notice+(rows.length?vStoreAttentionRows(rows):failed.length?"":`<p class="store-attention-message" role="status">${empty}</p>`);
       const counts={booking:0,inbound:0,stock:0};rows.forEach(row=>{if(row.kind in counts)counts[row.kind]++;});   // 모아보기 링크에 오늘 확인할 건수
-      for(const [kind,act] of [["booking","open-store-reservations"],["inbound","open-store-inbound"],["stock","open-stock-overview"]]){
-        const link=document.querySelector(`#view [data-store-summaries] [data-act="${act}"]`);if(!link)continue;
-        link.querySelector("[data-summary-count]")?.remove();
-        if(counts[kind])link.insertAdjacentHTML("beforeend",` <b class="nbadge" data-summary-count aria-hidden="true">${counts[kind]}</b>`);
-      }
+      document.querySelectorAll("#view [data-store-summaries] [data-summary-kinds]").forEach(tab=>{
+        const n=tab.dataset.summaryKinds.split(" ").reduce((sum,kind)=>sum+(counts[kind]||0),0);
+        tab.querySelector("[data-summary-count]")?.remove();
+        if(n)tab.insertAdjacentHTML("beforeend",` <b class="nbadge" data-summary-count aria-hidden="true">${n}</b>`);
+      });
       body.querySelector("[data-store-attention-retry]")?.addEventListener("click",event=>{
         event.currentTarget.disabled=true;
         load();
@@ -6601,21 +6604,29 @@ const STORE_ATTENTION=(()=>{
 })();
 
 // 모든 매장을 한 번에 보는 화면들 — 제목 아래 칩 한 줄로 둬요. 보이는 글자는 짧게, 읽어 주는 이름은 "전체 매장 …"으로 둬요
-function vStoreHub(){
-  const ops=canUseStoreOperations(),layoutOps=LAYOUT.operationsEnabled();
-  const item=(label,full,attr)=>`<${attr.startsWith("href")?"a":"button type=\"button\""} class="store-hub-link" ${attr} aria-label="${full}">${label}</${attr.startsWith("href")?"a":"button"}>`;
-  const links=[
-    ops&&item("예약·수납","전체 매장 예약·수납",'data-act="open-store-reservations"'),
-    ops&&item("미입고","전체 매장 미입고",'data-act="open-store-inbound"'),
-    ops&&item("재고·유통기한","전체 매장 재고·유통기한",'data-act="open-stock-overview"'),
-    canUseStoreLabor()&&item("알바·근무","전체 매장 알바·근무",'data-act="open-store-labor"'),
-    item("채팅","전체 매장 채팅",`href="${storeChatOverviewUrl()}"`),
-    layoutOps&&item("입출금","매장 입출금",`href="${storeCashflowUrl()}"`),
-    canUseVendorPayables()&&item("업체 대금","전체 매장 업체 대금",'data-act="open-store-payables"'),
-    canUseStoreVault()&&item("매장 계정","매장 계정",`href="${storeVaultUrl()}"`)
-  ].filter(Boolean);
-  return `<nav class="store-hub" data-store-summaries aria-label="모든 매장 한눈에"><span class="store-hub-label">모든 매장</span>${links.join("")}</nav>`;
+// 매장 화면 위 탭 — 매장 상세와 같은 묶음으로 '모든 매장' 화면을 나눠요: 매장 목록 · 예약·고객 · 물품 · 사람·돈
+// key: list · reservations · stock · inbound · staff · payables · cashflow
+function storesHubTabs(){
+  const ops=canUseStoreOperations();
+  const groups=[
+    ["list","매장 목록",[["list","매장 목록",'data-act="back-stores"',""]]],
+    ["cust","예약·고객",ops?[["reservations","예약·수납",'data-act="open-store-reservations"',"booking"]]:[]],
+    ["stock","물품",ops?[["stock","재고·유통기한",'data-act="open-stock-overview"',"stock"],["inbound","미입고",'data-act="open-store-inbound"',"inbound"]]:[]],
+    ["people","사람·돈",[canUseStoreLabor()&&["staff","알바·근무",'data-act="open-store-labor"',""],canUseVendorPayables()&&["payables","업체 대금",'data-act="open-store-payables"',""],LAYOUT.operationsEnabled()&&["cashflow","입출금",'data-act="open-store-cashflow"',""]].filter(Boolean)]
+  ];
+  return groups.filter(([, ,items])=>items.length);
 }
+function storesHub(key){
+  const groups=storesHubTabs();
+  const active=groups.find(([, ,items])=>items.some(([k])=>k===key))||groups[0];
+  const kinds=items=>items.map(x=>x[3]).filter(Boolean).join(" ");
+  return `<div class="store-tabs-wrap stores-hub" data-store-summaries>
+    <nav class="store-pages store-page-nav" aria-label="매장 메뉴">${groups.map(([gk,gl,items])=>`<button type="button" ${items[0][2]} data-stores-tab="${gk}" ${kinds(items)?`data-summary-kinds="${kinds(items)}"`:""} ${gk===active[0]?`aria-current="${items.length>1?"true":"page"}"`:""}>${gl}</button>`).join("")}</nav>
+    ${active[2].length>1?`<nav class="store-subnav" aria-label="${active[1]} 세부 메뉴">${active[2].map(([k,l,attr])=>`<button type="button" ${attr} ${k===key?'aria-current="page"':""}>${l}</button>`).join("")}</nav>`:""}
+  </div>`;
+}
+// 모든 매장 화면 머리: '매장' 제목 + 탭. 화면 이름은 읽어 주는 제목으로 남겨 둬요
+const storesHubHead=(key,title)=>`<div class="page-head"><div><h1><span class="bars"></span>매장</h1></div></div>${storesHub(key)}<h2 class="sr-only">${title}</h2>`;
 
 /* ═══════════ 매장 상세 ═══════════ */
 // 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둬요. 예약·채팅은 매장 페이지 쪽 하나만 둬요
@@ -8861,7 +8872,7 @@ const STORE_CASHFLOW=(()=>{
     const storeId=scope?"":params.get("storeId")||"",type=params.get("direction");
     const direction=Object.hasOwn(labels,type)?type:"",token=TOKEN,focus=document.activeElement?.dataset.cashflowFilter;
     const filters={...(validStoreMonth(requested)?{month:requested}:{}),...(scope?{scope}:storeId?{storeId}:{}),...(direction?{direction}:{})};
-    root.innerHTML=`<a class="back" href="#/stores">← 매장 목록</a><div class="page-head"><h1><span class="bars"></span>전체 매장 입출금</h1></div>
+    root.innerHTML=`${storesHubHead("cashflow","전체 매장 입출금")}
       <div class="store-summary-overview" data-cashflow-panel aria-busy="true"><p class="is-loading hint" role="status">입출금 내역을 불러오는 중이에요.</p></div>`;
     const panel=root.querySelector("[data-cashflow-panel]"),live=()=>panel.isConnected&&TOKEN===token;
     const read=query=>api("store-cashflow/overview?"+new URLSearchParams(query));

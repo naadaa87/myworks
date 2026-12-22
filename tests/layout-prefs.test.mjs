@@ -1352,6 +1352,18 @@ async function openStoreSummary(page, base) {
   await page.locator("#view [data-store-summaries]").waitFor();
 }
 
+// 매장 화면 위 탭(매장 목록 · 예약·고객 · 물품 · 사람·돈)으로 '모든 매장' 화면을 열어요. sub가 있으면 세부 탭까지 눌러요
+const STORES_TAB_FOR = {
+  "전체 매장 알바·근무": ["people"],
+  "전체 매장 업체 대금": ["people", "open-store-payables"],
+  "전체 매장 재고·유통기한": ["stock"],
+};
+async function openStoresTab(page, group, sub, tap = false) {
+  const press = locator => tap ? locator.tap() : locator.click();
+  await press(page.locator(`#view .stores-hub [data-stores-tab="${group}"]`));
+  if (sub) await press(page.locator(`#view .stores-hub .store-subnav [data-act="${sub}"]`));
+}
+
 // 매장 목록에서 매장을 연 뒤 원하는 탭으로 가요 (목록에는 매장별 바로가기가 없어요)
 async function openStoreTabFromList(page, storeId, key) {
   await page.locator(`[data-store-directory] [data-store-id="${storeId}"] .store-card-link`).click();
@@ -1412,8 +1424,7 @@ async function checkOrderBrowser({ admin, staff, mobile, base, actors, supplies 
 
   async function openInbound(page, tap = false) {
     await openStoreSummary(page, base);
-    const link = page.locator("#view [data-act='open-store-inbound']");
-    if (tap) await link.tap(); else await link.click();
+    await openStoresTab(page, "stock", "open-store-inbound", tap);
     await page.waitForURL(url => url.hash === "#/stores/inbound");
     await page.locator('#store-page-data[aria-busy="false"]').waitFor();
   }
@@ -1510,7 +1521,7 @@ async function checkReservationBrowser({ admin, mobile, worker, base }) {
 
   async function openOverview(page, tap = false) {
     await openStoreSummary(page, base);
-    const link = page.getByRole("button", { name: title, exact: true });
+    const link = page.locator('#view .stores-hub [data-stores-tab="cust"]');
     if (tap) await link.tap(); else await link.click();
     await page.waitForURL(url => url.hash.split("?")[0] === overview);
     await page.getByRole("heading", { name: title, exact: true }).waitFor();
@@ -1590,7 +1601,7 @@ async function checkLaborBrowser({ admin, staff, mobile, worker, base, labor, ac
   const { month, aPay, bPay, cPay, sharedPay, unassignedPay, shifts } = labor;
 
   await openStoreSummary(admin, base);
-  await admin.getByRole("button", { name: title, exact: true }).click();
+  await openStoresTab(admin, ...STORES_TAB_FOR[title]);
   await admin.waitForURL(url => url.hash.split("?")[0] === overview);
   await admin.getByRole("heading", { name: title, exact: true }).waitFor();
   await group(admin, STORE_C).waitFor();
@@ -1666,7 +1677,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   const { a, b, c, spareC } = vendor;
 
   await openStoreSummary(admin, base);
-  await admin.getByRole("button", { name: title, exact: true }).click();
+  await openStoresTab(admin, ...STORES_TAB_FOR[title]);
   await admin.waitForURL(url => url.hash.split("?")[0] === overview);
   await admin.getByRole("heading", { name: title, exact: true }).waitFor();
   for (const bill of [a, b, c]) {
@@ -1738,7 +1749,7 @@ async function checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, 
   const stockA = supplies[STORE_A], stockC = expiry.stock;
 
   await openStoreSummary(admin, base);
-  await admin.getByRole("button", { name: title, exact: true }).click();
+  await openStoresTab(admin, ...STORES_TAB_FOR[title]);
   await admin.waitForURL(url => url.hash.split("?")[0] === overview);
   await admin.getByRole("heading", { name: title, exact: true }).waitFor();
   for (const storeId of [STORE_A, STORE_B, STORE_C]) await group(admin, storeId).waitFor();
@@ -1874,8 +1885,7 @@ async function checkChatBrowser({ admin, staff, mobile, worker, base, chat }) {
   assert.equal(await card(worker, text).count(), 0);
   console.log("매장 채팅 브라우저 검증 통과: 메시지·댓글·처리 표시, 주제 격리, 배정 근무자의 알바 방, 모바일");
 
-  await openStoreSummary(admin, base);
-  await main(admin).getByRole("link", { name: "전체 매장 채팅", exact: true }).click();
+  await admin.goto(`${base}/app/${overview}`);
   await admin.waitForURL(url => url.hash === overview);
   await overviewList(admin).getByText(chat.cRoot.text, { exact: true }).waitFor();
   await overviewList(admin).getByText(STORE_PAGE_FIXTURES[1].name, { exact: true }).first().waitFor();
@@ -1960,10 +1970,10 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   assert.equal(await view(admin).getByRole("link", { name: "매장 모아보기", exact: true }).count(), 0);
   assert.equal(await admin.locator("#workspace-nav").getByRole("link", { name: "매장 모아보기", exact: true }).count(), 0);
   assert.equal(await admin.locator("#workspace-nav").getByRole("link", { name: "마이스토어", exact: true }).count(), 0);
-  const hub = view(admin).getByRole("navigation", { name: "모든 매장 한눈에", exact: true });
-  await hub.getByRole("button", { name: "전체 매장 예약·수납", exact: true }).waitFor();
-  await hub.getByRole("link", { name: "전체 매장 채팅", exact: true }).waitFor();
-  await hub.getByRole("link", { name: "매장 입출금", exact: true }).waitFor();
+  // 매장 화면 위 탭은 매장 상세와 같은 묶음이에요
+  const hub = view(admin).getByRole("navigation", { name: "매장 메뉴", exact: true });
+  assert.deepEqual((await hub.getByRole("button").allInnerTexts()).map(text => text.replace(/\s*\d+\s*$/, "").trim()), ["매장 목록", "예약·고객", "물품", "사람·돈"]);
+  assert.equal(await hub.locator('[data-stores-tab="list"][aria-current="page"]').count(), 1);
   await row(admin, storeA).waitFor();
 
   const title = row(admin, storeA).getByRole("link", { name: storeA.name, exact: true });
