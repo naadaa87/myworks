@@ -3574,6 +3574,23 @@ input[type=date],input[type=time],input[type=datetime-local],input[type=month]{m
 .ro-cat .cnt{font:12px var(--mono);color:var(--faint);flex:1}
 .ro-cat .ro-cgrip{color:var(--sub)}
 .ro-groups .ro-list{margin:0}
+/* 매장 탭(매장 목록·예약·고객·물품·사람·돈)을 오가도 제목·요약·탭 줄이 같은 자리에 있게 */
+html{scrollbar-gutter:stable}
+#view .stores-head{margin-bottom:14px}
+.stores-head-text{flex:1 1 0;min-width:0}
+.stores-head .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stores-hub{position:relative}
+.stores-hub .store-page-nav>button{position:relative;overflow:visible}
+.stores-hub .store-page-nav .nbadge{position:absolute;top:3px;left:calc(100% - 9px);z-index:1;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10.5px;line-height:16px;pointer-events:none}
+.stores-hub .store-subnav{gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#EEF0F2}
+.stores-hub .store-subnav>button{border:0;border-radius:9px;background:transparent;padding:0 14px}
+.stores-hub .store-subnav>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
+@media (min-width:821px){
+  /* 세부 메뉴는 탭 줄 오른쪽 끝에 둬서, 있고 없고에 따라 아래 내용이 오르내리지 않게 해요 */
+  .stores-hub>.store-page-nav,.stores-hub>.store-page-nav:has(+.store-subnav){margin-bottom:18px}
+  .stores-hub .store-subnav{position:absolute;right:0;top:0;margin:0;padding:2px}
+  .stores-hub .store-subnav>button{min-height:32px}
+}
 </style>
 </head>
 <body>
@@ -6440,12 +6457,7 @@ function vStores(){
   const filtered=Boolean(extraFilters||F.stQ||F.stStatus!=="전체");
   return `
   <section class="store-directory" data-store-directory aria-label="매장 목록">
-  <div class="page-head store-list-head">
-    <div><h1><span class="bars"></span>매장</h1><div class="desc">운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳</div></div>
-    <div class="store-page-controls">
-      ${canCreate?`<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>`:""}
-    </div>
-  </div>
+  ${storesHead("list",`운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳`,canCreate?'<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>':"")}
   ${LAYOUT.enabled()?storesHub("list"):""}
   <div class="store-list-toolbar">
     <input type="search" placeholder="매장 검색" aria-label="매장 검색" value="${esc(F.stQ)}" data-act="f-st-q">
@@ -6566,10 +6578,10 @@ const STORE_ATTENTION=(()=>{
       const empty=scope==="mine"&&!stores.size?"내가 담당하는 매장이 없어요.":"확인할 일이 없어요.";
       body.innerHTML=notice+(rows.length?vStoreAttentionRows(rows):failed.length?"":`<p class="store-attention-message" role="status">${empty}</p>`);
       const counts={booking:0,inbound:0,stock:0};rows.forEach(row=>{if(row.kind in counts)counts[row.kind]++;});   // 모아보기 링크에 오늘 확인할 건수
+      storesHubState().counts=counts;   // 다른 탭으로 옮겨도 같은 배지가 남게 기억해요
       document.querySelectorAll("#view [data-store-summaries] [data-summary-kinds]").forEach(tab=>{
-        const n=tab.dataset.summaryKinds.split(" ").reduce((sum,kind)=>sum+(counts[kind]||0),0);
         tab.querySelector("[data-summary-count]")?.remove();
-        if(n)tab.insertAdjacentHTML("beforeend",` <b class="nbadge" data-summary-count aria-hidden="true">${n}</b>`);
+        tab.insertAdjacentHTML("beforeend",storesHubBadge(tab.dataset.summaryKinds));
       });
       body.querySelector("[data-store-attention-retry]")?.addEventListener("click",event=>{
         event.currentTarget.disabled=true;
@@ -6628,12 +6640,30 @@ function storesHub(key){
   const active=groups.find(([, ,items])=>items.some(([k])=>k===key))||groups[0];
   const kinds=items=>items.map(x=>x[3]).filter(Boolean).join(" ");
   return `<div class="store-tabs-wrap stores-hub" data-store-summaries>
-    <nav class="store-pages store-page-nav" aria-label="매장 메뉴">${groups.map(([gk,gl,items])=>`<button type="button" ${items[0][2]} data-stores-tab="${gk}" ${kinds(items)?`data-summary-kinds="${kinds(items)}"`:""} ${gk===active[0]?`aria-current="${items.length>1?"true":"page"}"`:""}>${gl}</button>`).join("")}</nav>
+    <nav class="store-pages store-page-nav" aria-label="매장 메뉴">${groups.map(([gk,gl,items])=>`<button type="button" ${items[0][2]} data-stores-tab="${gk}" ${kinds(items)?`data-summary-kinds="${kinds(items)}"`:""} ${gk===active[0]?`aria-current="${items.length>1?"true":"page"}"`:""}>${gl}${kinds(items)?storesHubBadge(kinds(items)):""}</button>`).join("")}</nav>
     ${active[2].length>1?`<nav class="store-subnav" aria-label="${active[1]} 세부 메뉴">${active[2].map(([k,l,attr])=>`<button type="button" ${attr} ${k===key?'aria-current="page"':""}>${l}</button>`).join("")}</nav>`:""}
   </div>`;
 }
 // 모든 매장 화면 머리: '매장' 제목 + 탭. 화면 이름은 읽어 주는 제목으로 남겨 둬요
-const storesHubHead=(key,title)=>`<div class="page-head"><div><h1><span class="bars"></span>매장</h1></div></div>${storesHub(key)}<h2 class="sr-only">${title}</h2>`;
+const storesHubHead=(key,title)=>`${storesHead(key)}${storesHub(key)}<h2 class="sr-only">${title}</h2>`;
+// 제목 아래 요약 한 줄은 모든 탭에 같은 자리·같은 높이로 둬요. 탭을 오가도 틀이 움직이지 않게, 불러오기 전에는 지난번 요약(없으면 매장 수)을 보여 줘요
+let storesHubCache={token:"",desc:{},counts:{}};
+function storesHubState(){if(storesHubCache.token!==TOKEN)storesHubCache={token:TOKEN,desc:{},counts:{}};return storesHubCache;}
+const storesHead=(key,desc="",action="")=>`<div class="page-head store-list-head stores-head">
+    <div class="stores-head-text"><h1><span class="bars"></span>매장</h1><div class="desc" data-stores-desc="${key}">${desc||storesHubState().desc[key]||`전체 ${visibleStores().length}곳`}</div></div>
+    ${action?`<div class="store-page-controls">${action}</div>`:""}
+  </div>`;
+// parts: 문자열 또는 [문자열, 강조 여부]. 0이면 강조하지 않아요
+function setStoresDesc(key,parts){
+  const html=parts.filter(Boolean).map(x=>Array.isArray(x)?(x[1]?`<span class="d-late">${esc(x[0])}</span>`:esc(x[0])):esc(x)).join(" · ");
+  storesHubState().desc[key]=html;
+  const el=document.querySelector(`#view [data-stores-desc="${key}"]`);
+  if(el&&el.innerHTML!==html)el.innerHTML=html;
+}
+function storesHubBadge(kinds){
+  const counts=storesHubState().counts,n=kinds.split(" ").reduce((sum,kind)=>sum+(counts[kind]||0),0);
+  return n?`<b class="nbadge" data-summary-count aria-hidden="true">${n>99?"99+":n}</b>`:"";
+}
 
 /* ═══════════ 매장 상세 ═══════════ */
 // 매장 상세 탭 — 마이스토어 탭(현황·주간 보드…)과 매장 페이지(매장 정보·발주…)를 5개 묶음(1단)과 세부 탭(2단)으로 둬요. 예약·채팅은 매장 페이지 쪽 하나만 둬요
@@ -6942,6 +6972,7 @@ const STORE_ORDERS=(()=>{
     const old=orders.filter(o=>age(o)>=7).length,oldest=orders.length?Math.max(...orders.map(age)):0;
     const tile=(v,l,cls="")=>`<div class="f ${cls}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
     const shown=[...groups.values()].filter(g=>!inboundStore||g.store.id===inboundStore);
+    setStoresDesc("inbound",[`미입고 ${orders.length}건`,`기다리는 매장 ${waiting}곳`,`부분 입고 ${partial}건`,[`7일 넘게 기다림 ${old}건`,old>0],`전체 ${stores.length}곳`]);
     return `<section class="card order-island"><div class="store-page-head"><h2>미입고 <span class="cnt">${orders.length}건</span></h2>
       <select data-inbound-store aria-label="매장 고르기"><option value="">모든 매장</option>${stores.map(st=>`<option value="${esc(st.id)}" ${inboundStore===st.id?"selected":""}>${esc(st.name)} (${groups.get(st.id).orders.length})</option>`).join("")}</select></div>
       ${orders.length?`<div class="work-summary order-kpis" aria-label="미입고 지표">${tile(orders.length+"건","미입고")}${tile(waiting+"곳","입고 기다리는 매장")}${tile(partial+"건","부분 입고")}${tile(old+"건","7일 넘게 기다림",old?"minus":"")}${tile(oldest?oldest+"일":"—","가장 오래 기다린 발주",oldest>=7?"minus":oldest>=3?"warn":"")}</div>`:""}
@@ -7191,6 +7222,8 @@ const STORE_STOCK=(()=>{
     const groups=new Map(visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko")).map(store=>[store.id,{store,items:[]}]));
     items.forEach(item=>groups.get(item.storeId)?.items.push({...item,states:states(item,today)}));
     const groupsList=[...groups.values()],all=groupsList.flatMap(group=>group.items);
+    const countOf=state=>all.filter(item=>item.states.has(state)).length;
+    setStoresDesc("stock",[...["low","soon","expired"].map(state=>[`${labels[state]} ${countOf(state)}종`,countOf(state)>0&&state!=="soon"]),`전체 ${groupsList.length}곳`]);
     let filter="all";
     const draw=()=>{
       panel.innerHTML=`<section class="card"><h2>확인이 필요한 품목</h2>
@@ -8898,6 +8931,7 @@ const STORE_CASHFLOW=(()=>{
     }
     const {month,today,stores,totals,unassigned}=result,now=monKey(today),storeNames=new Map(stores.map(store=>[store.id,store.name]));
     const hasUnassigned=Boolean(unassigned.count)||Boolean(scope);
+    setStoresDesc("cashflow",[`${Number(month.slice(5))}월`,...fields.map(([key,label])=>[`${label} ${fmtWon(totals[key])}`,key==="net"&&totals[key]<0]),`전체 ${stores.length}곳`]);
     const pick=(newStore="",newScope="")=>storeCashflowUrl({month,direction,storeId:newStore,scope:newScope});
     const period=step=>esc(storeCashflowUrl({...filters,month:monShift(month,step)}));
     const counts=record=>fields.map(([key])=>`<td class="${amountClass(key,record[key])}">${value(key,record[key])}</td>`).join("");
@@ -9153,7 +9187,10 @@ const STORE_BOOKINGS=(()=>{
       const {reservations,v}=await api("sp/res/overview?month="+month);
       if(!panel.isConnected)return;
       panel.dataset.version=v??"";
-      summarize(panel,month,reservations.filter(r=>storeById(r.branch_id)&&canSeeStore(storeById(r.branch_id))));
+      const rows=reservations.filter(r=>storeById(r.branch_id)&&canSeeStore(storeById(r.branch_id)));
+      const live=rows.filter(r=>!cancelled(r)),left=live.reduce((sum,r)=>sum+(remaining(r)||0),0),todo=live.filter(attention).length;
+      setStoresDesc("reservations",[`${Number(month.slice(5))}월 예약 ${live.length}건`,rows.length>live.length&&`취소 ${rows.length-live.length}건`,[`남은 금액 ${fmtWon(left)}`,left>0],[`수납 확인 ${todo}건`,todo>0],`전체 ${visibleStores().length}곳`]);
+      summarize(panel,month,rows);
     }catch(error){
       if(!panel.isConnected)return;
       panel.innerHTML='<section class="card"><p role="status">예약과 수납을 불러오지 못했어요.</p><button class="btn btn-sm" data-booking-retry>다시 불러오기</button></section>';
@@ -9239,6 +9276,8 @@ const STORE_LABOR=(()=>{
     const shownShifts=shifts.filter(shift=>visible.has(shift.store_id)||(!store&&!shift.store_id));
     const shownPays=pays?.filter(pay=>visible.has(pay.store_id)||(!store&&pay.scope!=="store"));
     const outOfStore=pays?.some(pay=>pay.scope!=="store"&&pay.store_ids.includes(store?.id));
+    const unpaid=(shownPays||[]).filter(pay=>pay.status==="confirmed").reduce((sum,pay)=>sum+pay.net,0);
+    setStoresDesc("staff",[`${Number(month.slice(5))}월 근무 ${shownShifts.length}건`,`근무자 ${new Set(shownShifts.map(shift=>shift.staff_id)).size}명`,pays&&[`미지급 급여 ${fmtWon(unpaid)}`,unpaid>0],`전체 ${stores.length}곳`]);
     panel.innerHTML=`<section class="card">
       <div class="store-page-head"><h2>${monLabel(month)} ${pays?"근무·급여":"근무"} 현황</h2>
         <div class="store-page-controls">${monthControls(monShift(month,-1),"이전 달","〈")}${monthControls(monShift(month,1),"다음 달","〉")}
@@ -9336,6 +9375,10 @@ const VENDOR_PAYABLES=(()=>{
     const stores=store?[store]:visibleStores().sort((a,b)=>a.name.localeCompare(b.name,"ko"));
     const groups=new Map(stores.map(s=>[s.id,[]]));
     bills.forEach(bill=>{if(!jobId||jobId===bill.jobId)groups.get(bill.storeId)?.push(bill);});
+    if(!store&&!jobId){
+      const every=[...groups.values()].flat(),open=every.filter(bill=>bill.remaining>0),late=open.filter(bill=>bill.dueDate&&bill.dueDate<todayStr()).length,review=every.filter(bill=>bill.remaining==null).length;
+      setStoresDesc("payables",[`지급 남음 ${open.length}건`,`남은 금액 ${fmtWon(open.reduce((sum,bill)=>sum+bill.remaining,0))}`,[`기한 지남 ${late}건`,late>0],review&&[`연결 확인 ${review}건`,true],`전체 ${stores.length}곳`]);
+    }
     let filter="all";
     const draw=()=>{
       const all=[...groups.values()].flat(),title=all[0]?.jobTitle;
