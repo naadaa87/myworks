@@ -715,12 +715,10 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-tabs-wrap.has-tabs-edit>.store-page-nav{padding-right:38px}
 .store-tabs-wrap>.store-tabs-edit{position:absolute;top:8px;right:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--sub)}
 .store-tabs-wrap>.store-tabs-edit:hover{background:var(--paper);color:var(--ink)}
-.tabs-edit-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0 6px}
-.tabs-edit-group{margin:0;padding:10px 12px 8px;border:1px solid var(--line);border-radius:12px}
-.tabs-edit-group legend{padding:0 4px;font-size:13px;font-weight:700;color:var(--sub)}
-.tabs-edit-group .layout-toggle{display:flex;align-items:center;gap:8px;min-height:34px;margin:0;font-size:14px}
-.tabs-edit-fixed{color:var(--sub)}
-.tabs-edit-fixed small{margin-left:auto;font-size:12px;color:var(--sub)}
+.tabs-edit-group{min-width:0;margin:0;padding:0;border:0}
+.tabs-edit-group legend{padding:0 4px 8px;font-size:13px;font-weight:600;color:var(--sub)}
+.m-box .tabs-edit-fixed{cursor:default}
+.tabs-edit-fixed small{margin-left:8px;font-size:12px;font-weight:400;color:var(--sub)}
 .store-page-nav>button[aria-current=true]{border-bottom-color:var(--accent);color:var(--accent-deep)}
 .store-page-nav:has(+.store-subnav){margin-bottom:10px}
 .store-subnav{display:flex;width:fit-content;max-width:100%;gap:2px;margin:0 0 18px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#EEF0F2;overflow-x:auto;scrollbar-width:none}
@@ -1146,7 +1144,7 @@ select[data-dd-open]{border-color:var(--ink)}
 .dd-opt[aria-selected=true]::after{content:"";flex:none;width:5px;height:10px;margin-right:3px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:translateY(-2px) rotate(45deg)}
 .dd-opt[aria-disabled=true]{color:var(--faint);cursor:default}
 /* 터치 기기: 터치가 select에 직접 닿지 않게 해서 기기 기본 선택창이 뜨지 않아요. 그 자리의 터치는 DROPDOWN이 받아요 */
-@media (hover:none) and (pointer:coarse){html[data-dd] select:not([multiple]){pointer-events:none}.dd-opt{min-height:46px;padding:9px 12px;font-size:16px}.dd-title{padding:10px 12px 4px;font-size:13px}}
+@media (hover:none) and (pointer:coarse){html[data-dd] select:not([multiple]){pointer-events:none}.dd-opt{min-height:44px;padding:9px 12px}.dd-title{padding:10px 12px 4px}}
 @media print{.dd-pop{display:none}}
 .vendor-pick-row{position:relative}
 .vendor-pick-field{min-width:0}
@@ -3586,9 +3584,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
   html.kb-open body:has(#view .workspace-chat.has-room) #tabbar{display:none!important}
   /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대합니다 — 입력칸 글자를 16px 이상으로 */
-  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:max(16px,1em)!important}
-  /* 매장 목록·재고의 고르기 칸은 직접 만든 목록으로 열려(초점이 가지 않아) 14px이어도 화면이 확대되지 않아요 */
-  #view :is(.store-list-toolbar,.stock-tools) select{font-size:14px!important}
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea){font-size:max(16px,1em)!important}
+  /* 고르기 칸은 직접 만든 목록으로 열려(초점이 가지 않아) 14px이어도 화면이 확대되지 않아요. 기본 선택창을 쓸 때만 16px */
+  select{font-size:16px!important}
+  html[data-dd] select:not([multiple]){font-size:14px!important}
 }
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
@@ -4261,11 +4260,21 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
 }
 @media (max-width:359px){#view .pl-tabs>.mon-nav>b{width:114px;font-size:14px}#view .pl-tabs>.mon-nav{gap:0}}
 .store-page-head:has([aria-label="이전 달"]),.mn-month{min-height:38px}
-/* 제목이 긴 곳은 휴대폰에서 달 이동을 늘 아랫줄에 둬요. '이번 달'은 왼쪽 끝, 꺾쇠는 오른쪽에 고정 */
+/* 제목이 긴 곳은 휴대폰에서 달 이동을 늘 아랫줄 가운데에 둬요. '이번 달'은 왼쪽 끝에 떠 있어 가운데가 밀리지 않아요 */
 @media (max-width:820px){
   .store-page-head:has(>.month-row){flex-wrap:wrap}
-  .store-page-head>.month-row{flex:0 0 100%;display:flex;justify-content:flex-end;min-height:44px;margin:0}
-  .store-page-head>.month-row>:is([aria-label="이번 달"],.btn-ghost:first-child){margin-right:auto}
+  .store-page-head>.month-row{position:relative;flex:0 0 100%;display:flex;flex-wrap:nowrap;justify-content:center;gap:0;min-height:44px;margin:0}
+  .store-page-head>.month-row>:is([aria-label="이번 달"],.btn-ghost:first-child){position:absolute;left:0;top:50%;transform:translateY(-50%);margin:0;padding-inline:6px;white-space:nowrap}
+  .month-row>.store-month{text-align:center}
+  #view .mn-month{position:relative;justify-content:center;gap:0}
+  #view .mn-month>[data-d="0"]{position:absolute;right:0;top:50%;transform:translateY(-50%);padding-inline:6px}
+}
+/* 아주 좁으면 '이번 달'을 제목 줄 오른쪽으로 올려 겹치지 않게 */
+@media (max-width:359px){
+  .store-page-head:has(>.month-row){position:relative}
+  .store-page-head>.month-row{position:static}
+  .store-page-head>.month-row>:is([aria-label="이번 달"],.btn-ghost:first-child){left:auto;right:0;top:0;transform:none}
+  #view .mn-month>b{min-width:94px;font-size:14px}#view .mn-month>[data-d="0"]{padding-inline:2px}
 }
 @media (max-width:359px){
   .store-page-head:has(>.month-fit){flex-wrap:nowrap}
@@ -4378,7 +4387,7 @@ input[type=checkbox]:is(.sp-switch>*,.mg-sw>*,.ht-auto>*,.nt-sw>*,.sg-page .set-
   .menu-grid>button,.menu-grid [data-nav]{font-weight:500!important}
   .menu-grid button:not(.on),.sg-row:not(.danger){color:#4E5968}
 }
-@media (min-width:821px){.sg-page:has(.set-menu,#nt-set)>.m-foot{position:sticky;bottom:-24px;z-index:2;margin:14px -26px -24px;padding:12px 26px 16px;background:var(--paper)}}
+@media (min-width:821px){.sg-page:is(.tabs-edit,:has(.set-menu,#nt-set))>.m-foot{position:sticky;bottom:-24px;z-index:2;margin:14px -26px -24px;padding:12px 26px 16px;background:var(--paper)}}
 /* 메뉴 표시: 한 줄에 하나씩, 켜고 끄는 스위치 */
 .set-menu h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .set-menu-grid,.nt-card{padding:0 16px}
@@ -7600,13 +7609,14 @@ function storeTabsEditor(st){
   const groups=STORE_TAB_GROUPS.map(([gk,gl,keys])=>[gl,keys.map(k=>items.find(([x])=>x===k)).filter(Boolean)]).filter(([,list])=>list.length);
   const rest=items.filter(([k])=>!STORE_TAB_GROUPS.some(([, ,keys])=>keys.includes(k)));
   if(rest.length)groups.push(["기타",rest]);
-  const row=([k,label])=>k==="overview"?`<label class="layout-toggle tabs-edit-fixed"><input type="checkbox" checked disabled>${esc(label)}<small>항상 표시</small></label>`:`<label class="layout-toggle"><input type="checkbox" data-store-tab="${esc(k)}" ${hidden.has(k)?"":"checked"}>${esc(label)}</label>`;
-  openModal(`<section class="tabs-edit" role="dialog" aria-modal="true" aria-labelledby="tabs-edit-title">
-    <h2 id="tabs-edit-title" tabindex="-1"><span class="bars"></span>매장 탭 편집</h2>
-    <p class="layout-help">워크스페이스에서 쓰지 않는 탭은 꺼 두세요. 모든 매장, 모든 구성원의 화면에서 숨겨져요. 기록은 지워지지 않으며, 언제든 다시 켤 수 있어요.</p>
-    <div class="tabs-edit-groups">${groups.map(([gl,list])=>`<fieldset class="tabs-edit-group"><legend>${esc(gl)}</legend>${list.map(row).join("")}</fieldset>`).join("")}</div>
+  const row=([k,label])=>k==="overview"?`<label class="layout-toggle tabs-edit-fixed"><input type="checkbox" checked disabled><span>${esc(label)}<small>항상 표시</small></span></label>`:`<label class="layout-toggle"><input type="checkbox" data-store-tab="${esc(k)}" ${hidden.has(k)?"":"checked"}>${esc(label)}</label>`;
+  openModal(`<section class="tabs-edit sg-page" role="dialog" aria-modal="true" aria-labelledby="tabs-edit-title">
+    <div class="sg-head"><h2 id="tabs-edit-title" tabindex="-1">매장 탭 편집</h2></div>
+    <p class="sg-help">쓰지 않는 탭은 꺼 두세요. 모든 매장과 구성원 화면에서 숨겨져요. 기록은 그대로 남고 언제든 다시 켤 수 있어요.</p>
+    <div class="tabs-edit-groups">${groups.map(([gl,list])=>`<fieldset class="tabs-edit-group sg-group"><legend>${esc(gl)}</legend><div class="set-menu-grid">${list.map(row).join("")}</div></fieldset>`).join("")}</div>
+    <button type="button" class="set-menu-reset" data-tabs-reset>모두 켜기</button>
     <div class="layout-status" role="status"></div>
-    <div class="m-foot"><button class="btn btn-ghost left" data-tabs-reset>모두 켜기</button><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-tabs-save>저장</button></div>
+    <div class="m-foot"><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-tabs-save>저장</button></div>
   </section>`);
   const box=$("#m-box .tabs-edit"),status=box.querySelector(".layout-status");
   $("#tabs-edit-title").focus();
@@ -10152,8 +10162,8 @@ const STORE_LABOR=(()=>{
     setStoresDesc("staff",[`${Number(month.slice(5))}월 근무 ${shownShifts.length}건`,`근무자 ${new Set(shownShifts.map(shift=>shift.staff_id)).size}명`,pays&&[`미지급 급여 ${fmtWon(unpaid)}`,unpaid>0],`전체 ${stores.length}곳`]);
     const idle=[];
     panel.innerHTML=`<section class="card">
-      <div class="store-page-head"><h2>${monLabel(month)} ${pays?"근무·급여":"근무"} 현황</h2>
-        <div class="store-page-controls month-row">${month!==now?monthControls(now,"이번 달","이번 달"):""}${monthControls(monShift(month,-1),"이전 달","〈")}${monthControls(monShift(month,1),"다음 달","〉")}
+      <div class="store-page-head"><h2>${pays?"근무·급여":"근무"} 현황</h2>
+        <div class="store-page-controls month-row">${month!==now?monthControls(now,"이번 달","이번 달"):""}${monthControls(monShift(month,-1),"이전 달","〈")}<b class="store-month">${monLabel(month)}</b>${monthControls(monShift(month,1),"다음 달","〉")}
           ${store?`<button class="btn btn-sm" data-act="open-store-labor" data-month="${month}">전체 매장 알바·근무</button>`:""}
         </div>
       </div>
