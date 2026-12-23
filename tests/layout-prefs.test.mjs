@@ -1903,7 +1903,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.setViewportSize(tabSize);
   // 하단 탭의 회색 판이 고른 아이콘 뒤에 멈추고, 지나간 아이콘은 원래 크기로 돌아와요
   await mobile.locator('#tabbar [data-nav="plan"]').tap();
-  await mobile.waitForFunction(() => { const pill = document.querySelector("#tabbar .tb-pill"), icon = document.querySelector("#tabbar button.on .n-ico"); if (!pill || !icon) return false; const a = pill.getBoundingClientRect(), b = icon.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 1 && ![...document.querySelectorAll("#tabbar .n-ico")].some(x => x.style.transform); });
+  await mobile.waitForFunction(() => { const pill = document.querySelector("#tabbar .tb-pill"), icon = document.querySelector("#tabbar button.on .n-ico"); if (!pill || !icon) return false; const a = pill.getBoundingClientRect(), b = icon.getBoundingClientRect(); const c = document.querySelector("#tabbar button.on").lastChild, range = document.createRange(); range.selectNodeContents(c); const t = range.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 1 && a.top <= b.top && a.bottom >= t.bottom && a.left <= t.left && a.right >= t.right && ![...document.querySelectorAll("#tabbar .n-ico")].some(x => x.style.transform); });
   // 세그먼트의 흰 판이 고른 칸으로 미끄러지고, 끝나면 흔적 없이 고른 칸만 남아요
   await mobile.emulateMedia({ reducedMotion: "no-preference" });
   await mobile.goto(`${base}/app/#/plan`);
