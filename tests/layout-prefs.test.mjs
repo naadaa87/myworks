@@ -1770,6 +1770,15 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.deepEqual([await list.count(), await admin.locator(".vendor-pay-dialog").isVisible()], [0, true]);
   await admin.locator(".vendor-pay-dialog [data-g='modal-close']").click();
   await admin.evaluate(() => { DB.contacts = DB.contacts.filter(c => !c.id.startsWith("c_pick_")); });
+  // 휴대폰 320px: 지금 보는 세부 탭이 화면 안에 있고, 업무보드 고르기 칸이 잘리지 않아요
+  const inView = target => target.evaluate(element => { const box = element.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth; });
+  await mobile.goto(`${base}/app/#/store/${STORE_A}/my/fac`);
+  const currentTab = mobile.locator('.store-subnav [aria-current="page"][data-store-sub="fac"]');
+  await currentTab.waitFor();
+  assert.equal(await inView(currentTab), true);
+  await mobile.goto(`${base}/app/#/board`);
+  await mobile.locator('[data-act="f-bd-assignee"]').waitFor();
+  assert.equal(await inView(mobile.locator('[data-act="f-bd-assignee"]')), true);
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();

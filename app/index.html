@@ -3114,14 +3114,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .sp-tabs button:hover{background:transparent;color:var(--ink)}
 .sp-tabs button.on{background:transparent;color:var(--ink);border-bottom-color:var(--ink)}
 .store-pages button[aria-current=page],.store-page-nav>button[aria-current=true]{border-bottom-color:var(--ink);color:var(--ink)}
-/* 칩 (하위 구분) */
-.store-subnav{padding:0;border:0;background:transparent;gap:6px}
-.store-subnav>button{min-height:var(--ctl-h-sm);padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card)}
-.store-subnav>button[aria-current=page]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:none}
-/* 하위 구분이 2개뿐이면 칩 대신 세그먼트 컨트롤 */
-.store-subnav:not(:has(>button:nth-child(3))){gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#EEF0F2}
-.store-subnav:not(:has(>button:nth-child(3)))>button{border:0;border-radius:9px;background:transparent;padding:0 16px}
-.store-subnav:not(:has(>button:nth-child(3)))>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
+/* 하위 구분은 개수와 상관없이 세그먼트 컨트롤 */
+.store-subnav{gap:2px;padding:3px;border:1px solid transparent;border-radius:12px;background:#E5E8EB}
+.store-subnav>button{min-height:var(--ctl-h-sm);padding:0 14px;border:0;border-radius:9px;background:transparent}
+.store-subnav>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
 
 /* ── 한 단 사이드바 (UI 3단계, 넓은 화면) ─────────── */
 .side-fold{display:none}
@@ -3699,9 +3695,16 @@ html:has(#modal-root.show){background:#949595}
 .stores-hub{position:relative}
 .stores-hub .store-page-nav>button{position:relative;overflow:visible}
 .stores-hub .store-page-nav .nbadge{position:absolute;top:3px;left:calc(100% - 9px);z-index:1;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10.5px;line-height:16px;pointer-events:none}
-.stores-hub .store-subnav{gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:#EEF0F2}
-.stores-hub .store-subnav>button{border:0;border-radius:9px;background:transparent;padding:0 14px}
-.stores-hub .store-subnav>button[aria-current=page]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #2620141f}
+/* 피플은 묶음이 둘뿐이라 좁은 화면에서도 양 끝으로 벌리지 않고 나란히 둬요 */
+.people-hub .store-page-nav{justify-content:flex-start}
+@media (max-width:380px){.store-tabs-wrap .store-subnav>button{padding-inline:7px}}
+@media (max-width:600px){.people-hub .store-page-nav>button{padding-inline:14px}}
+/* 청소·점검 카드 아래 줄: 좁아도 글자가 두 줄로 쪼개지지 않게, 대신 담당 고르기 칸이 줄어요 */
+.sp-side :is(.sp-rail,.sp-assg){white-space:nowrap}
+.sp-side .sp-rail{flex:none}
+@media (max-width:420px){.sp-side .sp-rail .bar{width:44px}}
+/* 고르기 칸만 있는 필터 줄은 휴대폰에서 폭을 나눠 가져 잘리지 않게 */
+@media (max-width:820px){#view .filters:has(>select):not(:has(>:not(select)))>select{flex:1 1 0;min-width:0;width:0}}
 @media (min-width:821px){
   /* 세부 메뉴는 탭 줄 오른쪽 끝에 둬서, 있고 없고에 따라 아래 내용이 오르내리지 않게 해요 */
   .stores-hub>.store-page-nav,.stores-hub>.store-page-nav:has(+.store-subnav){margin-bottom:18px}
@@ -3795,7 +3798,6 @@ html:has(#modal-root.show){background:#949595}
 #view .seg:has(>[aria-label^="이전"]){background:none;padding-inline:0}
 #view :is(.card,.dash-section,.store-detail-section) .seg{background:var(--paper)}
 @media (min-width:821px){
-  #view .stores-hub .store-subnav,#view .store-tabs-wrap .store-subnav:has(>:nth-child(2):last-child){border-color:transparent;background:#E5E8EB}
   /* 홈 */
   #view .dash-summary{padding:18px 22px;border:0;border-radius:16px;background:var(--card)}
   #view .dash-columns,#view .dash-columns>div{gap:14px}
@@ -23235,6 +23237,15 @@ document.addEventListener("input",e=>{
 // 노트를 적던 중에 화면이 다시 그려져도 적던 글을 유지해요 (저장하면 비워요)
 document.addEventListener("input",e=>{if(e.target.id==="pl-note")F.plDrafts[plDraftKey()]=e.target.value;else if(e.target.id==="pl-day-in")F.plDayText=e.target.value;});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.isComposing&&e.target.id==="pl-day-in"&&F.plMode==="w"){const d=F.plAdd;F.plAdd="";F.plDayText="";route();$(`.pc-add[data-v="${d}"]`)?.focus({preventScroll:true});}});
+/* 세부 탭이 화면보다 길면 지금 보는 탭이 보이게 옆으로 넘겨 둬요 */
+(()=>{
+  let last=null;
+  const show=()=>{
+    const nav=document.querySelector("#view .store-subnav");if(!nav||nav===last)return;last=nav;
+    const on=nav.querySelector("[aria-current=page]");if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
+  };
+  new MutationObserver(show).observe($("#view"),{childList:true,subtree:true});
+})();
 /* 플랜 달력: 내 할 일을 다른 날짜로 끌어 옮기기 — 마우스는 바로 끌고, 터치는 길게 누른 뒤 끌어요. 마감 업무는 함께 보는 마감일이라 옮기지 않아요 */
 (()=>{
   let st=null,hold=0,frame=0,skipClick=false;
