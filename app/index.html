@@ -292,7 +292,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .two-col{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;align-items:start}
 .pj-line{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line-soft);cursor:pointer}
 .pj-line:last-child{border-bottom:0}
-.pj-line:hover .pj-nm{color:var(--accent-deep)}
+@media (hover:hover){.pj-line:hover .pj-nm{color:var(--accent-deep)}}
 .pj-line .pj-nm{flex:1;font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pj-line .progress{width:110px;flex:none}
 .pj-line .pj-fr{font-family:var(--mono);font-size:12px;color:var(--faint);width:44px;text-align:right;flex:none}
@@ -4242,6 +4242,10 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - var(--tab-top) - 8px)!important}
   html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
 }
+/* 홈 '매장 한눈에': 매장명 아래에 지역, 오른쪽 끝에 상태 */
+.dash-section .st-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding-block:12px}
+.dash-section .st-line .dash-row-note{grid-row:2;grid-column:1;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash-section .st-line .pill{grid-row:1/3;grid-column:2;align-self:center}
 </style>
 </head>
 <body>
@@ -6341,11 +6345,10 @@ function vDashboard(){
         <button type="button" class="btn btn-sm btn-ghost" data-act="go-stores">매장 전체 보기 →</button>
       </div>
       ${visStores.slice().sort((a,b)=>storeOpenCnt(b.id)-storeOpenCnt(a.id)).slice(0,5).map(x=>{const oc=storeOpenCnt(x.id);return`
-        <button type="button" class="pj-line" data-act="open-store" data-id="${esc(x.id)}">
+        <button type="button" class="pj-line st-line" data-act="open-store" data-id="${esc(x.id)}">
           <span class="pj-nm">${esc(x.name)}</span>
-          <span class="dash-row-note">${esc(x.region||"미지정")}</span>
+          <span class="dash-row-note">${esc(x.region||"미지정")}${oc?` · 업무 ${oc}건`:""}</span>
           ${pill(x.status)}
-          <span class="pj-fr">${oc?oc+"건":""}</span>
         </button>`;}).join("")}
     </section>`:""}
     </div>

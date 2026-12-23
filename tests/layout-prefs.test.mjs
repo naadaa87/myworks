@@ -1886,13 +1886,18 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await page.locator("#view .st-host .store-page-nav").waitFor();
     const top = () => page.evaluate(() => { const nav = document.querySelector("#view .st-nav"), sub = document.querySelector("#view .store-subnav button"), r = sub.getBoundingClientRect(); return [Math.round(nav.getBoundingClientRect().top - document.querySelector("#topbar").getBoundingClientRect().bottom), sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))]; });
     assert.equal((await top())[1], true);
-    await page.evaluate(() => { document.querySelector("#view").style.paddingBottom = "1500px"; scrollTo(0, 500); });
+    await page.evaluate(() => { document.querySelector("#view").style.minHeight = "2300px"; scrollTo(0, 500); });
     await page.waitForFunction(() => document.querySelector("#view .st-stuck"));
     assert.deepEqual(await top(), [0, false]);
-    await page.evaluate(() => { document.querySelector("#view").style.paddingBottom = ""; scrollTo(0, 0); });
+    await page.evaluate(() => { document.querySelector("#view").style.minHeight = ""; scrollTo(0, 0); });
   }
   await admin.goto(`${base}/app/#/stores/stock`);
   assert.equal(await admin.locator("#view .stores-hub .store-subnav button").first().evaluate(sub => { const r = sub.getBoundingClientRect(); return sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), true);
+  // 홈 '매장 한눈에': 긴 지역이 있어도 매장명은 한 줄이고 상태는 오른쪽 끝에 붙어요
+  await mobile.goto(`${base}/app/#/dashboard`);
+  await mobile.locator("#view .st-line").first().waitFor();
+  const storeLine = await mobile.evaluate(() => { const row = document.querySelector("#view .st-line"), name = row.querySelector(".pj-nm"); name.textContent = "밍글 무인카페 건대화양점"; row.querySelector(".dash-row-note").textContent = "서울 광진구 건대입구역"; const r = row.getBoundingClientRect(); return [name.getBoundingClientRect().height < 30, r.right - row.querySelector(".pill").getBoundingClientRect().right < 6]; });
+  assert.deepEqual(storeLine, [true, true]);
   // 하단 탭은 화면 아래에서 떠 있고, 좁은 화면에서도 다섯 칸이 모두 들어가요
   const tabSize = mobile.viewportSize();
   for (const width of [320, 390]) {
