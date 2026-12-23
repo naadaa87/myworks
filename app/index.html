@@ -4223,6 +4223,24 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
 .edge-glow{position:fixed;inset:0;z-index:88;overflow:hidden;pointer-events:none;filter:blur(16px);animation:eg-show 2.4s linear both}
 .edge-glow::before{content:"";position:absolute;inset:-10px;padding:30px;border-radius:56px;background:conic-gradient(from var(--eg),#FF4712,#FFC2A3,#FF8A3D,#FFE3B8,#FF7A45,#FF4712);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:eg-turn 2.4s linear both}
 @media (prefers-reduced-motion:reduce){.sl-art *,.edge-glow{animation:none}.edge-glow{display:none}.snack,.tb-pill,.progress i,.tx-prog i,.sp-rail .bar i,.up-bar i,details>summary::after,.gate-box :is(.tf,.tu)>label,.tu::after{transition:none!important}}
+/* ── 떠 있는 하단 탭 ── 타원형 탭이 화면 아래에서 살짝 떠 있어요. --tab-top은 탭 윗변까지의 높이라, 탭 위에 놓이는 것들이 함께 써요 */
+@media (max-width:820px){
+  :root{--tab-gap:max(12px,calc(env(safe-area-inset-bottom,0px) - 10px));--tab-top:calc(var(--tab-gap) + 62px)}
+  #tabbar{left:16px;right:16px;bottom:var(--tab-gap);box-sizing:border-box;height:62px;max-width:440px;margin-inline:auto;padding:5px 10px;border:1px solid rgba(25,31,40,.06);border-radius:31px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 8px 28px rgba(25,31,40,.16),0 1px 4px rgba(25,31,40,.06);align-items:center}
+  html.kb-open #tabbar{display:none}
+  #tabbar:not(:has(>button:nth-of-type(6)))>button{flex:1 1 0;min-width:0}   /* 다섯 칸까지는 좁은 화면에서도 모두 보여요 */
+  #main{padding-bottom:24px}
+  #view{padding-bottom:calc(var(--tab-top) + 58px)!important}
+  #toast{bottom:calc(var(--tab-top) + 14px)}
+  body:has(#view .workspace-chat.has-room) #toast{bottom:calc(var(--tab-top) + 86px)}
+  .workspace-chat-new,#view .page-head .btn-pri{bottom:calc(var(--tab-top) + 14px)}
+  .sp-stick{bottom:var(--tab-top)}
+  #global-chat-panel{bottom:0;padding-bottom:calc(var(--tab-top) + 10px)}
+  html.kb-open #global-chat-panel{padding-bottom:10px}
+  .m-box:has(.menu-grid){bottom:0!important;padding-bottom:calc(var(--tab-top) + 24px)!important}
+  #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - var(--tab-top) - 8px)!important}
+  html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
+}
 </style>
 </head>
 <body>

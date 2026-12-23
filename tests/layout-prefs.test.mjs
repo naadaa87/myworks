@@ -1893,6 +1893,14 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   }
   await admin.goto(`${base}/app/#/stores/stock`);
   assert.equal(await admin.locator("#view .stores-hub .store-subnav button").first().evaluate(sub => { const r = sub.getBoundingClientRect(); return sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), true);
+  // 하단 탭은 화면 아래에서 떠 있고, 좁은 화면에서도 다섯 칸이 모두 들어가요
+  const tabSize = mobile.viewportSize();
+  for (const width of [320, 390]) {
+    await mobile.setViewportSize({ width, height: 700 });
+    const floating = await mobile.evaluate(() => { const bar = document.querySelector("#tabbar"), r = bar.getBoundingClientRect(); return [innerHeight - r.bottom >= 12, r.left >= 12 && innerWidth - r.right >= 12, bar.scrollWidth <= bar.clientWidth]; });
+    assert.deepEqual(floating, [true, true, true], String(width));
+  }
+  await mobile.setViewportSize(tabSize);
   // 하단 탭의 회색 판이 고른 아이콘 뒤에 멈추고, 지나간 아이콘은 원래 크기로 돌아와요
   await mobile.locator('#tabbar [data-nav="plan"]').tap();
   await mobile.waitForFunction(() => { const pill = document.querySelector("#tabbar .tb-pill"), icon = document.querySelector("#tabbar button.on .n-ico"); if (!pill || !icon) return false; const a = pill.getBoundingClientRect(), b = icon.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 1 && ![...document.querySelectorAll("#tabbar .n-ico")].some(x => x.style.transform); });
