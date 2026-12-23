@@ -333,6 +333,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .plan-page > .plan-section h2{margin-bottom:16px}
 .plan-section > .empty{display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:96px;padding:20px 16px;border:1px dashed var(--line);border-radius:12px;background:var(--card);text-align:center}
 .plan-page .pl-add{margin-top:16px;padding-top:0;border-top:0}
+.plan-page #pl-in{scroll-margin:80px 0 calc(110px + env(safe-area-inset-bottom,0px))}
 /* 플랜: 섹션을 흰 카드(아일랜드)로 — 카드 안 빈 상태는 테두리 없이 글만 */
 .plan-page > .plan-section.plan-section{margin-bottom:14px;padding:20px 22px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .plan-page > .plan-section > .empty{height:80px;border:0;background:none}
@@ -22687,7 +22688,9 @@ document.addEventListener("click",e=>{
     case"pl-mode":F.plMode=b.dataset.v;route();break;
     case"pl-nav":plNav(Number(b.dataset.d));route();break;
     case"pl-today":F.plD=todayStr();F.plW=mondayOf(todayStr());F.plM=monKey();route();break;
-    case"pl-add":{const inp=$("#pl-in"),tx=inp.value.trim();if(!tx)break;DB.plans.push({id:uid("p"),memberId:ME.id,scope:F.plMode,key:plKey(),type:"item",text:tx,done:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});saveDB();route();break;}
+    case"pl-add":{const inp=$("#pl-in"),tx=inp.value.trim();if(!tx)break;DB.plans.push({id:uid("p"),memberId:ME.id,scope:F.plMode,key:plKey(),type:"item",text:tx,done:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});saveDB();route();
+      const next=$("#pl-in");if(next){next.focus({preventScroll:true});next.scrollIntoView({block:"nearest"});}   // 엔터만으로 이어서 적게 입력칸에 머물러요
+      break;}
     case"pl-del":{DB.plans=DB.plans.filter(p=>p.id!==id);saveDB();route();break;}
     case"pl-carry":{const t=todayStr();let n=0;DB.plans.forEach(p=>{if(p.memberId===ME.id&&p.scope==="d"&&p.type==="item"&&!p.done&&p.key<t){p.key=t;p.updatedAt=new Date().toISOString();n++;}});saveDB();route();toast(`미완료 ${n}건을 오늘로 옮겼어요.`);break;}
     case"pl-note-save":{const tx=$("#pl-note").value;let n=plNote();if(n){n.text=tx;n.updatedAt=new Date().toISOString();}else if(tx.trim()){DB.plans.push({id:uid("p"),memberId:ME.id,scope:F.plMode,key:plKey(),type:"note",text:tx,done:false,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});}saveDB();toast("노트를 저장했어요.");break;}
@@ -22939,10 +22942,20 @@ document.addEventListener("input",e=>{
   const again=$(`[data-act="${act}"]`);
   if(again){again.focus();const L=again.value.length;again.setSelectionRange(L,L);}
 });
+let enterWait=null;
+function pressEnter(el){$(`[data-act="${el.dataset.enter}"]`+(el.dataset.id?`[data-id="${el.dataset.id}"]`:""))?.click();}
+document.addEventListener("keyup",e=>{
+  if(e.key!=="Enter"||e.isComposing)return;
+  const el=enterWait;enterWait=null;if(el&&el===e.target)pressEnter(el);
+});
 document.addEventListener("keydown",e=>{
   if(e.key!=="Enter")return;
   const el=e.target.closest("[data-enter]");
-  if(el){const sel=`[data-act="${el.dataset.enter}"]`+(el.dataset.id?`[data-id="${el.dataset.id}"]`:"");const btn=$(sel);if(btn)btn.click();return;}
+  if(el){
+    // 한글 조합 중의 엔터는 글자를 완성하는 엔터예요. 바로 추가하면 마지막 글자가 새 입력칸에 남아서, 완성된 뒤의 엔터(없으면 키를 뗄 때)에 추가해요
+    if(e.isComposing){enterWait=el;return;}
+    enterWait=null;pressEnter(el);return;
+  }
   if(e.target.closest("#screen-login"))doLogin();
   else if(e.target.closest("#screen-setup"))doSetup();
   else if(e.target.closest("#screen-signup")&&e.target.tagName!=="TEXTAREA"&&!$("#sg-form").classList.contains("hidden"))doSignup();
