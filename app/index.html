@@ -48,6 +48,8 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);backgr
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 textarea{resize:vertical;min-height:88px;line-height:1.6}
+/* 찾는 칸은 모두 왼쪽에 돋보기 (빠른 찾기 창은 따로 그려요) */
+input:is([type=search],.q-ico){padding-left:38px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B7684' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:12px center!important}
 select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236B7684' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
 .hidden{display:none!important}
 .mono{font-family:var(--mono)}
@@ -571,7 +573,6 @@ details.schema pre{margin-top:10px}
 .store-list-head .store-page-controls .btn,.store-header-actions .btn,.store-header-actions summary{min-height:40px}
 .store-list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;min-width:0}
 .store-list-toolbar input[type=search]{flex:1 1 220px;width:auto;min-width:0;min-height:40px}
-.store-list-toolbar input[type=search]{padding-left:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B7684' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
 .store-list-toolbar>select,.store-list-toolbar label select{width:auto;max-width:100%;min-height:40px}
 .store-list-toolbar .store-filter-btn.btn{display:inline-flex;align-items:center;gap:7px;min-height:40px!important;height:40px;white-space:nowrap;padding-block:0}
 /* 펼친 판은 버튼과 따로 아래 줄을 차지해서, 열고 닫아도 버튼이 제자리에 있어요 */
@@ -17715,7 +17716,7 @@ function vCamps(){
   <div class="sp-bar"><div class="seg">${cats.map(k=>`<button class="${U.cat===k?"on":""}" data-mk="cat" data-v="${k}">${k==="all"?"전체":CAT[k][1]}</button>`).join("")}</div>
     <select data-mkc="cst" aria-label="상태"><option value="open" ${U.cst==="open"?"selected":""}>끝난 것 빼고</option><option value="all" ${U.cst==="all"?"selected":""}>모두</option>${Object.entries(CST).map(([k,[l]])=>`<option value="${k}" ${U.cst===k?"selected":""}>${l}</option>`).join("")}</select>
     ${S.chans.length>1?`<select data-mkc="cch" aria-label="채널">${chanOpts(U.cch,"모든 채널")}</select>`:""}
-    <input data-mki="cq" value="${esc(U.cq)}" placeholder="캠페인 이름 검색" style="flex:1 1 160px;min-width:0" aria-label="검색"></div>
+    <input class="q-ico" data-mki="cq" value="${esc(U.cq)}" placeholder="캠페인 이름 검색" style="flex:1 1 160px;min-width:0" aria-label="검색"></div>
   ${list.length?`<div class="mk-cards">${list.map(campCard).join("")}</div>`:empty(S.camps.length?"조건에 맞는 캠페인이 없어요":"캠페인이 없어요",S.camps.length?"":"광고 하나하나를 캠페인으로 적어 두면 채널이 달라도 같은 눈금으로 견줄 수 있어요. 보고서 파일을 올리면 캠페인이 자동으로 만들어져요.")}
   <div class="hint" style="margin-top:12px">숫자는 어제까지 7일 기준이에요. 캠페인을 누르면 날짜별 기록과 소재·키워드별 성과, 고칠 것을 봐요.</div>`,
   {actions:`<button class="btn" data-mk="plan-open">기획 마법사</button><button class="btn btn-pri" data-mk="camp-new">＋ 캠페인</button>`});
@@ -17849,7 +17850,7 @@ function vKw(){
   <div class="card" style="margin-top:14px"><h2><span class="bars"></span>내 키워드 <span class="cnt">${S.kws.length}개</span></h2>
     <div class="sp-bar"><div class="seg">${[["all","전체"]].concat(Object.entries(KST).map(([k,[l]])=>[k,l])).map(([k,l])=>`<button class="${U.kst===k?"on":""}" data-mk="kst" data-v="${k}">${l}</button>`).join("")}</div>
       ${groups.length?`<select data-mkc="kg" aria-label="묶음"><option value="">모든 묶음</option>${groups.map(g=>`<option ${U.kg===g?"selected":""}>${esc(g)}</option>`).join("")}</select>`:""}
-      <input data-mki="kq" value="${esc(U.kq)}" placeholder="키워드 검색" style="flex:1 1 140px;min-width:0" aria-label="검색"></div>
+      <input class="q-ico" data-mki="kq" value="${esc(U.kq)}" placeholder="키워드 검색" style="flex:1 1 140px;min-width:0" aria-label="검색"></div>
     ${list.length?`<div class="tblwrap"><table class="tbl" style="min-width:680px;font-size:13px"><thead><tr><th>키워드</th><th>묶음</th><th>상태</th><th class="r">PC</th><th class="r">모바일</th><th>경쟁</th><th class="r">입찰가</th><th>메모</th><th></th></tr></thead><tbody>${list.slice(0,400).map(k=>`<tr><td><b>${esc(k.word)}</b></td><td>${esc(k.grp||"")}</td><td><select data-mkk="${k.id}" aria-label="${esc(k.word)} 상태" style="width:auto;padding:4px 26px 4px 8px;font-size:12.5px">${Object.entries(KST).map(([v,[l]])=>`<option value="${v}" ${k.state===v?"selected":""}>${l}</option>`).join("")}</select></td><td class="r num">${k.vol_pc==null?"—":fmt(k.vol_pc)}</td><td class="r num">${k.vol_mo==null?"—":fmt(k.vol_mo)}</td><td>${esc(k.comp||"")}</td><td class="r num">${k.bid?fmt(k.bid):"—"}</td><td><span class="hint">${esc(k.memo||"")}${k.rank?` · 순위 ${esc(k.rank)}`:""}</span></td><td class="r"><button class="btn btn-xs btn-ghost" data-mk="kw-edit" data-id="${k.id}">수정</button></td></tr>`).join("")}</tbody></table></div>${list.length>400?`<div class="hint" style="margin-top:8px">400개까지만 보여 줘요. 검색으로 좁혀 주세요.</div>`:""}`
     :empty(S.kws.length?"조건에 맞는 키워드가 없어요":"키워드가 없어요",S.kws.length?"":"손님이 검색창에 치는 말을 모아 두는 곳이에요. ‘쓰는 중’은 광고에 넣은 것, ‘지켜보는 중’은 후보, ‘제외’는 광고에서 뺄 말이에요.")}
     <div class="hint" style="margin-top:10px">검색 수는 네이버 한 달 검색 수(PC·모바일)이고, 직접 적은 키워드는 연관 키워드 찾기를 거치면 채워져요. 제외 키워드는 모아 두었다가 광고 관리자에 등록해요.</div>
@@ -18845,7 +18846,7 @@ function vDeals(){
   shell("deal",`
   <div class="sp-bar"><div class="seg"><button class="${U.dview==="board"&&U.dst==="open"?"on":""}" data-cr="dview" data-v="board">보드</button><button class="${U.dview==="list"||U.dst!=="open"?"on":""}" data-cr="dview" data-v="list">목록</button></div>
     <select data-crc="dst" aria-label="단계"><option value="open" ${U.dst==="open"?"selected":""}>진행 중</option><option value="all" ${U.dst==="all"?"selected":""}>모두</option>${Object.entries(STG).map(([k,[l]])=>`<option value="${k}" ${U.dst===k?"selected":""}>${l}</option>`).join("")}</select>
-    <input data-cri="dq" value="${esc(U.dq)}" placeholder="브랜드·건 이름 검색" style="flex:1 1 160px;min-width:0" aria-label="검색"></div>
+    <input class="q-ico" data-cri="dq" value="${esc(U.dq)}" placeholder="브랜드·건 이름 검색" style="flex:1 1 160px;min-width:0" aria-label="검색"></div>
   ${ex.length?`<div class="sp-box info">지금 걸려 있는 독점 조건 — ${ex.map(d=>`<b style="display:inline">${esc(d.brand)}</b> ${esc(D(d).excl)} (${fmtD(D(d).excl_until)}까지)`).join(" · ")}. 겹치는 제안은 받기 전에 확인하세요.</div>`:""}
   ${body}
   ${S.deals.length?`<div class="hint" style="margin-top:12px">카드를 누르면 조건·일정·입금을 보고, 브랜드에게 보낼 조건 확인서와 결과 보고서 링크를 만들어요. 칸 옆 금액은 세금 전(공급가) 합계예요.</div>`:""}`,
@@ -19733,7 +19734,7 @@ function vWs(){
   const W=ws(),L=filtered(),cnt=st=>W.filter(w=>st==="all"||w.status===st).length;
   return`
   <div class="card adm-filters">
-    <input id="adm-q" data-adm-in="q" value="${esc(U.q)}" placeholder="이름 · 관리자 · 아이디 · 연락처 · 메모 검색">
+    <input class="q-ico" id="adm-q" data-adm-in="q" value="${esc(U.q)}" placeholder="이름 · 관리자 · 아이디 · 연락처 · 메모 검색">
     <div class="adm-chips">${[["all","전체"],["active","이용 중"],["pending","승인 대기"],["suspended","이용 중지"],["rejected","반려"]].map(([k,l])=>`<button class="fchip ${U.st===k?"on":""}" data-adm="st" data-v="${k}">${l} <em>${cnt(k)}</em></button>`).join("")}</div>
     <div class="adm-sel">
       <select data-adm-in="pl">${[["all","모든 등급"],["pro","프로 (유료)"],["basic","베이직"],["comp","무료 제공"],["soon","기한 14일 이내"],["lapsed","기한 만료"]].map(([k,l])=>`<option value="${k}" ${U.pl===k?"selected":""}>${l}</option>`).join("")}</select>
@@ -20123,7 +20124,7 @@ function vAcct(){
   const L=A.acct;
   return`
   <div class="card adm-filters">
-    <div class="adm-srch"><input id="adm-aq" value="${esc(U.aq)}" placeholder="아이디 · 이름 · 워크스페이스 · 관리자 연락처" enterkeyhint="search" aria-label="계정 찾기"><button class="btn btn-sm btn-pri" data-adm="acct-search">찾기</button></div>
+    <div class="adm-srch"><input class="q-ico" id="adm-aq" value="${esc(U.aq)}" placeholder="아이디 · 이름 · 워크스페이스 · 관리자 연락처" enterkeyhint="search" aria-label="계정 찾기"><button class="btn btn-sm btn-pri" data-adm="acct-search">찾기</button></div>
     <div class="adm-chips">${ACCT_F.map(([k,l])=>`<button class="fchip ${U.af===k?"on":""}" data-adm="af" data-v="${k}">${l}</button>`).join("")}</div>
   </div>
   <div class="card">
@@ -21641,7 +21642,7 @@ function vStu(){
   <div class="ed-bar">
     <div class="seg">${[["on","다니는 중"],["pause","쉬는 중"],["wait","대기"],["left","그만둠"],["all","전체"]].map(([k,l])=>`<button class="${U.sst===k?"on":""}" data-ed="sst" data-v="${k}">${l}${k!=="all"?` <span class="hint">${cnt(k)}</span>`:""}</button>`).join("")}</div>
     <select id="ed-s-cls" style="width:auto">${clsOpts(U.scl,"모든 반")}</select>
-    <input id="ed-s-q" value="${esc(U.sq)}" placeholder="이름·학교·연락처 찾기" style="max-width:220px">
+    <input class="q-ico" id="ed-s-q" value="${esc(U.sq)}" placeholder="이름·학교·연락처 찾기" style="max-width:220px">
     <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-ghost" data-ed="stu-csv">CSV</button><button class="btn btn-sm" data-ed="stu-import">명단 붙여넣기</button><button class="btn btn-sm btn-pri" data-ed="stu-new">＋ ${who()}</button></span>
   </div>
   ${U.spack||U.sids?`<div class="sp-box info" style="display:flex;gap:10px;align-items:center">${U.spack?"남은 회차가 적은 회차권만 보고 있어요.":"챙길 사람만 보고 있어요."}<button class="btn btn-sm btn-ghost" data-ed="stu-clear" style="margin-left:auto">모두 보기</button></div>`:""}

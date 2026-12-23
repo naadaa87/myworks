@@ -1837,6 +1837,13 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   });
   assert.deepEqual(stockRow, { below: true, level: true, right: true, page: true });
   await mobile.setViewportSize(stockSize);
+  // 검색 칸에는 모두 돋보기가 있고, 글자가 아이콘과 겹치지 않아요
+  for (const [path, box] of [["/stores", "f-st-q"], ["/projects", "f-pj-q"]]) {
+    await mobile.goto(`${base}/app/#${path}`);
+    const searchBox = mobile.locator(`[data-act="${box}"]`);
+    await searchBox.waitFor({ state: "attached" });
+    assert.deepEqual(await searchBox.evaluate(input => { const style = getComputedStyle(input); return [style.backgroundImage.includes("svg"), style.paddingLeft]; }), [true, "38px"], path);
+  }
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();
