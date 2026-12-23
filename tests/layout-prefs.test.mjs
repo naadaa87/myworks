@@ -1779,6 +1779,24 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.goto(`${base}/app/#/board`);
   await mobile.locator('[data-act="f-bd-assignee"]').waitFor();
   assert.equal(await inView(mobile.locator('[data-act="f-bd-assignee"]')), true);
+  // 휴대폰: 두 칸 줄에서 글이 잘리면 한 칸씩 펴고, 짧은 줄은 두 칸을 지켜요. 옆으로 더 있는 탭은 끝을 표시해요
+  await mobile.goto(`${base}/app/#/projects`);
+  await mobile.locator('[data-act="new-project"]').first().waitFor();
+  const helper = await mobile.evaluate(async () => {
+    const wait = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const field = (label, control) => `<div><label>${label}</label>${control}</div>`;
+    document.querySelector("#modal-root").classList.add("show");
+    document.querySelector("#m-box").innerHTML = `<div class="m-grid2">${field("가", "<select><option>짧음</option><option>아주아주 길어서 반 칸에는 절대로 들어가지 않는 선택지</option></select>")}${field("나", "<input>")}${field("다", "<input>")}${field("라", "<input placeholder='짧게'>")}</div>
+      <div class="seg">${Array.from({ length: 12 }, (_, i) => `<button class="${i === 11 ? "on" : ""}">세그먼트 ${i}</button>`).join("")}</div>`;
+    await wait();
+    const seg = document.querySelector("#m-box .seg"), on = seg.querySelector(".on").getBoundingClientRect(), more = seg.dataset.more;
+    seg.scrollLeft = 0; seg.dispatchEvent(new Event("scroll")); await wait();
+    const result = { wide: [...document.querySelectorAll("#m-box .m-grid2>div")].map(cell => cell.classList.contains("mg-wide")), onScreen: on.left >= 0 && on.right <= innerWidth, more, start: seg.dataset.more, lines: seg.offsetHeight };
+    closeModal();
+    return result;
+  });
+  assert.deepEqual([helper.wide, helper.onScreen, helper.more, helper.start], [[true, true, false, false], true, "l", "r"]);
+  assert.ok(helper.lines < 60, `세그먼트가 한 줄이어야 해요 (${helper.lines}px)`);
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();

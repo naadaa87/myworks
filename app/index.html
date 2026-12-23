@@ -3914,6 +3914,61 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
   #view .card>h2{flex-wrap:wrap;row-gap:6px}
   #view .card>h2 .btn{white-space:nowrap}
 }
+/* ── 휴대폰 점검에서 고친 것 (2026-12) ── */
+.vendor-list .btn,.sp-sect .btn{flex:none;white-space:nowrap}
+.store-cashflow-filters label{white-space:nowrap}
+@media (max-width:820px){
+  /* 옆으로 넘길 수 있는 줄·표: 더 있는 쪽 끝을 흐리게 해서 알려 줘요 */
+  [data-more=r]{-webkit-mask-image:linear-gradient(to left,transparent,#000 44px);mask-image:linear-gradient(to left,transparent,#000 44px)}
+  [data-more=l]:not(.tblwrap){-webkit-mask-image:linear-gradient(to right,transparent,#000 32px);mask-image:linear-gradient(to right,transparent,#000 32px)}
+  [data-more=lr]{-webkit-mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,transparent,#000 32px,#000 calc(100% - 44px),transparent)}
+  /* 세그먼트는 한 줄로: 좁으면 칸 사이를 줄이고, 그래도 넘치면 옆으로 넘겨요 */
+  .seg{flex-wrap:nowrap;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg>button{flex:none}
+  .seg:has(>button:nth-child(5))>button{padding-inline:8px}
+  /* 설명이 붙은 체크 줄: 설명을 글 아래 줄로 내려요 */
+  :is(#view,#m-box) label.checkline:has(>input+.hint:last-child){display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px}
+  :is(#view,#m-box) label.checkline>input+.hint:last-child{grid-column:2}
+  #view .m-grid2{row-gap:12px}
+  #m-box .m-grid2 label.checkline{margin-block:10px 4px!important}
+  .fin-row>.tk-x{margin-left:auto}
+  .ed-it .ed-it-l,.ed-it .ed-it-a{flex:1.5}
+  #view .checkline+div:has(>label),#view .checkline+label:not(.checkline){margin-top:14px!important}
+  /* 손가락으로 누르기 쉬운 크기 */
+  :is(.fin-row,.pl-item) .tk-x{flex:none;width:36px;height:36px;margin-block:-8px;margin-right:-6px}
+  #view :is(button.linkbtn,.dash-summary .dash-net .linkbtn){display:inline-flex;align-items:center;min-height:36px;padding-inline:8px;margin:-9px -4px}
+  .mk-day .mk-post{padding-block:8px;font-size:13px}
+  .ed-chip{padding-block:6px}
+  :is(#view,#m-box) details>summary:not([class]){padding-block:6px}
+  .store-res-title,.tx-ind{white-space:nowrap}
+  .pc-head{min-height:34px}
+  .file-library>.file-section+.file-section{margin-top:14px}
+  /* 업무 줄: 날짜와 상태가 잘리지 않게 칸을 나눠요 */
+  .task-row{grid-template-columns:82px minmax(0,1fr) 72px 36px;column-gap:6px;padding-right:0}
+  .task-row .tk-st{padding-left:9px;padding-right:22px;background-position:right 6px center}
+  .task-row .tk-as:not(:focus){padding-inline:2px}
+  .task-row .tk-due{padding-inline:4px}
+  .task-row .tk-due::-webkit-calendar-picker-indicator{display:none}
+}
+@media (max-width:560px){
+  /* 두 칸 줄에서 글이 잘리면 그 줄은 한 칸씩 (FIT가 붙여요) */
+  .mg-wide{grid-column:1/-1!important}
+  .pj-stack{flex-wrap:wrap;gap:4px 10px}
+  .pj-stack .pj-nm{flex:1 1 100%;white-space:normal;overflow-wrap:anywhere}
+  .pj-stack>.btn{margin-left:auto}
+  .pd-ctl{gap:6px}
+  .pd-ctl .btn{padding-inline:8px}
+  .ed-ck-t label{flex:1 1 200px;min-width:0}
+  .ed-ck-t input{width:100%;min-width:0}
+  /* 세무 분류표: 한 분류를 이름 줄과 고르기 줄로 쌓아요 */
+  .tx-map thead{display:none}
+  .tx-map tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-soft)}
+  .tx-map tr:last-child{border-bottom:0}
+  .tx-map td{border:0;padding:0}
+  .tx-map td:nth-child(2){grid-row:2;grid-column:1/-1}
+  .tx-map select{width:100%}
+}
 </style>
 </head>
 <body>
@@ -11955,7 +12010,7 @@ function cleanItems(){
   <div class="sp-grid2">
     <div class="card"><h2>공통 ${LN[L]} <span class="cnt">${common.length}개 · ${L==="clean"?"모든 공간대여 지점":"체크를 켠 모든 지점"}</span></h2>
       ${cats.map(c=>`<div class="chkgrp"><p class="gt">${esc(c)}</p>${common.filter(i=>(i.category||"기타")===c).map(row).join("")}</div>`).join("")||`<div class="hint">항목이 없어요.</div>`}
-      <div class="m-grid2" style="margin-top:10px;gap:8px"><input id="ni-cat" list="sp-cats" placeholder="분류 (예: 실내 청소)" maxlength="40"><datalist id="sp-cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><input id="ni-lbl" placeholder="항목 내용" maxlength="200"></div>
+      <div class="m-grid2" style="margin-top:10px;gap:8px"><input id="ni-cat" list="sp-cats" placeholder="예: 실내 청소" aria-label="분류" maxlength="40"><datalist id="sp-cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><input id="ni-lbl" placeholder="항목 내용" maxlength="200"></div>
       <button class="btn btn-sm" id="ni-add" style="width:100%;margin-top:8px">＋ 공통 항목 추가</button>
       <p class="hint" style="margin-top:10px">${L==="clean"?"낮·밤 사이 중간 정리 항목은 설정 → 운영 시간·규칙에서 따로 관리해요.":"오픈·마감 체크는 지점 설정에서 켠 지점에만 매일 두 번 생겨요."}</p></div>
     <div class="card"><h2>지점 특별 항목</h2>
@@ -13842,7 +13897,7 @@ function vSet(){
       <div><label>사업자 구분</label><select id="os-biz"><option value="biz" ${s.business==="biz"?"selected":""}>사업자 — 부가세 10%, 세금계산서</option><option value="indiv" ${s.business!=="biz"?"selected":""}>미등록 프리랜서 — 3.3% 원천징수</option></select></div>
       <div><label>사업자등록번호 <span style="font-weight:500;color:var(--faint)">(선택)</span></label><input id="os-s-bizno" value="${esc(sd.bizno||"")}" maxlength="20"></div>
     </div>
-    <label>입금 계좌</label><input id="os-bank" value="${esc(s.bank||"")}" maxlength="120" placeholder="예: 국민 000000-00-000000 (주)블랭크">
+    <label>입금 계좌</label><input id="os-bank" value="${esc(s.bank||"")}" maxlength="120" placeholder="예: 국민 000-00-0000 (주)블랭크">
     <label>계약서 양식 링크 <span style="font-weight:500;color:var(--faint)">(선택)</span></label><input id="os-contract" value="${esc(s.contract_url||"")}" maxlength="300" placeholder="https://…">
     <label>견적서 기본 안내문</label><textarea id="os-qnote" style="min-height:80px" placeholder="예: 착수금 50% 입금 후 작업을 시작해요. 수정 2회 포함.">${esc(s.quote_note||"")}</textarea>
   </div>
@@ -14684,11 +14739,11 @@ function vPO(){
   <div class="filters">${[["open","진행 중"],["done","입고·취소"],["all","전체"]].map(([k,l])=>`<button class="fchip ${U.poF===k?"on":""}" data-cm="po-f" data-v="${k}">${l}</button>`).join("")}</div>
   <div class="card">
     ${list.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>발주번호</th><th>공급처</th><th>품목</th><th class="r">금액</th><th>상태</th><th>입고 희망</th><th>공급처 회신</th></tr></thead><tbody>
-    ${list.map(p=>`<tr data-cm="po-open" data-id="${p.id}" style="cursor:pointer"><td class="mono nw">${esc(p.no)}</td><td class="nw">${esc((supById(p.supplier_id)||{}).name||"—")}</td><td>${esc(((p.items||[])[0]||{}).name||"")}${(p.items||[]).length>1?` 외 ${(p.items||[]).length-1}개`:""}</td><td class="r num">${fmt(p.total)}</td><td>${poPill(p.status)}</td><td class="mono nw ${p.expected&&p.expected<today&&!["received","cancel"].includes(p.status)?"d-late":""}">${p.expected?fmtD(p.expected):""}</td><td class="hint">${esc(p.reply_note||"")}</td></tr>`).join("")}
+    ${list.map(p=>`<tr data-cm="po-open" data-id="${p.id}" style="cursor:pointer"><td class="mono nw">${esc(p.no)}</td><td class="nw">${esc((supById(p.supplier_id)||{}).name||"—")}</td><td style="min-width:150px">${esc(((p.items||[])[0]||{}).name||"")}${(p.items||[]).length>1?` 외 ${(p.items||[]).length-1}개`:""}</td><td class="r num">${fmt(p.total)}</td><td>${poPill(p.status)}</td><td class="mono nw ${p.expected&&p.expected<today&&!["received","cancel"].includes(p.status)?"d-late":""}">${p.expected?fmtD(p.expected):""}</td><td class="hint">${esc(p.reply_note||"")}</td></tr>`).join("")}
     </tbody></table></div>`:empty(U.poF==="open"?"진행 중인 발주가 없어요":"발주서가 없어요","공급처를 등록하고 발주서를 만들면 공급처가 링크에서 확인하고, 입고 처리 때 재고가 자동으로 늘어나요.")}
   </div>
   <div class="card"><h2><span class="bars"></span>공급처 <span class="cnt">${CM.suppliers.length}곳</span><button class="btn btn-sm" data-cm="sup-new" style="margin-left:auto">＋ 공급처</button></h2>
-    ${CM.suppliers.length?CM.suppliers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>{const np=CM.products.filter(p=>p.supplier_id===s.id).length,no=poOpen().filter(p=>p.supplier_id===s.id).length;return`<div class="pj-line" data-cm="sup-open" data-id="${s.id}"><span class="pj-nm"><b>${esc(s.name)}</b>${s.contact?` <span class="hint">${esc(s.contact)}</span>`:""}</span><span class="hint">${esc(s.phone||"")}</span><span class="tag">상품 ${np}</span>${no?`<span class="tag">발주 ${no}</span>`:""}</div>`;}).join(""):`<div class="empty" style="padding:18px">등록된 공급처가 없어요. 상품을 받아 오는 곳을 등록해 두면 상품과 발주서에 연결돼요.</div>`}
+    ${CM.suppliers.length?CM.suppliers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>{const np=CM.products.filter(p=>p.supplier_id===s.id).length,no=poOpen().filter(p=>p.supplier_id===s.id).length;return`<div class="pj-line pj-stack" data-cm="sup-open" data-id="${s.id}"><span class="pj-nm"><b>${esc(s.name)}</b>${s.contact?` <span class="hint">${esc(s.contact)}</span>`:""}</span><span class="hint">${esc(s.phone||"")}</span><span class="tag">상품 ${np}</span>${no?`<span class="tag">발주 ${no}</span>`:""}</div>`;}).join(""):`<div class="empty" style="padding:18px">등록된 공급처가 없어요. 상품을 받아 오는 곳을 등록해 두면 상품과 발주서에 연결돼요.</div>`}
   </div>`,{actions:`<button class="btn btn-pri" data-cm="po-new">＋ 발주서</button>`});
 }
 function supModal(s){
@@ -16054,7 +16109,7 @@ function vSet(){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-sm" data-tx="g-add">＋ 항목</button><button class="btn btn-sm btn-ghost" data-tx="g-reset">기본 구조로</button><button class="btn btn-sm btn-pri" data-tx="g-save" style="margin-left:auto">구조 저장</button></div>
       <div class="hint" style="margin-top:8px">종류에 따라 계산이 정해져요 — 매출 − 매출원가 = 매출총이익 → − 수수료 = 공헌이익 → − 판매·관리비 = 영업이익 → ± 영업외 = 세전 이익.</div></div>
     <div class="card"><h2><span class="bars"></span>돈 분류 → 손익 항목</h2>
-      <div class="tblwrap"><table class="tbl" style="min-width:0"><thead><tr><th>분류</th><th>손익 항목</th><th>부가세 매입세액</th></tr></thead><tbody>
+      <div class="tblwrap"><table class="tbl tx-map" style="min-width:0"><thead><tr><th>분류</th><th>손익 항목</th><th>부가세 매입세액</th></tr></thead><tbody>
       ${incC.map(c=>`<tr><td><span class="fk in">수입</span> ${esc(c)}</td><td>${sel("+",c)}</td><td></td></tr>`).join("")}
       ${expC.map(c=>`<tr><td><span class="fk out">지출</span> ${esc(c)}</td><td>${sel("-",c)}</td><td><label class="checkline" style="margin:0"><input type="checkbox" data-txn="${esc(c)}" ${nod.has(c)?"checked":""}>불공제</label></td></tr>`).join("")}
       </tbody></table></div><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-pri btn-sm" data-tx="map-save">저장</button></div></div>`;
@@ -16083,7 +16138,7 @@ function vSet(){
     <div><b>기업마당 지원사업 공고</b>${S.keys.bizinfo?`<span class="pill p-green">연결됨</span>`:`<span class="pill p-gray">키 없음</span>`}<p>기업마당 → 정책정보 → 지원사업정보 API에서 인증키를 신청해요.</p></div></div>
     <div class="sp-box info"><b>키 넣는 곳 (관리자만)</b>Cloudflare 대시보드 → Workers & Pages → 이 사이트(Pages 프로젝트) → Settings → Variables and Secrets → Add에서 이름을 <span class="mono">NTS_API_KEY</span> 또는 <span class="mono">BIZINFO_API_KEY</span>로, 값에 인증키를 넣고 Encrypt를 고른 뒤 Save. 그다음 Deployments에서 다시 배포하면 연결돼요.</div>
     <div class="hint">세금계산서 자동 발행과 홈택스 자료 자동 수집은 국세청 인증을 받은 발행 대행사(ASP)와 계약하고 공동인증서를 등록해야 해서, 지금은 홈택스 파일 올리기와 발행 도우미로 처리해요.</div></div>`;
-  shell("set",`<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${SET_TABS.map((t,i)=>`<button class="${tb===i?"on":""}" data-tx="set-tab" data-v="${i}">${t}</button>`).join("")}</div>${body}`);
+  shell("set",`<div class="seg" style="margin-bottom:14px">${SET_TABS.map((t,i)=>`<button class="${tb===i?"on":""}" data-tx="set-tab" data-v="${i}">${t}</button>`).join("")}</div>${body}`);
 }
 const fixRow=(f,i)=>`<div class="tx-fx" data-fx="${i}"><input data-fxf="name" value="${esc(f.name||"")}" placeholder="이름 (예: 임대료)" maxlength="40"><input data-fxf="amount" type="number" value="${f.amount||""}" placeholder="금액"><label>매월 <input data-fxf="day" type="number" min="1" max="31" value="${f.day||25}">일</label><select data-fxf="dir"><option value="out" ${f.dir!=="in"?"selected":""}>지출</option><option value="in" ${f.dir==="in"?"selected":""}>수입</option></select><button class="btn btn-xs btn-ghost" data-tx="fx-del" aria-label="삭제">✕</button></div>`;
 function bizModal(b){
@@ -17756,8 +17811,8 @@ function vSet(){
       <div><label for="mk-s-cpa">목표 전환당 비용 <span style="font-weight:500;color:var(--faint)">(비우면 손익분기)</span></label><input id="mk-s-cpa" type="number" min="0" step="100" value="${s.target.cpa||""}" placeholder="원"></div>
       <div><label for="mk-s-roas">목표 ROAS % <span style="font-weight:500;color:var(--faint)">(비우면 손익분기)</span></label><input id="mk-s-roas" type="number" min="0" step="10" value="${s.target.roas||""}" placeholder="%"></div>
     </div>
-    <label class="mk-lb" for="mk-s-offer">무엇을 파는지 한두 줄로</label><input id="mk-s-offer" value="${esc(b.offer)}" maxlength="300" placeholder="예: 홍대입구역 3분, 20명까지 들어가는 파티룸. 평일 낮 3시간 6만 원부터">
-    <label class="mk-lb" for="mk-s-aud">누구에게</label><input id="mk-s-aud" value="${esc(b.aud)}" maxlength="300" placeholder="예: 생일·브라이덜 샤워를 준비하는 20~30대, 소규모 워크숍을 찾는 팀">
+    <label class="mk-lb" for="mk-s-offer">무엇을 파는지 한두 줄로</label><textarea id="mk-s-offer" rows="3" maxlength="300" placeholder="예: 홍대입구역 3분, 20명까지 들어가는 파티룸. 평일 낮 3시간 6만 원부터">${esc(b.offer)}</textarea>
+    <label class="mk-lb" for="mk-s-aud">누구에게</label><textarea id="mk-s-aud" rows="3" maxlength="300" placeholder="예: 생일·브라이덜 샤워를 준비하는 20~30대, 소규모 워크숍을 찾는 팀">${esc(b.aud)}</textarea>
     <div class="sp-box info" id="mk-be" style="margin-top:14px">${beText(b.aov,b.margin)}</div>
     <button class="btn btn-pri" data-mk="set-save">저장</button>
   </div>
@@ -17770,7 +17825,7 @@ function vSet(){
   </div>`;
   else if(tab===1)body=`
   <div class="card"><h2><span class="bars"></span>채널 <span class="cnt">${S.chans.length}개</span><button class="btn btn-sm btn-pri" data-mk="chan-new" style="margin-left:auto">＋ 채널</button></h2>
-    ${S.chans.length?S.chans.map(c=>`<div class="pj-line" data-mk="chan-edit" data-id="${c.id}"><span class="pj-nm">${esc(c.name)}</span><span class="hint">${esc((KIND[c.kind]||KIND.etc)[0])}</span><span class="tag">${CAT[c.cat][1]}</span>${c.active===0?`<span class="pill nodot p-line">쓰지 않음</span>`:""}</div>`).join(""):`<div class="empty" style="padding:18px">등록한 채널이 없어요. 네이버·인스타그램·유튜브처럼 광고나 홍보를 하는 곳을 등록하세요.</div>`}
+    ${S.chans.length?S.chans.map(c=>`<div class="pj-line pj-stack" data-mk="chan-edit" data-id="${c.id}"><span class="pj-nm">${esc(c.name)}</span><span class="hint">${esc((KIND[c.kind]||KIND.etc)[0])}</span><span class="tag">${CAT[c.cat][1]}</span>${c.active===0?`<span class="pill nodot p-line">쓰지 않음</span>`:""}</div>`).join(""):`<div class="empty" style="padding:18px">등록한 채널이 없어요. 네이버·인스타그램·유튜브처럼 광고나 홍보를 하는 곳을 등록하세요.</div>`}
     <div class="hint" style="margin-top:10px">분류는 검색광고 · 타겟광고 · 콘텐츠 · 영상 · 체험단·인플루언서 · 메시지 · 지역·오프라인 가운데 하나예요. 성과 탭에서 분류별로 묶어 볼 수 있어요.</div>
   </div>`;
   else if(tab===2){
@@ -17871,7 +17926,7 @@ function campModal(c,pre){
   </div>
   <label for="mk-p-mode">모드</label><select id="mk-p-mode"><option value="">기본값을 따름 (지금 ${MDS[st().mode][0]})</option>${Object.entries(MDS).map(([k,[l,d]])=>`<option value="${k}" ${c.mode===k?"selected":""}>${l} — ${d}</option>`).join("")}</select>
   <label for="mk-p-landing">도착 페이지</label><input id="mk-p-landing" value="${esc(c.landing||"")}" maxlength="400" placeholder="https://">
-  <label for="mk-p-aud">타겟·키워드 메모</label><input id="mk-p-aud" value="${esc(c.audience||"")}" maxlength="300" placeholder="예: 반경 5km, 25~39세 / 지역+파티룸 키워드 20개">
+  <label for="mk-p-aud">타겟·키워드 메모</label><input id="mk-p-aud" value="${esc(c.audience||"")}" maxlength="300" placeholder="예: 반경 5km, 25~39세, 파티룸 키워드">
   ${(DB.brands||[]).length?`<label for="mk-p-brand">브랜드</label><select id="mk-p-brand"><option value="">없음</option>${DB.brands.map(x=>`<option ${c.brand===x?"selected":""}>${esc(x)}</option>`).join("")}</select>`:""}
   <label for="mk-p-memo">메모</label><textarea id="mk-p-memo" maxlength="1000" style="min-height:60px">${esc(c.memo||"")}</textarea>
   <div class="m-foot">${isNew?"":`<button class="btn btn-ghost left" data-mk="camp-del" data-id="${c.id}">삭제</button>`}<button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-mk="camp-save" data-id="${isNew?"":c.id}">저장</button></div>`);
@@ -18693,7 +18748,7 @@ function dealModal(d,pre){
   </div>
   <div class="hint" id="cr-d-taxout" style="margin-top:6px"></div>
   <div class="mk-sub">만들 것과 일정</div>
-  <label for="cr-d-items">만들 것</label><input id="cr-d-items" value="${esc(x.items||"")}" maxlength="400" placeholder="예: 긴 영상 1편 + 쇼츠 1편 + 인스타그램 스토리 2개">
+  <label for="cr-d-items">만들 것</label><input id="cr-d-items" value="${esc(x.items||"")}" maxlength="400" placeholder="예: 긴 영상 1편 + 쇼츠 1편 + 스토리 2개">
   <div class="mk-form">
     <div><label for="cr-d-draft">초안 보내는 날</label><input id="cr-d-draft" type="date" value="${esc(d.draft_due||"")}"></div>
     <div><label for="cr-d-post">게시일</label><input id="cr-d-post" type="date" value="${esc(d.post_due||"")}"></div>
@@ -18918,7 +18973,7 @@ function vInc(){
       ${yg&&sp/yg>=.7?`<div class="hint" style="margin-top:10px">올해 수익의 ${Math.round(sp/yg*100)}%가 협찬이에요. 협찬은 달마다 들쭉날쭉하니, 플랫폼 광고수익이나 멤버십처럼 꾸준히 들어오는 돈의 비중도 함께 보세요.</div>`:""}
     </div>
   </div>
-  ${up.length?`<div class="card"><h2><span class="bars"></span>받을 돈 <span class="cnt">${up.length}건 · ${won(sum(up.map(d=>({a:taxOf(d.amount,d.tax_mode).net})),"a"))}</span></h2>${up.sort((a,b)=>(a.pay_due||"9999").localeCompare(b.pay_due||"9999")).map(d=>`<div class="pj-line" data-cr="deal-open" data-id="${d.id}"><span class="pj-nm">${esc(dealName(d))}</span><span class="mono hint">${won(taxOf(d.amount,d.tax_mode).net)}</span>${d.pay_due?duePill(d.pay_due,"입금"):`<span class="hint">예정일 없음</span>`}<button class="btn btn-sm" data-cr="deal-pay" data-id="${d.id}">입금 확인</button></div>`).join("")}</div>`:""}
+  ${up.length?`<div class="card"><h2><span class="bars"></span>받을 돈 <span class="cnt">${up.length}건 · ${won(sum(up.map(d=>({a:taxOf(d.amount,d.tax_mode).net})),"a"))}</span></h2>${up.sort((a,b)=>(a.pay_due||"9999").localeCompare(b.pay_due||"9999")).map(d=>`<div class="pj-line pj-stack" data-cr="deal-open" data-id="${d.id}"><span class="pj-nm">${esc(dealName(d))}</span><span class="mono hint">${won(taxOf(d.amount,d.tax_mode).net)}</span>${d.pay_due?duePill(d.pay_due,"입금"):`<span class="hint">예정일 없음</span>`}<button class="btn btn-sm" data-cr="deal-pay" data-id="${d.id}">입금 확인</button></div>`).join("")}</div>`:""}
   <div class="card"><h2><span class="bars"></span>${monLabel(ym)} 기록 <span class="cnt">${rows.length}건</span><span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-ghost" data-cr="inc-csv">CSV</button><button class="btn btn-sm" data-cr="fin-send">돈에 기록${sentN<rows.length?` <b class="nbadge" style="margin-left:4px">${rows.length-sentN}</b>`:""}</button></span></h2>
     ${rows.length?`<div class="tblwrap"><table class="tbl" style="min-width:720px"><thead><tr><th>입금일</th><th>어디서</th><th>내용</th><th class="r">세금 전</th><th class="r">부가세</th><th class="r">원천징수</th><th class="r">입금</th><th>돈</th></tr></thead><tbody>${rows.map(i=>`<tr data-cr="inc-edit" data-id="${i.id}" style="cursor:pointer"><td class="nw">${fmtD(i.date)}</td><td><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${SRC[i.src][1]};margin-right:6px"></i>${SRC[i.src][0]}</td><td>${esc(i.title||"")}${i.cur!=="KRW"&&i.fx_amount?`<div class="hint">${i.cur} ${Number(i.fx_amount).toLocaleString("en-US")} × ${Number(i.fx_rate).toLocaleString("ko-KR")}</div>`:""}${chanName(i.chan_id)?`<div class="hint">${esc(chanName(i.chan_id))}</div>`:""}</td><td class="r num">${fmt(i.gross)}</td><td class="r num">${i.vat?fmt(i.vat):"—"}</td><td class="r num">${i.wht?fmt(i.wht):"—"}</td><td class="r num"><b>${fmt(i.net)}</b></td><td>${finOf(finKey(i))?`<span class="pill nodot p-green">기록됨</span>`:`<span class="hint">아직</span>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty" style="padding:18px">이달 수익 기록이 없어요. 협찬은 ‘입금 확인’을 누르면 저절로 들어오고, 플랫폼 광고수익·후원·판매는 직접 적어요.</div>`}
     <div class="hint" style="margin-top:10px">‘돈에 기록’을 누르면 이달 수익이 돈 메뉴에 수입으로 들어가고, 마이택스가 켜져 있으면 손익과 신고 자료에도 잡혀요. 게시한 콘텐츠의 외주비도 지출로 함께 보내요.</div>
@@ -20627,7 +20682,7 @@ function drawInvite(){
   <div class="hint" style="margin:-6px 0 12px">사람마다 다른 초대 링크를 만들어요. 받은 사람이 아이디를 만들면 승인 없이 바로 참여해요.</div>
   <label>누구를 초대할까요</label>
   <div class="iv-people">${V.people.map((p,i)=>`<span class="iv-chip">${av(p.name||p.email||"?")}<b>${esc(p.name||p.email||p.phone)}</b><small>${esc(p.email||p.phone||"")}</small><button data-pp="iv-rm" data-i="${i}" aria-label="빼기">✕</button></span>`).join("")||`<span class="hint">아직 고른 사람이 없어요.</span>`}</div>
-  <div class="iv-add"><input id="iv-add" placeholder="연락처에서 이름 검색, 또는 이메일·휴대폰 입력" autocomplete="off" data-pp-in="iv-q"><button class="btn" data-pp="iv-add">추가</button></div>
+  <div class="iv-add"><input id="iv-add" placeholder="이름 검색, 이메일·휴대폰 입력" autocomplete="off" data-pp-in="iv-q"><button class="btn" data-pp="iv-add">추가</button></div>
   <div id="iv-sug" class="iv-sug"></div>
   <label>역할</label>
   ${roles.length>1?`<select id="iv-role">${roles.map(r=>`<option value="${r}" ${r===V.role?"selected":""}>${ROLES[r]}</option>`).join("")}</select>`:`<div class="iv-fixed">${ROLES.partner}</div>`}
@@ -21746,7 +21801,7 @@ function billModal(o){
   const b=o.id?S.bills.find(x=>x.id===o.id):null,sid=b?b.stu_id:o.sid||"",stu=sid?stuOf(sid):null,kind=b?b.kind:o.kind||"etc",x=b?D(b):{};
   const ro=b&&(b.status==="paid"||b.status==="void");
   const items=b?b.items:(o.items||[{label:kind==="etc"?"교재비":"",amount:"",qty:0,class_id:""}]);
-  const itemRow=(i)=>`<div class="ed-it"><input class="ed-it-l" value="${esc(i.label||"")}" placeholder="항목" ${ro?"disabled":""}><input class="ed-it-a" value="${i.amount!==""&&i.amount!=null?i.amount:""}" inputmode="numeric" placeholder="금액 (할인은 -)" ${ro?"disabled":""}>${kind==="pack"?`<input class="ed-it-q" value="${i.qty||""}" inputmode="numeric" placeholder="회" ${ro?"disabled":""}>`:""}<input type="hidden" class="ed-it-c" value="${esc(i.class_id||"")}"><input type="hidden" class="ed-it-n" value="${esc(i.note||"")}">${ro?"":`<button class="btn btn-sm btn-ghost" data-ed="it-del" aria-label="빼기">×</button>`}</div>`;
+  const itemRow=(i)=>`<div class="ed-it"><input class="ed-it-l" value="${esc(i.label||"")}" placeholder="항목" ${ro?"disabled":""}><input class="ed-it-a" value="${i.amount!==""&&i.amount!=null?i.amount:""}" inputmode="numeric" placeholder="금액, 할인은 -" ${ro?"disabled":""}>${kind==="pack"?`<input class="ed-it-q" value="${i.qty||""}" inputmode="numeric" placeholder="회" ${ro?"disabled":""}>`:""}<input type="hidden" class="ed-it-c" value="${esc(i.class_id||"")}"><input type="hidden" class="ed-it-n" value="${esc(i.note||"")}">${ro?"":`<button class="btn btn-sm btn-ghost" data-ed="it-del" aria-label="빼기">×</button>`}</div>`;
   billModal.itemRow=itemRow;
   openModal(`<div class="ed-wide"><h2><span class="bars"></span>${b?esc(b.title||BK[b.kind]):"청구서 만들기"} ${b?stPill(BST,isLate(b)?"late":b.status):""}</h2>
   <div class="m-grid2">
@@ -23237,14 +23292,36 @@ document.addEventListener("input",e=>{
 // 노트를 적던 중에 화면이 다시 그려져도 적던 글을 유지해요 (저장하면 비워요)
 document.addEventListener("input",e=>{if(e.target.id==="pl-note")F.plDrafts[plDraftKey()]=e.target.value;else if(e.target.id==="pl-day-in")F.plDayText=e.target.value;});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.isComposing&&e.target.id==="pl-day-in"&&F.plMode==="w"){const d=F.plAdd;F.plAdd="";F.plDayText="";route();$(`.pc-add[data-v="${d}"]`)?.focus({preventScroll:true});}});
-/* 세부 탭이 화면보다 길면 지금 보는 탭이 보이게 옆으로 넘겨 둬요 */
+/* 좁은 화면 도우미 — 지금 보는 탭이 보이게 넘겨 두고, 더 있는 쪽을 표시하고, 글이 잘리는 두 칸 줄은 한 칸씩 펴요 */
 (()=>{
-  let last=null;
-  const show=()=>{
-    const nav=document.querySelector("#view .store-subnav");if(!nav||nav===last)return;last=nav;
-    const on=nav.querySelector("[aria-current=page]");if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
+  const ROOTS=["#view","#m-box"],TABS=".store-subnav,.sp-tabs,.seg",MORE=TABS+",.tblwrap,.cr-board,.store-order-wrap,.file-table-wrap,.filters";
+  const seen=new WeakSet(),fitted=new WeakMap(),pen=document.createElement("canvas").getContext("2d");let raf=0;
+  const mark=el=>{const max=el.scrollWidth-el.clientWidth,v=max<4?"":(el.scrollLeft>3?"l":"")+(el.scrollLeft<max-3?"r":"");if((el.dataset.more||"")===v)return;if(v)el.dataset.more=v;else delete el.dataset.more;};
+  const center=nav=>{
+    if(seen.has(nav)||!nav.clientWidth)return;seen.add(nav);
+    const on=nav.querySelector(":scope>:is([aria-current=page],.on)");
+    if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=on.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-on.offsetWidth)/2;
   };
-  new MutationObserver(show).observe($("#view"),{childList:true,subtree:true});
+  const tight=el=>{
+    if(el.tagName==="INPUT"&&/^(checkbox|radio|file|range|color|date|time|month|datetime-local|hidden)$/.test(el.type))return false;
+    const c=getComputedStyle(el),room=el.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight);if(room<=0)return false;
+    pen.font=c.font;
+    return(el.tagName==="SELECT"?[...el.options].map(o=>o.label):[el.value,el.placeholder]).some(t=>t&&pen.measureText(t).width>room+1);
+  };
+  const fit=grid=>{
+    const key=grid.childElementCount+"/"+grid.clientWidth;if(!grid.clientWidth||fitted.get(grid)===key)return;fitted.set(grid,key);
+    for(const c of grid.children)c.classList.remove("mg-wide");
+    const rows=new Map();for(const c of grid.children){if(!c.offsetWidth||c.offsetWidth>grid.clientWidth*.9)continue;const r=rows.get(c.offsetTop)||[];r.push(c);rows.set(c.offsetTop,r);}
+    const wide=[...rows.values()].filter(r=>r.some(c=>[c,...c.querySelectorAll("input,select")].some(e=>/^(INPUT|SELECT)$/.test(e.tagName)&&tight(e))));
+    wide.flat().forEach(c=>c.classList.add("mg-wide"));
+  };
+  const run=()=>{raf=0;for(const q of ROOTS){const root=$(q);if(!root)continue;
+    if(innerWidth<=560)root.querySelectorAll(".m-grid2,.m-grid3").forEach(fit);
+    root.querySelectorAll(TABS).forEach(center);if(innerWidth<=820)root.querySelectorAll(MORE).forEach(mark);}};
+  const soon=()=>{if(!raf)raf=requestAnimationFrame(run);};
+  for(const q of ROOTS){const root=$(q);if(root)new MutationObserver(soon).observe(root,{childList:true,subtree:true});}
+  addEventListener("resize",soon);document.addEventListener("toggle",soon,true);
+  document.addEventListener("scroll",e=>{if(e.target.nodeType===1&&innerWidth<=820&&e.target.matches(MORE))mark(e.target);},{capture:true,passive:true});
 })();
 /* 플랜 달력: 내 할 일을 다른 날짜로 끌어 옮기기 — 마우스는 바로 끌고, 터치는 길게 누른 뒤 끌어요. 마감 업무는 함께 보는 마감일이라 옮기지 않아요 */
 (()=>{
@@ -23461,7 +23538,7 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   const mob=()=>matchMedia("(max-width:820px)").matches;
   const tb=document.getElementById("topbar");if(!tb)return;
   const t=document.createElement("span");t.className="m-ttl";t.setAttribute("aria-hidden","true");tb.style.position=tb.style.position||"";tb.appendChild(t);
-  const onScroll=()=>{const h=document.querySelector("#view .workspace-chat.has-room [data-chat-room-name]")||document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":h.textContent.trim();tb.classList.add("m-scrolled");};
+  const onScroll=()=>{const h=document.querySelector("#view .workspace-chat.has-room [data-chat-room-name]")||document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":[...h.childNodes||[]].filter(n=>!n.classList?.contains("adm-role")).map(n=>n.textContent).join("").trim();tb.classList.add("m-scrolled");};
   addEventListener("scroll",onScroll,{passive:true});addEventListener("hashchange",()=>setTimeout(onScroll,50));
   const fold=()=>{const min=mob()?2:3;document.querySelectorAll("#view .page-head:not([data-m-more])").forEach(ph=>{
     ph.setAttribute("data-m-more","");
