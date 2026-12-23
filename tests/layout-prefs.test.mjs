@@ -1997,6 +1997,16 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.locator("#m-box .sg-back").tap();
   await mobile.locator("#nt-list").waitFor();
   await mobile.evaluate(() => closeModal());
+  // 떠 있는 주 버튼은 화면이 달라도 높이·둥글기·테두리·그림자·글자와 자리가 같아요
+  const fabs = [];
+  for (const [route, button] of [["stores", ".page-head .btn-pri"], ["projects", ".page-head .btn-pri"], ["chat", ".workspace-chat-new-btn"]]) {
+    await mobile.goto(`${base}/app/#/${route}`);
+    await mobile.locator(`#view ${button}`).waitFor();
+    fabs.push(await mobile.locator(`#view ${button}`).evaluate(el => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return [r.height, Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom), c.borderRadius, c.borderWidth, c.boxShadow, c.backgroundColor, c.fontSize, c.fontWeight, el.textContent.trim()[0]].join("|"); }));
+  }
+  assert.equal(new Set(fabs).size, 1, fabs.join("\n"));
+  await mobile.goto(`${base}/app/#/plan`);
+  await mobile.locator("#tabbar .tb-pill").waitFor();
   // 끝난 일은 위쪽 체크팝으로, 막힌 일은 아래 알림으로
   await mobile.evaluate(() => toast("저장했어요."));
   await mobile.locator(".snack.ok .ckpop").waitFor();
