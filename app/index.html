@@ -4266,6 +4266,9 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   .store-page-head>.month-row{position:relative;flex:0 0 100%;display:flex;flex-wrap:nowrap;justify-content:center;gap:0;min-height:44px;margin:0}
   .store-page-head>.month-row>:is([aria-label="이번 달"],.btn-ghost:first-child){position:absolute;left:0;top:50%;transform:translateY(-50%);margin:0;padding-inline:6px;white-space:nowrap}
   .month-row>.store-month{text-align:center}
+  /* 매장 예약: 달 이동은 윗줄 가운데, 날짜 고르기는 아랫줄을 채워요 */
+  .store-res-toolbar>.store-res-month{flex:0 0 100%;justify-content:center;gap:0;margin:0}
+  #view .store-res-toolbar>input[type=date]{flex:1 1 0;min-width:0}
   #view .mn-month{position:relative;justify-content:center;gap:0}
   #view .mn-month>[data-d="0"]{position:absolute;right:0;top:50%;transform:translateY(-50%);padding-inline:6px}
 }
@@ -4275,11 +4278,6 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   .store-page-head>.month-row{position:static}
   .store-page-head>.month-row>:is([aria-label="이번 달"],.btn-ghost:first-child){left:auto;right:0;top:0;transform:none}
   #view .mn-month>b{min-width:94px;font-size:14px}#view .mn-month>[data-d="0"]{padding-inline:2px}
-}
-@media (max-width:359px){
-  .store-page-head:has(>.month-fit){flex-wrap:nowrap}
-  .store-page-head>.month-fit{flex:none;flex-wrap:nowrap;gap:0}.month-fit>[aria-label="이번 달"]{padding-inline:7px;white-space:nowrap}
-  .store-page-head:has(>.month-fit)>h2{font-size:15px;white-space:nowrap}
 }
 /* 달·주 이름 길이가 달라져도 다음 꺾쇠가 밀리지 않게 */
 [aria-label="이전 달"]+:is(b,button){min-width:7em;text-align:center;justify-content:center}
@@ -10040,8 +10038,8 @@ const STORE_BOOKINGS=(()=>{
     const unrecorded=rows.filter(missing).length;
     panel.classList.add("store-bookings-overview");
     panel.innerHTML=`<section class="store-report-section">
-      <div class="store-page-head"><h2>${monLabel(month)}</h2>
-        <div class="store-page-controls month-fit">${month!==now?monthButton(now,"이번 달","이번 달"):""}${monthButton(prev,"이전 달","〈")}${monthButton(next,"다음 달","〉")}</div>
+      <div class="store-page-head"><h2>예약 현황</h2>
+        <div class="store-page-controls month-row">${month!==now?monthButton(now,"이번 달","이번 달"):""}${monthButton(prev,"이전 달","〈")}<b class="store-month">${monLabel(month)}</b>${monthButton(next,"다음 달","〉")}</div>
       </div>
       ${metrics(rows)}
       <p class="store-summary-note">예약 이용일 기준으로 집계해요.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
