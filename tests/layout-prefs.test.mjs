@@ -1804,6 +1804,25 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   });
   assert.deepEqual(composed, [3, 4, 4, 5]);
   for (let left = 5; left; left--) await admin.locator('[data-act="pl-del"]').first().click();
+  // 주간·월간 달력: 일일에 저장되는 할 일을 날짜 칸에서 적고, 적던 노트는 날짜를 눌러도 남아요
+  await admin.locator('[data-act="pl-mode"][data-v="w"]').click();
+  assert.equal(await admin.locator(".pc-day").count(), 7);
+  const planDay = await admin.evaluate(() => todayStr());
+  await admin.locator(`.pc-add[data-v="${planDay}"]`).click();
+  for (const text of ["달력 하나", "달력 둘"]) { await admin.keyboard.type(text); await admin.keyboard.press("Enter"); }
+  assert.deepEqual(await admin.locator(`.pc-day[data-pl-date="${planDay}"] .pc-todo span`).allInnerTexts(), ["달력 하나", "달력 둘"]);
+  await admin.keyboard.press("Escape");
+  await admin.locator("#pl-day-in").waitFor({ state: "detached" });
+  await admin.locator('[data-act="pl-mode"][data-v="m"]').click();
+  assert.equal(await admin.locator(".pc-cell").count() % 7, 0);
+  await admin.locator("#pl-note").fill("저장 전 노트");
+  await admin.locator(`.pc-cell[data-v="${planDay.slice(0, 7)}-15"]`).click();
+  await admin.locator(`.pc-cell[data-v="${planDay}"]`).click();
+  assert.equal(await admin.locator("#pl-note").inputValue(), "저장 전 노트");
+  assert.deepEqual(await admin.locator(".pc-side .pc-todo span").allInnerTexts(), ["달력 하나", "달력 둘"]);
+  await admin.locator('.pc-side [data-act="pl-open-day"]').click();
+  assert.deepEqual(await admin.locator(".pl-item .tx").allInnerTexts(), ["달력 하나", "달력 둘"]);
+  for (let left = 2; left; left--) await admin.locator('[data-act="pl-del"]').first().click();
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
