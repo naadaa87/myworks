@@ -23531,7 +23531,7 @@ const MOTION=(()=>{
     const tab=e.target.closest?.("button,a"),nav=tab?.parentElement;if(!nav?.matches?.(NAV)||still())return;
     const on=nav.querySelector(ON);if(!on||on===tab)return;
     const pill=nav.matches(PILL);
-    go={kind:kind(nav),index:cells(nav).indexOf(on),from:spot(nav,on),asked:performance.now(),start:0,nav:null,pill,fast:pill?190:200,slow:pill?290:340};
+    go={kind:kind(nav),index:cells(nav).indexOf(on),from:spot(nav,on),asked:performance.now(),start:0,nav:null,pill,fast:pill?260:200,slow:pill?400:340};
     setTimeout(slide,0);   // 화면을 다시 그리지 않고 고른 칸만 바꾸는 줄도 있어요
   },true);
   function slide(){
