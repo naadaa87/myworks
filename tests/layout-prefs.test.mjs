@@ -1826,6 +1826,17 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.deepEqual(filterBoxes, { apart: true, inside: true, textSize: "100%" });
   await filterButton.tap();
   assert.deepEqual([await mobile.locator(".store-filter-fields").isVisible(), await filterButton.boundingBox()], [false, closedAt]);
+  // 휴대폰 재고 줄: 발주·관리 버튼과 수량이 이름 아래 한 줄에 나란히 있어요
+  const stockSize = mobile.viewportSize();
+  await mobile.setViewportSize({ width: 360, height: 740 });
+  await mobile.goto(`${base}/app/#/store/${STORE_A}/inventory`);
+  await mobile.locator(".sup-row .su-num").first().waitFor();
+  const stockRow = await mobile.locator(".sup-row").first().evaluate(row => {
+    const box = selector => row.querySelector(selector).getBoundingClientRect(), name = box(".su-nm"), order = box("[data-sp-order]"), qty = box(".su-q");
+    return { below: order.top >= name.bottom, level: Math.abs(order.top - qty.top) < 3, right: Math.abs(qty.right - row.getBoundingClientRect().right) < 2, page: document.documentElement.scrollWidth <= innerWidth };
+  });
+  assert.deepEqual(stockRow, { below: true, level: true, right: true, page: true });
+  await mobile.setViewportSize(stockSize);
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();

@@ -1716,6 +1716,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .sp-fold[open] summary{margin-bottom:4px}
 .stock-band{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
 .stock-band b{display:inline;margin:0}
+.stock-band{flex-wrap:nowrap}.stock-band>span{flex:1;min-width:0;word-break:keep-all}.stock-band>.btn{flex:none;white-space:nowrap}
 [data-order-dialog] label.stock-bulk-row{display:grid;grid-template-columns:auto 1fr 96px;gap:10px;align-items:center;margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink);font-weight:400}
 [data-order-dialog] label.stock-bulk-row:last-child{border-bottom:0}
 [data-order-dialog] .stock-bulk-row input[type=checkbox]{width:18px;height:18px;margin:0}
@@ -2415,7 +2416,26 @@ a.linkbtn{display:inline-block;margin-top:6px}
   .bt-card span:last-child{display:none}
   .dm-pay{grid-template-columns:1fr 1fr}
   .sup-row{grid-template-columns:1fr auto;row-gap:6px}
-  .su-a{grid-column:1/-1;justify-content:flex-start}
+  /* 관리 버튼이 있는 재고 줄: 이름·정보는 줄 전체, 그 아래 왼쪽에 발주·관리, 오른쪽에 수량 */
+  .sup-row:has(>.su-a){display:flex;flex-wrap:wrap;gap:8px 2px;padding:14px 0}
+  .sup-row:has(>.su-a)>.su-nm,.su-a>.hint{flex:0 0 100%}
+  .su-a{display:contents}
+  #view .su-a>.btn{order:1;min-height:36px!important;height:36px}
+  .su-a>.btn:not(.su-icon){margin-right:4px;padding-inline:14px}
+  .su-a>.su-icon{width:36px}
+  .sup-row>.su-q{order:2}
+  .sup-row:has(>.su-a)>.su-q{margin-left:auto}
+  /* 수량은 한 덩어리로: − 2,000개 ＋ */
+  .sup-row>.su-q{gap:0;height:36px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  #view .sup-row>.su-q>.btn{width:36px;height:34px;min-height:0!important;padding:0;border:0;border-radius:0;background:none;justify-content:center;font-size:16px}
+  .su-q .su-num{min-width:64px;padding:0 4px;border:0;border-radius:0}
+  .su-q .su-qin{width:72px;min-height:0;height:34px;border:0;border-radius:0}
+}
+@media (max-width:380px){
+  .su-a>.su-icon{width:30px}
+  .su-a>.btn:not(.su-icon){margin-right:2px;padding-inline:11px}
+  #view .sup-row>.su-q>.btn{width:32px}
+  .su-q .su-num{min-width:58px;padding:0 2px}
 }
 @media (max-width:560px){
   .mn-chart{gap:2px;height:130px}
@@ -3583,8 +3603,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   html.kb-open body:has(#view .workspace-chat.has-room) #tabbar{display:none!important}
   /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대합니다 — 입력칸 글자를 16px 이상으로 */
   :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:max(16px,1em)!important}
-  /* 매장 목록의 고르기 칸은 직접 만든 목록으로 열려(초점이 가지 않아) 14px이어도 화면이 확대되지 않아요 */
-  #view .store-list-toolbar select{font-size:14px!important}
+  /* 매장 목록·재고의 고르기 칸은 직접 만든 목록으로 열려(초점이 가지 않아) 14px이어도 화면이 확대되지 않아요 */
+  #view :is(.store-list-toolbar,.stock-tools) select{font-size:14px!important}
 }
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
@@ -3615,7 +3635,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .store-detail-tools .store-switch,.store-heading-title::after{display:none!important}
   .store-detail-header{grid-template-columns:0 minmax(0,1fr) auto auto;column-gap:4px}
   .store-detail-tools [data-g="store-chat-panel"]{width:38px;height:38px;min-height:0;padding:0!important;display:grid;place-items:center;border-radius:12px}
-  .store-detail-tools [data-g="store-chat-panel"]::before{content:""!important;width:22px;height:22px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z'/%3E%3C/svg%3E") center/contain no-repeat}
+  .store-detail-tools [data-g="store-chat-panel"]::before{content:""!important;width:22px;height:22px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.8 3.5h8.4a4.8 4.8 0 0 1 4.8 4.8v5a4.8 4.8 0 0 1-4.8 4.8h-3.7l-3.9 2.9a.7.7 0 0 1-1.1-.56V18.1A4.8 4.8 0 0 1 3 13.3v-5a4.8 4.8 0 0 1 4.8-4.8zM8.6 10.9h.01M12 10.9h.01M15.4 10.9h.01'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.8 3.5h8.4a4.8 4.8 0 0 1 4.8 4.8v5a4.8 4.8 0 0 1-4.8 4.8h-3.7l-3.9 2.9a.7.7 0 0 1-1.1-.56V18.1A4.8 4.8 0 0 1 3 13.3v-5a4.8 4.8 0 0 1 4.8-4.8zM8.6 10.9h.01M12 10.9h.01M15.4 10.9h.01'/%3E%3C/svg%3E") center/contain no-repeat}
   .store-detail-tools [data-g="store-chat-panel"]:active,.store-header-actions .store-profile-btn:active{background:var(--line-soft)!important}
   .store-header-actions .store-profile-btn::before{content:""!important;width:22px;height:22px;background:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='19' cy='12' r='1.8'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='5' cy='12' r='1.8'/%3E%3Ccircle cx='12' cy='12' r='1.8'/%3E%3Ccircle cx='19' cy='12' r='1.8'/%3E%3C/svg%3E") center/contain no-repeat}
   .store-header-actions .store-profile-btn{border-radius:12px}
@@ -4203,7 +4223,7 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
     </div>
     <button type="button" class="app-search" data-g="cmd" aria-label="빠른 입력과 찾기" title="빠른 입력과 찾기"><span data-app-search-icon aria-hidden="true"></span><span class="app-search-label">빠른 입력과 찾기</span><kbd aria-hidden="true">Ctrl K</kbd></button>
     <div class="tb-user">
-      <button class="tb-ico" type="button" data-g="global-chat" aria-label="채팅 패널" title="채팅 패널" aria-controls="global-chat-panel" aria-expanded="false" id="top-chat" hidden><span class="app-chat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></svg></span></button>
+      <button class="tb-ico" type="button" data-g="global-chat" aria-label="채팅 패널" title="채팅 패널" aria-controls="global-chat-panel" aria-expanded="false" id="top-chat" hidden><span class="app-chat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.8 3.5h8.4a4.8 4.8 0 0 1 4.8 4.8v5a4.8 4.8 0 0 1-4.8 4.8h-3.7l-3.9 2.9a.7.7 0 0 1-1.1-.56V18.1A4.8 4.8 0 0 1 3 13.3v-5a4.8 4.8 0 0 1 4.8-4.8z"/><path stroke-width="2.3" d="M8.6 10.9h.01M12 10.9h.01M15.4 10.9h.01"/></svg></span></button>
       <button class="tb-ico" type="button" data-g="nt" aria-label="알림" title="알림" id="top-nt"></button>
       <details class="app-account">
         <summary aria-label="계정 메뉴"><span data-account-icon aria-hidden="true">◉</span><span id="side-uname-t"></span><span id="sync-dot" class="sync-dot off"></span></summary>
@@ -4807,7 +4827,7 @@ const NAV_ICON_PATHS={   // Lucide 아이콘 (ISC 라이선스, lucide.dev)
   "board":`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 7v7"/><path d="M12 7v4"/><path d="M16 7v9"/>`,
   "members":`<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>`,
   "data":`<path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/>`,
-  "chat":`<path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/>`,
+  "chat":`<path d="M7.8 3.5h8.4a4.8 4.8 0 0 1 4.8 4.8v5a4.8 4.8 0 0 1-4.8 4.8h-3.7l-3.9 2.9a.7.7 0 0 1-1.1-.56V18.1A4.8 4.8 0 0 1 3 13.3v-5a4.8 4.8 0 0 1 4.8-4.8z"/><path stroke-width="2.3" d="M8.6 10.9h.01M12 10.9h.01M15.4 10.9h.01"/>`,
   "files":`<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>`,
   "outsourcing":`<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>`,
   "money":`<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>`,
@@ -12885,7 +12905,7 @@ function supplyRows(items,store,today,pending,opt={}){
     const url=supUrl(x.vendor),vendorText=supVendorText(x.vendor);
     const link=mgr()&&url?`<a class="su-link" href="${esc(url)}" target="_blank" rel="noopener" title="구매 링크 열기" aria-label="${esc(x.name)} 구매 링크 열기"><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M11 3.5h5.5V9M16.2 3.8 9 11M14 11.5V16a.5.5 0 0 1-.5.5h-9A.5.5 0 0 1 4 16V7a.5.5 0 0 1 .5-.5H9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`:"";
     return `<div class="sup-row ${low?"low":""}"${store?` data-supply-id="${esc(x.id)}"`:""}>
-    <div class="su-nm">${opt.catTag&&x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}<b>${esc(x.name)}</b>${link}${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">${[hide?"":`기준 ${fmt(x.min_qty)}${esc(x.unit||"")}`,!hide&&hasUsable&&x.usable_qty!==x.qty?`가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:"",x.updated_at?`${esc(x.updated_name||"")} ${stamp(x.updated_at)}`:"",mgr()&&x.memo?esc(x.memo):""].filter(Boolean).join(" · ")}</div>
+    <div class="su-nm">${opt.catTag&&x.category?`<span class="su-cat">${esc(x.category)}</span>`:""}<b>${esc(x.name)}</b>${link}${low?`<span class="pill p-red">부족</span>`:""}${wait?`<span class="pill p-blue">입고 대기 ${fmt(wait)}${esc(x.unit||"")}</span>`:""}${store?STORE_STOCK.expiryBadge(x.expiry_on,today):""}<div class="hint">${[hide?"":`기준 ${fmt(x.min_qty)}${esc(x.unit||"")}`,!hide&&hasUsable&&x.usable_qty!==x.qty?`가용 ${fmt(x.usable_qty)}${esc(x.unit||"")}`:"",x.updated_at?`${esc(x.updated_name||"")} <span style="white-space:nowrap">${stamp(x.updated_at)}</span>`:"",mgr()&&x.memo?esc(x.memo):""].filter(Boolean).join(" · ")}</div>
       ${store&&x.expiry_on?`<div class="hint">가장 이른 기한 ${fmtD(x.expiry_on)}</div>`:""}</div>
     ${hide?"":`<div class="su-q"><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|-1" aria-label="${esc(x.name)} 하나 줄이기">−</button><button type="button" class="num su-num" data-sp-qedit="${esc(x.id)}" title="눌러서 수량 직접 입력" aria-label="${esc(x.name)} 수량 ${fmt(x.qty)}${esc(x.unit||"")}, 눌러서 직접 입력">${fmt(x.qty)}<em>${esc(x.unit||"")}</em></button><button class="btn btn-xs" data-sp-sq="${esc(x.id)}|1" aria-label="${esc(x.name)} 하나 늘리기">＋</button></div>`}
     ${mgr()?`<div class="su-a">${vendorText?`<span class="hint">${esc(vendorText)}</span>`:""}${store?`<button class="btn btn-xs" data-sp-order="${esc(x.id)}" aria-label="${esc(x.name)} 발주">발주</button><button class="btn btn-xs btn-ghost su-icon" data-sp-expiry="${esc(x.id)}" aria-label="유통기한 관리" title="유통기한 관리"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.8v3.4M13 2.8v3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon" data-sp-sedit="${esc(x.id)}" aria-label="${esc(x.name)} 품목 수정" title="품목 수정"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12.8 3.6l3.6 3.6-9 9H3.8v-3.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button><button class="btn btn-xs btn-ghost su-icon su-del" data-sp-sdel="${esc(x.id)}" aria-label="${esc(x.name)} 삭제" title="삭제"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l.8 10h6.4L14 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:`<button class="btn btn-xs btn-ghost" data-sp-sedit="${esc(x.id)}">관리</button>`}</div>`:""}
@@ -13248,8 +13268,8 @@ function renderStoreStock(panel,store,result,selected,pending){
     bindSup(items,store,draw);
     const qIn=panel.querySelector("#su-q");let qt=0;
     qIn?.addEventListener("input",()=>{clearTimeout(qt);qt=setTimeout(()=>{const pos=qIn.selectionStart;storeStockFilter.q=qIn.value;draw();const n=panel.querySelector("#su-q");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}},180);});
-    panel.querySelector("#su-cat")?.addEventListener("change",e=>{storeStockFilter.cat=e.target.value;draw();panel.querySelector("#su-cat")?.focus();});
-    panel.querySelector("#su-sort")?.addEventListener("change",e=>{storeStockFilter.sort=e.target.value;draw();panel.querySelector("#su-sort")?.focus();});
+    panel.querySelector("#su-cat")?.addEventListener("change",e=>{storeStockFilter.cat=e.target.value;draw();if(!matchMedia("(hover:none) and (pointer:coarse)").matches)panel.querySelector("#su-cat")?.focus();});
+    panel.querySelector("#su-sort")?.addEventListener("change",e=>{storeStockFilter.sort=e.target.value;draw();if(!matchMedia("(hover:none) and (pointer:coarse)").matches)panel.querySelector("#su-sort")?.focus();});
     panel.querySelector("#su-hideq")?.addEventListener("click",()=>{supHideQty(!hideQty);draw();panel.querySelector("#su-hideq")?.focus();});
     panel.querySelector("#su-reorder")?.addEventListener("click",()=>{reorder=true;draw();panel.querySelector(".ro-row .ro-grip")?.focus();});
     panel.querySelector("#su-cat-add")?.addEventListener("click",()=>supCatModal(items,draw));
