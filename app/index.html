@@ -4020,6 +4020,16 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
   #view .project-detail-page .work-summary{border-top:0;padding-top:0}
   #view .file-library>.file-section{margin-bottom:12px;padding:16px;background:var(--card)}
 }
+/* 휴대폰 안내 글자는 한 단계 작게. 입력 글자는 16px 그대로 둬야 아이폰이 화면을 확대하지 않아요 */
+@media (max-width:820px){input::placeholder,textarea::placeholder{font-size:14px}}
+/* 터치 뒤에 남는 회색 네모 없애기 */
+@media (hover:none){.btn-ghost:hover:not(:active){background:transparent}}
+/* 휴대폰: 가로로 꽉 찬 보기 전환은 글자 길이와 상관없이 같은 폭 */
+@media (max-width:820px){
+  #view .stores-hub .store-subnav,#view .store-tabs-wrap .store-subnav:has(>:nth-child(2):last-child){display:flex;flex-wrap:nowrap}
+  #view .stores-hub .store-subnav>button,#view .store-tabs-wrap .store-subnav:has(>:nth-child(2):last-child)>button{flex:1 1 0;min-width:0;padding-inline:4px;white-space:nowrap}
+  #view .store-stock-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
