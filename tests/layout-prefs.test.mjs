@@ -1898,6 +1898,9 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.locator("#view .st-line").first().waitFor();
   const storeLine = await mobile.evaluate(() => { const row = document.querySelector("#view .st-line"), name = row.querySelector(".pj-nm"); name.textContent = "밍글 무인카페 건대화양점"; row.querySelector(".dash-row-note").textContent = "서울 광진구 건대입구역"; const r = row.getBoundingClientRect(); return [name.getBoundingClientRect().height < 30, r.right - row.querySelector(".pill").getBoundingClientRect().right < 6]; });
   assert.deepEqual(storeLine, [true, true]);
+  // 이름 뒤에 두 가지 이상 붙는 줄은 이름이 윗줄을 통째로 써요
+  const stacked = await mobile.evaluate(() => { const row = document.querySelector('#view .pj-line[data-act="open-project"]'), name = row.querySelector(".pj-nm"), rest = row.querySelector(".pj-fr"); return [name.getBoundingClientRect().width > row.getBoundingClientRect().width * .9, rest.getBoundingClientRect().top >= name.getBoundingClientRect().bottom, row.getBoundingClientRect().right - rest.getBoundingClientRect().right < 6]; });
+  assert.deepEqual(stacked, [true, true, true]);
   // 하단 탭은 화면 아래에서 떠 있고, 좁은 화면에서도 다섯 칸이 모두 들어가요
   const tabSize = mobile.viewportSize();
   for (const width of [320, 390]) {
