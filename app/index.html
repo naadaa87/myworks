@@ -4160,8 +4160,8 @@ details:is(.mk-chk,.cr-guide,.data-howto,.mp-ct,.ct-card-paste,.ed-g-rep)[open]:
 .m-ghost>.m-box{animation:m-leave .18s ease-in forwards}
 @media (max-width:820px){.m-ghost>.m-box:not(.m-cmd){animation:m-leave-sheet .26s cubic-bezier(.4,0,.8,.4) forwards}}
 .m-ghost>.m-box.m-drawer{animation:m-leave-side .22s ease-in forwards}
-/* 하단 탭: 고른 아이콘 뒤 회색 판 */
-.tb-pill{position:absolute;left:0;top:0;z-index:-1;width:54px;height:30px;border-radius:15px;background:#EBEEF1;pointer-events:none;will-change:transform}
+/* 하단 탭: 고른 칸(아이콘과 이름) 뒤 회색 판 */
+.tb-pill{position:absolute;left:0;top:0;z-index:-1;width:64px;height:50px;border-radius:25px;background:#EBEEF1;pointer-events:none;will-change:transform}
 body:has(#m-box .menu-grid) .tb-pill{opacity:0}
 /* 스티키 탭: 상단바 아래에 붙고 선이 생겨요 */
 @media screen{
@@ -4226,9 +4226,10 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
 /* ── 떠 있는 하단 탭 ── 타원형 탭이 화면 아래에서 살짝 떠 있어요. --tab-top은 탭 윗변까지의 높이라, 탭 위에 놓이는 것들이 함께 써요 */
 @media (max-width:820px){
   :root{--tab-gap:max(12px,calc(env(safe-area-inset-bottom,0px) - 10px));--tab-top:calc(var(--tab-gap) + 62px)}
-  #tabbar{left:16px;right:16px;bottom:var(--tab-gap);box-sizing:border-box;height:62px;max-width:440px;margin-inline:auto;padding:5px 10px;border:1px solid rgba(25,31,40,.06);border-radius:31px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 8px 28px rgba(25,31,40,.16),0 1px 4px rgba(25,31,40,.06);align-items:center}
+  #tabbar{left:16px;right:16px;bottom:var(--tab-gap);box-sizing:border-box;height:62px;max-width:440px;margin-inline:auto;padding:5px;border:1px solid rgba(25,31,40,.06);border-radius:31px;background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 8px 28px rgba(25,31,40,.16),0 1px 4px rgba(25,31,40,.06);align-items:center}
   html.kb-open #tabbar{display:none}
-  #tabbar:not(:has(>button:nth-of-type(6)))>button{flex:1 1 0;min-width:0}   /* 다섯 칸까지는 좁은 화면에서도 모두 보여요 */
+  #tabbar:not(:has(>button:nth-of-type(6)))>button{flex:1 1 0;min-width:0}
+  #tabbar:not(:has(>button:nth-of-type(6))){overflow:hidden}   /* 다섯 칸까지는 좁은 화면에서도 모두 보여요 */
   #main{padding-bottom:24px}
   #view{padding-bottom:calc(var(--tab-top) + 58px)!important}
   #toast{bottom:calc(var(--tab-top) + 14px)}
@@ -23764,11 +23765,11 @@ const LAB=(()=>{
   let at=null,frame=0;
   const mid=b=>b.offsetLeft+b.offsetWidth/2;
   function tab(){
-    const bar=$("#tabbar"),on=bar?.querySelector("button.on"),ico=on?.querySelector(".n-ico");
+    const bar=$("#tabbar"),on=bar?.querySelector("button.on");
     if(!on||!on.offsetWidth){bar?.querySelector(".tb-pill")?.remove();if(bar&&!bar.offsetWidth)at=null;return;}
     let pill=bar.querySelector(".tb-pill");if(!pill){pill=document.createElement("i");pill.className="tb-pill";pill.setAttribute("aria-hidden","true");bar.append(pill);}
-    const b=bar.getBoundingClientRect(),r=ico.getBoundingClientRect(),y=r.top+r.height/2-b.top-15,to=mid(on);
-    const put=(x,k=1)=>pill.style.transform=`translate(${x-27}px,${y}px) scale(${k},${1-(k-1)*.6})`;
+    const y=on.offsetTop+on.offsetHeight/2-25,to=mid(on),w=Math.min(76,on.offsetWidth-2);pill.style.width=w+"px";
+    const put=(x,k=1)=>pill.style.transform=`translate(${x-w/2}px,${y}px) scale(${k},${1-(k-1)*.6})`;
     if(at?.to===to){put(at.x,at.k);return;}
     if(!at||still()){cancelAnimationFrame(frame);frame=0;at={x:to,to,v:0,k:1,kv:0};put(to);return;}
     at.to=to;put(at.x,at.k);if(frame)return;
@@ -23781,7 +23782,7 @@ const LAB=(()=>{
       last=now;
       const end=Math.abs(at.to-at.x)<.3&&Math.abs(at.v)<4&&Math.abs(at.k-1)<.004&&Math.abs(at.kv)<.05,fast=Math.min(1,Math.abs(at.v)/500);
       if(end){at.x=at.to;at.v=at.kv=0;at.k=1;}
-      p.style.transform=p.style.transform.replace(/translate\([^,]+/,`translate(${at.x-27}px`).replace(/scale\(.*\)/,`scale(${at.k},${1-(at.k-1)*.6})`);
+      p.style.transform=p.style.transform.replace(/translate\([^,]+/,`translate(${at.x-p.offsetWidth/2}px`).replace(/scale\(.*\)/,`scale(${at.k},${1-(at.k-1)*.6})`);
       for(const x of $("#tabbar").querySelectorAll("button")){const i=x.querySelector(".n-ico"),near=Math.max(0,1-Math.abs(mid(x)-at.x)/x.offsetWidth);if(i)i.style.transform=end||near*fast<.01?"":`scale(${1+.28*near*fast})`;}
       frame=end?0:requestAnimationFrame(step);
     };
