@@ -82,7 +82,10 @@ async function open(token, vp, hash) {
   const page = await ctx.newPage();
   page.on("pageerror", e => errors.push("pageerror: " + e.message + " (‘" + lastStep.slice(0, 40) + "’ 다음)"));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push("console: " + m.text()); });
-  page.on("dialog", d => d.accept());
+  await page.addInitScript(() => new MutationObserver(() => {   // 확인 창이 뜨면 바로 수락
+    const yes = document.querySelector("#cf-yes"), field = document.querySelector("#cf-in");
+    if (yes) { if (field && !field.value) field.value = "박아빠"; yes.click(); }
+  }).observe(document, { childList: true, subtree: true }));
   page.setDefaultTimeout(15000);
   await page.goto(BASE + (hash || "/app/#/creator"), { waitUntil: "domcontentloaded" });
   if (token) await page.waitForFunction(() => typeof ME !== "undefined" && !!ME && document.querySelector("#view") && document.querySelector("#view").textContent.trim().length > 10, null, { timeout: 20000 });

@@ -70,7 +70,10 @@ async function open(token, vp, hash) {
   const page = await ctx.newPage();
   page.on("pageerror", e => errors.push("pageerror: " + e.message + " (‘" + lastStep.slice(0, 40) + "’ 다음)"));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push("console: " + m.text()); });
-  page.on("dialog", d => d.accept(d.type() === "prompt" ? "박아빠" : undefined));
+  await page.addInitScript(() => new MutationObserver(() => {   // 확인 창이 뜨면 바로 수락
+    const yes = document.querySelector("#cf-yes"), field = document.querySelector("#cf-in");
+    if (yes) { if (field && !field.value) field.value = "박아빠"; yes.click(); }
+  }).observe(document, { childList: true, subtree: true }));
   page.setDefaultTimeout(15000);
   await page.goto(BASE + (hash || "/app/#/edu"), { waitUntil: "domcontentloaded" });
   if (token) await page.waitForFunction(() => typeof ME !== "undefined" && !!ME && document.querySelector("#view") && document.querySelector("#view").textContent.trim().length > 10, null, { timeout: 20000 });
@@ -161,7 +164,7 @@ ok((await count("#m-box .ed-g-ck")) >= 3, "새로 들어온 학생 초안 미리
 await page.click('[data-ed="bill-gen-go"]'); await page.waitForTimeout(600);
 ok((await toastT()).includes("초안"), "초안 만들기 " + (await toastT()));
 await page.click('[data-ed="bsel-all"]'); await page.waitForTimeout(200);
-await page.click('[data-ed="bill-issue"]'); await page.waitForSelector('[data-edq="yes"]'); await page.click('[data-edq="yes"]'); await page.waitForTimeout(600);
+await page.click('[data-ed="bill-issue"]'); await page.waitForTimeout(600);
 ok((await toastT()).includes("확정"), "고른 초안 확정 " + (await toastT()));
 await page.click(`[data-ed="bill-paid"][data-id="${bPark.id}"]`); await page.waitForSelector("#ed-p-amt");
 ok(await page.isVisible("#ed-p-hint"), "10만 원 이상 계좌이체 — 현금영수증 안내");
