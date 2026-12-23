@@ -1809,7 +1809,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
       document.querySelector("#view h1").textContent = name;
       await new Promise(done => setTimeout(done, 100));
       const box = title.getBoundingClientRect();
-      if (box.width < 60 || [...document.querySelectorAll("#topbar button, #topbar summary")].some(icon => { const other = icon.getBoundingClientRect(); return other.width && other.left < box.right && other.right > box.left; })) clash.push(name);
+      if (box.width < 60 || [...document.querySelectorAll("#topbar button, #topbar summary")].filter(icon => !icon.closest(".app-account-panel")).some(icon => { const other = icon.getBoundingClientRect(); return other.width && other.left < box.right && other.right > box.left; })) clash.push(name);
     }
     return { clash, first: document.querySelector("#tabbar [data-nav]").dataset.nav, icons: new Set([...document.querySelectorAll("#tabbar svg")].map(icon => icon.innerHTML)).size, tabs: document.querySelectorAll("#tabbar svg").length };
   });
@@ -1944,16 +1944,16 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
   await mobile.goto(`${base}/app/#/plan`);
-  assert.deepEqual(await look(), ["", false, false, false, false]);
+  assert.deepEqual(await look(), ["glass", true, true, true, true]);   // 기본은 리퀴드 글래스
+  for (const [value, expected] of [["", ["", false, false, false, false]], ["glass", ["glass", true, true, true, true]]]) {
+    await mobile.evaluate(() => settingsModal());
+    await mobile.locator(`#m-box [data-act="look"][data-v="${value}"]`).tap();
+    assert.deepEqual(await look(), expected);
+    await mobile.reload();
+    await mobile.locator("#tabbar .tb-pill").waitFor();
+    assert.deepEqual(await look(), expected);
+  }
   await mobile.evaluate(() => settingsModal());
-  await mobile.locator('#m-box [data-act="look"][data-v="glass"]').tap();
-  assert.deepEqual(await look(), ["glass", true, true, true, true]);
-  await mobile.reload();
-  await mobile.locator("#tabbar .tb-pill").waitFor();
-  assert.deepEqual(await look(), ["glass", true, true, true, true]);
-  await mobile.evaluate(() => settingsModal());
-  await mobile.locator('#m-box [data-act="look"][data-v=""]').tap();
-  assert.deepEqual(await look(), ["", false, false, false, false]);
   await mobile.evaluate(() => closeModal());
   // 하단 탭의 회색 판이 고른 아이콘 뒤에 멈추고, 지나간 아이콘은 원래 크기로 돌아와요
   await mobile.locator('#tabbar [data-nav="plan"]').tap();

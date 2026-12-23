@@ -247,7 +247,8 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .dash-today .today-item .t-proj{color:var(--sub);justify-self:start}
 .dash-today .t-proj:hover{color:var(--ink)}
 .dash-empty{color:var(--sub);font-size:13px;padding:8px 0}
-.dash-empty a{color:var(--ink)}
+.dash-empty.go{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0}
+.dash-empty .btn{flex:none;min-height:38px;padding-inline:14px;color:var(--ink);text-decoration:none;white-space:nowrap}
 .dashboard-home>.decide{margin:16px 0;padding:13px clamp(10px,2vw,18px);scroll-margin-top:calc(var(--topbar-end,56px) + 12px)}
 .dashboard-home>.decide h2{margin-bottom:4px}
 .dash-columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px clamp(16px,4vw,40px);align-items:start;margin-top:20px}
@@ -4316,6 +4317,8 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   html[data-look="glass"] #topbar .tb-user .tb-ico{position:relative}html[data-look="glass"] #topbar .tb-user .tb-ico .nbadge{top:-3px;right:-3px}
 }
 @media (prefers-reduced-transparency:reduce){html[data-look="glass"] :is(#tabbar,#topbar .tb-back,#topbar .tb-ico,#topbar .app-search){background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* 돋보기는 손잡이가 오른쪽 아래로 뻗어 동그라미가 떠 보여요 — 눈에 가운데로 보이게 조금 내려요 */
+@media (max-width:820px){#topbar .app-search [data-app-search-icon]{display:flex;transform:translateY(.8px)}}
 /* 설정의 화면 모양 고르기 */
 .look-pick{margin-bottom:18px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .look-pick button{display:grid;gap:9px;padding:10px 10px 11px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);font-size:14px;font-weight:600;text-align:center;color:var(--sub)}
@@ -4326,7 +4329,7 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
 .look-demo.glass::before{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.08) 50%,rgba(255,255,255,.3));-webkit-backdrop-filter:blur(1.5px) saturate(1.6);backdrop-filter:blur(1.5px) saturate(1.6);box-shadow:0 0 0 .5px rgba(25,31,40,.16),0 4px 10px rgba(25,31,40,.2),inset 0 0 0 1px rgba(255,255,255,.85),inset 0 0 6px rgba(104,118,138,.3)}
 .look-demo.glass::after{background:rgba(96,110,130,.2);box-shadow:inset 0 0 0 .75px rgba(255,255,255,.9)}
 </style>
-<script>try{if(localStorage.getItem("mw.look")==="glass")document.documentElement.dataset.look="glass"}catch(e){}</script>
+<script>document.documentElement.dataset.look="glass";try{if(localStorage.getItem("mw.look")==="plain")delete document.documentElement.dataset.look}catch(e){}</script>
 </head>
 <body>
 
@@ -6386,7 +6389,7 @@ function vDashboard(){
           ${context?`<a class="t-proj" href="${esc(contextUrl)}">${esc(context.name)}</a>`:""}
         </li>`;
       }).join("")}
-    </ul>`:`<p class="dash-empty">오늘 예정된 업무가 없어요. <a href="#/board">업무보드 열기</a></p>`}
+    </ul>`:`<p class="dash-empty go"><span>오늘 예정된 업무가 없어요.</span><a class="btn btn-sm" href="#/board">업무보드 열기 →</a></p>`}
   </section>
   ${dec.html?`<div class="card decide" id="decide-card">
     <h2><span class="bars"></span>오늘 결정할 것 <span class="cnt">${dec.count}건</span></h2>
@@ -6414,7 +6417,7 @@ function vDashboard(){
             <span class="dash-row-note">${esc(p.brand||"기타")}</span>
             <span class="progress ${pr.pct===100?"p-done":""}" aria-hidden="true"><i style="width:${pr.pct}%"></i></span>
             <span class="pj-fr">${pr.d}/${pr.n}</span>
-          </button>`;}).join(""):`<p class="dash-empty">진행 중인 프로젝트가 없어요. <a href="#/projects">프로젝트 열기</a></p>`}
+          </button>`;}).join(""):`<p class="dash-empty go"><span>진행 중인 프로젝트가 없어요.</span><a class="btn btn-sm" href="#/projects">프로젝트 열기 →</a></p>`}
       </section>
 
     </div>
@@ -11679,7 +11682,7 @@ function settingsModal(){
   openModal(`
   <h2><span class="bars"></span>설정</h2>
   <label>휴대폰 화면 모양 <span style="font-weight:500;color:var(--faint)">— 이 기기에만 적용돼요</span></label>
-  <div class="look-pick" role="group" aria-label="휴대폰 화면 모양">${[["","일반"],["glass","리퀴드 글래스"]].map(([v,l])=>`<button type="button" data-act="look" data-v="${v}" aria-pressed="${(document.documentElement.dataset.look||"")===v}"><span class="look-demo ${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
+  <div class="look-pick" role="group" aria-label="휴대폰 화면 모양">${[["glass","리퀴드 글래스"],["","일반"]].map(([v,l])=>`<button type="button" data-act="look" data-v="${v}" aria-pressed="${(document.documentElement.dataset.look||"")===v}"><span class="look-demo ${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>
   <div id="set-menu-slot">${LAYOUT.menuSettings()}</div>
   ${isAdmin()?`<label>워크스페이스 이름</label><input id="set-ws" value="${esc(DB.meta.workspace)}" maxlength="30">
   <label>브랜드·회사 목록 (한 줄에 하나)</label><textarea id="set-brands" style="min-height:110px">${esc(DB.brands.join("\n"))}</textarea>
@@ -23342,7 +23345,7 @@ document.addEventListener("click",async e=>{
   switch(act){
     case"layout-store":b.closest("details")?.removeAttribute("open");LAYOUT.edit(id,b);break;
     case"store-tabs-edit":b.closest("details")?.removeAttribute("open");storeTabsEditor(storeById(id));break;
-    case"look":{const v=b.dataset.v;if(v)document.documentElement.dataset.look=v;else delete document.documentElement.dataset.look;try{if(v)localStorage.setItem("mw.look",v);else localStorage.removeItem("mw.look");}catch(err){}
+    case"look":{const v=b.dataset.v;if(v)document.documentElement.dataset.look=v;else delete document.documentElement.dataset.look;try{localStorage.setItem("mw.look",v||"plain");}catch(err){}
       b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));dispatchEvent(new Event("resize"));toast(v?"리퀴드 글래스로 바꿨어요.":"일반 모양으로 바꿨어요.");break;}
     case"new-project":projectFormModal(null);break;
     case"edit-project":{const p=projectById(id);if(p&&canEditProject(p))projectFormModal(p);break;}
