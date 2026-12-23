@@ -38,8 +38,10 @@
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
 }
-*,*::before,*::after{box-sizing:inherit;margin:0;padding:0}
-html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+/* inherit이 아니라 border-box로: 펼침(details) 안쪽은 브라우저가 만든 상자를 거쳐서 물려받지 못해요 */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+/* 아이폰이 화면보다 넓은 표의 글자를 저절로 키우지 않게 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:15px;line-height:1.6;min-height:100%;-webkit-font-smoothing:antialiased}
 button{font-family:inherit;font-size:inherit;cursor:pointer;border:0;background:none;color:inherit}
 input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
@@ -569,17 +571,20 @@ details.schema pre{margin-top:10px}
 .store-list-head .store-page-controls .btn,.store-header-actions .btn,.store-header-actions summary{min-height:40px}
 .store-list-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;min-width:0}
 .store-list-toolbar input[type=search]{flex:1 1 220px;width:auto;min-width:0;min-height:40px}
+.store-list-toolbar input[type=search]{padding-left:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%236B7684' stroke-width='1.9' stroke-linecap='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
 .store-list-toolbar>select,.store-list-toolbar label select{width:auto;max-width:100%;min-height:40px}
-.store-list-toolbar .store-list-filters>summary{min-height:40px;height:40px;box-sizing:border-box;white-space:nowrap;padding-block:0}
-.store-list-filters,.store-page-more{position:relative;max-width:100%}
-.store-list-filters>summary,.store-page-more>summary,.store-profile>summary{display:inline-flex;align-items:center;gap:7px;min-height:40px;list-style:none;cursor:pointer}
-.store-list-filters>summary::-webkit-details-marker,.store-page-more>summary::-webkit-details-marker,.store-profile>summary::-webkit-details-marker{display:none}
-.store-list-filters>summary::after,.store-page-more>summary::after,.store-profile>summary::after{content:"";flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
-.store-list-filters[open]>summary::after,.store-page-more[open]>summary::after,.store-profile[open]>summary::after{transform:translateY(1px) rotate(225deg)}
-.store-list-filters>summary:focus-visible,.store-page-more>summary:focus-visible,.store-profile>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.store-list-filters[open]{flex-basis:100%}
+.store-list-toolbar .store-filter-btn.btn{display:inline-flex;align-items:center;gap:7px;min-height:40px!important;height:40px;white-space:nowrap;padding-block:0}
+/* 펼친 판은 버튼과 따로 아래 줄을 차지해서, 열고 닫아도 버튼이 제자리에 있어요 */
+.store-list-toolbar>.store-filter-fields{flex:1 0 100%;margin-top:0}
+.store-list-toolbar>.store-filter-fields[hidden]{display:none}
+.store-page-more{position:relative;max-width:100%}
+.store-page-more>summary,.store-profile>summary{display:inline-flex;align-items:center;gap:7px;min-height:40px;list-style:none;cursor:pointer}
+.store-page-more>summary::-webkit-details-marker,.store-profile>summary::-webkit-details-marker{display:none}
+.store-filter-btn::after,.store-page-more>summary::after,.store-profile>summary::after{content:"";flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.store-filter-btn[aria-expanded=true]::after,.store-page-more[open]>summary::after,.store-profile[open]>summary::after{transform:translateY(1px) rotate(225deg)}
+.store-filter-btn:focus-visible,.store-page-more>summary:focus-visible,.store-profile>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .store-filter-fields,.store-profile-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px 12px;margin-top:6px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow-wrap:anywhere}
-.store-list-filters:not([open]) .store-filter-fields,.store-profile:not([open]) .store-profile-content{display:none}
+.store-profile:not([open]) .store-profile-content{display:none}
 .store-filter-fields>*,.store-profile-content>*{min-width:0}
 .store-filter-fields label{font-size:12px;color:var(--sub)}
 .store-filter-fields label select{width:100%}
@@ -772,6 +777,7 @@ html[data-page=store] #view>.store-detail-section.hidden{display:none}
 @media (max-width:620px){
   .store-list-head .store-page-controls{justify-content:flex-start}
   .store-list-toolbar input[type=search]{flex-basis:100%}
+  .store-list-toolbar .store-filter-btn{font-size:12px}
   .store-detail-header .store-detail-tools{flex-wrap:wrap}
   .store-header-actions:has(.store-profile[open]){flex-basis:100%;margin-left:0}
   .store-profile[open]{width:100%}
@@ -3577,6 +3583,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   html.kb-open body:has(#view .workspace-chat.has-room) #tabbar{display:none!important}
   /* iOS는 16px보다 작은 입력칸을 누르면 화면을 확대합니다 — 입력칸 글자를 16px 이상으로 */
   :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){font-size:max(16px,1em)!important}
+  /* 매장 목록의 고르기 칸은 직접 만든 목록으로 열려(초점이 가지 않아) 14px이어도 화면이 확대되지 않아요 */
+  #view .store-list-toolbar select{font-size:14px!important}
 }
 @media (max-width:820px){
   /* 상단바 가운데 제목 고정, 본문 큰 제목 숨김 */
@@ -5835,8 +5843,8 @@ function route(){
   if(pg==="stores"){
     if(LAYOUT.enabled())STORE_ATTENTION.mount(v.querySelector("#store-attention"));
     const filter=v.querySelector("[data-store-list-filters]");
-    filter.ontoggle=()=>{if(filter.isConnected)F.stFiltersOpen=filter.open;};
-    if(storeFilterFocus)v.querySelector(`[data-act="${CSS.escape(storeFilterFocus)}"]`)?.focus({preventScroll:true});
+    filter.onclick=()=>{F.stFiltersOpen=!F.stFiltersOpen;filter.setAttribute("aria-expanded",String(F.stFiltersOpen));v.querySelector("#store-filter-fields").hidden=!F.stFiltersOpen;};
+    if(storeFilterFocus&&!matchMedia("(hover:none) and (pointer:coarse)").matches)v.querySelector(`[data-act="${CSS.escape(storeFilterFocus)}"]`)?.focus({preventScroll:true});
     if(!directory)requestAnimationFrame(()=>{
       if(!filter.isConnected)return;
       window.scrollTo(0,storeDirectoryScroll);
@@ -6975,14 +6983,12 @@ function vStores(){
   <div class="store-list-toolbar">
     <input type="search" placeholder="매장 검색" aria-label="매장 검색" value="${esc(F.stQ)}" data-act="f-st-q">
     <select data-act="f-st-status" aria-label="매장 상태 필터">${["전체",...STORE_ST].map(status=>`<option value="${status}" ${F.stStatus===status?"selected":""}>${status==="전체"?"전체 상태":status}</option>`).join("")}</select>
-    <details class="store-list-filters" data-store-list-filters ${F.stFiltersOpen?"open":""}>
-      <summary class="btn btn-sm">필터${extraFilters?" "+extraFilters:""}</summary>
-      <div class="store-filter-fields">
+    <button type="button" class="btn btn-sm store-filter-btn" data-store-list-filters aria-expanded="${!!F.stFiltersOpen}" aria-controls="store-filter-fields">필터${extraFilters?" "+extraFilters:""}</button>
+    <div class="store-filter-fields" id="store-filter-fields" ${F.stFiltersOpen?"":"hidden"}>
         <label>브랜드 <select data-act="f-st-brand">${brands.map(b=>`<option ${F.stBrand===b?"selected":""}>${esc(b)}</option>`).join("")}</select></label>
         <label>지역 <select data-act="f-st-region">${regions.map(r=>`<option ${F.stRegion===r?"selected":""}>${esc(r)}</option>`).join("")}</select></label>
         ${filtered?'<button class="btn btn-sm btn-ghost" type="button" data-act="reset-store-filters">초기화</button>':""}
-      </div>
-    </details>
+    </div>
   </div>
   ${list.length?`<div class="store-list-grid"><table class="store-list-table" role="table" aria-label="매장 비교">
     <thead role="rowgroup"><tr role="row">

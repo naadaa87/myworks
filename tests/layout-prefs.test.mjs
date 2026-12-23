@@ -1814,6 +1814,18 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   });
   await worker.setViewportSize(originalSize);
   assert.deepEqual([fieldBar.clash, fieldBar.first, fieldBar.icons], [[], "space", fieldBar.tabs]);
+  // 매장 목록 필터를 펼치면 브랜드·지역 칸이 서로 겹치거나 판 밖으로 나가지 않아요
+  await mobile.goto(`${base}/app/#/stores`);
+  const filterButton = mobile.locator("[data-store-list-filters]"), closedAt = await filterButton.boundingBox();
+  await filterButton.tap();
+  assert.deepEqual(await filterButton.boundingBox(), closedAt, "필터를 열어도 버튼은 제자리에 있어요");
+  const filterBoxes = await mobile.evaluate(() => {
+    const box = selector => document.querySelector(selector).getBoundingClientRect(), panel = box(".store-filter-fields"), brand = box('[data-act="f-st-brand"]'), region = box('[data-act="f-st-region"]');
+    return { apart: brand.right <= region.left || brand.bottom <= region.top, inside: brand.right <= panel.right && region.right <= panel.right, textSize: getComputedStyle(document.documentElement).webkitTextSizeAdjust };
+  });
+  assert.deepEqual(filterBoxes, { apart: true, inside: true, textSize: "100%" });
+  await filterButton.tap();
+  assert.deepEqual([await mobile.locator(".store-filter-fields").isVisible(), await filterButton.boundingBox()], [false, closedAt]);
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();
