@@ -1943,10 +1943,34 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.setViewportSize(tabSize);
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
+  // 설정의 목록: 추가·이름 바꾸기(기존 기록도 함께)·순서·삭제가 바로 저장되고, 같은 이름은 막아요
+  await mobile.goto(`${base}/app/#/plan`);
+  await mobile.locator("#tabbar .tb-pill").waitFor();
+  const settingsBefore = await mobile.evaluate(() => { const project = DB.projects[0]; return { brands: DB.brands.slice(), id: project.id, brand: project.brand }; });
+  await mobile.evaluate(() => settingsModal());
+  await mobile.locator("#m-box [data-set-go='brands']").tap();
+  const brandNames = () => mobile.locator("#m-box .sg-edit>li").evaluateAll(items => items.map(item => item.dataset.name));
+  for (const name of ["설정 시험", "설정 시험"]) { await mobile.locator("#set-add").fill(name); await mobile.locator("#m-box .sg-add button").tap(); }
+  assert.deepEqual(await brandNames(), [...settingsBefore.brands, "설정 시험"]);
+  await mobile.evaluate(id => { DB.projects.find(p => p.id === id).brand = "설정 시험"; }, settingsBefore.id);
+  await mobile.locator('#m-box li[data-name="설정 시험"] [data-set-rename]').tap();
+  await mobile.locator("#cf-in").fill("바꾼 이름"); await mobile.locator("#cf-yes").tap();
+  await mobile.getByRole("alertdialog").getByRole("button", { name: "함께 바꾸기" }).tap();
+  await mobile.locator('#m-box li[data-name="바꾼 이름"]').waitFor();
+  assert.equal(await mobile.evaluate(id => DB.projects.find(p => p.id === id).brand, settingsBefore.id), "바꾼 이름");
+  await mobile.locator('#m-box li[data-name="바꾼 이름"] .sg-drag').focus();
+  await mobile.keyboard.press("ArrowUp");
+  assert.deepEqual([await brandNames(), await mobile.evaluate(() => DB.brands)], Array(2).fill([...settingsBefore.brands.slice(0, -1), "바꾼 이름", ...settingsBefore.brands.slice(-1)]));
+  await mobile.evaluate(({ id, brand }) => { DB.projects.find(p => p.id === id).brand = brand; }, settingsBefore);
+  await mobile.locator('#m-box li[data-name="바꾼 이름"] [data-set-del]').tap();
+  await Promise.all([mobile.waitForResponse(response => response.url().endsWith("/api/push")), mobile.locator("#cf-yes").tap()]);
+  assert.deepEqual([await brandNames(), await mobile.evaluate(() => DB.brands)], [settingsBefore.brands, settingsBefore.brands]);
+  await mobile.evaluate(() => closeModal());
   await mobile.goto(`${base}/app/#/plan`);
   assert.deepEqual(await look(), ["glass", true, true, true, true]);   // 기본은 리퀴드 글래스
   for (const [value, expected] of [["", ["", false, false, false, false]], ["glass", ["glass", true, true, true, true]]]) {
     await mobile.evaluate(() => settingsModal());
+    await mobile.locator("#m-box [data-set-go='look']").tap();
     await mobile.locator(`#m-box [data-act="look"][data-v="${value}"]`).tap();
     assert.deepEqual(await look(), expected);
     await mobile.reload();
@@ -2312,7 +2336,7 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
       await admin.locator("#sidebar").getByRole("button", { name: "전체 메뉴", exact: true }).press("Enter");
       const menu = admin.locator("#m-box");
       await menu.getByRole("button", { name: "설정", exact: true }).press("Enter");
-      await menu.getByRole("button", { name: "취소", exact: true }).click();
+      await menu.getByRole("button", { name: "닫기", exact: true }).click();
     }
   }
   assert.ok(sizes[821].contentWidth >= sizes[820].contentWidth - 80, JSON.stringify(sizes));
@@ -2913,7 +2937,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const row = (page, key) => editor(page).locator(`[data-layout-item="${key}"]`);
     const section = (page, key) => page.locator(`#view [data-store-section="${key}"]`);
     const sectionOrder = page => page.locator("#view [data-store-section]:not(.hidden)").evaluateAll(cards => cards.map(card => card.dataset.storeSection));
-    async function openAccountSettings(page) {
+    async function openAccountSettings(page, menu = true) {
       if (await page.locator("#topbar .app-account > summary").isVisible()) {
         await page.locator("#topbar .app-account > summary").click();
         await page.locator("#topbar [data-g='settings']").click();
@@ -2921,11 +2945,14 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
         await page.locator("#tabbar #tb-more").click();
         await page.locator(".menu-me").click();
       }
+      if (menu) await page.locator("#m-box [data-set-go='menu']").click();
     }
     const menuSettings = page => page.locator("#m-box #set-menu");
     const menuChoice = (page, key) => menuSettings(page).locator(`input[type="checkbox"][data-menu-item="${key}"]`);
-    const saveSettings = page => page.locator("#m-box [data-act='set-save']");
-    const cancelSettings = page => page.locator("#m-box .m-foot [data-g='modal-close']");
+    // 메뉴 표시는 설정에서 한 단계 들어간 화면 — 저장·취소하면 설정 목록으로 돌아오고, 거기서 닫아요
+    const leaveSettings = async (page, button) => { await page.locator(button).click(); await page.locator('#m-box [data-set-page="main"] [data-g="modal-close"]').click(); };
+    const saveSettings = page => leaveSettings(page, "#m-box [data-act='set-save']");
+    const cancelSettings = page => leaveSettings(page, "#m-box .m-foot [data-set-go='main']");
     const storeTab = (page, tab) => page.locator(`#view [data-store-page="${tab}"]`);
     const storeRecord = (page, text) => page.locator("#view").getByText(text, { exact: true });
     const atStorePage = (page, store, tab) => page.waitForURL(url => url.hash.split("?")[0] === `#/store/${store.id}/${tab}`);
@@ -2948,7 +2975,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await menuSettings(admin).waitFor();
     assert.deepEqual(await menuSettings(admin).locator("[data-menu-item]").evaluateAll(items => items.map(item => item.dataset.menuItem).sort()), sidebarKeys);
     await menuChoice(admin, "projects").uncheck();
-    await cancelSettings(admin).click();
+    await cancelSettings(admin);
     await menuSettings(admin).waitFor({ state: "hidden" });
     await projectsNav.waitFor();
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, []);
@@ -2957,7 +2984,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await menuChoice(admin, "projects").waitFor();
     assert.equal(await menuChoice(admin, "projects").isChecked(), true);
     await menuChoice(admin, "projects").uncheck();
-    await saveSettings(admin).click();
+    await saveSettings(admin);
     await menuSettings(admin).waitFor({ state: "hidden" });
     await projectsNav.waitFor({ state: "hidden" });
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, ["projects"]);
@@ -3013,7 +3040,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await openAccountSettings(staff);
     await menuChoice(staff, "projects").waitFor();
     assert.equal(await menuChoice(staff, "projects").isChecked(), true);
-    await cancelSettings(staff).click();
+    await cancelSettings(staff);
     console.log("배치 브라우저 검증: 키보드와 드래그로 매장 섹션 이동, 숨김, 다른 지점·계정에 영향 없음");
 
     const mobile = await login("owner", `/store/${STORE_A}/overview`, true);
@@ -3026,18 +3053,20 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await mobileSettings.waitFor();
     assert.equal(await mobileProjects.count(), 0);
     await mobileSettings.tap();
+    await mobile.locator("#m-box [data-set-go='menu']").tap();
     assert.equal(await menuChoice(mobile, "projects").isChecked(), false);
     await resetMenu.tap();
     assert.equal(await menuChoice(mobile, "projects").isChecked(), true);
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, ["projects"]);
-    await cancelSettings(mobile).tap();
+    await cancelSettings(mobile);
     await mobileMenu.tap();
     await mobileSettings.waitFor();
     assert.equal(await mobileProjects.count(), 0);
     await mobileSettings.tap();
+    await mobile.locator("#m-box [data-set-go='menu']").tap();
     assert.equal(await menuChoice(mobile, "projects").isChecked(), false);
     await resetMenu.tap();
-    await saveSettings(mobile).tap();
+    await saveSettings(mobile);
     await menuSettings(mobile).waitFor({ state: "hidden" });
     assert.deepEqual((await readPrefs(actors.admin)).prefs.hidden, []);
     assert.deepEqual((await readPrefs(actors.admin, STORE_A)).prefs, savedStoreLayout);
@@ -3147,10 +3176,10 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     assert.deepEqual((await workerStores.locator("option").evaluateAll(options => options.map(option => option.value))).filter(Boolean), [STORE_A]);
     assert.equal(await workerPanel.locator('[data-global-chat-topic="orders"]').count(), 0);
     await workerPanel.locator("[data-global-chat-close]").tap();
-    await openAccountSettings(worker);
-    await saveSettings(worker).waitFor();
-    assert.equal(await menuSettings(worker).count(), 0);
-    await cancelSettings(worker).tap();
+    await openAccountSettings(worker, false);   // 근무자에게는 메뉴 표시와 워크스페이스 항목이 없어요
+    await worker.locator("#m-box [data-set-go='password']").waitFor();
+    assert.equal(await worker.locator("#m-box :is([data-set-go='menu'], [data-set-go='brands'], [data-set-go='wipe'])").count(), 0);
+    await worker.locator('#m-box .sg-x').tap();
     await worker.goto(`${base}/app/#/store/${STORE_A}/orders`);
     await worker.waitForFunction(() => location.hash.startsWith("#/space"));
     assert.equal(await storeTab(worker, "orders").count(), 0);
