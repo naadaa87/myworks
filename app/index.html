@@ -808,7 +808,7 @@ html[data-page=store] #view>.store-detail-section.hidden{display:none}
 .store-summary-overview{display:grid;gap:14px}
 .store-summary-overview .card{margin:0}
 .store-summary-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 0}
-.store-summary-metrics>div{min-width:0;background:var(--paper);border:1px solid var(--line-soft);border-radius:12px;padding:9px 11px}
+.store-summary-metrics>div{min-width:0;background:var(--paper);border-radius:12px;padding:9px 11px}
 .store-summary-metrics dt,.store-booking-amounts dt{color:var(--sub);font-size:12px}
 .store-summary-metrics dd,.store-booking-amounts dd{margin:3px 0 0;overflow-wrap:anywhere}
 .store-summary-metrics dd{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -3778,8 +3778,10 @@ html:has(#modal-root.show){background:#949595}
 .store-idle-list{list-style:none;padding:0;margin:8px 0 0}
 .store-idle-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:14px}
 .store-idle-list li+li{border-top:1px solid var(--line-soft)}
+.store-idle-list{margin-bottom:-8px}
+.store-idle-list .btn{margin-right:-10px}
 .store-idle-list b{font-weight:600;min-width:0;overflow-wrap:anywhere}
-.store-report-section h2 .cnt{margin-left:4px;font-size:13px;font-weight:500;color:var(--faint)}
+:is(.store-report-section,.store-idle) h2 .cnt{margin-left:4px;font-size:13px;font-weight:500;color:var(--faint)}
 .store-cashflow-zero{color:var(--faint)}
 .store-cashflow-meta .fk{padding:1px 6px;border-radius:6px;font-weight:600}
 .store-report-section .store-records:empty{display:none}
@@ -3790,8 +3792,6 @@ html:has(#modal-root.show){background:#949595}
   :is(.store-bookings-overview,[data-cashflow-panel]).store-summary-overview{gap:0}
   .store-report-section>.store-summary-metrics{margin-top:14px;padding:0}
   .store-report-section .store-records{margin-top:14px;border-top:1px solid var(--line-soft)}
-  .store-idle-list{margin-bottom:-8px}
-  .store-idle-list .btn{margin-right:-10px}
   .store-cashflow-table :is(th,td):first-child{padding-left:0}
   .store-cashflow-table :is(th,td):last-child{padding-right:0}
   .store-cashflow-table tbody tr:last-child>*{border-bottom:0}
@@ -4615,6 +4615,13 @@ function validStoreDay(day){
   if(!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(day)||!validStoreMonth(day.slice(0,7)))return false;
   const date=new Date(day+"T00:00:00Z");
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
+}
+// 전체 매장 화면에서 보여 줄 내용이 없는 매장은 카드 하나씩 두지 않고 한 판에 줄로 모아요
+function storeIdleCard(title,stores,{attr,page,month="",name,action,cls="card"}){
+  return stores.length?`<section class="${cls} store-idle" aria-label="${title}">
+    <div class="store-page-head"><h2>${title} <span class="cnt">${stores.length}곳</span></h2></div>
+    <ul class="store-idle-list" role="list">${stores.map(store=>`<li ${attr}="${esc(store.id)}"><b>${esc(store.name)}</b><a class="btn btn-sm btn-ghost" href="${esc(storeUrl(store.id,page,month))}" aria-label="${esc(store.name)} ${name} 보기">${action}</a></li>`).join("")}</ul>
+  </section>`:"";
 }
 function storeUrl(id,page="overview",month="",options={}){
   const params=new URLSearchParams();
@@ -7483,16 +7490,18 @@ const STORE_STOCK=(()=>{
     setStoresDesc("stock",[...["low","soon","expired"].map(state=>[`${labels[state]} ${countOf(state)}종`,countOf(state)>0&&state!=="soon"]),`전체 ${groupsList.length}곳`]);
     let filter="all";
     const draw=()=>{
+      const idle=[];
       panel.innerHTML=`<section class="card"><h2>확인이 필요한 품목</h2>
         <dl class="store-summary-metrics store-stock-metrics">${["low","soon","expired"].map(state=>`<div><dt>${labels[state]}</dt><dd>${all.filter(item=>item.states.has(state)).length}종</dd></div>`).join("")}</dl>
         <p class="store-summary-note">가용 재고가 기준 수량 이하이면 부족으로 표시해요. 가용 재고에서는 기한이 지난 수량을 빼요. 오늘부터 ${days}일 안에 기한이 오는 입고분은 임박으로 표시해요.</p>
         <div class="filters" style="margin:11px 0 0">${Object.entries(labels).map(([value,label])=>`<button type="button" class="fchip ${filter===value?"on":""}" data-stock-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div></section>`+
         groupsList.map(({store,items:rows})=>{
           const shown=rows.filter(item=>filter==="all"||item.states.has(filter));
+          if(!shown.length){idle.push(store);return "";}
           return `<section class="card" data-stock-store="${esc(store.id)}"><div class="store-page-head"><h2>${esc(store.name)} <span class="cnt">${shown.length}종</span></h2>
             <a class="btn btn-sm" href="${esc(storeUrl(store.id,"inventory"))}" aria-label="${esc(store.name)} 재고 보기">재고 보기</a></div>
-            ${shown.length?`<ul class="store-records">${shown.map(item=>row(item,today,filter)).join("")}</ul>`:'<p class="store-summary-note">확인할 품목이 없어요.</p>'}</section>`;
-        }).join("");
+            <ul class="store-records">${shown.map(item=>row(item,today,filter)).join("")}</ul></section>`;
+        }).join("")+storeIdleCard(filter==="all"?"확인할 품목이 없는 매장":"이 조건의 품목이 없는 매장",idle,{attr:"data-stock-store",page:"inventory",name:"재고",action:"재고 보기"});
       panel.querySelectorAll("[data-stock-filter]").forEach(button=>button.onclick=()=>{filter=button.dataset.stockFilter;draw();panel.querySelector(`[data-stock-filter="${filter}"]`).focus();});
       panel.querySelectorAll("[data-stock-manage]").forEach(button=>button.onclick=()=>{
         const row=button.closest("[data-stock-item]"),store=row.closest("[data-stock-store]").dataset.stockStore;
@@ -9407,10 +9416,6 @@ const STORE_BOOKINGS=(()=>{
       }
     };
   }
-  const idleStores=(stores,month)=>stores.length?`<section class="store-report-section" aria-label="이 달 예약이 없는 매장">
-      <div class="store-page-head"><h2>이 달 예약이 없는 매장 <span class="cnt">${stores.length}곳</span></h2></div>
-      <ul class="store-idle-list" role="list">${stores.map(store=>`<li data-booking-store="${esc(store.id)}"><b>${esc(store.name)}</b><a class="btn btn-sm btn-ghost" href="${esc(storeUrl(store.id,"reservations",month))}" aria-label="${esc(store.name)} 예약 보기">예약 보기</a></li>`).join("")}</ul>
-    </section>`:"";
   function summarize(panel,month,rows){
     const now=monKey(),prev=monShift(month,-1),next=monShift(month,1);
     const monthButton=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-reservations" data-month="${value}" aria-label="${label}">${text}</button>`:"";
@@ -9438,7 +9443,7 @@ const STORE_BOOKINGS=(()=>{
           </li>`;
         }).join("")}</ol>
       </section>`;
-    }).join("")+idleStores([...groups].filter(([,bookings])=>!bookings.length).map(([id])=>storeById(id)),month);
+    }).join("")+storeIdleCard("이 달 예약이 없는 매장",[...groups].filter(([,bookings])=>!bookings.length).map(([id])=>storeById(id)),{attr:"data-booking-store",page:"reservations",month,name:"예약",action:"예약 보기",cls:"store-report-section"});
     bindPayments(panel,rows);
     bindStoreOriginals(panel);
   }
@@ -9539,6 +9544,7 @@ const STORE_LABOR=(()=>{
     const outOfStore=pays?.some(pay=>pay.scope!=="store"&&pay.store_ids.includes(store?.id));
     const unpaid=(shownPays||[]).filter(pay=>pay.status==="confirmed").reduce((sum,pay)=>sum+pay.net,0);
     setStoresDesc("staff",[`${Number(month.slice(5))}월 근무 ${shownShifts.length}건`,`근무자 ${new Set(shownShifts.map(shift=>shift.staff_id)).size}명`,pays&&[`미지급 급여 ${fmtWon(unpaid)}`,unpaid>0],`전체 ${stores.length}곳`]);
+    const idle=[];
     panel.innerHTML=`<section class="card">
       <div class="store-page-head"><h2>${monLabel(month)} ${pays?"근무·급여":"근무"} 현황</h2>
         <div class="store-page-controls">${monthControls(monShift(month,-1),"이전 달","〈")}${monthControls(monShift(month,1),"다음 달","〉")}
@@ -9556,6 +9562,7 @@ const STORE_LABOR=(()=>{
       ${outOfStore?'<p class="store-summary-note">이 매장 근무와 함께 기록된 여러 매장 급여는 전체 매장 화면에서 확인하세요.</p>':""}
     </section>`+stores.map(s=>{
       const shiftsHere=shownShifts.filter(shift=>shift.store_id===s.id),paysHere=shownPays?.filter(pay=>pay.store_id===s.id);
+      if(!store&&!shiftsHere.length&&!paysHere?.length){idle.push(s);return "";}
       return `<section class="card" data-labor-store="${esc(s.id)}"><div class="store-page-head"><h2>${esc(s.name)}</h2>
         ${!store?`<a class="btn btn-sm" href="${esc(storeUrl(s.id,"staff",month))}" aria-label="${esc(s.name)} 알바·근무 보기">매장 보기</a>`:""}</div>
         <div class="store-labor-grid">
@@ -9571,6 +9578,7 @@ const STORE_LABOR=(()=>{
       ${unassignedPay.length?`<section><h3>급여</h3><p class="store-summary-note">근무표에서 담당 매장을 확인할 수 없는 급여예요.</p>${paysHtml(unassignedPay,true)}</section>`:""}</div></section>`);
     if(multiPay.length)panel.insertAdjacentHTML("beforeend",`<section class="card" data-labor-store="multi"><h2>여러 매장 근무 급여</h2>
       <p class="store-summary-note">같은 급여 건은 전체 합계에 한 번만 반영해요.</p>${paysHtml(multiPay,true)}</section>`);
+    panel.insertAdjacentHTML("beforeend",storeIdleCard(pays?"이 달 근무·급여가 없는 매장":"이 달 근무가 없는 매장",idle,{attr:"data-labor-store",page:"staff",month,name:"알바·근무",action:"매장 보기"}));
   }
   async function fill(store,value){
     const panel=$("#store-page-data"),month=validStoreMonth(value)?value:monKey();
@@ -9653,6 +9661,7 @@ const VENDOR_PAYABLES=(()=>{
           <div class="filters" style="margin:6px 0 4px">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>`:""}
           ${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없어요.":"등록된 업체 대금이 없어요. 거래처에 줄 돈을 등록하면 지급·남은 금액을 여기서 챙길 수 있어요."}</p>`}</section>`;
       }else{
+      const idle=[];
       panel.innerHTML=`<section class="card"><div class="store-page-head"><h2>${jobId?esc(title||"거래에 연결된 대금"):"업체 대금 요약"}</h2>
         <div class="store-page-controls">${store||jobId?'<button class="btn btn-sm" data-act="open-store-payables">전체 매장 업체 대금</button>':""}
           <button class="btn btn-sm" data-vendor-manage>업체 관리</button>${stores.length?'<button class="btn btn-sm btn-pri" data-vendor-new>＋ 대금 등록</button>':""}</div></div>
@@ -9660,10 +9669,11 @@ const VENDOR_PAYABLES=(()=>{
         <div class="filters" style="margin:11px 0 0">${Object.entries(filters).map(([value,label])=>`<button class="fchip ${filter===value?"on":""}" data-vendor-filter="${value}" aria-pressed="${filter===value}">${label}</button>`).join("")}</div>
       </section>`+stores.map(s=>{
         const rows=groups.get(s.id),shown=rows.filter(bill=>shows(bill,filter));
+        if(!store&&!jobId&&!shown.length){idle.push(s);return "";}
         return `<section class="card" data-vendor-store="${esc(s.id)}"><div class="store-page-head"><h2>${esc(s.name)} <span class="cnt">${rows.length}건</span></h2>
           ${store||jobId?"":`<a class="btn btn-sm" href="${esc(storeUrl(s.id,"payables"))}" aria-label="${esc(s.name)} 업체 대금 보기">매장 보기</a>`}</div>
           ${rows.length?totals(rows):""}${shown.length?`<ul class="store-records">${shown.map(row).join("")}</ul>`:`<p class="store-summary-note">${rows.length?"이 상태의 대금이 없어요.":"등록된 업체 대금이 없어요."}</p>`}</section>`;
-      }).join("");
+      }).join("")+storeIdleCard(filter==="all"?"등록된 대금이 없는 매장":"이 상태의 대금이 없는 매장",idle,{attr:"data-vendor-store",page:"payables",name:"업체 대금",action:"매장 보기"});
       }
       panel.querySelector("[data-vendor-new]")?.addEventListener("click",()=>editBill(null,store?.id||"",jobId,panel));
       panel.querySelector("[data-vendor-manage]")?.addEventListener("click",()=>manageVendors());
