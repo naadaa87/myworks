@@ -396,6 +396,13 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .pc-side h2{margin:0 0 6px;font-size:16px}.pc-side .cnt{color:var(--sub);font-size:12.5px;font-weight:500}
 .pc-side .pc-in{margin-top:6px}.pc-none{margin:0;padding:10px 0;color:var(--sub);font-size:14px}
 .pc-open{align-self:flex-end;margin-top:auto;padding:6px 4px;color:var(--sub);font-size:13px;font-weight:600}.pc-open:hover{color:var(--ink)}
+.pc-todo[data-pl-id],.pc-pill[data-pl-id]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (hover:hover){.pc-todo[data-pl-id] label,.pc-pill[data-pl-id]{cursor:grab}}
+.pc-ghost{position:fixed;left:0;top:0;z-index:600;max-width:240px;padding:8px 12px;border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 10px 28px #191F2838;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;pointer-events:none}
+.pc-moving{opacity:.35}
+.pc-drop,.pc-drop.today{background:#EDF2FC!important;box-shadow:inset 0 0 0 2px #2456C8!important}
+.pc-dot.pc-drop{border-radius:10px}
+html.pl-dragging,html.pl-dragging *{cursor:grabbing!important}
 .pl-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:0 14px;flex:1 1 auto}
 @container (max-width:760px){
   .pc-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:10px;padding:8px 4px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
@@ -5958,7 +5965,7 @@ function vDashboard(){
 }
 
 /* ═══════════ 프로젝트 목록 ═══════════ */
-const F={pjStatus:"전체",pjBrand:"전체",pjQ:"",bdProject:"전체",bdAssignee:"전체",stStatus:"전체",stBrand:"전체",stRegion:"전체",stQ:"",dashMine:false,stMonth:monKey(),plMode:"d",plD:todayStr(),plW:mondayOf(todayStr()),plM:monKey(),plSel:todayStr(),plAdd:"",plDrafts:{},peopleTab:"members",ctQ:"",ctKind:"전체"};
+const F={pjStatus:"전체",pjBrand:"전체",pjQ:"",bdProject:"전체",bdAssignee:"전체",stStatus:"전체",stBrand:"전체",stRegion:"전체",stQ:"",dashMine:false,stMonth:monKey(),plMode:"d",plD:todayStr(),plW:mondayOf(todayStr()),plM:monKey(),plSel:todayStr(),plAdd:"",plDayText:"",plDrafts:{},peopleTab:"members",ctQ:"",ctKind:"전체"};
 function vProjects(){
   let list=visibleProjects();
   if(F.pjStatus!=="전체")list=list.filter(p=>p.status===F.pjStatus);
@@ -6115,8 +6122,8 @@ function plDue(t){
   const done=t.status==="완료",late=!done&&t.due<todayStr(),p=t.storeId?null:projectById(t.projectId),x=t.storeId?storeById(t.storeId):p;
   return `<div class="pc-due ${done?"done":late?"late":""}">${!done&&canTouchTask(t,p)?`<input type="checkbox" data-act="quick-done" data-id="${t.id}" aria-label="${esc(t.title)} 완료 처리">`:""}<button type="button" ${x?`data-act="${t.storeId?"open-store":"open-project"}" data-id="${esc(x.id)}"`:"disabled"}><b>${esc(t.title)}</b>${x?`<small>${esc(x.name)}${late?" · 기한 지남":""}</small>`:""}</button></div>`;
 }
-function plTodo(i){return `<div class="pc-todo ${i.done?"done":""}"><label><input type="checkbox" ${i.done?"checked":""} data-act="pl-toggle" data-id="${i.id}"><span>${esc(i.text)}</span></label><button type="button" class="pc-x" data-act="pl-del" data-id="${i.id}" aria-label="${esc(i.text)} 삭제">✕</button></div>`;}
-function plDayInput(d){return `<div class="pc-in"><input id="pl-day-in" placeholder="할 일 입력 후 Enter" aria-label="${fmtD(d)} 할 일" maxlength="120" data-enter="pl-day-add" data-id="${d}"><button type="button" class="btn btn-sm" data-act="pl-day-add" data-id="${d}">추가</button></div>`;}
+function plTodo(i){return `<div class="pc-todo ${i.done?"done":""}" data-pl-id="${esc(i.id)}"><label><input type="checkbox" ${i.done?"checked":""} data-act="pl-toggle" data-id="${i.id}"><span>${esc(i.text)}</span></label><button type="button" class="pc-x" data-act="pl-del" data-id="${i.id}" aria-label="${esc(i.text)} 삭제">✕</button></div>`;}
+function plDayInput(d){return `<div class="pc-in"><input id="pl-day-in" placeholder="할 일 입력 후 Enter" aria-label="${fmtD(d)} 할 일" maxlength="120" data-enter="pl-day-add" data-id="${d}" value="${esc(F.plDayText)}"><button type="button" class="btn btn-sm" data-act="pl-day-add" data-id="${d}">추가</button></div>`;}
 const plDots=x=>`<span class="pc-dots" aria-hidden="true">${x.todo.slice(0,2).map(()=>"<i></i>").join("")}${x.due.length?'<i class="due"></i>':""}</span>`;
 const plLegend=extra=>`<div class="pc-legend"><span><i></i>내 할 일</span><span><i class="due"></i>마감 업무</span>${extra||""}</div>`;
 function plWeekHtml(){
@@ -6134,10 +6141,10 @@ function plMonthHtml(){
   const days=[];for(let d=start;d<=last||days.length%7;d=addDaysStr(d,1))days.push(d);
   const of=plByDay(days[0],days[days.length-1]),pick=of(sel);
   const cell=d=>{
-    const x=of(d),rows=[...x.due.map(t=>[t.title,"due "+(t.status==="완료"?"done":t.due<today?"late":"")]),...x.todo.map(i=>[i.text,i.done?"done":""])],n=rows.length>3?2:3;
+    const x=of(d),rows=[...x.due.map(t=>[t.title,"due "+(t.status==="완료"?"done":t.due<today?"late":"")]),...x.todo.map(i=>[i.text,i.done?"done":"",i.id])],n=rows.length>3?2:3;
     const say=[`${+d.slice(5,7)}월 ${+d.slice(8)}일 ${plDn(d)}요일`,x.todo.length?`할 일 ${x.todo.length}건`:"",x.due.length?`마감 ${x.due.length}건`:""].filter(Boolean).join(", ");
     return `<button type="button" class="pc-cell ${monKey(d)===F.plM?"":"out"} ${d===today?"today":""} ${plDn(d)==="일"?"sun":""}" data-act="pl-day" data-v="${d}" aria-pressed="${d===sel}" aria-label="${say}"><b>${+d.slice(8)}</b>${plDots(x)}
-      <span class="pc-pills">${rows.slice(0,n).map(([t,c])=>`<span class="pc-pill ${c}">${esc(t)}</span>`).join("")}${rows.length>3?`<span class="pc-more">+${rows.length-2}건</span>`:""}</span></button>`;
+      <span class="pc-pills">${rows.slice(0,n).map(([t,c,id])=>`<span class="pc-pill ${c}"${id?` data-pl-id="${esc(id)}"`:""}>${esc(t)}</span>`).join("")}${rows.length>3?`<span class="pc-more">+${rows.length-2}건</span>`:""}</span></button>`;
   };
   const tasks=visTasks(),doneCnt=tasks.filter(t=>t.status==="완료"&&monKey(taskDoneDay(t)||"0000-00")===F.plM).length,dueCnt=tasks.filter(t=>t.due&&monKey(t.due)===F.plM&&t.status!=="완료").length;
   const fin=canFinance()?finSum(DB.finance.filter(f=>monKey(f.date)===F.plM)):null;
@@ -22915,12 +22922,12 @@ document.addEventListener("click",e=>{
       }).catch(e=>{b.disabled=false;if(e.code==="self")toast("운영자 워크스페이스에는 할 수 없는 작업이에요.");else if(e.code==="bad-state")toast("이미 처리된 항목이에요. 새로고침해 주세요.");else ADM.fail(e);});
       break;}
     case"brief-plan":go("#/plan");break;
-    case"pl-mode":F.plMode=b.dataset.v;F.plAdd="";route();break;
+    case"pl-mode":F.plMode=b.dataset.v;F.plAdd="";F.plDayText="";route();break;
     case"pl-day":F.plSel=b.dataset.v;F.plM=monKey(F.plSel);route();$(`.pc-cell[data-v="${F.plSel}"]`)?.focus({preventScroll:true});break;
     case"pl-open-day":F.plD=b.dataset.v;F.plMode="d";F.plAdd="";route();window.scrollTo(0,0);break;
     case"pl-jump":$(`.pc-day[data-pl-date="${b.dataset.v}"]`)?.scrollIntoView({block:"start",behavior:"smooth"});break;
-    case"pl-day-open":F.plAdd=b.dataset.v;route();$("#pl-day-in")?.focus();break;
-    case"pl-day-add":{const inp=$("#pl-day-in"),tx=inp.value.trim();if(!tx){inp.focus();break;}const now=new Date().toISOString();DB.plans.push({id:uid("p"),memberId:ME.id,scope:"d",key:id,type:"item",text:tx,done:false,createdAt:now,updatedAt:now});saveDB();route();
+    case"pl-day-open":F.plAdd=b.dataset.v;F.plDayText="";route();$("#pl-day-in")?.focus();break;
+    case"pl-day-add":{const inp=$("#pl-day-in"),tx=inp.value.trim();if(!tx){inp.focus();break;}const now=new Date().toISOString();DB.plans.push({id:uid("p"),memberId:ME.id,scope:"d",key:id,type:"item",text:tx,done:false,createdAt:now,updatedAt:now});F.plDayText="";saveDB();route();
       const next=$("#pl-day-in");if(next){next.focus({preventScroll:true});next.scrollIntoView({block:"nearest"});}
       break;}
     case"pl-nav":plNav(Number(b.dataset.d));route();break;
@@ -23179,8 +23186,81 @@ document.addEventListener("input",e=>{
   if(again){again.focus();const L=again.value.length;again.setSelectionRange(L,L);}
 });
 // 노트를 적던 중에 화면이 다시 그려져도 적던 글을 유지해요 (저장하면 비워요)
-document.addEventListener("input",e=>{if(e.target.id==="pl-note")F.plDrafts[plDraftKey()]=e.target.value;});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.isComposing&&e.target.id==="pl-day-in"&&F.plMode==="w"){const d=F.plAdd;F.plAdd="";route();$(`.pc-add[data-v="${d}"]`)?.focus({preventScroll:true});}});
+document.addEventListener("input",e=>{if(e.target.id==="pl-note")F.plDrafts[plDraftKey()]=e.target.value;else if(e.target.id==="pl-day-in")F.plDayText=e.target.value;});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.isComposing&&e.target.id==="pl-day-in"&&F.plMode==="w"){const d=F.plAdd;F.plAdd="";F.plDayText="";route();$(`.pc-add[data-v="${d}"]`)?.focus({preventScroll:true});}});
+/* 플랜 달력: 내 할 일을 다른 날짜로 끌어 옮기기 — 마우스는 바로 끌고, 터치는 길게 누른 뒤 끌어요. 마감 업무는 함께 보는 마감일이라 옮기지 않아요 */
+(()=>{
+  let st=null,hold=0,frame=0,skipClick=false;
+  const pick=t=>{const el=t instanceof Element&&!t.closest(".pc-x,input")?t.closest("[data-pl-id]"):null;return el&&DB?.plans.some(p=>p.id===el.dataset.plId)?el:null;};
+  const dateOf=el=>el?.dataset.plDate||el?.dataset.v||"";
+  function target(){
+    const el=document.elementFromPoint(st.x,st.y)?.closest(".pc-day,.pc-cell,.pc-dot")||null;
+    if(el!==st.over){st.over?.classList.remove("pc-drop");st.over=el;}
+    if(el)el.classList.toggle("pc-drop",dateOf(el)!==st.from);
+  }
+  function tick(){
+    if(!st?.on)return;
+    const step=st.y<90?-9:st.y>innerHeight-110?9:0;
+    if(step)scrollBy(0,step);
+    const w=st.ghost.offsetWidth;
+    st.ghost.style.transform=`translate(${Math.max(8,Math.min(st.x-w/2,innerWidth-w-8))}px,${st.y-st.ghost.offsetHeight-(st.touch?22:-14)}px)`;
+    target();frame=requestAnimationFrame(tick);
+  }
+  function begin(){
+    const p=DB.plans.find(x=>x.id===st.id);if(!p){st=null;return;}
+    st.on=true;st.from=p.key;st.ghost=document.createElement("div");st.ghost.className="pc-ghost";st.ghost.textContent=p.text;document.body.append(st.ghost);
+    st.el.classList.add("pc-moving");document.documentElement.classList.add("pl-dragging");
+    if(st.touch)navigator.vibrate?.(12);
+    tick();
+  }
+  function end(drop){
+    clearTimeout(hold);const s=st;if(!s)return;
+    if(!s.on){st=null;return;}
+    if(drop)target();
+    cancelAnimationFrame(frame);st=null;
+    s.ghost.remove();s.over?.classList.remove("pc-drop");s.el.classList.remove("pc-moving");document.documentElement.classList.remove("pl-dragging");
+    skipClick=true;setTimeout(()=>{skipClick=false;},0);   // 놓을 때 생기는 click이 체크나 날짜 선택으로 이어지지 않게
+    const to=drop?dateOf(s.over):"",p=DB.plans.find(x=>x.id===s.id);
+    if(!to||!p||p.key===to)return;
+    p.key=to;p.updatedAt=new Date().toISOString();saveDB();route();
+    toast(`${+to.slice(5,7)}월 ${+to.slice(8)}일 (${plDn(to)})로 옮겼어요.`);
+  }
+  document.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="touch"||e.button||st)return;
+    const el=pick(e.target);if(el)st={el,id:el.dataset.plId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,touch:false};
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!st||st.touch||e.pointerType==="touch")return;
+    if(!(e.buttons&1)){end(false);return;}
+    st.x=e.clientX;st.y=e.clientY;
+    if(!st.on&&Math.hypot(st.x-st.x0,st.y-st.y0)>6)begin();
+    if(st?.on)e.preventDefault();
+  });
+  document.addEventListener("pointerup",e=>{if(st&&!st.touch&&e.pointerType!=="touch")end(true);});
+  document.addEventListener("touchstart",e=>{
+    if(e.touches.length>1){end(false);return;}
+    const el=pick(e.target);if(!el)return;
+    const t=e.touches[0];st={el,id:el.dataset.plId,x:t.clientX,y:t.clientY,x0:t.clientX,y0:t.clientY,touch:true};
+    clearTimeout(hold);hold=setTimeout(()=>{if(st?.touch&&!st.on)begin();},350);
+    // 끄는 동안 화면이 다시 그려져도 이어지게 처음 누른 요소에서 받아요
+    const move=ev=>{
+      const m=ev.touches[0];if(!st?.touch)return;
+      st.x=m.clientX;st.y=m.clientY;
+      if(st.on)ev.preventDefault();
+      else if(Math.hypot(st.x-st.x0,st.y-st.y0)>10){clearTimeout(hold);st=null;}   // 길게 누르기 전에 움직이면 화면 넘기기예요
+    };
+    const done=ev=>{
+      e.target.removeEventListener("touchmove",move);e.target.removeEventListener("touchend",done);e.target.removeEventListener("touchcancel",done);
+      if(st?.on)ev.preventDefault();
+      end(ev.type==="touchend");
+    };
+    e.target.addEventListener("touchmove",move,{passive:false});e.target.addEventListener("touchend",done);e.target.addEventListener("touchcancel",done);
+  },{passive:true});
+  addEventListener("contextmenu",e=>{if(st?.touch)e.preventDefault();});
+  addEventListener("click",e=>{if(skipClick){skipClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+  addEventListener("keydown",e=>{if(e.key==="Escape"&&st?.on){e.preventDefault();e.stopImmediatePropagation();end(false);}},true);
+  addEventListener("blur",()=>end(false));
+})();
 let enterWait=null;
 function pressEnter(el){$(`[data-act="${el.dataset.enter}"]`+(el.dataset.id?`[data-id="${el.dataset.id}"]`:""))?.click();}
 document.addEventListener("keyup",e=>{
