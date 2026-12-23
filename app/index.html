@@ -539,13 +539,6 @@ details.schema pre{margin-top:10px}
 .m-box h2{font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px;margin-bottom:18px}
 .m-box label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:13px 0 5px}
 .m-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.sf-label-help{position:relative;display:flex;align-items:center;gap:6px;margin:13px 0 5px}
-.m-box .sf-label-help label{margin:0}
-.sf-help summary{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;color:var(--sub);font-size:12px;font-weight:700;line-height:1;list-style:none;cursor:pointer}
-.sf-help summary::-webkit-details-marker{display:none}
-.sf-help summary:hover,.sf-help[open] summary{border-color:var(--accent);color:var(--accent-deep)}
-.sf-help summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sf-help p{position:absolute;z-index:2;top:calc(100% + 4px);right:0;width:min(230px,60vw);padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 4px 14px #0002;color:var(--ink);font-size:12px;line-height:1.5}
 .m-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
 .m-foot .left{margin-right:auto}
 .store-detail-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -623,11 +616,10 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-list-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.4}
 .store-list-table thead{border-block:1px solid var(--line);color:var(--sub)}
 .store-list-table thead th{padding:10px 6px;font-weight:650}
-.store-list-col-name{width:34%}
-.store-list-col-context{width:20%}
-.store-list-col-status{width:14%}
-.store-list-col-work{width:14%}
-.store-list-col-check{width:18%}
+.store-list-col-name{width:42%}
+.store-list-col-context{width:26%}
+.store-list-col-status{width:16%}
+.store-list-col-work{width:16%}
 .store-list-row>th,.store-list-row>td{height:56px}
 .store-list-row{border-bottom:1px solid var(--line)}
 .store-list-row>th,.store-list-row>td{padding:10px 6px;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
@@ -636,7 +628,7 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
 .store-list-table tr>:last-child{padding-right:0}
 .store-list-brand{display:block;margin-top:2px;color:var(--sub);font-size:12px;font-weight:400}
 .store-list-name .store-card-link{font-size:14px;font-weight:700}
-.store-list-work,.store-list-check{font-variant-numeric:tabular-nums}
+.store-list-work{font-variant-numeric:tabular-nums}
 .store-list-narrow-label{display:none}
 .store-list-empty{padding:24px 0;border-top:1px solid var(--line);color:var(--sub);font-size:14px}
 .store-list-empty p{margin-top:4px}
@@ -648,13 +640,12 @@ a.store-attention-entry:hover .store-attention-title{color:#A8320D}
   .store-list-table,.store-list-table tbody{display:block}
   .store-list-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .store-list-table tbody{border-top:1px solid var(--line)}
-  .store-list-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"name name name status" "context work check check";gap:6px 14px;align-items:center;padding:12px 0}
+  .store-list-row{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"name name name status" "context work work work";gap:6px 14px;align-items:center;padding:12px 0}
   .store-list-row>th,.store-list-row>td{height:auto;padding:0}
   .store-list-name{grid-area:name}
   .store-list-status{grid-area:status;justify-self:end}
   .store-list-context{grid-area:context}
   .store-list-work{grid-area:work}
-  .store-list-check{grid-area:check}
   .store-list-narrow-label{display:inline;margin-inline-end:4px;color:var(--sub)}
   .store-card-link{display:inline-flex;align-items:center;min-height:36px}
 }
@@ -751,14 +742,9 @@ html[data-page=store] #view>.store-detail-section.hidden{display:none}
 .store-section-title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0 0 10px;font-size:16px;font-weight:750;letter-spacing:-.01em}
 .store-section-title .cnt{color:var(--sub);font-size:12px;font-weight:600}
 .store-section-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
-.store-check-row,.store-check-period{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.store-check-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .store-check-row{gap:6px 14px;font-size:14px}
-.store-check-period{color:var(--sub);font-size:13px}
-.store-check-period input{width:68px;padding:6px 8px}
-.store-check-row .store-check-state{color:var(--sub)}
-.store-check-row .store-check-state.due{color:var(--late);background:#FDEBE7;padding:3px 7px;border-radius:8px;font-weight:700}
 .store-check-row .btn{margin-left:auto;min-height:36px}
-.store-check-history{display:flex;gap:5px 12px;flex-wrap:wrap;margin-top:8px;color:var(--sub);font-size:12px;list-style:none}
 .store-detail-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 14px;margin:10px 0 12px;padding:10px 0;border-block:1px solid var(--line-soft)}
 .store-detail-metrics dt{color:var(--sub);font-size:12px;font-weight:600}
 .store-detail-metrics dd{font-size:16px;font-weight:750;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -4165,7 +4151,7 @@ const KINDS=[["member","members"],["project","projects"],["store","stores"],["ta
 /* 등급·모듈 — 서버가 state/sync 로 알려 줘요. 구버전 서버라면 예전처럼 프로 + 스페이스로 봐요 */
 const TIER0=()=>({plan:"pro",modules:["space"],limits:{brands:1000,members:1000,tokens:0},planUntil:"",legacy:true});
 const MOD_LABEL={space:"마이스토어",outsourcing:"거래",commerce:"마이셀러",tax:"마이택스",people:"피플",marketing:"마이마케팅",creator:"마이크리에이터",edu:"마이에듀"};
-const MOD_DESC={space:"매장·공간 운영 — 예약·영업, 일 마감, 근무·점검, 시설, 지점별 손익",outsourcing:"고객·거래, 견적 승인, 납품 확인, 청구·입금·미수금",commerce:"온라인 판매 — 주문·발송, 재고·수발주, 문의, 정산·손익",tax:"매출·비용·이익 구조, 현금흐름, KPI, 부가세·종소세 신고 자료, 증빙, 세금 달력, 절세·지원사업",people:"파트너·레퍼런스·명함, 근무표·출퇴근, 급여 계산과 임금명세서",marketing:"광고·홍보 채널과 캠페인, 광고비·클릭·전환 성과, 콘텐츠 달력, 키워드, 남은 실행안",creator:"채널 구독자·조회수, 협찬 건(조건·마감·입금), 콘텐츠 제작 일정, 수익, 단가표",edu:"반·시간표, 출결과 수업 기록, 수강료 청구·납부, 회차권, 상담 문의 (연락처 제외)"};
+const MOD_DESC={space:"매장·공간 운영 — 예약·영업, 일 마감, 근무·청소, 시설, 지점별 손익",outsourcing:"고객·거래, 견적 승인, 납품 확인, 청구·입금·미수금",commerce:"온라인 판매 — 주문·발송, 재고·수발주, 문의, 정산·손익",tax:"매출·비용·이익 구조, 현금흐름, KPI, 부가세·종소세 신고 자료, 증빙, 세금 달력, 절세·지원사업",people:"파트너·레퍼런스·명함, 근무표·출퇴근, 급여 계산과 임금명세서",marketing:"광고·홍보 채널과 캠페인, 광고비·클릭·전환 성과, 콘텐츠 달력, 키워드, 남은 실행안",creator:"채널 구독자·조회수, 협찬 건(조건·마감·입금), 콘텐츠 제작 일정, 수익, 단가표",edu:"반·시간표, 출결과 수업 기록, 수강료 청구·납부, 회차권, 상담 문의 (연락처 제외)"};
 const EXT_ROUTES=["commerce","tax","marketing","creator","edu"];   // 확장판 (켜고 끄는 것). 거래(outsourcing)·피플(people)·마이스토어(space)는 기본 기능이에요
 const tier=()=>MODE==="cloud"?(CLOUD.tier||TIER0()):{plan:"local",modules:[],limits:{brands:1000,members:1000,tokens:0},planUntil:""};
 const modOn=m=>MODE==="cloud"&&tier().modules.includes(m);
@@ -4381,19 +4367,6 @@ function projectTasks(pid){return DB.tasks.filter(t=>t.projectId===pid);}
 function storeById(id){return DB.stores.find(s=>s.id===id)||null;}
 function storeTasks(sid){return DB.tasks.filter(t=>t.storeId===sid);}
 function storeOpenCnt(sid){return DB.tasks.filter(t=>t.storeId===sid&&t.status!=="완료").length;}
-function lastCheckDate(s){return(s.checks&&s.checks.length)?s.checks[0].date:"";}
-function checkOver(s){
-  if(s.status!=="운영중")return 0;
-  let start=lastCheckDate(s);
-  if(!start){
-    const registeredAt=new Date(s.createdAt||"");
-    if(!Number.isFinite(registeredAt.getTime()))return 0;
-    start=cleanDate(s.createdAt)||todayStr(registeredAt);
-  }
-  const cycle=Number(s.checkCycleDays)||7;
-  const elapsed=-dday(start);
-  return elapsed>cycle?elapsed-cycle:0;
-}
 const canFinance=()=>ME&&(ME.role==="admin"||ME.role==="staff");
 function finOf(scope){return DB.finance.filter(f=>scope.projectId?f.projectId===scope.projectId:f.storeId===scope.storeId);}
 function finSum(list){let inc=0,exp=0;list.forEach(f=>{if(f.kind==="수입")inc+=f.amount;else exp+=f.amount;});return{inc,exp,net:inc-exp};}
@@ -4445,8 +4418,8 @@ function seedSample(adminId){
   const seedTasks=[cloud?["구성원 메뉴에서 팀원 초대하기","구성원 → 초대 링크를 보내거나 '구성원 추가'로 아이디를 바로 만들어 줘요. 역할(직원/협력사)에 따라 보이는 범위가 달라져요.","진행중"]:["구성원 메뉴에서 직원·협력사 아이디 발급","구성원 → 구성원 추가. 역할(직원/협력사)에 따라 보이는 범위가 달라져요.","진행중"],["첫 프로젝트 직접 만들어 보기","프로젝트 → 새 프로젝트. 브랜드·마감일·참여 구성원을 지정하세요.","대기"],["클로드 대화에서 업무 파일 만들기","연동·데이터 메뉴의 프롬프트를 복사해 클로드 대화에 붙여넣으면 .json 파일을 만들어 줘요.","대기"],["만든 파일을 연동·데이터에서 가져오기","파일을 올리면 미리보기 후 새 프로젝트 생성 또는 기존 프로젝트 업데이트를 선택할 수 있어요.","대기"],cloud?["전체 백업 파일 내려받기","연동·데이터 → 전체 백업. 데이터는 서버에 저장되지만 주기적으로 백업해 두면 언제든 복원할 수 있어요.","대기"]:["전체 백업 파일 내려받기","연동·데이터 → 전체 백업. 데이터는 브라우저에 저장되므로 주 1회 백업을 권장해요.","대기"],cloud?["휴대폰에서도 로그인해 보기","같은 주소로 휴대폰에서 로그인하면 바로 같은 화면이 열려요. 브라우저 메뉴의 '홈 화면에 추가'로 앱처럼 쓸 수 있어요.","대기"]:["협력사에 공유 파일 보내 보기","공유할 프로젝트만 골라 파일로 내보내고, 상대는 자기 화면에서 가져오기로 반영해요.","대기"]];
   seedTasks.forEach((s,i)=>DB.tasks.push({id:uid("t"),projectId:p1,title:s[0],detail:s[1],status:s[2],assigneeId:adminId,assigneeName:"",due:"",priority:i<2?"높음":"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
   const s1=uid("s");
-  DB.stores.push({id:s1,name:"샘플 지점 (연습용)",brand:DB.brands[0]||"기타",region:"서울",address:"",status:"운영중",managerId:adminId,memberIds:[],openDate:"",checkCycleDays:7,checks:[],notes:"매장 메뉴 사용법을 익히는 예시예요. 실제 지점 정보로 바꾸거나 삭제하세요.",links:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),source:"직접"});
-  [["매장 정보를 실제 지점으로 바꿔 보기","매장 상세의 수정 버튼에서 지역·담당·점검주기를 지정할 수 있어요."],["\u201c오늘 점검 완료\u201d 버튼 눌러 보기","점검 주기가 지나면 목록에서 경고로 표시돼요."]].forEach((x,i)=>DB.tasks.push({id:uid("t"),projectId:"",storeId:s1,title:x[0],detail:x[1],status:"대기",assigneeId:adminId,assigneeName:"",due:"",priority:"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
+  DB.stores.push({id:s1,name:"샘플 지점 (연습용)",brand:DB.brands[0]||"기타",region:"서울",address:"",status:"운영중",managerId:adminId,memberIds:[],openDate:"",checks:[],notes:"매장 메뉴 사용법을 익히는 예시예요. 실제 지점 정보로 바꾸거나 삭제하세요.",links:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),source:"직접"});
+  [["매장 정보를 실제 지점으로 바꿔 보기","매장 상세의 수정 버튼에서 지역·담당을 지정할 수 있어요."],["매장 업무 한 건 끝내 보기","운영 → 업무에서 상태를 완료로 바꾸면 매장 목록의 열린 업무 수가 줄어요."]].forEach((x,i)=>DB.tasks.push({id:uid("t"),projectId:"",storeId:s1,title:x[0],detail:x[1],status:"대기",assigneeId:adminId,assigneeName:"",due:"",priority:"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
 }
 
 /* ═══════════ 세션·게이트 ═══════════ */
@@ -4667,7 +4640,7 @@ function projectLocation(){
   try{return {id:decodeURIComponent(encoded),tab:PROJECT_PAGES.some(([key,,visible])=>key===tab&&(!visible||visible()))?tab:"overview"};}
   catch(e){return null;}
 }
-const STORE_PAGES=[["my","마이스토어"],["overview","매장 정보"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무·점검"]];
+const STORE_PAGES=[["my","마이스토어"],["overview","매장 정보"],["chat","채팅"],["reservations","예약"],["orders","발주"],["inventory","재고"],["staff","알바·근무"],["payables","업체 대금"],["work","업무"]];
 const STORE_CHAT_TOPICS={orders:"발주",reservations:"예약",staff:"알바"};
 // 매장 마이스토어 안의 채팅 탭에서 채널을 바꾸면 그 화면에 머뭐요
 const storeChatUrl=(id,channel,message="")=>(new RegExp("^#/store/"+encodeURIComponent(id).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"/my/chat(\\?|$)").test(location.hash)?"#/store/"+encodeURIComponent(id)+"/my/chat":storeUrl(id,"chat"))+"?"+new URLSearchParams(message?{channel,message}:{channel});
@@ -4782,12 +4755,11 @@ function storeCashflowUrl({month="",storeId="",scope="",direction=""}={}){
   return "#/stores/cashflow"+(query.size?"?"+query:"");
 }
 const moneyEntryUrl=(id,date)=>"#/money/entry?"+new URLSearchParams({id,month:monKey(date)});
-// 매장 탭(운영·예약·고객…)이 있으면 매장 정보에는 이 매장 자체의 정보만 둡니다. 마이스토어 요약·정기 점검·매장 업무는 운영 탭에 있습니다
+// 매장 탭(운영·예약·고객…)이 있으면 매장 정보에는 이 매장 자체의 정보만 둡니다. 마이스토어 요약·매장 업무는 운영 탭에 있습니다
 const storeTabsOn=()=>storePages().length>0;
 const STORE_SECTIONS=[
   ["info","기본 정보"],
-  ["operations","예약·점검·일 마감 관리",()=>modOn("space")&&canFinance()&&!storeTabsOn()],
-  ["checks","정기 점검",()=>!storeTabsOn()],
+  ["operations","예약·일 마감 관리",()=>modOn("space")&&canFinance()&&!storeTabsOn()],
   ["finance","매출·비용",canFinance],
   ["tasks","매장 업무",()=>!storeTabsOn()],
   ["notes","메모"],
@@ -5111,7 +5083,7 @@ function navList(){
     if(STORE_CHAT.workerHasStores())L.push(["store-chat","매장 채팅","◎"]);
     return L.length?L:[["space","오늘 할 일","▦","오늘"],["space/fac","시설·소모품","⚒","시설"]];
   }
-  if(ME&&ME.role==="facility")return[["space","현황","▦"],["space/fac","시설 관리","⚒","시설"],["space/clean","점검·청소 현황","▤","청소"]].concat(modOn("people")?[["people/me","내 근무","◷","근무"]]:[]);
+  if(ME&&ME.role==="facility")return[["space","현황","▦"],["space/fac","시설 관리","⚒","시설"],["space/clean","청소·체크 현황","▤","청소"]].concat(modOn("people")?[["people/me","내 근무","◷","근무"]]:[]);
   const L=NAV.slice(),mgr=!!ME&&(ME.role==="admin"||ME.role==="staff"),ins=[];
   if(MODE==="cloud"&&mgr&&modOn("outsourcing"))ins.push(["outsourcing","거래","◇"]);
   if(mgr)ins.push(["money","돈","₩"]);
@@ -5860,7 +5832,6 @@ const DASH_TIDY=(()=>{
 function vDashboard(){
   const vis=visibleProjects();
   const visStores=visibleStores();
-  const chkNeed=visStores.filter(x=>checkOver(x)>0).length;
   const visIds=new Set(vis.map(p=>p.id));
   const running=vis.filter(p=>p.status==="진행중").length;
   const scope=isAdmin()?DB.tasks:DB.tasks.filter(t=>t.assigneeId===ME.id);
@@ -5967,12 +5938,11 @@ function vDashboard(){
         <h2 id="dash-stores-title">매장 한눈에 <span class="cnt">운영 ${visStores.filter(x=>x.status==="운영중").length}곳 / 전체 ${visStores.length}곳</span></h2>
         <button type="button" class="btn btn-sm btn-ghost" data-act="go-stores">매장 전체 보기 →</button>
       </div>
-      ${chkNeed?`<p class="hint d-late">점검 필요 ${chkNeed}곳</p>`:""}
-      ${visStores.slice().sort((a,b)=>checkOver(b)-checkOver(a)).slice(0,5).map(x=>{const ov=checkOver(x);const oc=storeOpenCnt(x.id);return`
+      ${visStores.slice().sort((a,b)=>storeOpenCnt(b.id)-storeOpenCnt(a.id)).slice(0,5).map(x=>{const oc=storeOpenCnt(x.id);return`
         <button type="button" class="pj-line" data-act="open-store" data-id="${esc(x.id)}">
           <span class="pj-nm">${esc(x.name)}</span>
           <span class="dash-row-note">${esc(x.region||"미지정")}</span>
-          ${ov?`<span class="d-late" style="font-size:12px;white-space:nowrap">점검 +${ov}일</span>`:pill(x.status)}
+          ${pill(x.status)}
           <span class="pj-fr">${oc?oc+"건":""}</span>
         </button>`;}).join("")}
     </section>`:""}
@@ -6325,7 +6295,7 @@ function vMoney(){
 
 /* ═══════════ 확장판 — 업종과 하는 일에 맞춰 필요한 것만 켜요 ═══════════ */
 const EXT_CAT=[
-  {id:"space",name:"마이스토어",color:"#1F7A5A",ico:"▦",who:"자영업자 · 점주 · 공간 운영자",one:"매장과 공간을 하루 단위로 굴려요",pts:["업종 4가지 — 음식·카페, 소매·무인매장, 예약형 매장, 공간대여·숙박","예약·영업 달력과 채널별 수수료","일 마감(매출·시재)과 오픈·마감 점검","근무자 화면 — 고객 정보와 금액은 가지 않아요","시설 신고·처리, 지점별 손익 → 돈"]},
+  {id:"space",name:"마이스토어",color:"#1F7A5A",ico:"▦",who:"자영업자 · 점주 · 공간 운영자",one:"매장과 공간을 하루 단위로 굴려요",pts:["업종 4가지 — 음식·카페, 소매·무인매장, 예약형 매장, 공간대여·숙박","예약·영업 달력과 채널별 수수료","일 마감(매출·시재)과 오픈·마감 체크","근무자 화면 — 고객 정보와 금액은 가지 않아요","시설 신고·처리, 지점별 손익 → 돈"]},
   {id:"commerce",name:"마이셀러",color:"#0E8A8A",ico:"▧",who:"온라인 판매자 · 부업 셀러 · 소규모 도소매",one:"주문·재고·발송·정산을 하루 한 번에 끝내요",pts:["채널별 주문 엑셀을 열 이름으로 자동 맞춤","상품·재고, 공급처 발주와 입고","송장 일괄 처리, 발송 담당 화면(금액 미전송)","문의·반품·교환","채널별 손익과 정산 대사 → 돈"]},
   {id:"tax",name:"마이택스",color:"#6B4ED6",ico:"§",who:"개인·법인 사업자 · 3.3% 프리랜서 · 여러 사업자를 가진 분",one:"매출·비용·이익과 세금 준비를 한 화면에서 챙겨요",pts:["손익 구조를 내 사업에 맞게 — 매출원가·수수료·인건비 항목을 직접 정해요","매출 흐름·현금흐름 그래프, 기간별 KPI 목표와 달성률","부가세·종소세 신고 자료 — 사업자별로 나누고, 사업과 무관한 돈은 사유를 남겨 빼요","홈택스 엑셀을 올리면 세금계산서·현금영수증·카드 자료와 자동 대조","세금 달력(휴대폰 일정으로 내보내기), 절세 체크리스트, 지원사업 찾기"]},
   {id:"people",name:"피플",color:"#C2410C",ico:"◉",who:"파트너와 일하는 프리랜서 · 아르바이트·직원·건당 근무자를 쓰는 사업자",one:"함께 일하는 사람과 근무·급여를 한곳에서 관리해요",pts:["파트너 평가·레퍼런스 체크·협업 이력, 명함 사진과 글자 붙여넣기","근무표·출퇴근(휴대폰으로, 매장 위치 확인)","시급·일급·주급·월급·건당 급여 자동 계산 — 주휴수당, 4대보험·3.3%·일용직 공제","임금명세서 링크, 근로계약서 인쇄, 지급하면 인건비가 돈 메뉴로"]},
@@ -6784,14 +6754,14 @@ function vStores(){
   if(F.stBrand!=="전체")list=list.filter(x=>(x.brand||"기타")===F.stBrand);
   if(F.stRegion!=="전체")list=list.filter(x=>(x.region||"미지정")===F.stRegion);
   if(F.stQ){const q=norm(F.stQ);list=list.filter(x=>storeSearchKey(x).includes(q));}
-  list.sort((a,b)=>checkOver(b)-checkOver(a)||(a.region||"").localeCompare(b.region||"")||a.name.localeCompare(b.name));
-  const runN=all.filter(x=>x.status==="운영중").length,prepN=all.filter(x=>x.status==="오픈준비").length,chk=all.filter(x=>checkOver(x)>0).length;
+  list.sort((a,b)=>(a.region||"").localeCompare(b.region||"")||a.name.localeCompare(b.name));
+  const runN=all.filter(x=>x.status==="운영중").length,prepN=all.filter(x=>x.status==="오픈준비").length;
   const canCreate=ME.role!=="partner";
   const extraFilters=Number(F.stBrand!=="전체")+Number(F.stRegion!=="전체");
   const filtered=Boolean(extraFilters||F.stQ||F.stStatus!=="전체");
   return `
   <section class="store-directory" data-store-directory aria-label="매장 목록">
-  ${storesHead("list",`운영중 ${runN} · 오픈준비 ${prepN}${chk?` · <span class="d-late">점검 필요 ${chk}</span>`:""} · 전체 ${all.length}곳`,canCreate?'<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>':"")}
+  ${storesHead("list",`운영중 ${runN} · 오픈준비 ${prepN} · 전체 ${all.length}곳`,canCreate?'<button class="btn btn-pri" data-act="new-store">＋ 새 매장</button>':"")}
   ${LAYOUT.enabled()?storesHub("list"):""}
   <div class="store-list-toolbar">
     <input type="search" placeholder="매장 검색" aria-label="매장 검색" value="${esc(F.stQ)}" data-act="f-st-q">
@@ -6811,20 +6781,17 @@ function vStores(){
       <th class="store-list-col-status" scope="col" role="columnheader">상태</th>
       <th class="store-list-col-context" scope="col" role="columnheader">담당</th>
       <th class="store-list-col-work" scope="col" role="columnheader">열린 업무</th>
-      <th class="store-list-col-check" scope="col" role="columnheader">점검</th>
     </tr></thead>
     <tbody role="rowgroup">${list.map(store=>{
-      const overdue=checkOver(store),openCount=storeOpenCnt(store.id),lastCheck=lastCheckDate(store);
-      const check=overdue?`<span class="d-late">+${overdue}일 지남</span>`:lastCheck?fmtD(lastCheck):"기록 없음";
+      const openCount=storeOpenCnt(store.id);
       return `<tr class="store-list-row" role="row" data-store-id="${esc(store.id)}">
         <th class="store-list-name" scope="row" role="rowheader"><a class="store-card-link" href="${esc(storeUrl(store.id))}">${esc(store.name)}</a><span class="store-list-brand">${esc(store.brand||"기타")} · ${esc(store.region||"지역 미지정")}</span></th>
         <td class="store-list-status" role="cell">${pill(store.status)}</td>
         <td class="store-list-context" role="cell"><span class="store-list-narrow-label" aria-hidden="true">담당</span>${store.managerId?esc(memberName(store.managerId)):'<span class="store-list-muted">미배정</span>'}</td>
         <td class="store-list-work" role="cell"><span class="store-list-narrow-label" aria-hidden="true">열린 업무</span>${openCount}건</td>
-        <td class="store-list-check" role="cell"><span class="store-list-narrow-label" aria-hidden="true">점검</span>${store.status==="운영중"?check:"해당 없음"}</td>
       </tr>`;
     }).join("")}</tbody></table></div>`
-  :`<div class="store-list-empty"><b>표시할 매장이 없어요</b><p>${filtered?"선택한 조건에 해당하는 매장이 없어요.":canCreate?"첫 매장을 등록하면 예약·점검·마감·손익을 매장별로 관리해요. 지점이 많으면 연동·데이터 메뉴에서 파일로 한 번에 가져올 수 있어요.":"배정된 매장이 생기면 여기에 표시돼요."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?'<button class="btn btn-pri" type="button" data-act="new-store">＋ 첫 매장 등록하기</button>':""}</div>`}
+  :`<div class="store-list-empty"><b>표시할 매장이 없어요</b><p>${filtered?"선택한 조건에 해당하는 매장이 없어요.":canCreate?"첫 매장을 등록하면 예약·일 마감·손익을 매장별로 관리해요. 지점이 많으면 연동·데이터 메뉴에서 파일로 한 번에 가져올 수 있어요.":"배정된 매장이 생기면 여기에 표시돼요."}</p>${filtered?'<button class="btn btn-sm" type="button" data-act="reset-store-filters">필터 초기화</button>':canCreate?'<button class="btn btn-pri" type="button" data-act="new-store">＋ 첫 매장 등록하기</button>':""}</div>`}
   </section>
   ${LAYOUT.enabled()&&canUseStoreOperations()?vStoreAttention():""}`;
 }
@@ -7119,7 +7086,6 @@ function vStoreDetail(st,page){
   const ts=storeTasks(st.id).sort((a,b)=>TASK_ST.indexOf(a.status)-TASK_ST.indexOf(b.status)||(a.due||"9999").localeCompare(b.due||"9999"));
   const cmts=page==="overview"?DB.comments.filter(c=>c.storeId===st.id):[];
   const editable=canEditStore(st),workable=canWorkStore(st);
-  const ov=checkOver(st),lc=lastCheckDate(st);
   const sections={
     info:`<section class="store-detail-section" data-store-section="info" aria-labelledby="store-info-heading">
     <h2 class="store-section-title" id="store-info-heading">기본 정보${editable?`<span class="store-section-actions"><button class="btn btn-sm btn-ghost" data-act="edit-store" data-id="${esc(st.id)}">수정</button></span>`:""}</h2>
@@ -7137,16 +7103,6 @@ function vStoreDetail(st,page){
     </dl>
   </section>`,
     operations:`<section class="store-detail-section" id="sp-store-slot" data-store-section="operations" data-sid="${esc(st.id)}"></section>`,
-    checks:`<section class="store-detail-section" data-store-section="checks" aria-labelledby="store-check-heading">
-    <h2 class="store-section-title" id="store-check-heading">정기 점검</h2>
-    <div class="store-check-row">
-      <span>마지막 점검 <b class="mono">${lc?fmtD(lc):"기록 없음"}</b></span>
-      ${editable?`<label class="store-check-period">주기 <input type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}" data-act="store-cycle" data-id="${esc(st.id)}" aria-label="점검 주기(일)">일</label>`:st.status==="운영중"?`<span class="store-check-state">주기 ${Number(st.checkCycleDays||7)}일</span>`:""}
-      ${st.status==="운영중"&&ov?`<span class="store-check-state due">${ov}일 지남</span>`:""}
-      ${workable?`<button class="btn btn-sm ${ov?"btn-pri":""}" data-act="check-done" data-id="${esc(st.id)}">오늘 점검 완료</button>`:""}
-    </div>
-    ${(st.checks||[]).length?`<ul class="store-check-history" aria-label="최근 점검 기록">${st.checks.slice(0,6).map(c=>`<li>${fmtD(c.date)} · ${esc(memberName(c.byId))}</li>`).join("")}</ul>`:""}
-  </section>`,
     finance:page==="overview"&&canFinance()?(()=>{const mk=F.stMonth;const list=DB.finance.filter(f=>f.storeId===st.id&&monKey(f.date)===mk).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));const fs=finSum(list);const tgt=Number(st.monthlyTarget)||0;const rate=tgt?Math.round(fs.inc/tgt*100):0;
   const bars=[];for(let i=5;i>=0;i--){const k=monShift(mk,-i);const v=storeMonth(st.id,k).inc;bars.push({k,v});}const mx=Math.max(1,...bars.map(b=>b.v));return`
   <section class="store-detail-section" data-store-section="finance" aria-labelledby="store-finance-heading">
@@ -7196,7 +7152,7 @@ function vStoreDetail(st,page){
     <div class="cmt-add"><input id="scmt-in" aria-label="의견" placeholder="의견 입력 후 Enter 또는 등록" maxlength="500" data-enter="scmt-add" data-id="${st.id}"><button class="btn" data-act="scmt-add" data-id="${st.id}">등록</button></div>
   </section>`
   };
-  return page==="work"?sections.tasks+sections.checks:LAYOUT.renderSections(sections);
+  return page==="work"?sections.tasks:LAYOUT.renderSections(sections);
 }
 
 /* ═══════════ 매장별 발주 ═══════════ */
@@ -10372,7 +10328,7 @@ function vData(){
   </div>
   ${MODE==="cloud"&&!isAdmin()?"":`<div class="card" data-jump-to="backup">
     <h2>백업·복원</h2>
-    <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">${MODE==="cloud"?"데이터는 서버에 저장되지만, 주기적으로 백업 파일을 받아 두면 언제든 복원하거나 다른 곳으로 옮길 수 있어요. 마이스토어(예약·점검·일 마감·시설·손익)와 마이셀러 데이터도 함께 들어가요. 복원하면 다른 구성원은 다시 로그인해야 해요.":"데이터는 이 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우면 사라질 수 있으니 주 1회 이상 백업을 권장해요."}</div>
+    <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">${MODE==="cloud"?"데이터는 서버에 저장되지만, 주기적으로 백업 파일을 받아 두면 언제든 복원하거나 다른 곳으로 옮길 수 있어요. 마이스토어(예약·일 마감·시설·손익)와 마이셀러 데이터도 함께 들어가요. 복원하면 다른 구성원은 다시 로그인해야 해요.":"데이터는 이 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우면 사라질 수 있으니 주 1회 이상 백업을 권장해요."}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-pri" data-act="backup">전체 백업 내려받기</button>
       ${isAdmin()?`<button class="btn" data-act="restore">백업 파일로 복원</button>`:""}
@@ -10513,7 +10469,7 @@ function applyImport(){
     if(mode==="new"){
       const bn=x.brand?String(x.brand).trim():"기타";
       if(bn&&!DB.brands.includes(bn))DB.brands.push(bn);
-      target={id:uid("s"),name:String(x.name).trim(),brand:bn,region:String(x.region||"").trim(),address:String(x.address||"").trim(),status:pickSt(x.status,STORE_ST,"운영중"),managerId:mgr?mgr.id:"",managerName:mgr?"":String(x.manager||"").trim(),memberIds:[],openDate:cleanDate(x.openDate),checkCycleDays:7,checks:[],notes:String(x.notes||"").trim(),links:(Array.isArray(x.links)?x.links:[]).filter(l=>l&&l.url).map(l=>({title:String(l.title||"").trim(),url:String(l.url).trim()})),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),source:"claude"};
+      target={id:uid("s"),name:String(x.name).trim(),brand:bn,region:String(x.region||"").trim(),address:String(x.address||"").trim(),status:pickSt(x.status,STORE_ST,"운영중"),managerId:mgr?mgr.id:"",managerName:mgr?"":String(x.manager||"").trim(),memberIds:[],openDate:cleanDate(x.openDate),checks:[],notes:String(x.notes||"").trim(),links:(Array.isArray(x.links)?x.links:[]).filter(l=>l&&l.url).map(l=>({title:String(l.title||"").trim(),url:String(l.url).trim()})),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),source:"claude"};
       if(Number(x.monthlyTarget)>0)target.monthlyTarget=Math.round(Number(x.monthlyTarget));
       DB.stores.push(target);nS++;
     }else{
@@ -10648,7 +10604,7 @@ function applyShare(data){
   (data.stores||[]).forEach(ss=>{
     let ex=storeById(ss.id)||DB.stores.find(y=>norm(y.name)===norm(ss.name)&&norm(y.brand||"")===norm(ss.brand||""));
     if(ex){
-      if((ss.updatedAt||"")>(ex.updatedAt||"")){ex.status=ss.status;ex.region=ss.region;ex.address=ss.address;ex.notes=ss.notes;ex.openDate=ss.openDate;ex.checkCycleDays=ss.checkCycleDays||ex.checkCycleDays;ex.links=ss.links||[];if(Array.isArray(ss.checks)&&ss.checks.length&&(!ex.checks||!ex.checks.length||ss.checks[0].date>ex.checks[0].date))ex.checks=ss.checks;ex.updatedAt=ss.updatedAt;uS++;}
+      if((ss.updatedAt||"")>(ex.updatedAt||"")){ex.status=ss.status;ex.region=ss.region;ex.address=ss.address;ex.notes=ss.notes;ex.openDate=ss.openDate;ex.links=ss.links||[];if(Array.isArray(ss.checks)&&ss.checks.length&&(!ex.checks||!ex.checks.length||ss.checks[0].date>ex.checks[0].date))ex.checks=ss.checks;ex.updatedAt=ss.updatedAt;uS++;}
     }else{
       const own=mapAssignee(ss.managerId);
       DB.stores.push({...ss,managerId:own.id||"",managerName:own.name||ss.managerName||"",memberIds:(ss.memberIds||[]).map(id=>mapAssignee(id).id).filter(Boolean),source:ss.source||"공유"});nS++;
@@ -10803,7 +10759,7 @@ function finCSV(){
 }
 function storeFormModal(st){
   const isNew=!st;
-  st=st||{name:"",brand:DB.brands[0],region:"",address:"",status:"운영중",managerId:ME.id,memberIds:[],openDate:"",checkCycleDays:7,links:[],notes:""};
+  st=st||{name:"",brand:DB.brands[0],region:"",address:"",status:"운영중",managerId:ME.id,memberIds:[],openDate:"",links:[],notes:""};
   const target=Number(st.monthlyTarget);
   openModal(`
   <h2><span class="bars"></span>${isNew?"새 매장 등록":"매장 정보 수정"}</h2>
@@ -10814,15 +10770,6 @@ function storeFormModal(st){
     <div><label>상태</label><select id="sf-status">${stOpts(STORE_ST,st.status)}</select></div>
     <div><label>담당</label><select id="sf-manager">${assigneeOpts(st.managerId)}</select></div>
     <div><label>오픈일</label><input id="sf-open" type="date" value="${esc(st.openDate||"")}"></div>
-    <div>
-      <div class="sf-label-help">
-        <label for="sf-cycle">점검 주기(일)</label>
-        <details class="sf-help"><summary aria-label="점검 주기 도움말">?</summary>
-          <p>첫 점검 전에는 매장 등록일부터, 이후에는 마지막 점검 완료일부터 계산해요. 7을 입력하면 7일마다 점검해요.</p>
-        </details>
-      </div>
-      <input id="sf-cycle" type="number" min="1" max="90" value="${Number(st.checkCycleDays||7)}">
-    </div>
     ${canFinance()?`<div><label for="sf-target">월 목표 매출(원)</label><input id="sf-target" type="text" inputmode="numeric" value="${target&&Number.isFinite(target)?sfTargetText(target):""}" placeholder="선택"></div>`:""}
   </div>
   <label>주소</label><input id="sf-addr" value="${esc(st.address||"")}" maxlength="80" placeholder="선택 입력">
@@ -10857,7 +10804,7 @@ function sfSave(id){
   let brand=$("#sf-brand").value;if(brand==="__new")brand=DB.brands[0]||"기타";
   const memberIds=$$("#m-box .mem-check input:checked").map(c=>c.value);
   const links=$("#sf-links").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.indexOf("|");return i>-1?{title:x.slice(0,i).trim(),url:x.slice(i+1).trim()}:{title:"",url:x};}).filter(l=>l.url);
-  const vals={name,brand,region,status:$("#sf-status").value,managerId:$("#sf-manager").value,memberIds,openDate:$("#sf-open").value,checkCycleDays:Math.min(90,Math.max(1,Number($("#sf-cycle").value)||7)),address:$("#sf-addr").value.trim(),links,updatedAt:new Date().toISOString()};
+  const vals={name,brand,region,status:$("#sf-status").value,managerId:$("#sf-manager").value,memberIds,openDate:$("#sf-open").value,address:$("#sf-addr").value.trim(),links,updatedAt:new Date().toISOString()};
   const target=$("#sf-target");
   if(canFinance()&&target){
     const raw=target.value.replace(/,/g,"").trim();
@@ -10893,7 +10840,7 @@ function memberFormModal(m){
     <div><label>소속</label><input id="mf-org" value="${esc(m.org||"")}" maxlength="30" placeholder="예: 본사 / 외부 협력사명"></div>
   </div>
   <label>역할</label><select id="mf-role">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===m.role?"selected":""}>${v}</option>`).join("")}</select>
-  <div style="font-size:12.5px;color:var(--faint);margin-top:5px">직원은 참여·담당 프로젝트를, 협력사는 참여자로 지정된 프로젝트만 봐요. 현장 근무자는 점검·청소·마감(마이스토어)·발송(마이셀러) 화면만, 시설 담당은 마이스토어의 시설·청소 현황만 써요.</div>
+  <div style="font-size:12.5px;color:var(--faint);margin-top:5px">직원은 참여·담당 프로젝트를, 협력사는 참여자로 지정된 프로젝트만 봐요. 현장 근무자는 체크·청소·마감(마이스토어)·발송(마이셀러) 화면만, 시설 담당은 마이스토어의 시설·청소 현황만 써요.</div>
   <div class="m-grid2">
     <div><label>로그인 아이디</label><input id="mf-id" value="${esc(m.loginId||"")}" maxlength="24" autocapitalize="none" placeholder="${MODE==="cloud"?"영문 소문자·숫자 4~20자":"영문·숫자 4자 이상"}"></div>
     <div><label>${isNew?"임시 비밀번호":"비밀번호 (변경 시에만)"}</label><input id="mf-pw" type="text" maxlength="64" placeholder="${isNew?(MODE==="cloud"?"6자 이상":"4자 이상"):"비워 두면 유지"}"></div>
@@ -11280,17 +11227,17 @@ async function setSave(button){
 }
 
 /* ═══════════ 마이스토어 — 공간 운영 (예약 → 청소 배정 → 체크리스트 → 확인 → 손익) ═══════════
-   지점은 마이웍스 매장 중 "예약·점검·일 마감 관리"를 시작한 곳, 근무자는 구성원(청소 근무자·시설 담당)입니다.
+   지점은 마이웍스 매장 중 "예약·일 마감 관리"를 시작한 곳, 근무자는 구성원(청소 근무자·시설 담당)입니다.
    데이터는 서버에서 기간 단위로 받아 쓰며, 근무자 화면에는 예약자 정보·금액이 오지 않아요. */
 const SPACE=(()=>{
 const SLOT_LABEL={day:"낮타임",night:"밤타임",allday:"올데이",etc:"기타"};
 const SLOT_SHORT={day:"낮",night:"밤",allday:"올",etc:"기"};
 const CLEAN_ST={todo:"대기",done:"확인 대기",redo:"보완 요청",confirmed:"확인 완료",skip:"생략"};
-const KIND_LABEL={day:"정식 청소",night:"정식 청소",allday:"정식 청소",mid:"중간 정리",etc:"청소",open:"오픈 점검",close:"마감 점검"};
-// 마이스토어 업종 — 화면은 하나, 업종마다 점검 항목·결제수단·예약 방식이 다릅니다
+const KIND_LABEL={day:"정식 청소",night:"정식 청소",allday:"정식 청소",mid:"중간 정리",etc:"청소",open:"오픈 체크",close:"마감 체크"};
+// 마이스토어 업종 — 화면은 하나, 업종마다 체크 항목·결제수단·예약 방식이 다릅니다
 const BTYPE={
-  food:{name:"음식·카페",ico:"☕",ex:"식당 · 카페 · 주점 · 배달 전문점",desc:"오픈·마감 점검과 일 마감(결제수단별 매출·시재)으로 하루를 닫아요.",guest:"손님 수"},
-  retail:{name:"소매·무인매장",ico:"▤",ex:"편의점 · 무인 아이스크림·카페 · 꽃집 · 반려용품",desc:"순회 점검과 일 마감, 소모품 부족 알림이 중심이에요.",guest:"결제 건수"},
+  food:{name:"음식·카페",ico:"☕",ex:"식당 · 카페 · 주점 · 배달 전문점",desc:"오픈·마감 체크와 일 마감(결제수단별 매출·시재)으로 하루를 닫아요.",guest:"손님 수"},
+  retail:{name:"소매·무인매장",ico:"▤",ex:"편의점 · 무인 아이스크림·카페 · 꽃집 · 반려용품",desc:"일 마감과 소모품 부족 알림이 중심이에요.",guest:"결제 건수"},
   appt:{name:"예약형 매장",ico:"✂",ex:"미용실 · 네일·피부관리 · 필라테스·PT · 스튜디오",desc:"담당자별 시간 예약과 노쇼 기록, 일 마감을 함께 써요.",guest:"방문 고객 수"},
   space:{name:"공간대여·숙박",ico:"▦",ex:"파티룸 · 스터디룸 · 연습실 · 게스트하우스·펜션",desc:"예약이 들어오면 청소 일정이 자동으로 생기고, 근무자가 체크리스트를 제출해요.",guest:"이용 팀 수"}
 };
@@ -11364,7 +11311,7 @@ let BRC=null;
 function branchList(){
   if(mgr()&&DB&&Array.isArray(DB.stores)){   // 관리자 화면은 매장 정보를 바로 반영
     const by=new Map(SP.branches.map(b=>[b.id,b]));
-    return DB.stores.map(s=>{const b=by.get(s.id)||{id:s.id,on:0,alias:"",scode:"",worker:"",std:null,buf:null,mid:"",slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0};return Object.assign({},b,{name:s.name,region:s.region||"",status:s.status||"운영중",brand:s.brand||""});});
+    return DB.stores.map(s=>{const b=by.get(s.id)||{id:s.id,on:0,alias:"",scode:"",worker:"",std:null,buf:null,mid:"",slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0,chk:0};return Object.assign({},b,{name:s.name,region:s.region||"",status:s.status||"운영중",brand:s.brand||""});});
   }
   return SP.branches;
 }
@@ -11385,6 +11332,9 @@ const numOr=(v,d)=>(v!=null&&v!==""&&isFinite(+v))?+v:d;
 const btype=bid=>{const b=bById(bid);return(b&&b.type)||SP.settings.biz||"space";};
 const isSpaceBr=bid=>btype(bid)==="space";
 const dailyBr=()=>activeBr().filter(b=>btype(b.id)!=="space"||b.daily);
+// 오픈·마감 체크는 지점 설정에서 켠 지점에만 나와요
+const chkBr=()=>activeBr().filter(b=>b.chk);
+const workNoun=()=>chkBr().length?(spaceBr().length?"청소·체크":"오픈·마감 체크"):"청소";
 const spaceBr=()=>activeBr().filter(b=>isSpaceBr(b.id));
 const apptBr=()=>activeBr().filter(b=>["appt","food"].includes(btype(b.id)));
 const onlyDaily=()=>activeBr().length>0&&!spaceBr().length;
@@ -11502,9 +11452,9 @@ function deriveTasks(){
     }else if(r.slot==="allday")tasks.push(mk(r,"allday",r.res_date,win(bid,r.res_date,r.end_t||stEnd(bid,"allday")),"올데이 이용 종료 후",false));
     else tasks.push(mk(r,"etc",r.res_date,win(bid,r.res_date,r.end_t||"22:00"),"이용 종료 후",false));
   });
-  // 오픈·마감 점검 — 공간대여가 아닌 지점(또는 점검을 켠 공간대여 지점)마다 하루 두 번
-  const td=todayStr(),d0=SP.from>td?SP.from:td,d1=SP.to<addD(td,1)?SP.to:addD(td,1);   // 오늘·내일만 — 지난 점검은 기록이 있을 때만 남겨요
-  dailyBr().forEach(b=>{
+  // 오픈·마감 체크 — 지점 설정에서 켠 지점마다 하루 두 번
+  const td=todayStr(),d0=SP.from>td?SP.from:td,d1=SP.to<addD(td,1)?SP.to:addD(td,1);   // 오늘·내일만 — 지난 체크는 기록이 있을 때만 남겨요
+  chkBr().forEach(b=>{
     const hh=b.hours&&b.hours[0]?b.hours:null,has={open:itemsFor(b.id,"open").length,close:itemsFor(b.id,"close").length};
     for(let d=d0;d<=d1;d=addD(d,1))["open","close"].forEach(k=>{if(!has[k])return;
       tasks.push({key:`${b.id}|${d}|${k}`,branch_id:b.id,clean_date:d,kind:k,window_label:k==="open"?(hh?`${hh[0]} 영업 시작 전`:"영업 시작 전"):(hh?`${hh[1]} 영업 마감 후`:"영업 마감 후"),after_label:"",skipAllowed:false,availMin:null,deadline:null,urgent:false,hold:false,issue_text:"",daily:true});});
@@ -11516,7 +11466,8 @@ function deriveTasks(){
     if(c.manual||(c.status!=="todo"&&c.clean_date>=SP.from))
       tasks.push({key:c.task_key,branch_id:c.branch_id,clean_date:c.clean_date,kind:c.kind||"etc",window_label:c.window_label||"시간 협의",after_label:c.manual?"수동 등록":"예약 취소·변경됨",skipAllowed:false,manual:!!c.manual,availMin:null,deadline:null,urgent:false,hold:false,issue_text:""});
   });
-  tasks.sort((a,b)=>(a.clean_date+"|"+a.window_label).localeCompare(b.clean_date+"|"+b.window_label)||bName(a.branch_id).localeCompare(bName(b.branch_id)));
+  const slotKey=t=>t.kind==="open"?"0":t.kind==="close"?"9":t.window_label;   // 오픈 체크는 맨 앞, 마감 체크는 맨 뒤
+  tasks.sort((a,b)=>(a.clean_date+"|"+slotKey(a)).localeCompare(b.clean_date+"|"+slotKey(b))||bName(a.branch_id).localeCompare(bName(b.branch_id)));
   return tasks;
 }
 const cleanRec=key=>SP.cln.find(c=>c.task_key===key);
@@ -11545,7 +11496,7 @@ function effAssignee(t){
 const myRead=nid=>SP.reads.some(r=>r.notice_id===nid&&r.member_id===ME.id);
 const readsOf=nid=>SP.reads.filter(r=>r.notice_id===nid);
 async function saveClean(payload){
-  const r=await call("cln/save",payload);
+  const r=await call("cln/save",payload);   // 빠짐없이 체크한 오픈·마감 체크는 서버가 바로 완료로 돌려줘요
   if(r.cleaning)upd(SP.cln,r.cleaning);
   return r.cleaning;
 }
@@ -11611,10 +11562,12 @@ const facSupInStore=()=>!!SCOPE&&storePages().some(([page])=>page==="inventory")
 function goSupplies(){if(facSupInStore())go(storeUrl(SCOPE,"inventory"));else{U.facTab=1;go("#/space/fac");}}
 function tabsFor(){
   if(ME.role==="worker")return[];
-  if(ME.role==="facility")return[["","현황"],["fac","시설 관리"],["clean","점검·청소 현황"]];
+  if(ME.role==="facility")return[["","현황"],["fac","시설 관리"],["clean","청소·체크 현황"]];
   const sp=spaceBr().length,dl=dailyBr().length;
+  // 청소도 체크도 없는 매장은 그 탭을 빼요. 확인할 제출이 남아 있으면 그대로 둬요
+  const noClean=SCOPE&&!sp&&!chkBr().length&&!SP.cln.some(c=>c.status==="done");
   // 매장 안에서는 그 매장이 쓰지 않는 일 마감 탭을 빼고, 청소가 없는 매장(공간대여 아님)은 주간 보드를 빼요
-  return[["","현황"],...(SCOPE&&!sp?[]:[["board","주간 보드"]]),["clean",sp&&dl?"청소·점검":dl?"점검":"청소"],...(SCOPE&&!dl?[]:[["day","일 마감"]]),...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac",facSupInStore()?"시설 이슈":"시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
+  return[["","현황"],...(SCOPE&&!sp?[]:[["board","주간 보드"]]),...(noClean?[]:[["clean",workNoun()]]),...(SCOPE&&!dl?[]:[["day","일 마감"]]),...(SCOPE&&STORE_CHAT_ON()?[["chat","채팅"]]:[]),["res","예약"],["fac",facSupInStore()?"시설 이슈":"시설·소모품"],["mkt","채널·리뷰"],["kpi","손익"],["set","설정"]];
 }
 const workerTitle=()=>onlyDaily()?"오늘 할 일":dailyBr().length?"오늘 할 일":"오늘 청소";
 function shell(sub,inner,head){
@@ -11635,7 +11588,7 @@ function shell(sub,inner,head){
   }
   $("#view").innerHTML=`
   <div class="page-head">
-    <div><h1><span class="bars"></span>${esc(h.title||(ME.role==="worker"?workerTitle():"마이스토어"))}</h1><div class="desc">${h.desc||(ME.role==="worker"?"배정된 청소·점검과 일 마감, 오늘 꼭 확인할 내용이에요.":"예약·영업 → 근무·점검 → 일 마감 → 지점별 손익을 한곳에서 관리해요.")}</div></div>
+    <div><h1><span class="bars"></span>${esc(h.title||(ME.role==="worker"?workerTitle():"마이스토어"))}</h1><div class="desc">${h.desc||(ME.role==="worker"?"배정된 청소·체크와 일 마감, 오늘 꼭 확인할 내용이에요.":"예약·영업 → 근무·청소 → 일 마감 → 지점별 손익을 한곳에서 관리해요.")}</div></div>
     ${h.actions||""}
   </div>
   ${tabs.length?`<nav class="sp-tabs noprint">${tabs.map(([k,l])=>`<button class="${sub===k?"on":""}" data-sp-go="${k}">${l}${cnt[k]?`<b class="nbadge">${cnt[k]}</b>`:""}</button>`).join("")}</nav>`:""}
@@ -11644,7 +11597,7 @@ function shell(sub,inner,head){
 }
 const empty=(t,s)=>`<div class="sp-empty"><b>${t}</b>${s||""}</div>`;
 function localNotice(){
-  return`<div class="page-head"><div><h1><span class="bars"></span>마이스토어</h1><div class="desc">예약·영업 → 근무·점검 → 일 마감 → 지점별 손익</div></div></div>
+  return`<div class="page-head"><div><h1><span class="bars"></span>마이스토어</h1><div class="desc">예약·영업 → 근무·청소 → 일 마감 → 지점별 손익</div></div></div>
   <div class="card"><h2>서버에 연결하면 쓸 수 있어요</h2>
   <div style="font-size:13.5px;color:var(--sub);line-height:1.8">마이스토어는 관리자·근무자가 각자 기기에서 같은 일정을 보고 체크리스트를 제출하는 기능이라, Cloudflare에 배포해 D1 데이터베이스를 연결한 <b>클라우드 모드</b>에서 동작해요. 지금은 이 브라우저에만 저장하는 로컬 모드예요. 연결 방법은 README의 <b>처음부터 배포</b>를 참고하세요.</div></div>`;
 }
@@ -11661,18 +11614,18 @@ function typePicker(){
 function startGuide(){
   const cur=SP.settings.biz||"";
   return`<div class="card welcome"><h2><span class="bars"></span>마이스토어 시작하기</h2>
-  <div style="font-size:13.5px;color:var(--sub);margin:-4px 0 12px;line-height:1.7">매장과 공간을 하루 단위로 굴리는 기능이에요. 먼저 업종을 고르면 그 업종에 맞는 점검 항목과 결제수단이 준비돼요. 지점마다 업종을 따로 정할 수도 있어요.</div>
+  <div style="font-size:13.5px;color:var(--sub);margin:-4px 0 12px;line-height:1.7">매장과 공간을 하루 단위로 굴리는 기능이에요. 먼저 업종을 고르면 그 업종에 맞는 체크 항목과 결제수단이 준비돼요. 지점마다 업종을 따로 정할 수도 있어요.</div>
   ${typePicker()}
   <div class="sp-start" style="margin-top:14px">
     <div class="f-step"><div class="f-no">1</div><b>업종 고르기</b><p>${cur?`지금 기본 업종은 <b>${BTYPE[cur].name}</b>입니다.`:"위에서 가장 가까운 업종을 누르세요."}</p></div>
     <div class="f-step"><div class="f-no">2</div><b>운영 지점 켜기</b><p>설정 → 운영 지점에서 매장을 켜고 영업시간·담당·업종을 정해요.</p></div>
-    <div class="f-step"><div class="f-no">3</div><b>근무자 초대</b><p>구성원에서 역할을 ‘현장 근무자’로 발급하면 각자 휴대폰으로 점검과 마감을 제출해요.</p></div>
+    <div class="f-step"><div class="f-no">3</div><b>근무자 초대</b><p>구성원에서 역할을 ‘현장 근무자’로 발급하면 각자 휴대폰으로 체크와 마감을 제출해요.</p></div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-pri btn-sm" data-sp-go2="set">운영 지점 설정하기</button>${isAdmin()?`<button class="btn btn-sm" data-nav="members">근무자 초대하기</button>`:""}${SP.legacy?`<button class="btn btn-sm btn-ghost" data-sp-legacy>예전 스페이스 데이터 가져오기</button>`:""}</div></div>`;
 }
 async function pickType(k){
   try{const r=await call("chk/seed",{type:k});SP.settings=normSet(r.settings);(r.items||[]).forEach(i=>SP.checks.push(i));BRC=null;
-    toast(`기본 업종을 ‘${BTYPE[k].name}’(으)로 정했어요.${r.added?` 오픈·마감 점검 항목 ${r.added}개를 넣었어요.`:""}`);route();}
+    toast(`기본 업종을 ‘${BTYPE[k].name}’(으)로 정했어요.${r.added?` 오픈·마감 체크 항목 ${r.added}개를 넣었어요.`:""}`);route();}
   catch(e){failToast(e);}
 }
 function bindGo2(){
@@ -11691,24 +11644,24 @@ function vDash(){
   const todayT=tasks.filter(t=>t.clean_date===today);
   const todayDone=todayT.filter(t=>["done","confirmed","skip"].includes(taskStatus(t))).length;
   const overdue=tasks.filter(t=>t.clean_date<today&&["todo","redo"].includes(taskStatus(t)));
-  const pend=SP.cln.filter(c=>c.status==="done");   // (지난 점검은 기록이 있는 것만 일정에 남아요)
+  const pend=SP.cln.filter(c=>c.status==="done");   // (지난 체크는 기록이 있는 것만 일정에 남아요)
   const openIss=SP.iss.filter(i=>!["완료","보류"].includes(i.status));
   const monthRev=SP.res.filter(r=>resActive(r)&&r.res_date.slice(0,7)===ym).reduce((s,r)=>s+(+r.amount||0),0);
   const horizon=addD(today,7);
-  const un=mgr()?tasks.filter(t=>t.clean_date>=today&&t.clean_date<=horizon&&!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length:0;
+  const un=mgr()?tasks.filter(t=>t.clean_date>=today&&t.clean_date<=horizon&&!t.daily&&!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length:0;
   const urg=tasks.filter(t=>t.clean_date===today&&t.urgent&&!closed(taskStatus(t))).length;
   const holds=tasks.filter(t=>t.hold&&t.clean_date>=today&&!closed(taskStatus(t))).length;
   const dl=dailyBr(),dayDone=dl.filter(b=>dayRec(b.id,today)).length,dayWait=SP.days.filter(d=>d.status==="closed").length;
   const low=SP.sup.filter(supLow),revTodo=SP.rev.filter(r=>r.status==="todo").length;
   const dayRev=SP.days.filter(d=>d.date.slice(0,7)===ym).reduce((a,d)=>a+daySum(d),0);
   const resRev=SP.res.filter(r=>resActive(r)&&r.res_date.slice(0,7)===ym&&isSpaceBr(r.branch_id)).reduce((s,r)=>s+(+r.amount||0),0);
-  const noun=onlyDaily()?"점검":dl.length?"청소·점검":"청소";
+  const noun=workNoun(),noWork=!spaceBr().length&&!chkBr().length&&!todayT.length;
   shell("",`
-  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&SCOPE?`<details class="card sp-typefold"><summary><b>업종을 정하면</b> 오픈·마감 점검 항목과 일 마감 결제수단이 준비돼요.<span class="sp-sp"></span><span class="btn btn-sm">업종 고르기</span></summary><div class="sp-typefold-body">${typePicker()}<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip>나중에 정하기</button></div></details>`:""}
-  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&!SCOPE?`<div class="card sp-typecard"><h2><span class="bars"></span>업종을 골라 주세요<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip style="margin-left:auto">나중에 정하기</button></h2><p class="hint" style="margin:-6px 0 12px">업종에 맞춰 오픈·마감 점검 항목과 일 마감 결제수단이 준비돼요. 지점마다 업종을 따로 정할 수도 있어요.</p>${typePicker()}</div>`:""}
+  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&SCOPE?`<details class="card sp-typefold"><summary><b>업종을 정하면</b> 오픈·마감 체크 항목과 일 마감 결제수단이 준비돼요.<span class="sp-sp"></span><span class="btn btn-sm">업종 고르기</span></summary><div class="sp-typefold-body">${typePicker()}<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip>나중에 정하기</button></div></details>`:""}
+  ${mgr()&&!SP.settings.biz&&!spTypeSkipped()&&!SCOPE?`<div class="card sp-typecard"><h2><span class="bars"></span>업종을 골라 주세요<button type="button" class="btn btn-sm btn-ghost" data-sp-typeskip style="margin-left:auto">나중에 정하기</button></h2><p class="hint" style="margin:-6px 0 12px">업종에 맞춰 오픈·마감 체크 항목과 일 마감 결제수단이 준비돼요. 지점마다 업종을 따로 정할 수도 있어요.</p>${typePicker()}</div>`:""}
   ${mgr()&&(un||urg||holds||low.length||revTodo||dayWait)?`<div class="card sp-alert"><span>운영 확인 필요</span>${un?`<span>담당 미정 ${un}건 · 7일 내</span>`:""}${urg?`<span>오늘 긴급 ${urg}건</span>`:""}${holds?`<span>확인 후 진행 ${holds}건</span>`:""}${dayWait?`<span data-sp-go2="day" class="sp-alink">마감 확인 대기 ${dayWait}건</span>`:""}${low.length?`<span data-sp-sup class="sp-alink">소모품 부족 ${low.length}개</span>`:""}${revTodo?`<span data-sp-go2="mkt" class="sp-alink">답할 리뷰·문의 ${revTodo}건</span>`:""}<span class="sp-sp"></span><button class="btn btn-sm" data-sp-go2="board">주간 보드에서 처리 →</button></div>`:""}
   <div class="sp-kpis">
-    <div class="stat"><div class="s-num">${todayDone}<em>/ ${todayT.length}건</em></div><div class="s-lb">오늘 ${noun}</div><div class="s-sub">${md(today)} 기준</div></div>
+    ${noWork?"":`<div class="stat"><div class="s-num">${todayDone}<em>/ ${todayT.length}건</em></div><div class="s-lb">오늘 ${noun}</div><div class="s-sub">${md(today)} 기준</div></div>`}
     ${mgr()?`<div class="stat ${pend.length?"warn":""}"><div class="s-num">${pend.length}<em>건</em></div><div class="s-lb">확인 대기</div><div class="s-sub">근무자 제출 · 검토 필요</div></div>`:`<div class="stat ${overdue.length?"warn":""}"><div class="s-num">${overdue.length}<em>건</em></div><div class="s-lb">지난 미완료</div><div class="s-sub">대기·보완 요청</div></div>`}
     <div class="stat"><div class="s-num">${openIss.length}<em>건</em></div><div class="s-lb">진행 중 시설 이슈</div><div class="s-sub">완료·보류 제외</div></div>
     ${dl.length?`<div class="stat ${mgr()&&dayDone<dl.length?"warn":""}"><div class="s-num">${dayDone}<em>/ ${dl.length}곳</em></div><div class="s-lb">오늘 일 마감</div><div class="s-sub">${mgr()?`확인 대기 ${dayWait}건`:"마감 입력은 아래에서"}</div></div>`:""}
@@ -11716,8 +11669,8 @@ function vDash(){
   </div>
   ${dl.length?`<div class="sp-sect first">오늘 일 마감 <span class="cnt">${dayDone}/${dl.length}</span></div><div class="sp-list">${dl.map(b=>dayCard(b.id,today)).join("")}</div>`:""}
   ${overdue.length?`<div class="sp-sect warn first">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.slice(0,6).map(t=>taskCard(t,{assign:mgr(),date:true})).join("")}</div>`:""}
-  <div class="sp-sect ${overdue.length||dl.length?"":"first"}">오늘의 ${noun} 일정 <span class="cnt">${todayT.length}</span></div>
-  ${todayT.length?`<div class="sp-list">${todayT.map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`:empty(`오늘 예정된 ${noun}이 없어요`,spaceBr().length?"예약이 등록되면 청소 일정이 자동으로 만들어져요.":"설정 → 체크리스트에서 오픈·마감 점검 항목을 넣으면 매일 점검 일정이 생겨요.")}
+  ${noWork?"":`<div class="sp-sect ${overdue.length||dl.length?"":"first"}">오늘의 ${noun} 일정 <span class="cnt">${todayT.length}</span></div>
+  ${todayT.length?`<div class="sp-list">${todayT.map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`:empty(`오늘 예정된 ${noun} 일정이 없어요`,spaceBr().length?"예약이 등록되면 청소 일정이 자동으로 만들어져요.":"체크리스트 항목에 오픈·마감 체크 항목을 넣으면 매일 일정이 생겨요.")}`}
   ${mgr()&&pend.length?`<div class="sp-sect">확인 대기 <span class="cnt">${pend.length}</span><span class="hint" style="font-weight:500">카드를 누르면 바로 검토해요</span></div><div class="sp-list">${pend.slice(0,4).map(c=>taskCard(metaOf(c,tasks),{review:true,date:true})).join("")}</div>`:""}
   ${openIss.length?`<div class="sp-sect">시설 이슈 <span class="cnt">${openIss.length}</span></div>${openIss.slice(0,4).map(issueCard).join("")}`:""}
   ${low.length?`<div class="sp-sect">소모품 부족 <span class="cnt">${low.length}</span></div><div class="card" style="padding:6px 18px">${low.slice(0,6).map(x=>`<div class="sup-line"><b>${esc(x.name)}</b><span class="hint">${x.branch_id?esc(bName(x.branch_id)):"공통"}</span><span class="sp-sp"></span><span class="pill p-red">남은 ${fmt(x.qty)}${esc(x.unit||"")} · 기준 ${fmt(x.min_qty)}</span></div>`).join("")}</div>`:""}`);
@@ -11741,7 +11694,7 @@ function vWorker(){
     <div class="card" style="background:#FFFCF2;border-color:#F3E3AE;padding:8px 18px">${notes.map(n=>{const rd=myRead(n.id);return`<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0"><div style="flex:1;font-size:14px;line-height:1.7;white-space:pre-wrap">${esc(n.body)}</div><button class="btn btn-sm ${rd?"":"btn-pri"}" data-sp-read="${esc(n.id)}" ${rd?"disabled":""}>${rd?"확인 완료 ✓":"확인했어요"}</button></div>`;}).join("")}</div>`:""}
   ${overdue.length?`<div class="sp-sect warn${f()}">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.map(t=>taskCard(t,{date:true})).join("")}</div>`:""}
   <div class="sp-sect${f()}">오늘 <span class="cnt">${todayT.length}</span></div>
-  ${todayT.length?`<div class="sp-list">${todayT.map(t=>taskCard(t)).join("")}</div>`:empty(dailyBr().length?"오늘 배정된 점검·청소가 없어요":"오늘 배정된 청소가 없어요","새로 배정되면 여기에 바로 표시돼요.")}
+  ${todayT.length?`<div class="sp-list">${todayT.map(t=>taskCard(t)).join("")}</div>`:empty(chkBr().length?"오늘 배정된 체크·청소가 없어요":"오늘 배정된 청소가 없어요","새로 배정되면 여기에 바로 표시돼요.")}
   ${dailyBr().length?`<div class="sp-sect">일 마감 <span class="cnt">${dailyBr().filter(b=>dayRec(b.id,today)).length}/${dailyBr().length}</span></div><div class="sp-list">${dailyBr().map(b=>dayCard(b.id,today)).join("")}</div>`:""}
   ${SP.sup.length?`<div class="sp-sect">소모품 <span class="cnt">${SP.sup.filter(supLow).length?`부족 ${SP.sup.filter(supLow).length}`:SP.sup.length}</span><span class="sp-sp"></span><button class="btn btn-xs" data-sp-sup>남은 수량 고치기</button></div>`:""}
   ${next.length?`<div class="sp-sect">다가오는 일정 · 7일 <span class="cnt">${next.length}</span></div><div class="sp-list">${next.map(t=>taskCard(t,{date:true})).join("")}</div>`:""}
@@ -11765,7 +11718,7 @@ function vBoard(){
   const dayHtml=days.map(d=>{
     const ts=all.filter(t=>t.clean_date===d);
     const simul=new Set(ts.map(t=>t.branch_id)).size;
-    const un=ts.filter(t=>!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length;
+    const un=ts.filter(t=>!t.daily&&!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length;
     const urg=ts.filter(t=>t.urgent&&!closed(taskStatus(t))).length;
     const groups={};
     ts.forEach(t=>{const rg=prof(t.branch_id).region;if(rg)groups["r|"+rg]={region:rg,branch_id:"",label:rg};else groups["b|"+t.branch_id]={region:"",branch_id:t.branch_id,label:bName(t.branch_id)};});
@@ -11871,7 +11824,7 @@ function cleanSchedule(){
     <span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm" id="sch-manual">＋ 청소 추가</button>`:""}</div>
   ${overdue.length?`<div class="sp-sect warn first">지난 미완료 <span class="cnt">${overdue.length}</span></div><div class="sp-list">${overdue.map(t=>taskCard(t,{assign:mgr(),date:true})).join("")}</div>`:""}
   ${Object.keys(byDate).length?Object.keys(byDate).sort().map((d,i)=>`<div class="sp-sect ${!overdue.length&&!i?"first":""}"><span class="daychip ${d===today?"today":""}">${md(d)}${d===today?" · 오늘":""}</span><span class="cnt">${byDate[d].length}건</span></div><div class="sp-list">${byDate[d].map(t=>taskCard(t,{assign:mgr()})).join("")}</div>`).join("")
-    :empty("해당 기간에 일정이 없어요",spaceBr().length?"예약 탭에서 예약을 넣으면 청소 일정이 자동으로 만들어져요.":"체크리스트 항목에서 오픈·마감 점검 항목을 넣으면 매일 점검 일정이 생겨요.")}`;
+    :empty("해당 기간에 일정이 없어요",spaceBr().length?"예약 탭에서 예약을 넣으면 청소 일정이 자동으로 만들어져요.":chkBr().length?"체크리스트 항목에 오픈·마감 체크 항목을 넣으면 매일 일정이 생겨요.":"설정 → 운영 지점에서 오픈·마감 체크를 켜면 매일 일정이 생겨요.")}`;
 }
 function bindSchedule(){
   const rf=()=>{let f=$("#sch-from").value,t=$("#sch-to").value;if(!f||!t)return;if(f>t)[f,t]=[t,f];if(daySpan(f,t)>92){t=addD(f,92);toast("한 번에 최대 3개월까지 볼 수 있어요.");}U.cleanFrom=f;U.cleanTo=t;route();};
@@ -11898,9 +11851,9 @@ function cleanReview(){
   const pend=SP.cln.filter(c=>c.status==="done").sort((a,b)=>String(b.submitted_at||"").localeCompare(String(a.submitted_at||"")));
   const redo=SP.cln.filter(c=>c.status==="redo");
   const recent=SP.cln.filter(c=>c.status==="confirmed").sort((a,b)=>String(b.review_at||"").localeCompare(String(a.review_at||""))).slice(0,8);
-  return`<div class="sp-box info">근무자가 제출한 청소를 검토해 <b style="display:inline">확인 완료</b> 또는 <b style="display:inline">보완 요청</b>으로 처리해요. 카드를 누르면 체크 결과가 열려요.</div>
+  return`<div class="sp-box info">근무자가 제출한 청소와, 빠뜨린 항목이나 메모가 있는 오픈·마감 체크를 검토해 <b style="display:inline">확인 완료</b> 또는 <b style="display:inline">보완 요청</b>으로 처리해요. 카드를 누르면 체크 결과가 열려요.</div>
   <div class="sp-sect first">확인 대기 <span class="cnt">${pend.length}</span></div>
-  ${pend.length?`<div class="sp-list">${pend.map(c=>taskCard(metaOf(c,tasks),{review:true,date:true})).join("")}</div>`:empty("확인을 기다리는 청소가 없어요")}
+  ${pend.length?`<div class="sp-list">${pend.map(c=>taskCard(metaOf(c,tasks),{review:true,date:true})).join("")}</div>`:empty("확인을 기다리는 제출이 없어요")}
   ${redo.length?`<div class="sp-sect">보완 요청 중 <span class="cnt">${redo.length}</span></div><div class="sp-list">${redo.map(c=>taskCard(metaOf(c,tasks),{review:true,date:true})).join("")}</div>`:""}
   ${recent.length?`<div class="sp-sect">최근 확인 완료</div><div class="sp-list">${recent.map(c=>taskCard(metaOf(c,tasks),{review:true,date:true})).join("")}</div>`:""}`;
 }
@@ -11918,13 +11871,13 @@ function openReview(id){
     ${c.note?`<label>근무자 메모</label><div class="sp-box info" style="white-space:pre-wrap">${esc(c.note)}</div>`:""}
     ${can?`<label>피드백 ${c.status==="done"?'<span style="font-weight:500;color:var(--faint)">(보완 요청 시 필수)</span>':""}</label><textarea id="rv-fb" placeholder="예) 화장실 배수구 냄새가 남아 있어요. 트랩 세척 부탁드려요.">${esc(c.feedback||"")}</textarea>`
       :(c.feedback?`<label>피드백</label><div class="sp-box info">${esc(c.feedback)}</div>`:"")}
-    ${c.review_at?`<p class="hint" style="margin-top:8px">확인 ${esc(c.review_name||who(c.review_by))} · ${stamp(c.review_at)}</p>`:""}`,
+    ${c.review_at?`<p class="hint" style="margin-top:8px">${c.review_by?`확인 ${esc(c.review_name||who(c.review_by))}`:"빠짐없이 체크해서 자동으로 완료"} · ${stamp(c.review_at)}</p>`:""}`,
     can?`<button class="btn btn-ghost" data-g="modal-close">닫기</button><button class="btn" id="rv-redo" style="color:var(--amber)">보완 요청</button><button class="btn btn-ok" id="rv-ok">확인 완료</button>`:`<button class="btn" data-g="modal-close">닫기</button>`);
   const fin=async status=>{
     const fb=($("#rv-fb")&&$("#rv-fb").value.trim())||"";
     if(status==="redo"&&!fb)return toast("보완 요청 사유를 적어 주세요.");
     try{const r=await call("cln/review",{id:c.id,status,feedback:fb});upd(SP.cln,r.cleaning);
-      logAct(`${bName(c.branch_id)} ${md(c.clean_date)} 청소를 ${status==="confirmed"?"확인 완료":"보완 요청"} 처리했어요.`);saveDB();
+      logAct(`${bName(c.branch_id)} ${md(c.clean_date)} ${KIND_LABEL[kind]||"청소"}를 ${status==="confirmed"?"확인 완료":"보완 요청"} 처리했어요.`);saveDB();
       closeModal();toast(status==="confirmed"?"확인 완료 처리했어요.":"보완 요청을 보냈어요.");route();}
     catch(e){failToast(e);}
   };
@@ -11939,16 +11892,16 @@ function cleanItems(){
   if(!U.itemBranch||!act.some(b=>b.id===U.itemBranch))U.itemBranch=act[0]?act[0].id:"";
   const bid=U.itemBranch;
   const sp=SP.checks.filter(i=>i.scope==="branch"&&i.branch_id===bid&&i.active!==0&&inL(i)).sort((a,b)=>(a.sort||0)-(b.sort||0));
-  const LN={clean:"청소",open:"오픈 점검",close:"마감 점검"};
+  const LN={clean:"청소",open:"오픈 체크",close:"마감 체크"};
   const row=i=>`<div class="chk-row"><span>${i.scope==="branch"?'<span class="sptag">특별</span>':""}${esc(i.label)}</span><button class="btn btn-xs btn-ghost" data-sp-iedit="${esc(i.id)}">수정</button><button class="btn btn-xs btn-ghost" data-sp-idel="${esc(i.id)}" style="color:var(--late)">삭제</button></div>`;
   return`<div class="seg" style="margin-bottom:12px">${Object.entries(LN).map(([k,l])=>`<button class="${L===k?"on":""}" data-sp-ilist="${k}">${l} 항목</button>`).join("")}</div>
   ${L!=="clean"&&!common.length?`<div class="sp-box info"><b>${LN[L]} 항목이 아직 없어요</b>업종을 고르면 기본 항목이 들어가요. ${Object.entries(BTYPE).filter(([k])=>k!=="space").map(([k,t])=>`<button class="btn btn-xs" data-sp-btype="${k}" style="margin:4px 4px 0 0">${t.name} 기본 항목 넣기</button>`).join("")}</div>`:""}
   <div class="sp-grid2">
-    <div class="card"><h2>공통 ${LN[L]} <span class="cnt">${common.length}개 · ${L==="clean"?"모든 공간대여 지점":"점검을 쓰는 모든 지점"}</span></h2>
+    <div class="card"><h2>공통 ${LN[L]} <span class="cnt">${common.length}개 · ${L==="clean"?"모든 공간대여 지점":"체크를 켠 모든 지점"}</span></h2>
       ${cats.map(c=>`<div class="chkgrp"><p class="gt">${esc(c)}</p>${common.filter(i=>(i.category||"기타")===c).map(row).join("")}</div>`).join("")||`<div class="hint">항목이 없어요.</div>`}
       <div class="m-grid2" style="margin-top:10px;gap:8px"><input id="ni-cat" list="sp-cats" placeholder="분류 (예: 실내 청소)" maxlength="40"><datalist id="sp-cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><input id="ni-lbl" placeholder="항목 내용" maxlength="200"></div>
       <button class="btn btn-sm" id="ni-add" style="width:100%;margin-top:8px">＋ 공통 항목 추가</button>
-      <p class="hint" style="margin-top:10px">${L==="clean"?"낮·밤 사이 중간 정리 항목은 설정 → 운영 시간·규칙에서 따로 관리해요.":"오픈·마감 점검은 공간대여가 아닌 지점에 매일 두 번씩 생겨요. 공간대여 지점도 지점 설정에서 켤 수 있어요."}</p></div>
+      <p class="hint" style="margin-top:10px">${L==="clean"?"낮·밤 사이 중간 정리 항목은 설정 → 운영 시간·규칙에서 따로 관리해요.":"오픈·마감 체크는 지점 설정에서 켠 지점에만 매일 두 번 생겨요."}</p></div>
     <div class="card"><h2>지점 특별 항목</h2>
       ${act.length?`<select id="ib-sel" style="margin-bottom:10px">${act.map(b=>`<option value="${esc(b.id)}" ${b.id===bid?"selected":""}>${esc(b.name)}</option>`).join("")}</select>
       <p class="hint" style="margin-bottom:10px">이 지점 체크리스트 맨 아래에 <span class="sptag">특별</span> 표시로 붙어요. (예: 게임기 점검, 포토존 배경지 확인)</p>
@@ -11985,7 +11938,7 @@ function vTask(key){
   const kd=key.split("|")[1]||"";
   const kk=key.split("|")[2]||"",isDaily=kk==="open"||kk==="close",noun=isDaily?KIND_LABEL[kk]:"청소";
   if(!t&&!c&&/^\d{4}-\d{2}-\d{2}$/.test(kd)&&want("task",addD(kd,-1),addD(kd,1),"불러오는 중…",{title:noun+" 체크리스트",desc:""}))return;
-  if(!t&&!c){shell("task",empty(noun+" 일정을 찾을 수 없어요",isDaily?"점검 항목이 바뀌었거나 지점 설정이 바뀌었을 수 있어요.":"예약이 취소되었거나 삭제되었을 수 있어요.")+`<div style="margin-top:12px"><button class="btn" id="tk-back">← 목록으로</button></div>`,{title:noun+" 체크리스트",desc:""});$("#tk-back").onclick=backFromTask;return;}
+  if(!t&&!c){shell("task",empty(noun+" 일정을 찾을 수 없어요",isDaily?"체크 항목이 바뀌었거나 지점 설정이 바뀌었을 수 있어요.":"예약이 취소되었거나 삭제되었을 수 있어요.")+`<div style="margin-top:12px"><button class="btn" id="tk-back">← 목록으로</button></div>`,{title:noun+" 체크리스트",desc:""});$("#tk-back").onclick=backFromTask;return;}
   const info=t||{key,branch_id:c.branch_id,clean_date:c.clean_date,kind:c.kind||"etc",window_label:c.window_label||"",after_label:c.manual?"수동 등록":"",skipAllowed:false,urgent:false,deadline:null,hold:false,issue_text:"",availMin:null};
   if(!U.draft||U.draft.key!==key||(U.lastHash!==location.hash&&!U.draft.dirty))U.draft={key,checks:Object.assign({},(c&&c.checks)||{}),note:(c&&c.note)||"",dirty:false};
   const D=U.draft,p=prof(info.branch_id),eff=effAssignee(info),items=itemsFor(info.branch_id,info.kind);
@@ -12048,9 +12001,10 @@ function vTask(key){
     const miss=items.filter(i=>!D.checks[i.id]);
     if(miss.length&&!await confirm2(`아직 <b>${miss.length}개</b> 항목을 체크하지 않았어요.<br><span class="hint">그대로 제출하면 관리자 화면에 미체크 항목으로 표시돼요.</span>`,"그대로 제출"))return;
     sb.disabled=true;clearTimeout(timer);D.dirty=false;
-    try{await queue(()=>saveClean(Object.assign(base(),{checks:Object.assign({},D.checks),note:D.note,status:"done"})));
+    let saved=null;
+    try{await queue(async()=>{saved=await saveClean(Object.assign(base(),{checks:Object.assign({},D.checks),note:D.note,status:"done"}));});
       logAct(`${bName(info.branch_id)} ${md(info.clean_date)} ${KIND_LABEL[info.kind]||"청소"}를 제출했어요.`);saveDB();
-      U.draft=null;toast("제출했어요. 관리자 확인 후 완료 처리돼요.");backFromTask();}
+      U.draft=null;toast(saved&&saved.status==="confirmed"?"제출했어요. 완료됐어요.":"제출했어요. 관리자 확인 후 완료 처리돼요.");backFromTask();}
     catch(e){sb.disabled=false;failToast(e);}
   };
   $("#tk-issue").onclick=()=>openIssueNew(info.branch_id);
@@ -12597,15 +12551,15 @@ function vDay(){
   const d=U.dayDate,ym=U.dayYM,[f,t]=monthRange(ym),f0=d<f?d:f,t0=d>t?d:t;
   if(want("day",f0,t0,"일 마감을 불러오는 중…"))return;
   const dl=dailyBr(),all=activeBr();
-  const tasks=deriveTasks().filter(x=>x.clean_date===d&&x.daily);
+  const tasks=deriveTasks().filter(x=>x.clean_date===d&&(x.kind==="open"||x.kind==="close")),hasCk=tasks.length>0||dl.some(b=>b.chk);
   const ck=(bid,k)=>{const tk=tasks.find(x=>x.branch_id===bid&&x.kind===k);if(!tk)return`<span class="hint">-</span>`;const stt=taskStatus(tk);return`<span class="pill cs-${stt}" data-sp-ck="${esc(tk.key)}">${CLEAN_ST[stt]||stt}</span>`;};
   const mRows=all.map(b=>{const L=SP.days.filter(x=>x.branch_id===b.id&&x.date.slice(0,7)===ym);const sum=L.reduce((a,x)=>a+daySum(x),0),g=L.reduce((a,x)=>a+(+x.guests||0),0),df=L.reduce((a,x)=>a+(cashDiff(x)||0),0);return{b,n:L.length,sum,g,df,wait:L.filter(x=>x.status==="closed").length};}).filter(r=>r.n||dl.some(b=>b.id===r.b.id));
   const wait=SP.days.filter(x=>x.status==="closed").sort((a,b)=>b.date.localeCompare(a.date));
   shell("day",`
     <div class="sp-bar"><button class="btn btn-sm" id="dy-prev" aria-label="전날">〈</button><input type="date" id="dy-d" value="${d}"><button class="btn btn-sm" id="dy-next" aria-label="다음 날">〉</button>${d!==todayStr()?`<button class="btn btn-sm btn-ghost" id="dy-today">오늘</button>`:""}<span class="sp-sp"></span></div>
     ${dl.length?`<div class="sp-sect first">${md(d)} 지점별 마감 <span class="cnt">${dl.filter(b=>dayRec(b.id,d)).length}/${dl.length}</span></div>
-    <div class="tblwrap card" style="padding:4px 10px"><table class="tbl dy-tbl"><thead><tr><th>지점</th><th class="c">오픈 점검</th><th class="c">마감 점검</th><th class="r">매출</th><th class="r">시재 차이</th><th>일 마감</th><th></th></tr></thead><tbody>
-      ${dl.map(b=>{const x=dayRec(b.id,d),df=x?cashDiff(x):null;return`<tr><td style="font-weight:700">${esc(b.name)}<div class="hint" style="font-weight:500">${esc(BTYPE[btype(b.id)].name)}</div></td><td class="c">${ck(b.id,"open")}</td><td class="c">${ck(b.id,"close")}</td><td class="r num">${x?fmt(daySum(x)):"-"}</td><td class="r num ${df?"d-late":""}">${df==null?"-":(df>0?"+":"")+fmt(df)}</td><td>${x?`<span class="pill ${x.status==="checked"?"p-green":"p-blue"}">${x.status==="checked"?"확인 완료":"확인 대기"}</span> <span class="hint">${esc(x.closed_name||"")}</span>`:`<span class="pill p-amber">마감 전</span>`}</td>
+    <div class="tblwrap card" style="padding:4px 10px"><table class="tbl dy-tbl"><thead><tr><th>지점</th>${hasCk?`<th class="c">오픈 체크</th><th class="c">마감 체크</th>`:""}<th class="r">매출</th><th class="r">시재 차이</th><th>일 마감</th><th></th></tr></thead><tbody>
+      ${dl.map(b=>{const x=dayRec(b.id,d),df=x?cashDiff(x):null;return`<tr><td style="font-weight:700">${esc(b.name)}<div class="hint" style="font-weight:500">${esc(BTYPE[btype(b.id)].name)}</div></td>${hasCk?`<td class="c">${ck(b.id,"open")}</td><td class="c">${ck(b.id,"close")}</td>`:""}<td class="r num">${x?fmt(daySum(x)):"-"}</td><td class="r num ${df?"d-late":""}">${df==null?"-":(df>0?"+":"")+fmt(df)}</td><td>${x?`<span class="pill ${x.status==="checked"?"p-green":"p-blue"}">${x.status==="checked"?"확인 완료":"확인 대기"}</span> <span class="hint">${esc(x.closed_name||"")}</span>`:`<span class="pill p-amber">마감 전</span>`}</td>
         <td class="adm-tacts"><button class="btn btn-xs" data-sp-dayopen="${esc(b.id)}|${d}">${x?"보기·고치기":"마감 입력"}</button>${x&&x.status==="closed"?`<button class="btn btn-xs btn-ok" data-sp-dcheck="${esc(b.id)}|${d}">확인</button>`:""}</td></tr>`;}).join("")}
     </tbody></table></div>`:`<div class="sp-box info first"><b>일 마감을 쓰는 지점이 없어요</b>공간대여가 아닌 업종(음식·카페, 소매·무인매장, 예약형 매장)으로 정한 지점은 자동으로 일 마감을 써요. 공간대여 지점은 지점 설정에서 켤 수 있어요. <button class="btn btn-xs" data-sp-go2="set">운영 지점 설정</button></div>`}
     ${wait.length?`<div class="sp-sect">확인 대기 <span class="cnt">${wait.length}</span><span class="sp-sp"></span><button class="btn btn-xs btn-ok" id="dy-all">모두 확인</button></div><div class="sp-list">${wait.slice(0,10).map(x=>dayCard(x.branch_id,x.date)).join("")}</div>`:""}
@@ -13252,8 +13206,9 @@ function vStoreSet(){
   const SL={day:"낮타임",night:"밤타임",allday:"올데이"},slots=Object.entries(b.slots||{}).filter(([k,v])=>SL[k]&&v&&v[0]&&v[1]);
   const type=b.type?BTYPE[b.type].name:`${BTYPE[g.biz||"space"].name} (기본)`;
   const rows=[
-    ["예약·점검·일 마감 관리",b.on?'<span class="pill p-green">켜짐</span>':'<span class="pill p-gray">꺼짐</span>'],
+    ["예약·일 마감 관리",b.on?'<span class="pill p-green">켜짐</span>':'<span class="pill p-gray">꺼짐</span>'],
     ["업종",esc(type)],
+    ["오픈·마감 체크",b.chk?'<span class="pill p-green">켜짐</span>':'<span class="pill p-gray">꺼짐</span>'],
     ["영업시간",is24h(b.hours)?"24시간":b.hours&&b.hours[0]?`${esc(b.hours[0])} ~ ${esc(b.hours[1])}`:'<span class="hint">미지정</span>'],
     ["지역(일괄 배정 권역)",esc(b.region||"-")],
     ["기본 담당",esc(who(b.worker)||"없음")],
@@ -13304,12 +13259,13 @@ function openBranch(id){
   const full=is24h(b&&b.hours);
   modal(b?`${esc(b.name)} · 운영 설정`:"새 지점 추가",`
     ${b?"":`<div class="m-grid2"><div><label>지점(매장) 이름</label><input id="sb-nm" maxlength="60" placeholder="예) 신촌 어반홀리"></div><div><label>브랜드</label><select id="sb-brand">${DB.brands.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div></div>`}
-    <label class="sp-switch"><input type="checkbox" id="pf-on" ${!b||b.on?"checked":""}><span><b>이 매장에서 예약·점검·일 마감 관리</b><small>켜면 예약·점검·일 마감·손익 대상에 들어가요.</small></span></label>
+    <label class="sp-switch"><input type="checkbox" id="pf-on" ${!b||b.on?"checked":""}><span><b>이 매장에서 예약·일 마감 관리</b><small>켜면 예약·일 마감·손익 대상에 들어가요.</small></span></label>
     <div class="m-grid2"><div><label>업종</label><select id="pf-type"><option value="">기본 업종 따름${SP.settings.biz?` (${BTYPE[SP.settings.biz].name})`:" (공간대여·숙박)"}</option>${Object.entries(BTYPE).map(([k,t])=>`<option value="${k}" ${b&&b.type===k?"selected":""}>${t.name}</option>`).join("")}</select></div>
       <div><label>영업시간</label><div class="hours-pick">${timeSelect("pf-h0",b&&b.hours?b.hours[0]:"","영업 시작")}<span class="hint">~</span>${timeSelect("pf-h1",b&&b.hours?b.hours[1]:"","영업 마감",{end:true})}<button type="button" id="pf-24" aria-pressed="${full}">24시간</button></div></div>
       <div><label>기본 시작 시재(원)</label><input type="number" id="pf-float" min="0" step="1000" value="${b&&b.float!=null?b.float:""}" placeholder="예) 100000"></div>
       <div><label>담당자 목록 <span style="font-weight:500;color:var(--faint)">(예약형·음식 — 쉼표로)</span></label><input id="pf-staff" maxlength="300" value="${b?esc(b.staff||""):""}" placeholder="예) 원장, 디자이너 민지 / 1번 테이블, 룸"></div></div>
-    <label class="adm-check" id="pf-daily-row" style="margin-top:8px"><input type="checkbox" id="pf-daily" ${b&&b.daily?"checked":""}> 공간대여 지점도 오픈·마감 점검과 일 마감 쓰기</label>
+    <label class="adm-check" id="pf-daily-row" style="margin-top:8px"><input type="checkbox" id="pf-daily" ${b&&b.daily?"checked":""}> 공간대여 지점도 일 마감 쓰기</label>
+    <label class="sp-switch"><input type="checkbox" id="pf-chk" ${b&&b.chk?"checked":""}><span><b>오픈·마감 체크</b><small>직원에게 문 열고 닫는 일을 맡기는 매장에서 켜세요. 다 체크하면 자동으로 완료되고, 빠뜨린 항목이나 메모가 있을 때만 확인 대기에 올라와요.</small></span></label>
     <div class="m-grid2"><div><label>지역 (일괄 배정 권역)</label><input id="pf-rg" maxlength="20" value="${b?esc(b.region||""):""}" placeholder="예) 신촌"></div><div><label>기본 담당</label><select id="pf-w">${peopleOpts(b?b.worker:"","없음")}</select></div>
       <div><label>지점 코드 (S코드)</label><input id="pf-sc" maxlength="40" value="${b?esc(b.scode||""):""}" placeholder="예) S-0012"></div><div><label>별칭 (쉼표로 구분)</label><input id="pf-al" maxlength="200" value="${b?esc(b.alias||""):""}" placeholder="예) 어반홀리,urban"></div></div>
     <div class="m-grid3"><div><label>표준 청소(분)</label><input type="number" id="pf-std" min="10" max="720" value="${b&&b.std!=null?b.std:""}" placeholder="${+g.std_minutes||120}"></div><div><label>입실 전 버퍼(분)</label><input type="number" id="pf-buf" min="0" max="600" value="${b&&b.buf!=null?b.buf:""}" placeholder="${numOr(g.clean_before_min,30)}"></div><div><label>중간 정리 마감</label>${timeSelect("pf-mid",b?b.mid||"":"","중간 정리 마감")}</div></div>
@@ -13322,7 +13278,7 @@ function openBranch(id){
   const set24=on=>{b24.setAttribute("aria-pressed",String(on));h0.disabled=h1.disabled=on;if(on){h0.value="00:00";h1.value="24:00";}};
   set24(full);
   b24.onclick=()=>{const on=b24.getAttribute("aria-pressed")!=="true";set24(on);if(!on){h0.value="";h1.value="";h0.focus();}};
-  // 공간대여 업종일 때만 '오픈·마감 점검과 일 마감 쓰기'를 보여 줍니다
+  // 공간대여 업종일 때만 '일 마감 쓰기'를 보여 줍니다
   const typeSel=$("#pf-type"),dailyRow=$("#pf-daily-row");
   const syncDaily=()=>{dailyRow.hidden=(typeSel.value||g.biz||"space")!=="space";};
   typeSel.addEventListener("change",syncDaily);syncDaily();
@@ -13336,7 +13292,7 @@ function openBranch(id){
       if(!b){
         const name=$("#sb-nm").value.trim();if(!name){btn.disabled=false;return toast("지점 이름을 입력하세요.");}
         const now=new Date().toISOString();
-        const st={id:uid("s"),name,brand:$("#sb-brand").value,region,address:"",status:"운영중",managerId:ME.id,memberIds:[],openDate:"",checkCycleDays:7,checks:[],notes:"",links:[],createdAt:now,updatedAt:now,source:"마이스토어"};
+        const st={id:uid("s"),name,brand:$("#sb-brand").value,region,address:"",status:"운영중",managerId:ME.id,memberIds:[],openDate:"",checks:[],notes:"",links:[],createdAt:now,updatedAt:now,source:"마이스토어"};
         DB.stores.push(st);logAct(`매장 "${name}"을(를) 등록했어요.`);saveDB();await flushPush();sid=st.id;
       }else{
         const st=storeById(id);
@@ -13344,11 +13300,17 @@ function openBranch(id){
       }
       const cur=bById(sid)||{};
       const h0=$("#pf-h0").value,h1=$("#pf-h1").value;
-      const r=await call("prof",{sid,on:$("#pf-on").checked?1:0,alias:$("#pf-al").value.trim(),scode:$("#pf-sc").value.trim(),worker:$("#pf-w").value,std:$("#pf-std").value,buf:$("#pf-buf").value,mid:$("#pf-mid").value,slots,rules:$("#pf-nt").value.trim(),sort:cur.sort||0,type:$("#pf-type").value,hours:h0&&h1?[h0,h1]:null,float:$("#pf-float").value,staff:$("#pf-staff").value.trim(),daily:!$("#pf-daily-row").hidden&&$("#pf-daily").checked?1:0});
+      const r=await call("prof",{sid,on:$("#pf-on").checked?1:0,alias:$("#pf-al").value.trim(),scode:$("#pf-sc").value.trim(),worker:$("#pf-w").value,std:$("#pf-std").value,buf:$("#pf-buf").value,mid:$("#pf-mid").value,slots,rules:$("#pf-nt").value.trim(),sort:cur.sort||0,type:$("#pf-type").value,hours:h0&&h1?[h0,h1]:null,float:$("#pf-float").value,staff:$("#pf-staff").value.trim(),daily:!$("#pf-daily-row").hidden&&$("#pf-daily").checked?1:0,chk:$("#pf-chk").checked?1:0});
       const i=SP.branches.findIndex(x=>x.id===sid),st2=storeById(sid)||{};
       const nb=Object.assign({id:sid,name:st2.name||cur.name||"",region,status:st2.status||"운영중",brand:st2.brand||""},r.prof);
       if(i>-1)SP.branches[i]=Object.assign(SP.branches[i],nb,{region});else SP.branches.push(nb);
-      BRC=null;closeModal();toast("저장했어요. 일정 계산에 바로 반영돼요.");route();
+      BRC=null;
+      // 처음 켰는데 체크할 항목이 없으면 업종에 맞는 기본 항목을 넣어요
+      let added=0;
+      if(r.prof.on&&r.prof.chk&&!itemsFor(sid,"open").length&&!itemsFor(sid,"close").length){
+        try{const q=await call("chk/seed",{type:btype(sid),keep:1});(q.items||[]).forEach(x=>SP.checks.push(x));added=q.added||0;}catch(e){failToast(e);}
+      }
+      closeModal();toast(added?`저장했어요. 오픈·마감 체크 기본 항목 ${added}개를 넣었어요.`:"저장했어요. 일정 계산에 바로 반영돼요.");route();
     }catch(e){btn.disabled=false;failToast(e);}
   };
 }
@@ -13357,7 +13319,7 @@ function setTimes(){
   const tpl=(s.reply_tpl&&s.reply_tpl.length?s.reply_tpl:REPLY_TPL).join("\n");
   const f=(k,l)=>`<div class="sp-field"><label>${l}</label><div style="display:flex;gap:8px;align-items:center"><input type="time" id="tm-${k}0" value="${t[k][0]}"><span class="hint">~</span><input type="time" id="tm-${k}1" value="${t[k][1]}"></div></div>`;
   return`<div class="card" style="max-width:860px"><h2><span class="bars"></span>기본 업종</h2>
-    <p class="hint" style="margin:-6px 0 12px">지점에 업종을 따로 정하지 않으면 이 업종을 따릅니다. 누르면 그 업종의 오픈·마감 점검 기본 항목이 함께 들어갑니다(이미 있으면 그대로).</p>${typePicker()}</div>
+    <p class="hint" style="margin:-6px 0 12px">지점에 업종을 따로 정하지 않으면 이 업종을 따릅니다. 누르면 그 업종의 오픈·마감 체크 기본 항목이 함께 들어갑니다(이미 있으면 그대로).</p>${typePicker()}</div>
   <div class="card" style="max-width:640px"><h2><span class="bars"></span>운영 시간 · 청소 규칙 <span class="cnt">공간대여</span></h2>
     <p class="hint" style="margin:-6px 0 14px">여기 값이 청소 일정 자동 계산의 기준이에요. 밤타임 종료가 시작보다 이르면 다음 날 아침으로 계산해요. 지점마다 다르게 쓰려면 운영 지점에서 따로 정하세요.</p>
     ${f("day","낮타임")}${f("night","밤타임 (종료는 다음 날)")}${f("allday","올데이")}
@@ -13451,7 +13413,7 @@ function viewStore(id,arg){
   if(!storeLive(id)){
     if(box){
       box.innerHTML=`<section class="card"><h2 class="store-section-title">마이스토어 <span class="pill p-gray">이 매장은 아직 시작 전</span></h2>
-        <p class="hint" style="margin:6px 0 14px">시작하면 이 매장에서 예약·청소 배정·오픈·마감 점검·일 마감·손익을 마이스토어 화면으로 관리해요.</p>
+        <p class="hint" style="margin:6px 0 14px">시작하면 이 매장에서 예약·청소 배정·오픈·마감 체크·일 마감·손익을 마이스토어 화면으로 관리해요.</p>
         <div class="store-page-controls"><button class="btn btn-pri" type="button" data-sp-store-start>이 매장에서 마이스토어 시작하기</button></div></section>`;
       box.querySelector("[data-sp-store-start]").onclick=()=>openBranch(id);
     }
@@ -13472,7 +13434,7 @@ function storeTabs(id){
 }
 function markStarted(id){
   if(!SP.ready||SP.branches.some(b=>b.id===id))return;
-  SP.branches.push({id,on:1,alias:"",scode:"",worker:"",std:null,buf:null,mid:null,slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0});BRC=null;
+  SP.branches.push({id,on:1,alias:"",scode:"",worker:"",std:null,buf:null,mid:null,slots:null,rules:"",sort:0,type:"",staff:"",hours:null,float:null,daily:0,chk:0});BRC=null;
 }
 function view(arg,scoped){
   if(!scoped)SCOPE="";
@@ -13507,14 +13469,14 @@ function fillDash(){
   const today=todayStr(),tasks=deriveTasks().filter(t=>t.clean_date===today);
   const done=tasks.filter(t=>["done","confirmed","skip"].includes(taskStatus(t))).length;
   const all=deriveTasks(),h=addD(today,7);
-  const un=all.filter(t=>t.clean_date>=today&&t.clean_date<=h&&!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length;
+  const un=all.filter(t=>t.clean_date>=today&&t.clean_date<=h&&!t.daily&&!effAssignee(t).name&&!["confirmed","skip","done"].includes(taskStatus(t))).length;
   const urg=tasks.filter(t=>t.urgent&&!closed(taskStatus(t))).length;
   const pend=SP.cln.filter(c=>c.status==="done").length;
   const iss=SP.iss.filter(i=>!["완료","보류"].includes(i.status)).length;
   const nts=SP.ntc.filter(n=>n.date===today).length;
   const dl=dailyBr(),dd=dl.filter(b=>dayRec(b.id,today)).length,low=SP.sup.filter(supLow).length,rv=SP.rev.filter(r=>r.status==="todo").length;
   el.innerHTML=`<div class="card"><h2><span class="bars"></span>오늘의 매장 운영 <span class="cnt">${act.length}개 지점</span><button class="btn btn-sm btn-ghost" data-nav="space" style="margin-left:auto">마이스토어 열기 →</button></h2>
-    <div class="sp-today"><span class="bchip" data-sp-dgo=""><b>${done}/${tasks.length}</b>오늘 ${onlyDaily()?"점검":dl.length?"청소·점검":"청소"}</span>${dl.length?`<span class="bchip ${dd<dl.length?"warn":""}" data-sp-dgo="day"><b>${dd}/${dl.length}</b>일 마감</span>`:""}${urg?`<span class="bchip warn" data-sp-dgo=""><b>${urg}</b>긴급</span>`:""}<span class="bchip ${un?"warn":""}" data-sp-dgo="board"><b>${un}</b>담당 미정 · 7일</span><span class="bchip ${pend?"rev":""}" data-sp-dgo="clean" data-sp-review-tab><b>${pend}</b>확인 대기</span><span class="bchip ${iss?"warn":""}" data-sp-dgo="fac"><b>${iss}</b>시설 이슈</span>${low?`<span class="bchip warn" data-sp-dgo="fac" data-sp-sup-tab><b>${low}</b>소모품 부족</span>`:""}${rv?`<span class="bchip warn" data-sp-dgo="mkt"><b>${rv}</b>답할 리뷰</span>`:""}${nts?`<span class="bchip" data-sp-dgo="board"><b>${nts}</b>오늘 확인사항</span>`:""}</div></div>`;
+    <div class="sp-today">${spaceBr().length||chkBr().length||tasks.length?`<span class="bchip" data-sp-dgo=""><b>${done}/${tasks.length}</b>오늘 ${workNoun()}</span>`:""}${dl.length?`<span class="bchip ${dd<dl.length?"warn":""}" data-sp-dgo="day"><b>${dd}/${dl.length}</b>일 마감</span>`:""}${urg?`<span class="bchip warn" data-sp-dgo=""><b>${urg}</b>긴급</span>`:""}<span class="bchip ${un?"warn":""}" data-sp-dgo="board"><b>${un}</b>담당 미정 · 7일</span><span class="bchip ${pend?"rev":""}" data-sp-dgo="clean" data-sp-review-tab><b>${pend}</b>확인 대기</span><span class="bchip ${iss?"warn":""}" data-sp-dgo="fac"><b>${iss}</b>시설 이슈</span>${low?`<span class="bchip warn" data-sp-dgo="fac" data-sp-sup-tab><b>${low}</b>소모품 부족</span>`:""}${rv?`<span class="bchip warn" data-sp-dgo="mkt"><b>${rv}</b>답할 리뷰</span>`:""}${nts?`<span class="bchip" data-sp-dgo="board"><b>${nts}</b>오늘 확인사항</span>`:""}</div></div>`;
   el.querySelectorAll("[data-sp-dgo]").forEach(b=>b.onclick=()=>{if(b.hasAttribute("data-sp-review-tab"))U.cleanTab=1;if(b.hasAttribute("data-sp-sup-tab"))U.facTab=1;go("#/space"+(b.dataset.spDgo?"/"+b.dataset.spDgo:""));});
 }
 async function fillStore(sid){
@@ -13525,8 +13487,8 @@ async function fillStore(sid){
   const el2=$("#sp-store-slot");if(!el2||el2.dataset.sid!==sid)return;
   BRC=null;const b=bById(sid);
   if(!b||!b.on){
-    el2.innerHTML=`<h2 class="store-section-title">예약·점검·일 마감 관리 <span class="pill p-gray">이 매장은 아직 시작 전</span></h2>
-      <div class="store-check-row"><p class="hint">시작하면 이 매장이 예약·청소 배정·오픈·마감 점검·일 마감·손익 관리 대상에 들어가요.</p><button class="btn btn-sm btn-pri" id="sp-st-on">이 매장에서 시작하기</button></div>`;
+    el2.innerHTML=`<h2 class="store-section-title">예약·일 마감 관리 <span class="pill p-gray">이 매장은 아직 시작 전</span></h2>
+      <div class="store-check-row"><p class="hint">시작하면 이 매장이 예약·청소 배정·오픈·마감 체크·일 마감·손익 관리 대상에 들어가요.</p><button class="btn btn-sm btn-pri" id="sp-st-on">이 매장에서 시작하기</button></div>`;
     $("#sp-st-on").onclick=()=>openBranch(sid);
     return;
   }
@@ -13535,7 +13497,7 @@ async function fillStore(sid){
   const done=tt.filter(x=>["done","confirmed","skip"].includes(taskStatus(x))).length;
   const iss=SP.iss.filter(i=>i.branch_id===sid&&!["완료","보류"].includes(i.status)).length;
   const p=prof(sid);
-  el2.innerHTML=`<h2 class="store-section-title">예약·점검·일 마감 관리 <span class="pill p-green">사용 중</span><span class="store-section-actions"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
+  el2.innerHTML=`<h2 class="store-section-title">예약·일 마감 관리 <span class="pill p-green">사용 중</span><span class="store-section-actions"><button class="btn btn-sm btn-ghost" id="sp-st-set">운영 설정</button><button class="btn btn-sm" data-nav="space">마이스토어 열기 →</button></span></h2>
     <dl class="store-detail-metrics"><div><dt>${+ym.slice(5)}월 예약</dt><dd>${rs.length}건</dd></div><div class="plus"><dt>${+ym.slice(5)}월 예약 매출</dt><dd>${fmtWon(rev)}</dd></div><div><dt>오늘 청소</dt><dd>${done}/${tt.length}</dd></div><div class="${iss?"minus":""}"><dt>진행 중 시설 이슈</dt><dd>${iss}건</dd></div></dl>
     <p class="hint">기본 담당 ${esc(who(p.worker)||"없음")} · 표준 청소 ${p.std}분 · 입실 전 버퍼 ${p.buffer}분${p.notes?" · 특이규칙 있음":""}</p>`;
   $("#sp-st-set").onclick=()=>openBranch(sid);
@@ -22301,8 +22263,8 @@ const STEPS={   // [할 일, 설명, 버튼, 가는 곳, 스스로 끝났는지 
   contact:["고객 한 명 적기","이름과 휴대폰 번호만 있으면 돼요. 견적·청구·문자가 이 연락처로 이어져요.","연락처 열기",()=>{F.peopleTab="contacts";go("#/members");},()=>(DB.contacts||[]).length>0],
   job:["들어온 일을 거래로 올리기","문의가 오면 거래로 올려요. 견적·납품·청구가 거래 하나에 붙어요.","거래 열기",()=>go("#/outsourcing/jobs")],
   quote:["견적을 링크로 보내 보기","상대는 가입 없이 링크에서 승인하거나 수정을 요청해요. 답이 오면 알림으로 알려 드려요.","견적 열기",()=>go("#/outsourcing/quotes")],
-  store:["매장 등록하기","지점마다 하나씩 올려요. 예약·점검·손익이 매장별로 모여요.","매장 열기",()=>go("#/stores"),()=>DB.stores.length>0],
-  space:["마이스토어에서 예약·점검 시작하기","예약을 넣으면 청소 배정과 체크리스트가 이어져요.","마이스토어 열기",()=>go("#/space")],
+  store:["매장 등록하기","지점마다 하나씩 올려요. 예약·일 마감·손익이 매장별로 모여요.","매장 열기",()=>go("#/stores"),()=>DB.stores.length>0],
+  space:["마이스토어에서 예약·일 마감 시작하기","예약을 넣으면 청소 배정과 체크리스트가 이어져요.","마이스토어 열기",()=>go("#/space")],
   people:["함께 일하는 사람 부르기","청소·현장 담당은 자기 일만 보이는 화면을 써요. 링크로 초대하면 바로 참여해요.","사람 열기",()=>go("#/members"),()=>DB.members.filter(m=>m.active!==false).length>1],
   seller:["판매 채널과 상품 올리기","주문 파일을 올리면 발송·재고·정산이 이어져요.","마이셀러 열기",()=>go("#/commerce")],
   money:["수입·지출 한 건 적기","왼쪽 ‘찾기’나 아래 ＋에서 “점심 12,000원”처럼 적으면 바로 들어가요.","돈 열기",()=>go("#/money"),()=>DB.finance.length>0],
@@ -22914,7 +22876,6 @@ document.addEventListener("click",e=>{
     case"back-stores":case"go-stores":go("#/stores");break;
     case"reset-store-filters":Object.assign(F,{stStatus:"전체",stBrand:"전체",stRegion:"전체",stQ:""});route();break;
     case"st-task-add":{const st=storeById(id);if(!st||!canWorkStore(st))break;const t=$("#sta-title").value.trim();if(!t){toast("업무 이름을 입력하세요.");break;}DB.tasks.push({id:uid("t"),projectId:"",storeId:id,title:t,detail:"",status:"대기",assigneeId:$("#sta-assignee").value,assigneeName:"",due:$("#sta-due").value,priority:"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});st.updatedAt=new Date().toISOString();logAct(`매장 "${st.name}"에 업무 "${t}"을(를) 추가했어요.`);saveDB();route();break;}
-    case"check-done":{const st=storeById(id);if(!st||!canWorkStore(st))break;st.checks=st.checks||[];if(st.checks[0]&&st.checks[0].date===todayStr()){toast("오늘 점검은 이미 기록되어 있어요.");break;}st.checks.unshift({date:todayStr(),byId:ME.id});if(st.checks.length>30)st.checks.length=30;st.updatedAt=new Date().toISOString();logAct(`매장 "${st.name}" 점검을 완료했어요.`);saveDB();route();toast("오늘 점검을 기록했어요.");break;}
     case"save-store-notes":{const st=storeById(id);if(!st||!canEditStore(st))break;st.notes=$("#st-notes").value;st.updatedAt=new Date().toISOString();saveDB();toast("메모를 저장했어요.");break;}
     case"scmt-add":{const st=storeById(id);if(!st)break;const inp=$("#scmt-in"),tx=inp.value.trim();if(!tx)break;DB.comments.push({id:uid("c"),projectId:"",storeId:id,memberId:ME.id,text:tx,ts:nowHM()});logAct(`매장 "${st.name}"에 의견을 남겼어요.`);saveDB();route();break;}
     case"sf-save":sfSave(id);break;
@@ -23068,7 +23029,6 @@ document.addEventListener("change",e=>{
     case"pl-toggle":{const p=DB.plans.find(x=>x.id===id);if(!p)break;p.done=el.checked;p.updatedAt=new Date().toISOString();saveDB();route();break;}
     case"fa-kind":{const cats=el.value==="수입"?DB.finCats.income:DB.finCats.expense;$("#fa-cat").innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join("");break;}
     case"store-status":{const st=storeById(id);if(!st||!canEditStore(st))break;st.status=el.value;st.updatedAt=new Date().toISOString();logAct(`매장 "${st.name}" 상태를 ${el.value}(으)로 바꿨어요.`);saveDB();route();break;}
-    case"store-cycle":{const st=storeById(id);if(!st||!canEditStore(st))break;st.checkCycleDays=Math.min(90,Math.max(1,Number(el.value)||7));st.updatedAt=new Date().toISOString();saveDB();route();break;}
     case"brand-pick":{if(el.value!=="__new")break;const nb=(prompt("새 브랜드·회사 이름을 입력하세요.")||"").trim();if(nb){if(!DB.brands.includes(nb))DB.brands.push(nb);saveDB();el.innerHTML=brandOpts(nb);toast(`브랜드 "${nb}"을(를) 추가했어요.`);}else{el.innerHTML=brandOpts(DB.brands[0]);}break;}
     case"f-st-status":F.stStatus=el.value;route();break;
     case"f-st-brand":F.stBrand=el.value;route();break;

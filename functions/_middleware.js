@@ -270,7 +270,7 @@ async function ensure(db) {
   if (v !== SCHEMA) {
     // 29: 기존 매장 모두 마이스토어 켜기 — 한 번만 (mw_meta 표시). 이후 매장별로 끈 설정은 다시 켜지 않아요
     if (!await db.prepare("SELECT 1 AS x FROM mw_meta WHERE k='mig_store_on'").first()) {
-      const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0 });
+      const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0, chk: 0 });
       await db.batch([
         db.prepare(`INSERT INTO sp_prof(ws,sid,d,ua) SELECT ws,id,?1,?2 FROM ent WHERE kind='store' AND deleted=0 AND true
           ON CONFLICT(ws,sid) DO UPDATE SET d=json_set(CASE WHEN json_valid(sp_prof.d) THEN sp_prof.d ELSE '{}' END,'$.on',1), ua=excluded.ua`).bind(d, iso()),
@@ -1707,7 +1707,7 @@ const PRIVATE = {
       stmts.push(db.prepare("UPDATE workspaces SET last_active=?1" + (metaName ? ", name=?3" : "") + " WHERE id=?2").bind(...(metaName ? [iso(), me.ws, metaName] : [iso(), me.ws])));
       await db.batch(stmts);
       if (startIds.length) {
-        const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0 });
+        const d = JSON.stringify({ on: 1, alias: "", scode: "", worker: "", std: null, buf: null, mid: null, slots: null, rules: "", sort: 0, type: "", staff: "", hours: null, float: null, daily: 0, chk: 0 });
         await spRun(db, me, startIds.map(id => db.prepare("INSERT INTO sp_prof(ws,sid,d,ua) VALUES(?1,?2,?3,?4) ON CONFLICT(ws,sid) DO NOTHING").bind(me.ws, id, d, iso())));
       }
       if (items.some(x => x.kind === "project" || x.kind === "store")) for (const k of VIS.keys()) if (k.startsWith(me.ws + "|")) VIS.delete(k);
@@ -2186,10 +2186,10 @@ const SPC = {
 };
 const SPJ = { sp_cln: { checks: "{}" }, sp_iss: { comments: "[]" }, sp_prof: { d: "{}" }, sp_set: { v: "null" }, sp_day: { sales: "{}" } };   // JSON으로 저장하는 칸
 const SP_SLOTS = ["day", "night", "allday", "etc"];
-const SP_KINDS = ["day", "night", "allday", "mid", "etc", "open", "close"];   // open·close = 마이스토어 오픈·마감 점검
+const SP_KINDS = ["day", "night", "allday", "mid", "etc", "open", "close"];   // open·close = 마이스토어 오픈·마감 체크
 const SP_TYPES = ["space", "food", "retail", "appt"];   // 공간대여·숙박 · 음식·카페 · 소매·무인매장 · 예약형 매장
 const SP_LISTS = ["clean", "open", "close"];
-// 업종별 오픈·마감 점검 기본 항목 [목록, 분류, 항목]
+// 업종별 오픈·마감 체크 기본 항목 [목록, 분류, 항목]
 const SP_DAILY_SEED = {
   food: [
     ["open", "위생", "냉장·냉동고 온도 확인(냉장 5℃·냉동 -18℃ 이하)"], ["open", "위생", "식자재 유통기한·상태 확인"], ["open", "위생", "손 세정제·위생장갑·앞치마 준비"],
@@ -2355,7 +2355,7 @@ async function spScope(db, me) {
   for (const r of (st && st.results) || []) {
     const d = parse(r.data); if (!d) continue;
     const p = prof.get(r.id) || {};
-    const b = { id: r.id, name: clip(d.name, 60), region: clip(d.region, 30), status: d.status || "운영중", brand: clip(d.brand, 30), on: p.on ? 1 : 0, alias: p.alias || "", scode: p.scode || "", worker: p.worker || "", std: p.std ?? null, buf: p.buf ?? null, mid: p.mid || "", slots: p.slots || null, rules: p.rules || "", sort: Number(p.sort) || 0, type: SP_TYPES.includes(p.type) ? p.type : "", staff: p.staff || "", hours: p.hours || null, float: p.float ?? null, daily: p.daily ? 1 : 0 };
+    const b = { id: r.id, name: clip(d.name, 60), region: clip(d.region, 30), status: d.status || "운영중", brand: clip(d.brand, 30), on: p.on ? 1 : 0, alias: p.alias || "", scode: p.scode || "", worker: p.worker || "", std: p.std ?? null, buf: p.buf ?? null, mid: p.mid || "", slots: p.slots || null, rules: p.rules || "", sort: Number(p.sort) || 0, type: SP_TYPES.includes(p.type) ? p.type : "", staff: p.staff || "", hours: p.hours || null, float: p.float ?? null, daily: p.daily ? 1 : 0, chk: (p.chk ?? p.daily) ? 1 : 0 };   // chk = 오픈·마감 체크. 정한 적이 없으면 따로 켜 둔 공간대여 지점만 이어서 써요
     if (!isMgr(me) && (!b.on || (allow && !allow.has(b.id)))) continue;
     branches.push(b);
   }
@@ -3040,7 +3040,7 @@ const SPACE = {
     if (b.slots && typeof b.slots === "object") for (const k of ["day", "night", "allday"]) { const v = b.slots[k]; if (Array.isArray(v) && tOk(v[0]) && tOk(v[1])) slots[k] = [tOk(v[0]), tOk(v[1])]; }
     const hours = Array.isArray(b.hours) && tOk(b.hours[0]) && tOk(b.hours[1]) ? [tOk(b.hours[0]), tOk(b.hours[1])] : null;
     const d = { on: b.on ? 1 : 0, alias: clip(b.alias, 200), scode: clip(b.scode, 40), worker: clip(b.worker, 60), std: num(b.std), buf: num(b.buf), mid: tOk(b.mid), slots: Object.keys(slots).length ? slots : null, rules: clip(b.rules, 2000), sort: intOr(b.sort, 0),
-      type: SP_TYPES.includes(b.type) ? b.type : "", staff: clip(b.staff, 300), hours, float: b.float === "" || b.float == null ? null : clampInt(b.float, 0, 100000000, null), daily: b.daily ? 1 : 0 };
+      type: SP_TYPES.includes(b.type) ? b.type : "", staff: clip(b.staff, 300), hours, float: b.float === "" || b.float == null ? null : clampInt(b.float, 0, 100000000, null), daily: b.daily ? 1 : 0, chk: b.chk ? 1 : 0 };
     const { v } = await spRun(db, me, [db.prepare("INSERT INTO sp_prof(ws,sid,d,ua) VALUES(?1,?2,?3,?4) ON CONFLICT(ws,sid) DO UPDATE SET d=excluded.d, ua=excluded.ua").bind(me.ws, sid, JSON.stringify(d), iso())]);
     return json({ ok: true, v, prof: d });
   },
@@ -3076,16 +3076,17 @@ const SPACE = {
     const { v } = await spRun(db, me, spBulk(db, "sp_chk", me.ws, [row]));
     return json({ ok: true, v, item: row });
   },
-  // 업종을 고르면 오픈·마감 점검 기본 항목을 넣어요 (같은 목록에 공통 항목이 이미 있으면 그 목록은 건너뜀)
+  // 업종을 고르면 오픈·마감 체크 기본 항목을 넣어요 (같은 목록에 공통 항목이 이미 있으면 그 목록은 건너뜀)
   async "chk/seed"(db, me, b) {
     if (!isMgr(me)) return fail("forbidden", 403);
     const type = SP_TYPES.includes(b.type) ? b.type : "";
     if (!type) return fail("bad-request");
     const have = new Set(((await db.prepare("SELECT DISTINCT list FROM sp_chk WHERE ws=?1 AND scope='common' AND list IN ('open','close')").bind(me.ws).all()).results || []).map(r => r.list));
     const rows = SP_DAILY_SEED[type].filter(x => !have.has(x[0])).map((x, i) => ({ id: bulkId("ck"), scope: "common", branch_id: null, category: x[1], label: x[2], sort: i + 1, active: 1, list: x[0] }));
-    const stmts = [db.prepare("INSERT INTO sp_set(ws,k,v) VALUES(?1,'settings',json_set(COALESCE((SELECT v FROM sp_set WHERE ws=?1 AND k='settings'),'{}'),'$.biz',?2)) ON CONFLICT(ws,k) DO UPDATE SET v=json_set(COALESCE(sp_set.v,'{}'),'$.biz',?2)").bind(me.ws, type)];
+    // keep: 기본 업종은 그대로 두고 항목만 넣어요 (지점에서 오픈·마감 체크를 처음 켤 때)
+    const stmts = b.keep ? [] : [db.prepare("INSERT INTO sp_set(ws,k,v) VALUES(?1,'settings',json_set(COALESCE((SELECT v FROM sp_set WHERE ws=?1 AND k='settings'),'{}'),'$.biz',?2)) ON CONFLICT(ws,k) DO UPDATE SET v=json_set(COALESCE(sp_set.v,'{}'),'$.biz',?2)").bind(me.ws, type)];
     stmts.push(...(rows.length ? spBulk(db, "sp_chk", me.ws, rows) : []));
-    const { v } = await spRun(db, me, stmts);
+    const v = stmts.length ? (await spRun(db, me, stmts)).v : null;
     const set = await db.prepare("SELECT v FROM sp_set WHERE ws=?1 AND k='settings'").bind(me.ws).first();
     return json({ ok: true, v, added: rows.length, items: rows, settings: spSettings(parse(set && set.v)) });
   },
@@ -3233,6 +3234,13 @@ const SPACE = {
     if ("note" in b) o.note = clip(b.note, 1000);
     if ("window_label" in b) o.window_label = clip(b.window_label, 120);
     if (o.status === "done") { o.submitted_by = me.id; o.submitted_name = me.name; o.submitted_at = iso(); if (!o.assignee && !(ex && ex.assignee)) o.assignee = me.id; }
+    // 오픈·마감 체크는 빠짐없이 체크하고 메모가 없으면(또는 관리자가 직접 냈으면) 바로 완료 — 보완 요청한 건은 관리자가 다시 봐요
+    if (o.status === "done" && (kind === "open" || kind === "close") && !(ex && (ex.status === "confirmed" || ex.status === "redo"))) {
+      const need = (await db.prepare("SELECT id FROM sp_chk WHERE ws=?1 AND list=?2 AND active<>0 AND (scope='common' OR branch_id=?3)").bind(me.ws, kind, bid).all()).results || [];
+      const got = "checks" in o ? parse(o.checks) || {} : (ex && ex.checks) || {}, note = "note" in o ? o.note : (ex && ex.note) || "";
+      if (mgr || (need.length && need.every(i => got[i.id]) && !String(note).trim()))
+        Object.assign(o, { status: "confirmed", review_by: mgr ? me.id : null, review_name: mgr ? me.name : "자동", review_at: iso() });
+    }
     if (ex) {
       if (ex.status === "confirmed" && o.status) delete o.status;
       if (!Object.keys(o).length) return json({ ok: true, v: null, cleaning: ex });
@@ -5068,19 +5076,14 @@ const AIFN = {
     return { id: d.id, name: d.name, brand: d.brand || "", status: d.status, priority: d.priority || "보통", owner: nmOf(N.M, d.ownerId), members: (d.memberIds || []).map(x => nmOf(N.M, x)).filter(Boolean), startDate: d.startDate || "", dueDate: d.dueDate || "", summary: d.summary || "", goals: d.goals || [], notes: clip(d.notes, 2000), links: d.links || [], budget: v.data.includes('"budget"') ? d.budget : undefined, tasks };
   },
   async stores(db, me) {
-    const vis = me.role === "partner" ? await loadVis(db, me, false) : null, N = await aiNames(db, me.ws), today = kstToday();
+    const vis = me.role === "partner" ? await loadVis(db, me, false) : null, N = await aiNames(db, me.ws);
     const rs = (await db.prepare("SELECT kind,id,data,own,pid,sid FROM ent WHERE ws=?1 AND kind='store' AND deleted=0 LIMIT 500").bind(me.ws).all()).results || [];
     const cnt = (await db.prepare("SELECT sid, COUNT(*) AS n FROM ent WHERE ws=?1 AND kind='task' AND deleted=0 AND sid IS NOT NULL AND json_extract(data,'$.status')<>'완료' GROUP BY sid").bind(me.ws).all()).results || [];
     const C = new Map(cnt.map(c => [c.sid, Number(c.n)]));
     const out = [];
     for (const r of rs) {
       const v = pick(me, r, vis); if (!v || v.deleted) continue; const d = parse(v.data); if (!d) continue;
-      const last = d.checks && d.checks[0] ? d.checks[0].date : "";
-      const start = last || (Number.isFinite(Date.parse(d.createdAt)) ? kstDateOf(d.createdAt) : "");
-      const elapsed = Math.round((Date.parse(today) - Date.parse(start)) / 864e5);
-      const cycle = Number(d.checkCycleDays) || 7;
-      const over = d.status === "운영중" && elapsed > cycle ? elapsed - cycle : 0;
-      out.push({ id: d.id, name: d.name, brand: d.brand || "", region: d.region || "", status: d.status, manager: nmOf(N.M, d.managerId), openTasks: C.get(d.id) || 0, lastCheck: last, checkOverdueDays: over, monthlyTarget: v.data.includes('"monthlyTarget"') ? d.monthlyTarget : undefined });
+      out.push({ id: d.id, name: d.name, brand: d.brand || "", region: d.region || "", status: d.status, manager: nmOf(N.M, d.managerId), openTasks: C.get(d.id) || 0, monthlyTarget: v.data.includes('"monthlyTarget"') ? d.monthlyTarget : undefined });
     }
     return { count: out.length, stores: out.slice(0, 200) };
   },
@@ -7527,11 +7530,11 @@ const MCP_TOOLS = [
   { name: "myworks_today", description: "오늘 기준 지연·오늘 마감·검수 요청·진행 중 업무와 결정할 것, 켜진 모듈의 오늘 요약", input: {} },
   { name: "myworks_projects", description: "프로젝트 목록(진행률 포함). q로 이름 검색, status로 상태 필터", input: { q: "string", status: "string" } },
   { name: "myworks_project", description: "프로젝트 하나의 상세와 업무 목록. id 필요", input: { id: "string" }, required: ["id"] },
-  { name: "myworks_stores", description: "매장(지점) 목록과 점검·미완료 업무 현황", input: {} },
+  { name: "myworks_stores", description: "매장(지점) 목록과 미완료 업무 현황", input: {} },
   { name: "myworks_tasks", description: "업무 목록. q·status·assignee·project·store로 거름", input: { q: "string", status: "string", assignee: "string", project: "string", store: "string" } },
   { name: "myworks_search", description: "프로젝트·매장·업무·연락처를 한 번에 검색", input: { q: "string" }, required: ["q"] },
   { name: "myworks_contacts", description: "연락처(고객·거래처·외주) 목록", input: { q: "string" } },
-  { name: "myworks_space", description: "마이스토어: 오늘·내일 예약, 청소·점검 확인 대기, 최근 일 마감, 시설 이슈, 소모품 부족, 답할 리뷰·문의", input: {} },
+  { name: "myworks_space", description: "마이스토어: 오늘·내일 예약, 청소·오픈마감 체크 확인 대기, 최근 일 마감, 시설 이슈, 소모품 부족, 답할 리뷰·문의", input: {} },
   { name: "myworks_outsourcing", description: "거래: 진행 중 거래, 견적 회신 대기, 미수금, 이번 주 납기", input: {} },
   { name: "myworks_commerce", description: "마이셀러: 발송할 주문, 답할 문의, 재고 부족, 발주·입고, 이달 매출", input: {} },
   { name: "myworks_marketing", description: "마이마케팅: 최근 30일·7일 광고비·노출·클릭·전환·매출과 채널·캠페인별 성과, 목표(CPA·ROAS), 남은 실행안, 예정된 콘텐츠", input: {} },

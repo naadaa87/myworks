@@ -44,6 +44,22 @@ ok(r.j.branches.find(b => b.id === "s_hair").type === "appt", "branch type in da
 r = await call("sp/chk/save", { label: "커피머신 청소", category: "청소", list: "close" }, A); ok(r.j.item.list === "close", "chk save list");
 // 오픈 점검 — 근무자 제출
 r = await call("sp/cln/save", { task_key: `s_cafe|${today}|open`, branch_id: "s_cafe", clean_date: today, kind: "open", checks: { a: 1 }, status: "done" }, W); ok(r.s === 200 && r.j.cleaning.kind === "open" && r.j.cleaning.status === "done", "worker open check " + JSON.stringify(r.j).slice(0, 100));
+// 오픈·마감 체크 — 지점마다 켜고, 빠짐없이 체크하면 자동 완료
+r = await call("sp/data", null, A); ok(r.j.branches.find(b => b.id === "s_cafe").chk === 0, "checks off by default");
+r = await call("sp/prof", { sid: "s_cafe", on: 1, type: "food", worker: wMe, hours: ["09:00", "22:00"], float: 100000, chk: 1 }, A); ok(r.j.prof.chk === 1, "checks on");
+const before = (await call("sp/data", null, A)).j.settings.biz;
+r = await call("sp/chk/seed", { type: "appt", keep: 1 }, A); ok(r.s === 200 && r.j.added === 0 && r.j.settings.biz === before, "seed keep leaves biz");
+r = await call("sp/data", null, A); ok(r.j.branches.find(b => b.id === "s_cafe").chk === 1, "checks flag in data");
+const allOn = k => Object.fromEntries(r.j.checks.filter(c => c.list === k).map(c => [c.id, 1]));
+const openAll = allOn("open"), closeAll = allOn("close"), cln = (d, k, x, t) => call("sp/cln/save", Object.assign({ task_key: `s_cafe|${d}|${k}`, branch_id: "s_cafe", clean_date: d, kind: k, status: "done" }, x), t);
+let c1 = await cln(yday, "open", { checks: openAll }, W); ok(c1.j.cleaning.status === "confirmed" && !c1.j.cleaning.review_by && c1.j.cleaning.review_name === "자동", "full check auto done");
+c1 = await cln(yday, "close", { checks: closeAll, note: "우유 부족" }, W); ok(c1.j.cleaning.status === "done", "note waits for manager");
+const tmr = addD(today, 1), { [Object.keys(closeAll)[0]]: _, ...part } = closeAll;
+c1 = await cln(tmr, "close", { checks: part }, W); ok(c1.j.cleaning.status === "done", "missing item waits for manager");
+await call("sp/cln/review", { id: c1.j.cleaning.id, status: "redo", feedback: "가스 밸브 확인" }, A);
+c1 = await cln(tmr, "close", { checks: closeAll }, W); ok(c1.j.cleaning.status === "done", "resubmitted after redo waits for manager");
+c1 = await cln(tmr, "open", { checks: {} }, A); ok(c1.j.cleaning.status === "confirmed" && c1.j.cleaning.review_name === "사장", "manager submit is done");
+c1 = await call("sp/cln/save", { task_key: `s_room|${today}|day`, branch_id: "s_room", clean_date: today, kind: "day", checks: {}, status: "done" }, W); ok(c1.j.cleaning.status === "done", "cleaning still needs review");
 // 일 마감
 r = await call("sp/day/save", { branch_id: "s_cafe", date: today, sales: { 카드: 812000, 현금: 54000, 배달앱: 120000, 이상한키: "abc" }, guests: 63, cash_open: 100000, cash_out: 12000, cash_close: 142000, note: "우유 2개 현금 구매" }, W);
 ok(r.s === 200 && r.j.day.sales.카드 === 812000 && !("이상한키" in r.j.day.sales) && r.j.day.closed_name === "알바", "worker day close");
