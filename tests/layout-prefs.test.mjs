@@ -1852,6 +1852,8 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await mobile.emulateMedia({ reducedMotion });
     await mobile.goto(`${base}/app/#/plan`);
     await mobile.evaluate(() => { DB.plans = DB.plans.filter(plan => plan.id !== "mo_test"); DB.plans.push({ id: "mo_test", memberId: ME.id, scope: "d", key: todayStr(), type: "item", text: "움직임 시험", done: false, createdAt: new Date().toISOString() }); route(); });
+    const checkSize = await mobile.locator('[data-act="pl-toggle"][data-id="mo_test"]').boundingBox();
+    assert.ok(Math.abs(checkSize.width - checkSize.height) < .5 && checkSize.width >= 18, JSON.stringify(checkSize));   // 체크 칸은 정사각형
     await mobile.locator('[data-act="pl-toggle"][data-id="mo_test"]').tap();
     await mobile.waitForTimeout(600);
     assert.deepEqual(await mobile.evaluate(() => [DB.plans.find(plan => plan.id === "mo_test").done, document.querySelectorAll(".mo-strike,.mo-draw").length, document.querySelector('[data-act="pl-toggle"][data-id="mo_test"]').closest(".pl-item").querySelector(".tx").innerHTML]), [true, 0, "움직임 시험"]);
@@ -1898,6 +1900,36 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.locator("#view .st-line").first().waitFor();
   const storeLine = await mobile.evaluate(() => { const row = document.querySelector("#view .st-line"), name = row.querySelector(".pj-nm"); name.textContent = "밍글 무인카페 건대화양점"; row.querySelector(".dash-row-note").textContent = "서울 광진구 건대입구역"; const r = row.getBoundingClientRect(); return [name.getBoundingClientRect().height < 30, r.right - row.querySelector(".pill").getBoundingClientRect().right < 6]; });
   assert.deepEqual(storeLine, [true, true]);
+  // 달 이동: '이번 달'이 나타나도 꺾쇠는 제자리에 있고, '이번 달'은 꺾쇠 왼쪽에 있어요
+  for (const page of [mobile, admin]) for (const path of ["stores/reservations", "stores/staff", "stores/cashflow", `store/${STORE_A}/staff`]) {
+    await page.goto(`${base}/app/#/${path}`);
+    const arrows = () => page.evaluate(() => ["이전 달", "다음 달"].map(name => { const r = document.querySelector(`#view [aria-label="${name}"]`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top + scrollY)]; }).join());
+    await page.locator('#view [aria-label="이전 달"]').first().waitFor(); await page.waitForTimeout(400);
+    const before = await arrows();
+    await page.locator('#view [aria-label="이전 달"]').first().click();
+    const current = page.locator("#view .store-page-head").getByText("이번 달", { exact: true });
+    await current.waitFor(); await page.waitForTimeout(300);
+    assert.equal(await arrows(), before, path);
+    assert.ok((await current.boundingBox()).x < Number(before.split(",")[0]), path);
+  }
+  // 플랜: 일일·주간·월간을 오가도 날짜와 화살표가 화면 가운데 같은 자리에 있어요
+  await mobile.goto(`${base}/app/#/plan`);
+  const planSize = mobile.viewportSize();
+  for (const width of [320, 360, 390]) {
+    await mobile.setViewportSize({ width, height: 740 });
+    const spots = [];
+    for (const mode of ["d", "w", "m"]) {
+      await mobile.locator(`.pl-tabs [data-act="pl-mode"][data-v="${mode}"]`).tap();
+      await mobile.locator(`.pl-tabs .pl-lbl-${mode}`).waitFor();
+      spots.push(await mobile.evaluate(() => { const [prev, label, next, today] = [...document.querySelector(".pl-tabs .mon-nav").children].map(x => x.getBoundingClientRect()); return [prev.left, label.left, next.left, Math.round(label.left + label.right - innerWidth), next.right <= today.left + 3].join(); }));
+    }
+    assert.equal(new Set(spots).size, 1, `${width}: ${spots}`);
+    assert.match(spots[0], /,0,true$/, `${width}: ${spots}`);
+  }
+  await mobile.setViewportSize(planSize);
+  await mobile.locator('.pl-tabs [data-act="pl-mode"][data-v="d"]').tap();
+  await mobile.goto(`${base}/app/#/dashboard`);
+  await mobile.locator('#view .pj-line[data-act="open-project"]').first().waitFor();
   // 이름 뒤에 두 가지 이상 붙는 줄은 이름이 윗줄을 통째로 써요
   const stacked = await mobile.evaluate(() => { const row = document.querySelector('#view .pj-line[data-act="open-project"]'), name = row.querySelector(".pj-nm"), rest = row.querySelector(".pj-fr"); return [name.getBoundingClientRect().width > row.getBoundingClientRect().width * .9, rest.getBoundingClientRect().top >= name.getBoundingClientRect().bottom, row.getBoundingClientRect().right - rest.getBoundingClientRect().right < 6]; });
   assert.deepEqual(stacked, [true, true, true]);
