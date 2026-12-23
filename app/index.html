@@ -2260,13 +2260,13 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .mn-chart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:150px;margin-top:4px}
 .mn-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;padding:4px 0 0;border-radius:8px;min-width:0}
 .mn-col:hover{background:var(--paper)}
-.mn-col.on{background:var(--accent-soft)}
+.mn-col.on{background:var(--paper)}
 .mn-pair{display:flex;align-items:flex-end;gap:3px;height:100%;width:100%;justify-content:center}
 .mn-pair i{display:block;width:40%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
 .mn-pair i.in{background:#1E7F4D}
 .mn-pair i.out{background:var(--ink)}
 .mn-k{font-family:var(--mono);font-size:12px;color:var(--faint);white-space:nowrap}
-.mn-col.on .mn-k{color:var(--accent-deep);font-weight:700}
+.mn-col.on .mn-k{color:var(--ink);font-weight:700}
 .mn-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .mn-grid>*{min-width:0}
 .mn-bar{display:grid;grid-template-columns:minmax(70px,130px) 1fr auto;gap:10px;align-items:center;padding:6px 0;font-size:13px}
@@ -3773,6 +3773,34 @@ html:has(#modal-root.show){background:#949595}
   #view .dashboard-home :is(.dash-quick,.dash-columns>div)>:empty,#view .dashboard-home>:empty{display:none}
   #view .dash-modules>div:has(>.dash-setup){margin-top:0!important;padding:0;border-top:0}
   #view .card.dash-setup{padding:14px 16px!important;border-radius:16px!important;margin:0}
+}
+/* 예약·고객 / 입출금 / 돈: 요약과 목록을 흰 판 위에 */
+.store-idle-list{list-style:none;padding:0;margin:8px 0 0}
+.store-idle-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:14px}
+.store-idle-list li+li{border-top:1px solid var(--line-soft)}
+.store-idle-list b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.store-report-section h2 .cnt{margin-left:4px;font-size:13px;font-weight:500;color:var(--faint)}
+.store-cashflow-zero{color:var(--faint)}
+.store-cashflow-meta .fk{padding:1px 6px;border-radius:6px;font-weight:600}
+.store-report-section .store-records:empty{display:none}
+.store-cashflow-table a:not([aria-current=true]):not(:hover){text-decoration:none}
+@media (min-width:821px){
+  :is(.store-bookings-overview,[data-cashflow-panel])>.store-report-section,
+  .money-page>:is(.work-summary,.money-section){margin:0 0 14px;padding:20px 22px;border:0;border-radius:16px;background:var(--card)}
+  :is(.store-bookings-overview,[data-cashflow-panel]).store-summary-overview{gap:0}
+  .store-report-section>.store-summary-metrics{margin-top:14px;padding:0}
+  .store-report-section .store-records{margin-top:14px;border-top:1px solid var(--line-soft)}
+  .store-idle-list{margin-bottom:-8px}
+  .store-idle-list .btn{margin-right:-10px}
+  .store-cashflow-table :is(th,td):first-child{padding-left:0}
+  .store-cashflow-table :is(th,td):last-child{padding-right:0}
+  .store-cashflow-table tbody tr:last-child>*{border-bottom:0}
+  .money-page>.money-section h2{margin-top:0}
+  .money-page .fin-add{margin-top:0;padding-top:0;border-top:0}
+  .money-page .money-ledger-head,.money-page .money-rows .fin-row{padding-inline:0}
+  .money-page .money-analysis>summary{padding:0}
+  .money-page .money-analysis .mn-grid{gap:40px;margin:24px 0 0}
+  .money-page .money-analysis .mn-grid>section{padding:0;border:0;background:none}
 }
 </style>
 </head>
@@ -9109,7 +9137,7 @@ const STORE_CASHFLOW=(()=>{
     "store-fixed":"돈에 연결된 기록의 매장을 확인해 주세요."
   }[error.code]||fallback);
   const value=(name,amount)=>name==="net"?signed(amount,"+"):fmtWon(amount);
-  const amountClass=(name,amount)=>name==="inflow"||name==="net"&&amount>0?"store-cashflow-in":name==="net"&&amount<0?"store-cashflow-out":"";
+  const amountClass=(name,amount)=>amount===0?"store-cashflow-zero":name==="inflow"||name==="net"&&amount>0?"store-cashflow-in":name==="net"&&amount<0?"store-cashflow-out":"";
 
   function assignStore(row,stores,live){
     openModal(`<h2><span class="bars"></span>거래 입금 매장 지정</h2>
@@ -9379,6 +9407,10 @@ const STORE_BOOKINGS=(()=>{
       }
     };
   }
+  const idleStores=(stores,month)=>stores.length?`<section class="store-report-section" aria-label="이 달 예약이 없는 매장">
+      <div class="store-page-head"><h2>이 달 예약이 없는 매장 <span class="cnt">${stores.length}곳</span></h2></div>
+      <ul class="store-idle-list" role="list">${stores.map(store=>`<li data-booking-store="${esc(store.id)}"><b>${esc(store.name)}</b><a class="btn btn-sm btn-ghost" href="${esc(storeUrl(store.id,"reservations",month))}" aria-label="${esc(store.name)} 예약 보기">예약 보기</a></li>`).join("")}</ul>
+    </section>`:"";
   function summarize(panel,month,rows){
     const now=monKey(),prev=monShift(month,-1),next=monShift(month,1);
     const monthButton=(value,label,text)=>validStoreMonth(value)?`<button class="btn btn-sm" data-act="open-store-reservations" data-month="${value}" aria-label="${label}">${text}</button>`:"";
@@ -9392,11 +9424,11 @@ const STORE_BOOKINGS=(()=>{
       </div>
       ${metrics(rows)}
       <p class="store-summary-note">예약 이용일 기준으로 집계해요.${unrecorded?` 수납 미기록 또는 일부 미기록 ${unrecorded}건.`:""}</p>
-    </section>`+[...groups].map(([id,bookings])=>{
+    </section>`+[...groups].filter(([,bookings])=>bookings.length).map(([id,bookings])=>{
       const store=storeById(id);
       return `<section class="store-report-section" data-booking-store="${esc(id)}">
         <div class="store-page-head"><h2>${esc(store.name)}</h2><a class="btn btn-sm" href="${esc(storeUrl(id,"reservations",month))}" aria-label="${esc(store.name)} 예약 보기">예약 보기</a></div>
-        ${bookings.length?`${metrics(bookings.map(({r})=>r))}<ol class="store-records">${bookings.map(({r,index})=>{
+        ${metrics(bookings.map(({r})=>r))}<ol class="store-records">${bookings.map(({r,index})=>{
           const status=r.status||"확정",time=[r.start_t,r.end_t].filter(Boolean).join(" ~ ");
           const title=r.customer||r.service||"예약";
           return `<li class="store-booking-row" data-booking-id="${esc(r.id)}">
@@ -9404,9 +9436,9 @@ const STORE_BOOKINGS=(()=>{
               <div class="hint">${fmtD(r.res_date)}${time?" · "+esc(time):""}${r.customer&&r.service?" · "+esc(r.service):""}</div></div>
             <div class="store-page-controls"><a class="btn btn-sm btn-ghost" data-store-original href="${esc(storeUrl(id,"reservations",month,{day:r.res_date,reservationId:r.id}))}">예약 원본</a>${paymentButton(r,index)}</div>${amounts(r)}
           </li>`;
-        }).join("")}</ol>`:'<p class="store-summary-note">이 달 예약이 없어요.</p>'}
+        }).join("")}</ol>
       </section>`;
-    }).join("");
+    }).join("")+idleStores([...groups].filter(([,bookings])=>!bookings.length).map(([id])=>storeById(id)),month);
     bindPayments(panel,rows);
     bindStoreOriginals(panel);
   }
