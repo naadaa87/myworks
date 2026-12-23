@@ -1716,6 +1716,9 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .sp-fold[open] summary{margin-bottom:4px}
 .stock-band{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
 .stock-band b{display:inline;margin:0}
+/* 보조 버튼: 주요 버튼(주황 바탕)보다 한 단계 아래 — 흰 바탕에 주황 글자 */
+.btn.btn-sub{background:var(--card);border-color:#F2C6B5;color:var(--action);font-weight:700}
+.btn.btn-sub:hover{background:var(--accent-soft);border-color:var(--action)}
 .stock-band{flex-wrap:nowrap}.stock-band>span{flex:1;min-width:0;word-break:keep-all}.stock-band>.btn{flex:none;white-space:nowrap}
 [data-order-dialog] label.stock-bulk-row{display:grid;grid-template-columns:auto 1fr 96px;gap:10px;align-items:center;margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink);font-weight:400}
 [data-order-dialog] label.stock-bulk-row:last-child{border-bottom:0}
@@ -13261,7 +13264,7 @@ function renderStoreStock(panel,store,result,selected,pending){
       ${cats.length?`<select id="su-cat" aria-label="카테고리"><option value="">모든 카테고리</option>${cats.map(c=>`<option value="${esc(c)}" ${F2.cat===c?"selected":""}>${esc(c)}</option>`).join("")}${items.some(x=>!x.category)?`<option value="__none" ${F2.cat==="__none"?"selected":""}>미분류</option>`:""}</select>`:""}
       <select id="su-sort" aria-label="정렬">${SORTS.filter(([k])=>!(hideQty&&(k==="low"||k==="high"))).map(([k,l])=>`<option value="${k}" ${F2.sort===k?"selected":""}>${l}</option>`).join("")}</select></div>`:"";
     panel.innerHTML=`<div class="store-page-head"><h2>재고 <span class="cnt">${items.length}종</span></h2><span class="ph-btns su-head-btns">${supMenu(items,hideQty)}<button class="btn btn-sm btn-pri" id="su-add">＋ 품목 추가</button></span></div>
-      ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-pri" data-stock-bulk>한 번에 발주</button></div>`:""}
+      ${toOrder.length&&mgr()?`<div class="sp-box warn stock-band" data-stock-band><span><b>부족한 품목 ${toOrder.length}개</b>가 아직 발주되지 않았어요.</span><button class="btn btn-sm btn-sub" data-stock-bulk>한 번에 발주</button></div>`:""}
       ${tools}
       ${items.length?`<div class="filters" role="group" aria-label="재고 거르기">${chips.filter(([k])=>!(hideQty&&k==="low")).map(([k,l])=>{const n=k==="all"?pool.length:pool.filter(has[k]).length;return `<button type="button" class="fchip ${key===k?"on":""}" data-stock-chip="${k}" aria-pressed="${key===k}">${l}${k!=="all"&&n?` ${n}`:""}</button>`;}).join("")}</div>`:""}
       ${items.length?listHtml:empty("등록된 재고가 없어요","이 매장에서 쓰는 소모품·식자재를 품목으로 추가하면, 부족할 때 바로 발주할 수 있어요.")}`;
