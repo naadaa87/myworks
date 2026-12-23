@@ -2573,8 +2573,9 @@ a.linkbtn{display:inline-block;margin-top:6px}
   .mp-pl{grid-template-columns:minmax(0,1fr) 100px 28px}
   .mp-pl input[data-f=basis]{grid-column:1/-1;grid-row:2}
   .mp-now b{font-size:38px}
-  .mp-mywk{gap:3px}
-  .mp-mywk b{font-size:12px}.mp-mywk i{font-size:10px;margin-top:-3px}.mp-mywk i::before{content:""}
+  .mp-mywk{gap:3px;margin-inline:-14px}.mp-mywk>div{padding-inline:0}
+  .mp-mywk em{white-space:nowrap}.mp-mywk :is(b,i){font-size:12px;letter-spacing:-.3px;white-space:nowrap}.mp-mywk i{margin-top:-3px}.mp-mywk i::before{content:""}
+  .mp-clock>.hint{margin-top:12px}
 }
 /* ═══ 마이마케팅 ═══ */
 .mk-mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
@@ -4719,6 +4720,9 @@ const NAV_ICON_PATHS={   // Lucide 아이콘 (ISC 라이선스, lucide.dev)
   "store-chat":`<path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/>`,
   "ext":`<path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/>`,
   "admin":`<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>`,
+  "space/fac":`<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`,
+  "space/clean":`<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>`,
+  "people/me":`<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>`,
   "menu":`<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>`,
   "add":`<path d="M5 12h14"/><path d="M12 5v14"/>`
 };
@@ -5185,11 +5189,12 @@ function setNav(name){
 }
 function navList(){
   if(ME&&ME.role==="worker"){
-    const L=[];
-    if(modOn("space"))L.push(["space","오늘 할 일","▦","오늘"],["space/fac","시설·소모품","⚒","시설"]);
-    if(modOn("commerce"))L.push(["commerce","오늘 발송","▧","발송"]);
+    const L=[],me=modOn("people")?["people/me","내 근무","◷","근무"]:null;   // 하단 탭도 이 차례예요: 오늘 · 근무 · 수업 · 발송 · 시설 · 채팅
+    if(modOn("space")){L.push(["space","오늘 할 일","▦","오늘"]);if(me)L.push(me);}
     if(modOn("edu"))L.push(["edu","내 수업","✎","수업"]);
-    if(modOn("people"))L.push(["people/me","내 근무","◷","근무"]);
+    if(modOn("commerce"))L.push(["commerce","오늘 발송","▧","발송"]);
+    if(me&&!L.includes(me))L.push(me);
+    if(modOn("space"))L.push(["space/fac","시설·소모품","⚒","시설"]);
     if(WORKSPACE_CHAT.enabled())L.push(["chat","채팅","◌"]);
     if(STORE_CHAT.workerHasStores())L.push(["store-chat","매장 채팅","◎"]);
     return L.length?L:[["space","오늘 할 일","▦","오늘"],["space/fac","시설·소모품","⚒","시설"]];
@@ -5375,7 +5380,7 @@ const WORKSPACE_NAV=(()=>{
 })();
 const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"설정",ext:"설정",admin:"설정"};
 const NAV_GROUP_LABEL={"일":"업무","돈":"거래·돈","사람":"사람","설정":"설정"};
-const navGroup=n=>NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
+const navGroup=n=>isField()?"일":NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
 // 휴대폰 하단 탭 — 내가 고른 메뉴를 순서대로 최대 5개, 맨 끝에는 늘 '메뉴'. 고르지 않았으면 기본 배치
 const TABBAR=(()=>{
   const MAX=5,key=()=>"mw.tabbar."+(ME?.id||"");
@@ -5383,6 +5388,7 @@ const TABBAR=(()=>{
   // 화면 설정을 서버에 저장할 수 있는 계정은 서버에, 아니면 이 기기에 저장합니다
   const chosen=()=>LAYOUT.enabled()?LAYOUT.tabbar():local();
   function defaults(L){   // 홈 · 플랜 · 매장 · 채팅 (+ 메뉴). 못 쓰는 메뉴 자리는 다른 메뉴로 채워요
+    if(isField())return L.slice(0,4);   // 현장 근무자·시설 담당은 메뉴 차례 그대로
     const pick=k=>L.find(n=>n[0]===k);
     const main=[pick("dashboard"),pick("plan")||pick("board"),pick("stores")||pick("projects")||pick("outsourcing")||pick("money"),pick("chat")].filter(Boolean);
     for(const n of L){if(main.length>=4)break;if(!main.includes(n))main.push(n);}
@@ -11628,7 +11634,7 @@ function taskCard(t,opt={}){
   const pw=items.length?Math.round(done/items.length*100):0;
   const eff=effAssignee(t),open=!closed(st);
   const asg=opt.assign
-    ?`<label class="sp-assg" data-sp-stop>담당 <select data-sp-assign="${esc(t.key)}">${peopleOpts(c&&c.assignee||"",eff.name&&!(c&&c.assignee)?`자동 · ${eff.name}${eff.via?" ("+eff.via+")":""}`:"미배정")}</select></label>`
+    ?`<label class="sp-assg" data-sp-stop>담당 <select data-sp-assign="${esc(t.key)}">${peopleOpts(c&&c.assignee||"",eff.name&&!(c&&c.assignee)?`${eff.name} · ${eff.via||"자동"}`:"미배정")}</select></label>`
     :`<span class="sp-assg">${eff.name?esc(eff.name)+(eff.via?` <span class="pill p-via">${eff.via}</span>`:""):`<b class="d-late">미배정</b>`}</span>`;
   return`<div class="sp-task st-${st}" data-sp-task="${esc(t.key)}"${opt.review&&c?` data-sp-review="${esc(c.id)}"`:""}>
     <div class="sp-row"><div class="sp-main"><div class="l1"><span class="bn">${esc(bName(t.branch_id))}</span>
@@ -11663,7 +11669,7 @@ function bindTasks(root){
 function issueCard(i){
   return`<div class="issue" data-sp-issue="${esc(i.id)}">
     <div class="l1"><span class="pill ${ISSUE_PILL[i.status]||"p-gray"}">${esc(i.status)}</span>${i.priority==="긴급"?`<span class="pill p-urgent">긴급</span>`:""}<span class="tt">${esc(i.title)}</span></div>
-    <div class="l2"><span>${esc(i.branch_id?bName(i.branch_id):"공통")}</span><span>${esc(i.category||"")}${i.equip?` · ${esc(i.equip)}`:""}</span><span>신고 ${esc(i.reporter_name||who(i.reporter)||"-")}</span>${i.assignee?`<span>담당 ${esc(who(i.assignee))}</span>`:""}<span>${String(i.created_at||"").slice(5,10).replace("-","/")}</span>${(i.comments||[]).length?`<span>기록 ${(i.comments||[]).length}</span>`:""}</div>
+    <div class="l2"><span>${esc(i.branch_id?bName(i.branch_id):"공통")}</span><span>${esc(i.category||"")}${i.equip?` · ${esc(i.equip)}`:""}</span><span>신고 ${esc(i.reporter_name||who(i.reporter)||"-")} · ${String(i.created_at||"").slice(5,10).replace("-","/")}</span>${i.assignee?`<span>담당 ${esc(who(i.assignee))}</span>`:""}${(i.comments||[]).length?`<span>기록 ${(i.comments||[]).length}</span>`:""}</div>
   </div>`;
 }
 function bindIssues(root){(root||document).querySelectorAll("[data-sp-issue]").forEach(el=>el.onclick=()=>openIssue(el.dataset.spIssue));}
@@ -23538,7 +23544,19 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   const mob=()=>matchMedia("(max-width:820px)").matches;
   const tb=document.getElementById("topbar");if(!tb)return;
   const t=document.createElement("span");t.className="m-ttl";t.setAttribute("aria-hidden","true");tb.style.position=tb.style.position||"";tb.appendChild(t);
-  const onScroll=()=>{const h=document.querySelector("#view .workspace-chat.has-room [data-chat-room-name]")||document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":[...h.childNodes||[]].filter(n=>!n.classList?.contains("adm-role")).map(n=>n.textContent).join("").trim();tb.classList.add("m-scrolled");};
+  // 제목은 가운데에 두되, 좌우 아이콘에 닿으면 비켜서고 그래도 길면 줄여요
+  const place=()=>{
+    const box=tb.getBoundingClientRect(),mid=box.width/2;let L=12,R=box.width-12;if(!box.width)return;
+    for(const el of tb.querySelectorAll("button,summary,.tb-logo")){const r=el.getBoundingClientRect();if(!r.width||el.closest(".app-account-panel,.m-ttl"))continue;
+      const a=r.left-box.left,b=r.right-box.left;if((a+b)/2<mid)L=Math.max(L,b+2);else R=Math.min(R,a-2);}
+    // 대화방은 오른쪽에 구성원 사진이 겹쳐 놓이니 가운데 폭만 써요
+    const room=document.querySelector("#view .workspace-chat.has-room")?box.width*.46:Infinity;
+    t.style.fontSize="";t.style.maxWidth=Math.max(0,Math.min(room,R-L))+"px";if(t.scrollWidth>t.clientWidth)t.style.fontSize="15px";const half=t.offsetWidth/2;
+    t.style.left=Math.max(L+half,Math.min(mid,R-half))+"px";
+  };
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(mob())place();}).observe(tb.querySelector(".tb-user"));
+  addEventListener("resize",()=>{if(mob())place();});
+  const onScroll=()=>{const h=document.querySelector("#view .workspace-chat.has-room [data-chat-room-name]")||document.querySelector("#view .menu-page .menu-title,#view h1")||{textContent:""};if(!mob()){tb.classList.remove("m-scrolled");return;}t.textContent=document.documentElement.dataset.page==="dashboard"?"홈":[...h.childNodes||[]].filter(n=>!n.classList?.contains("adm-role")).map(n=>n.textContent).join("").trim();tb.classList.add("m-scrolled");place();};
   addEventListener("scroll",onScroll,{passive:true});addEventListener("hashchange",()=>setTimeout(onScroll,50));
   const fold=()=>{const min=mob()?2:3;document.querySelectorAll("#view .page-head:not([data-m-more])").forEach(ph=>{
     ph.setAttribute("data-m-more","");

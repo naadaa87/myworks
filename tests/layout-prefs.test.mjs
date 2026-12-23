@@ -1797,6 +1797,23 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   });
   assert.deepEqual([helper.wide, helper.onScreen, helper.more, helper.start], [[true, true, false, false], true, "l", "r"]);
   assert.ok(helper.lines < 60, `세그먼트가 한 줄이어야 해요 (${helper.lines}px)`);
+  // 현장 근무자 휴대폰: 제목이 위쪽 아이콘과 겹치지 않고, 하단 탭은 오늘부터 시작해요
+  await worker.goto(`${base}/app/#/space`);
+  await worker.locator("#view .sp-sect").first().waitFor();
+  const originalSize = worker.viewportSize();
+  await worker.setViewportSize({ width: 360, height: 740 });
+  const fieldBar = await worker.evaluate(async () => {
+    const title = document.querySelector("#topbar .m-ttl"), clash = [];
+    for (const name of ["오늘 할 일", "청소 체크리스트", "아주 길게 지은 매장 이름 건대입구역 1호점"]) {
+      document.querySelector("#view h1").textContent = name;
+      await new Promise(done => setTimeout(done, 100));
+      const box = title.getBoundingClientRect();
+      if (box.width < 60 || [...document.querySelectorAll("#topbar button, #topbar summary")].some(icon => { const other = icon.getBoundingClientRect(); return other.width && other.left < box.right && other.right > box.left; })) clash.push(name);
+    }
+    return { clash, first: document.querySelector("#tabbar [data-nav]").dataset.nav, icons: new Set([...document.querySelectorAll("#tabbar svg")].map(icon => icon.innerHTML)).size, tabs: document.querySelectorAll("#tabbar svg").length };
+  });
+  await worker.setViewportSize(originalSize);
+  assert.deepEqual([fieldBar.clash, fieldBar.first, fieldBar.icons], [[], "space", fieldBar.tabs]);
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();
