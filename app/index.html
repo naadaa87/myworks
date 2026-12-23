@@ -5325,9 +5325,9 @@ const TABBAR=(()=>{
   const local=()=>{try{const v=JSON.parse(localStorage.getItem(key())||"null");return Array.isArray(v)&&v.length?v:null;}catch(e){return null;}};
   // 화면 설정을 서버에 저장할 수 있는 계정은 서버에, 아니면 이 기기에 저장합니다
   const chosen=()=>LAYOUT.enabled()?LAYOUT.tabbar():local();
-  function defaults(L){
+  function defaults(L){   // 홈 · 플랜 · 매장 · 채팅 (+ 메뉴). 못 쓰는 메뉴 자리는 다른 메뉴로 채워요
     const pick=k=>L.find(n=>n[0]===k);
-    const main=[pick("dashboard"),pick("board")||pick("plan"),pick("stores")||pick("projects")||pick("outsourcing")||pick("money"),pick("chat")].filter(Boolean);
+    const main=[pick("dashboard"),pick("plan")||pick("board"),pick("stores")||pick("projects")||pick("outsourcing")||pick("money"),pick("chat")].filter(Boolean);
     for(const n of L){if(main.length>=4)break;if(!main.includes(n))main.push(n);}
     return main.slice(0,4);
   }
