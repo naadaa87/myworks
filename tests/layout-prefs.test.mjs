@@ -2103,7 +2103,7 @@ async function checkStoreDirectoryBrowser({ admin, mobile, base, storeA, storeB 
   assert.ok(sizes[821].contentWidth >= sizes[820].contentWidth - 80, JSON.stringify(sizes));
   assert.equal(sizes[821].stacked, sizes[820].stacked);
   assert.equal(sizes[1280].stacked, false);
-  assert.equal(await view(admin).getByRole("columnheader").count(), 5);
+  assert.equal(await view(admin).getByRole("columnheader").count(), 4);
   const statusPositions = await view(admin).locator(".store-list-row .store-list-status").evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().x));
   assert.ok(statusPositions.length >= 2 && Math.max(...statusPositions) - Math.min(...statusPositions) < 1);
 
@@ -2719,7 +2719,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     }
 
     const admin = await login("owner", `/store/${STORE_A}/overview`);
-    // 매장 탭이 있으면 매장 정보에는 기본 정보·매출·비용·메모·의견만 둡니다(정기 점검·매장 업무는 운영 > 업무·점검)
+    // 매장 탭이 있으면 매장 정보에는 기본 정보·매출·비용·메모·의견만 둡니다(매장 업무는 운영 > 업무)
     const defaultOrder = ["info", "finance", "notes", "comments"];
     const projectsNav = admin.locator("#nav-side [data-nav='projects']");
     await projectsNav.waitFor();
@@ -2779,7 +2779,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const [storeA, storeB] = STORE_PAGE_FIXTURES;
     await (await showStoreTab(admin, "work")).click();
     await atStorePage(admin, storeA, "work");
-    await admin.locator("#view").getByRole("heading", { name: /정기 점검/ }).waitFor();
+    await admin.locator("#view").getByRole("heading", { name: /매장 업무/ }).waitFor();
     await storeRecord(admin, storeA.task).waitFor();
     assert.equal(await storeRecord(admin, storeB.task).count(), 0);
     await (await showStoreTab(admin, "overview")).click();
