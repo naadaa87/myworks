@@ -4030,6 +4030,9 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
   #view .stores-hub .store-subnav>button,#view .store-tabs-wrap .store-subnav:has(>:nth-child(2):last-child)>button{flex:1 1 0;min-width:0;padding-inline:4px;white-space:nowrap}
   #view .store-stock-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+/* 휴대폰 상단 탭(매장·피플): 본문보다 한 단계 크게 */
+@media (max-width:820px){#view .store-page-nav>button{font-size:16px}#view .stores-hub .store-page-nav .nbadge{top:2px}}
+@media (max-width:359px){#view .store-page-nav>button{font-size:15px;padding-inline:4px}}
 </style>
 </head>
 <body>
