@@ -1900,7 +1900,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.locator("#view .st-line").first().waitFor();
   const storeLine = await mobile.evaluate(() => { const row = document.querySelector("#view .st-line"), name = row.querySelector(".pj-nm"); name.textContent = "밍글 무인카페 건대화양점"; row.querySelector(".dash-row-note").textContent = "서울 광진구 건대입구역"; const r = row.getBoundingClientRect(); return [name.getBoundingClientRect().height < 30, r.right - row.querySelector(".pill").getBoundingClientRect().right < 6]; });
   assert.deepEqual(storeLine, [true, true]);
-  // 달 이동: '이번 달'이 나타나도 꺾쇠는 제자리에 있고, '이번 달'은 꺾쇠 왼쪽에 있어요
+  // 달 이동: '이번 달'이 나타나도 꺾쇠는 제자리에 있고, '이번 달'은 꺾쇠 왼쪽(아주 좁으면 윗줄)에 있어 겹치지 않아요
   for (const page of [mobile, admin]) for (const path of ["stores/reservations", "stores/staff", "stores/cashflow", `store/${STORE_A}/staff`]) {
     await page.goto(`${base}/app/#/${path}`);
     const arrows = () => page.evaluate(() => ["이전 달", "다음 달"].map(name => { const r = document.querySelector(`#view [aria-label="${name}"]`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top + scrollY)]; }).join());
@@ -1910,7 +1910,8 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     const current = page.locator("#view .store-page-head").getByText("이번 달", { exact: true });
     await current.waitFor(); await page.waitForTimeout(300);
     assert.equal(await arrows(), before, path);
-    assert.ok((await current.boundingBox()).x < Number(before.split(",")[0]), path);
+    const now = await current.boundingBox(), prev = await page.locator('#view [aria-label="이전 달"]').first().boundingBox();
+    assert.ok(now.x + now.width <= prev.x + 1 || now.y + now.height <= prev.y + 1, path);
   }
   // 플랜: 일일·주간·월간을 오가도 날짜와 화살표가 화면 가운데 같은 자리에 있어요
   await mobile.goto(`${base}/app/#/plan`);
