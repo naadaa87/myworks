@@ -3509,11 +3509,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .money-page>.money-section>h2{margin-top:0}
   html:is([data-page="dashboard"],[data-page="money"],[data-page="people"],[data-page="store"],[data-page="space"]) .spx>.sp-sect{margin:20px 4px 8px}
   /* B. 흰 바탕 + 옅은 회색 칸 — 목록·작업 화면 */
-  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) :is(body,:has(#view),#view){background:var(--card)!important}
-  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) #topbar{border-bottom-color:transparent}
-  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) :is(.card,.kcard,.conn-grid>*,.file-section){background:#F7F8FA!important;border:0!important;border-radius:16px!important;box-shadow:none!important}
-  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .project-list-row,html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .money-rows>li{border-bottom:1px solid #EEF0F2}
-  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="chat"],[data-page="files"],[data-page="data"],[data-page="stores"],[data-page="deals"],[data-page="modules"]) .kcol{background:none;border:0}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) :is(body,:has(#view),#view){background:var(--card)!important}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) #topbar{border-bottom-color:transparent}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) :is(.card,.kcard,.conn-grid>*,.file-section){background:#F7F8FA!important;border:0!important;border-radius:16px!important;box-shadow:none!important}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) .project-list-row,html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) .money-rows>li{border-bottom:1px solid #EEF0F2}
+  html:is([data-page="projects"],[data-page="project"],[data-page="board"],[data-page="files"],[data-page="data"],[data-page="deals"],[data-page="modules"]) .kcol{background:none;border:0}
   /* 구분선은 두 종류만: 섹션 사이 간격, 항목 사이 1px 실선 */
   .fin-add,.pl-add,.task-add{border-top:0!important;padding-top:4px!important}
   .regline,.ntbox,.brow .bl{border-style:solid!important;border-color:#EEF0F2!important}
@@ -3979,6 +3979,37 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
   #view :is(.plan-section.plan-section,.pc-strip,.pc-grid,.pc-side,.pc-day,.pc-day:first-child){border-color:transparent;border-radius:16px}
   #view .pc-day.today{border-color:var(--accent-deep)}
 }
+/* 휴대폰 매장·채팅: 흰 상단바 아래 회색 바탕, 내용은 흰 판 위에 */
+@media (max-width:820px){
+  html:is([data-page=stores],[data-page=chat]) #view .page-head{margin:0}
+  html[data-page=stores] #view .card{border:0;border-radius:16px;box-shadow:none}
+  #view .store-list-grid,#view .store-attention-body{border:0;border-radius:16px;background:var(--card);overflow:hidden}
+  #view .store-list-table tbody{border-top:0}
+  #view .store-list-row{padding:14px 16px;border-bottom-color:var(--line-soft)}
+  #view .store-list-row:last-child{border-bottom:0}
+  #view .store-list-row::before{inset:0;border-radius:0}
+  #view .store-list-empty{padding:28px 16px;border:0;border-radius:16px;background:var(--card);text-align:center}
+  #view .store-attention-head{margin-bottom:10px}
+  #view .store-attention-entry{padding:12px 16px}
+  #view .store-attention-row:last-child{border-bottom:0}
+  #view .store-attention-message{padding:20px 16px;text-align:center}
+  #view .store-directory~.store-attention{margin-top:24px}
+  #view :is(.store-bookings-overview,[data-cashflow-panel])>.store-report-section{margin:0 0 12px;padding:16px;border:0;border-radius:16px;background:var(--card)}
+  #view :is(.store-bookings-overview,[data-cashflow-panel]).store-summary-overview{gap:0}
+  #view .store-cashflow-table tbody tr:last-child>*{border-bottom:0}
+  #view .store-cashflow-table :is(th,td){padding-inline:2px}
+  #view .store-cashflow-table th:first-child{width:25%}
+  #view .store-cashflow-table td{font-size:12px;letter-spacing:-.02em;white-space:nowrap}
+  /* 채팅 */
+  #view .workspace-chat:not(.has-room) .workspace-chat-list{padding:6px 14px;border-radius:16px;background:var(--card)}
+  #view .workspace-chat.has-room .workspace-chat-message:not([data-mine]) .workspace-chat-bubble:not(.is-image){background:var(--card)}
+  #view .workspace-chat.has-room .workspace-chat-day span{background:#E5E8EB}
+  #view .store-chat-overview-filters{margin-bottom:12px;padding:0;border:0}
+  #view .store-chat-overview-filters~:not(button){padding:4px 14px;border-radius:16px;background:var(--card)}
+  #view .store-chat-overview-filters~p{padding-block:20px;margin:0}
+}
+#view .store-chat-overview-filters~:is(ul,p):empty{display:none}
+#view .store-chat-overview-filters .btn{border-radius:999px}
 </style>
 </head>
 <body>
