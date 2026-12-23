@@ -1784,6 +1784,26 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await touchCenter(mobile.locator("#vendor-dialog-title"));
   assert.deepEqual([await touchList.count(), await mobile.locator(".vendor-pay-dialog").isVisible()], [0, true]);
   await mobile.locator(".vendor-pay-dialog [data-g='modal-close']").tap();
+  // 플랜: 할 일을 적고 엔터하면 입력칸에 머물러 이어서 적을 수 있어요
+  await admin.goto(`${base}/app/#/plan`);
+  await admin.locator("#pl-in").click();
+  for (const text of ["이어 적기 하나", "이어 적기 둘", "이어 적기 셋"]) { await admin.keyboard.type(text); await admin.keyboard.press("Enter"); }
+  assert.deepEqual(await admin.locator(".pl-item .tx").allInnerTexts(), ["이어 적기 하나", "이어 적기 둘", "이어 적기 셋"]);
+  assert.deepEqual(await admin.evaluate(() => [document.activeElement.id, document.activeElement.value]), ["pl-in", ""]);
+  // 한글 조합 중 엔터: 조합 중 신호에는 넣지 않고, 이어지는 엔터(없으면 키를 뗄 때)에 한 번만 넣어요
+  const composed = await admin.evaluate(() => {
+    const press = (type, isComposing) => document.querySelector("#pl-in").dispatchEvent(new KeyboardEvent(type, { key: "Enter", bubbles: true, isComposing }));
+    const count = () => document.querySelectorAll(".pl-item").length, seen = [];
+    for (const second of [true, false]) {
+      document.querySelector("#pl-in").value = "조합 " + second;
+      press("keydown", true); seen.push(count());
+      if (second) press("keydown", false);
+      press("keyup", false); seen.push(count());
+    }
+    return seen;
+  });
+  assert.deepEqual(composed, [3, 4, 4, 5]);
+  for (let left = 5; left; left--) await admin.locator('[data-act="pl-del"]').first().click();
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
