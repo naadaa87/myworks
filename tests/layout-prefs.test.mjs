@@ -3008,6 +3008,20 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     await checkExpiryBrowser({ admin, staff, mobile, worker, base, expiry, supplies });
     await checkChatBrowser({ admin, staff, mobile, worker, base, chat });
     await checkTodayAttentionBrowser({ admin, mobile, worker, base, actors, supplies, expiry, memberIds });
+    // 고객이 휴대폰(320px)으로 여는 견적서: 항목 이름은 줄 전체를 쓰고, 버튼 글자는 꺾이지 않아요
+    const { job: linkJob } = await expect("os/job/save", { title: "링크 화면 시험", client_name: "가상 고객" }, actors.admin);
+    const { quote: linkQuote } = await expect("os/quote/save", { job_id: linkJob.id, items: [{ title: "매장 메뉴판·리플렛·스티커 인쇄물 디자인", qty: 12, unit: 450000 }], vat: true, status: "sent" }, actors.admin);
+    const { token: linkToken } = await expect("link/create", { kind: "quote", target: linkQuote.id, days: 30 }, actors.admin);
+    await mobile.setViewportSize({ width: 320, height: 700 });
+    await mobile.goto("about:blank");
+    await mobile.goto(`${base}/app/#/link/${linkToken}`);
+    await mobile.locator(".lk-items tbody td").first().waitFor();
+    const quotePage = await mobile.evaluate(() => ({
+      name: document.querySelector(".lk-items tbody td").offsetWidth / document.querySelector(".lk-items").offsetWidth,
+      buttons: Math.max(...[...document.querySelectorAll(".lk-act .btn")].map(button => button.offsetHeight)),
+      page: document.documentElement.scrollWidth,
+    }));
+    assert.ok(quotePage.name > 0.9 && quotePage.buttons < 50 && quotePage.page <= 320, JSON.stringify(quotePage));
     assert.deepEqual(errors, []);
     console.log("배치 브라우저 검증: 모바일 전체 메뉴와 설정, 초기화 후 취소·저장, 현장 근무자 화면");
     console.log("매장 페이지 브라우저 검증: 목록 바로가기, 지점 전환과 등록 양식 범위, 직접 주소와 새로고침, 모바일 뒤로 가기, 현장 권한");

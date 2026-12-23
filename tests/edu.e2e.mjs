@@ -236,9 +236,9 @@ ok(D.atts.some(a => a.stu_id === sid("박서준") && a.date === absDay && a.stat
 await g.ctx.close();
 const g2 = await open(null, { width: 390, height: 844 }, "/app/#/link/" + (await api("link/create", { kind: "ed-guard", target: sid("정우진") }, A)).token);
 await g2.page.waitForSelector(".lk-head");
-ok((await count('[data-edg="paid"]', g2.page)) === 1, "낼 수강료에 ‘보냈어요’");
+ok((await count('[data-edg="paid"]', g2.page)) === 1, "낼 수강료에 ‘입금했어요’");
 await g2.page.click('[data-edg="paid"]'); await g2.page.waitForTimeout(600);
-ok((await txt("#lk-box", g2.page)).includes("보내셨다고 알려 드렸어요"), "보냈어요 → 원장에게 알림");
+ok((await txt("#lk-box", g2.page)).includes("입금하셨다고 알려 드렸어요"), "보냈어요 → 원장에게 알림");
 await shot("12-m-guard", g2.page); await noOverflow("폰: 보호자 페이지", g2.page);
 await g2.ctx.close();
 await page.evaluate(() => pollSync(true)); await page.waitForTimeout(900);

@@ -184,7 +184,7 @@ const repUrl = (await txt(".m-box .linkbox")).trim();
 const rep = await open(null, { width: 420, height: 900 }, "/app/#/link/" + repUrl.split("/").pop());
 await rep.page.waitForSelector("#lk-box .cr-num4");
 const repTxt = await txt("#lk-box", rep.page);
-ok(repTxt.includes("결과 보고서") && repTxt.includes("52,300") && repTxt.includes("툴박스") && repTxt.includes("전동 드릴 고르는 법") && repTxt.includes("구매처 문의") && repTxt.includes("제목에 [광고]"), "브랜드가 보는 결과 보고서");
+ok((await txt("#lk-label", rep.page)).includes("결과 보고서") && repTxt.includes("52,300") && repTxt.includes("툴박스") && repTxt.includes("전동 드릴 고르는 법") && repTxt.includes("구매처 문의") && repTxt.includes("제목에 [광고]"), "브랜드가 보는 결과 보고서");
 ok(!repTxt.includes("800,000") && !repTxt.includes("773,600"), "보고서에 금액 없음");
 ok(await count("#lk-box button", rep.page) === 0, "보고서는 보기 전용");
 await shot("05-report-mobile", rep.page); await noOverflow("결과 보고서(폰)", rep.page); await rep.ctx.close();
