@@ -2350,6 +2350,7 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobile.goto(`${base}/app/${ordersA}`);
   await header(mobile).locator('.store-subnav [data-store-page="orders"][aria-current="page"]').waitFor();
   await panel(mobile).waitFor({ state: "hidden" });
+  assert.deepEqual((await mobile.locator("#tabbar button:visible").allInnerTexts()).map(text => text.replace(/[\d\s+]/g, "")), ["홈", "플랜", "매장", "채팅", "메뉴"]);
   const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "메뉴", exact: true });
   await mobileMore.locator("svg").tap();
   await mobile.locator(".menu-grid").getByRole("button", { name: "매장", exact: true }).locator("svg").waitFor();
