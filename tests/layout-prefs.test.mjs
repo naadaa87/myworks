@@ -1844,6 +1844,29 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await searchBox.waitFor({ state: "attached" });
     assert.deepEqual(await searchBox.evaluate(input => { const style = getComputedStyle(input); return [style.backgroundImage.includes("svg"), style.paddingLeft]; }), [true, "38px"], path);
   }
+  // 움직임: 체크·수량·버튼 로딩이 끝나면 글과 버튼이 원래대로 남아요. 동작 줄이기를 켜면 바로 바뀌어요
+  // (수량은 따로 만든 품목으로 — 있던 품목을 줄이면 유통기한이 빠른 입고분이 먼저 빠져요)
+  const motionSupply = await mobile.evaluate(async branch => (await api("sp/sup/save", { branch_id: branch, name: "움직임 품목", qty: 50, min_qty: 1, unit: "개" })).supply.id, STORE_A);
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    await mobile.emulateMedia({ reducedMotion });
+    await mobile.goto(`${base}/app/#/plan`);
+    await mobile.evaluate(() => { DB.plans = DB.plans.filter(plan => plan.id !== "mo_test"); DB.plans.push({ id: "mo_test", memberId: ME.id, scope: "d", key: todayStr(), type: "item", text: "움직임 시험", done: false, createdAt: new Date().toISOString() }); route(); });
+    await mobile.locator('[data-act="pl-toggle"][data-id="mo_test"]').tap();
+    await mobile.waitForTimeout(600);
+    assert.deepEqual(await mobile.evaluate(() => [DB.plans.find(plan => plan.id === "mo_test").done, document.querySelectorAll(".mo-strike,.mo-draw").length, document.querySelector('[data-act="pl-toggle"][data-id="mo_test"]').closest(".pl-item").querySelector(".tx").innerHTML]), [true, 0, "움직임 시험"]);
+    await mobile.goto(`${base}/app/#/store/${STORE_A}/inventory`);
+    const motionRow = mobile.locator(`[data-supply-id="${motionSupply}"]`);
+    for (const [step, expected] of [["1", "51"], ["-1", "50"]]) {
+      await motionRow.locator(`[data-sp-sq$="|${step}"]`).tap();
+      await mobile.waitForFunction(([id, value]) => { const line = document.querySelector(`[data-supply-id="${id}"]`); return line?.querySelector(".su-num")?.firstChild.data === value && !line.querySelector(".mo-roll"); }, [motionSupply, expected]);
+    }
+  }
+  await Promise.all([
+    mobile.waitForResponse(response => response.url().endsWith("/api/push") && (response.request().postData() || "").includes("mo_test")),
+    mobile.evaluate(() => { DB.plans = DB.plans.filter(plan => plan.id !== "mo_test"); saveDB(); }),
+  ]);
+  await mobile.evaluate(id => api("sp/sup/del", { id }), motionSupply);
+  await mobile.emulateMedia({ reducedMotion: null });
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await mobile.locator("[data-vendor-new]").first().tap();
