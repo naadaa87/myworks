@@ -1977,8 +1977,43 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await mobile.locator("#tabbar .tb-pill").waitFor();
     assert.deepEqual(await look(), expected);
   }
+  // 설정의 모든 하위 화면에 뒤로 가기가 있고, 누르면 설정으로 돌아와요. 알림함에서 연 알림 설정은 알림함으로
   await mobile.evaluate(() => settingsModal());
+  const setPage = key => mobile.locator(`#m-box .sg-page[data-set-page="${key}"]`), setRows = mobile.locator("#m-box .sg-row:not([data-start])"), seenPages = [];
+  await setPage("main").waitFor();
+  for (let i = 0, count = await setRows.count(); i < count; i++) {
+    await setRows.nth(i).tap();
+    const back = mobile.locator("#m-box .sg-page:not([data-set-page='main']) .sg-back");
+    await back.waitFor();
+    seenPages.push(await mobile.locator("#m-box .sg-page").getAttribute("data-set-page"));
+    await back.tap();
+    await setPage("main").waitFor();
+  }
+  assert.deepEqual(seenPages, ["look", "menu", "notify", "password", "name", "brands", "expense", "income", "plan", "help", "wipe"]);
+  await mobile.evaluate(() => { closeModal(); return NT.open(); });
+  await mobile.locator('#m-box [data-nt="set"]').first().tap();
+  await mobile.locator("#nt-set").waitFor();
+  assert.equal(await mobile.locator("#m-box .nt-sw").evaluateAll(all => all.every(x => getComputedStyle(x.querySelector("b")).fontWeight === "500" && x.querySelector("input").offsetWidth === 51)), true);
+  await mobile.locator("#m-box .sg-back").tap();
+  await mobile.locator("#nt-list").waitFor();
   await mobile.evaluate(() => closeModal());
+  // 떠 있는 주 버튼은 화면이 달라도 높이·둥글기·테두리·그림자·글자와 자리가 같아요
+  const fabs = [];
+  for (const [route, button] of [["stores", ".page-head .btn-pri"], ["projects", ".page-head .btn-pri"], ["chat", ".workspace-chat-new-btn"]]) {
+    await mobile.goto(`${base}/app/#/${route}`);
+    await mobile.locator(`#view ${button}`).waitFor();
+    fabs.push(await mobile.locator(`#view ${button}`).evaluate(el => { const c = getComputedStyle(el), r = el.getBoundingClientRect(); return [r.height, Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom), c.borderRadius, c.borderWidth, c.boxShadow, c.backgroundColor, c.fontSize, c.fontWeight, el.textContent.trim()[0]].join("|"); }));
+  }
+  assert.equal(new Set(fabs).size, 1, fabs.join("\n"));
+  await mobile.goto(`${base}/app/#/plan`);
+  await mobile.locator("#tabbar .tb-pill").waitFor();
+  // 끝난 일은 위쪽 체크팝으로, 막힌 일은 아래 알림으로
+  await mobile.evaluate(() => toast("저장했어요."));
+  await mobile.locator(".snack.ok .ckpop").waitFor();
+  await mobile.locator(".snack.ok").tap();
+  await mobile.locator(".snack.ok").waitFor({ state: "detached" });
+  await mobile.evaluate(() => toast("저장하지 못했어요."));
+  assert.equal(await mobile.locator(".snack.ok").count(), 0);
   // 하단 탭의 회색 판이 고른 아이콘 뒤에 멈추고, 지나간 아이콘은 원래 크기로 돌아와요
   await mobile.locator('#tabbar [data-nav="plan"]').tap();
   await mobile.waitForFunction(() => { const pill = document.querySelector("#tabbar .tb-pill"), icon = document.querySelector("#tabbar button.on .n-ico"); if (!pill || !icon) return false; const a = pill.getBoundingClientRect(), b = icon.getBoundingClientRect(); const c = document.querySelector("#tabbar button.on").lastChild, range = document.createRange(); range.selectNodeContents(c); const t = range.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 1 && a.top <= b.top && a.bottom >= t.bottom && a.left <= t.left && a.right >= t.right && ![...document.querySelectorAll("#tabbar .n-ico")].some(x => x.style.transform); });
