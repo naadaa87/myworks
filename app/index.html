@@ -4115,6 +4115,9 @@ input.mo-draw::before{animation:mo-draw .24s ease-out both}
 .store-page-nav,.sp-tabs,.project-page-nav{position:relative}
 .mo-tabs>*{border-bottom-color:transparent!important}
 .mo-bar{position:absolute;height:2px;pointer-events:none}
+.store-subnav,.seg,.file-group-switch,.gate-tabs{position:relative}
+.mo-segs{z-index:0}.mo-segs>:not(.mo-pill){background:transparent!important;box-shadow:none!important}
+.mo-pill{position:absolute;z-index:-1;pointer-events:none}
 @keyframes mo-dots{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-3px);opacity:1}}
 .btn.mo-busy{position:relative;color:transparent!important;opacity:.85;pointer-events:none}
 .btn.mo-busy::before,.btn.mo-busy::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--sub);animation:mo-dots .8s infinite both}
@@ -23516,30 +23519,36 @@ const MOTION=(()=>{
     old.animate([{transform:"none",opacity:1},{transform:`translateY(${-y}%)`,opacity:0}],{...opt,fill:"forwards"});
     now.animate([{transform:`translateY(${y}%)`,opacity:0},{transform:"none",opacity:1}],opt).onfinish=()=>box.replaceWith(now.textContent);
   }
-  /* 탭 밑줄: 가는 쪽 끝이 먼저 늘어나고 뒤쪽이 따라와요. 불러오는 동안 화면이 다시 그려져도 이어서 움직여요 */
-  const NAV=".store-page-nav,.sp-tabs,.project-page-nav",ON=":scope>:is([aria-current],.on)",FAST=200,SLOW=340;
-  const kind=nav=>NAV.split(",").find(q=>nav.matches(q))+"/"+(nav.getAttribute("aria-label")||"");
-  const spot=(nav,el)=>{const n=nav.getBoundingClientRect(),r=el.getBoundingClientRect(),l=r.left-n.left+nav.scrollLeft;return{l,r:l+r.width,b:r.bottom-n.top};};
+  /* 탭 밑줄과 세그먼트의 흰 판: 가는 쪽 끝이 먼저 늘어나고 뒤쪽이 따라와요. 불러오는 동안 화면이 다시 그려져도 이어서 움직여요 */
+  const LINE=".store-page-nav,.sp-tabs,.project-page-nav",PILL=".store-subnav,.seg,.file-group-switch,.gate-tabs",NAV=LINE+","+PILL;
+  const ON=":scope>:is([aria-current],.on,[aria-pressed=true],[aria-selected=true])",ROOTS=["#view","#m-box","#lk-box","#screen-signup"];
+  // 같은 줄인지는 이름과 칸 글자로 알아봐요 (건수는 바뀔 수 있어 숫자는 빼요)
+  const kind=nav=>[NAV.split(",").find(q=>nav.matches(q)),nav.getAttribute("aria-label")||"",...[...nav.children].filter(c=>!c.matches(".mo-bar,.mo-pill")).map(c=>c.textContent.replace(/[\d,\s+]/g,""))].join("/");
+  const cells=nav=>[...nav.children].filter(c=>!c.matches(".mo-bar,.mo-pill"));
+  const spot=(nav,el)=>{const n=nav.getBoundingClientRect(),r=el.getBoundingClientRect(),l=r.left-n.left-nav.clientLeft+nav.scrollLeft,t=r.top-n.top-nav.clientTop;return{l,r:l+r.width,t,b:t+r.height};};
   let go=null;
   addEventListener("click",e=>{
     const tab=e.target.closest?.("button,a"),nav=tab?.parentElement;if(!nav?.matches?.(NAV)||still())return;
     const on=nav.querySelector(ON);if(!on||on===tab)return;
-    go={kind:kind(nav),index:[...nav.children].indexOf(on),from:spot(nav,on),asked:performance.now(),start:0,nav:null};
+    const pill=nav.matches(PILL);
+    go={kind:kind(nav),index:cells(nav).indexOf(on),from:spot(nav,on),asked:performance.now(),start:0,nav:null,pill,fast:pill?190:200,slow:pill?290:340};
+    setTimeout(slide,0);   // 화면을 다시 그리지 않고 고른 칸만 바꾸는 줄도 있어요
   },true);
   function slide(){
     if(!go)return;const t=performance.now();
-    if(go.start?t-go.start>SLOW:t-go.asked>4000){go=null;return;}
-    const nav=[...document.querySelectorAll("#view :is("+NAV+")")].find(n=>kind(n)===go.kind&&n.clientWidth);if(!nav||nav===go.nav)return;
-    const on=nav.querySelector(ON);if(!on||[...nav.children].indexOf(on)===go.index)return;
+    if(go.start?t-go.start>go.slow:t-go.asked>4000){go=null;return;}
+    const nav=ROOTS.flatMap(q=>[...document.querySelectorAll(`${q} :is(${go.pill?PILL:LINE})`)]).find(n=>n.clientWidth&&kind(n)===go.kind);if(!nav||nav===go.nav)return;
+    const on=nav.querySelector(ON);if(!on||cells(nav).indexOf(on)===go.index)return;
     go.nav=nav;go.start=go.start||t;
-    const a=go.from,z=spot(nav,on),W=nav.clientWidth,bar=document.createElement("i"),ease="cubic-bezier(.3,0,.2,1)",right=z.l>a.l;
-    bar.className="mo-bar";bar.setAttribute("aria-hidden","true");bar.style.cssText=`top:${z.b-2}px;left:${z.l}px;right:${W-z.r}px;background:${getComputedStyle(on).borderBottomColor}`;
-    nav.classList.add("mo-tabs");nav.append(bar);
-    const L=bar.animate([{left:a.l+"px"},{left:z.l+"px"}],{duration:right?SLOW:FAST,easing:ease}),R=bar.animate([{right:W-a.r+"px"},{right:W-z.r+"px"}],{duration:right?FAST:SLOW,easing:ease});
+    const a=go.from,z=spot(nav,on),W=nav.clientWidth,look=getComputedStyle(on),bar=document.createElement("i"),ease="cubic-bezier(.3,0,.2,1)",right=z.l>a.l,run=go.pill?"mo-segs":"mo-tabs";
+    bar.className=go.pill?"mo-pill":"mo-bar";bar.setAttribute("aria-hidden","true");
+    bar.style.cssText=`left:${z.l}px;right:${W-z.r}px;`+(go.pill?`top:${z.t}px;height:${z.b-z.t}px;background:${look.backgroundColor};border-radius:${look.borderRadius};box-shadow:${look.boxShadow}`:`top:${z.b-2}px;background:${look.borderBottomColor}`);
+    nav.querySelector(":scope>.mo-pill,:scope>.mo-bar")?.remove();nav.classList.add(run);nav.append(bar);
+    const L=bar.animate([{left:a.l+"px"},{left:z.l+"px"}],{duration:right?go.slow:go.fast,easing:ease}),R=bar.animate([{right:W-a.r+"px"},{right:W-z.r+"px"}],{duration:right?go.fast:go.slow,easing:ease});
     L.currentTime=R.currentTime=t-go.start;
-    (right?L:R).onfinish=()=>{bar.remove();nav.classList.remove("mo-tabs");};
+    (right?L:R).onfinish=()=>{if(!bar.isConnected)return;bar.remove();nav.classList.remove(run);};
   }
-  new MutationObserver(slide).observe($("#view"),{childList:true,subtree:true});
+  for(const q of ROOTS){const root=$(q);if(root)new MutationObserver(slide).observe(root,{childList:true,subtree:true});}
   /* 버튼 로딩: 누른 뒤 서버를 기다리는 버튼에 점 세 개. 금방 끝나면 보이지 않아요 */
   addEventListener("click",e=>{
     const b=e.target.closest?.("button.btn");if(!b||b.disabled||b.offsetWidth<48)return;

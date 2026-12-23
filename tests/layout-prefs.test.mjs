@@ -1866,6 +1866,17 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     mobile.evaluate(() => { DB.plans = DB.plans.filter(plan => plan.id !== "mo_test"); saveDB(); }),
   ]);
   await mobile.evaluate(id => api("sp/sup/del", { id }), motionSupply);
+  // 세그먼트의 흰 판이 고른 칸으로 미끄러지고, 끝나면 흔적 없이 고른 칸만 남아요
+  await mobile.emulateMedia({ reducedMotion: "no-preference" });
+  await mobile.goto(`${base}/app/#/plan`);
+  await mobile.locator('.pl-tabs .seg button.on').waitFor();
+  await mobile.evaluate(() => { window.pillSpots = []; const look = () => { const pill = document.querySelector(".pl-tabs .mo-pill"); if (pill) window.pillSpots.push(pill.getBoundingClientRect().left); requestAnimationFrame(look); }; look(); });
+  const pillFrom = (await mobile.locator('.pl-tabs .seg button.on').boundingBox()).x;
+  await mobile.locator('.pl-tabs .seg button').last().tap();
+  await mobile.waitForFunction(() => window.pillSpots.length && !document.querySelector(".mo-pill,.mo-segs"));
+  const pillTo = (await mobile.locator('.pl-tabs .seg button.on').boundingBox()).x, pillSpots = await mobile.evaluate(() => window.pillSpots);
+  assert.ok(pillTo > pillFrom + 50 && pillSpots.every((x, i) => x >= pillFrom - 2 && x <= pillTo + 2 && (!i || x >= pillSpots[i - 1] - 1)), JSON.stringify([pillFrom, pillTo, pillSpots]));
+  await mobile.locator('.pl-tabs .seg button').first().tap();
   await mobile.emulateMedia({ reducedMotion: null });
   // 휴대폰에서도 터치로 같은 목록이 열리고, 바깥을 누르면 목록만 닫혀요
   await mobile.goto(`${base}/app/#/store/${STORE_A}/payables`);
