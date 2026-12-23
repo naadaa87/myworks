@@ -1177,13 +1177,15 @@ select[data-dd-open]{border-color:var(--ink)}
 .vendor-pay-dialog .m-foot{flex-wrap:wrap}
 .vendor-pay-dialog .m-foot .btn{white-space:nowrap}
 .is-loading{position:relative;color:transparent!important;min-height:64px;text-align:start;overflow:hidden}
-.is-loading::before{content:"";position:absolute;inset:12px 14px;max-width:520px;background:linear-gradient(var(--line-soft),var(--line-soft)) 0 0/55% 12px no-repeat,linear-gradient(var(--line-soft),var(--line-soft)) 0 22px/88% 10px no-repeat,linear-gradient(var(--line-soft),var(--line-soft)) 0 40px/70% 10px no-repeat;animation:skel-pulse 1s ease-in-out infinite alternate}
-@keyframes skel-pulse{from{opacity:1}to{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.is-loading::before{animation:none}}
+.is-loading::before,.skel{background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent) 0 0/45% 100% no-repeat,#E4E8ED;animation:skel 1.6s linear infinite}
+.is-loading::before{content:"";position:absolute;inset:12px 14px;max-width:560px;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='0' y='0' width='55%25' height='12' rx='6'/%3E%3Crect x='0' y='19' width='88%25' height='12' rx='6'/%3E%3Crect x='0' y='38' width='34%25' height='12' rx='6'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='0' y='0' width='55%25' height='12' rx='6'/%3E%3Crect x='0' y='19' width='88%25' height='12' rx='6'/%3E%3Crect x='0' y='38' width='34%25' height='12' rx='6'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+/* 목록이 들어올 자리는 사진과 글 두 줄이 있는 줄 셋으로 */
+#view :is(.card,.store-summary-overview,.store-attention,.file-section)>.is-loading,#view .is-loading:is(.card,.empty){min-height:190px}
+#view :is(.card,.store-summary-overview,.store-attention,.file-section)>.is-loading::before,#view .is-loading:is(.card,.empty)::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='0' y='0' width='44' height='44' rx='14'/%3E%3Crect x='58' y='6' width='42%25' height='12' rx='6'/%3E%3Crect x='58' y='25' width='64%25' height='12' rx='6'/%3E%3Crect x='0' y='60' width='44' height='44' rx='14'/%3E%3Crect x='58' y='66' width='34%25' height='12' rx='6'/%3E%3Crect x='58' y='85' width='55%25' height='12' rx='6'/%3E%3Crect x='0' y='120' width='44' height='44' rx='14'/%3E%3Crect x='58' y='126' width='46%25' height='12' rx='6'/%3E%3Crect x='58' y='145' width='38%25' height='12' rx='6'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Crect x='0' y='0' width='44' height='44' rx='14'/%3E%3Crect x='58' y='6' width='42%25' height='12' rx='6'/%3E%3Crect x='58' y='25' width='64%25' height='12' rx='6'/%3E%3Crect x='0' y='60' width='44' height='44' rx='14'/%3E%3Crect x='58' y='66' width='34%25' height='12' rx='6'/%3E%3Crect x='58' y='85' width='55%25' height='12' rx='6'/%3E%3Crect x='0' y='120' width='44' height='44' rx='14'/%3E%3Crect x='58' y='126' width='46%25' height='12' rx='6'/%3E%3Crect x='58' y='145' width='38%25' height='12' rx='6'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+@keyframes skel{0%{background-position:-85% 0,0 0}69%,100%{background-position:185% 0,0 0}}   /* 1.1초 스치고 0.5초 쉬어요 */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.skel{display:block;border-radius:8px;background:linear-gradient(90deg,var(--line-soft) 25%,var(--paper) 50%,var(--line-soft) 75%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
-@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
-@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+.skel{display:block;border-radius:8px}
+@media (prefers-reduced-motion:reduce){.skel,.is-loading::before{animation:none}}
 .chat-skel-room{display:grid;gap:6px;padding:10px 8px}
 .chat-skel-msgs{display:grid;gap:12px;padding:10px 0}
 .chat-skel-msgs .skel{height:30px;border-radius:12px;width:min(55%,280px)}
@@ -1857,9 +1859,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 .dash-activity>summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer}
 .dash-activity>summary::-webkit-details-marker{display:none}
 .dash-activity>summary h2{margin:0}
-.dash-activity>summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--sub);border-bottom:1.5px solid var(--sub);transform:rotate(45deg)}
 .dash-activity[open]>summary{margin-bottom:8px}
-.dash-activity[open]>summary::after{transform:rotate(225deg)}
 .dash-summary .dash-net .linkbtn{padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .sp-today .bchip{display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
 .sp-today .bchip b{font-family:var(--mono);font-size:14px}
@@ -2061,8 +2061,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .adm-how{margin-top:6px;font-size:13px}
 .adm-how summary{cursor:pointer;color:var(--accent-deep);font-weight:600;list-style:none;display:inline-block}
 .adm-how summary::-webkit-details-marker{display:none}
-.adm-how summary::after{content:" ▾";font-size:12px}
-.adm-how[open] summary::after{content:" ▴"}
 .adm-how ol{margin:6px 0 0 18px;color:var(--ink);line-height:1.7}
 .adm-lnote{margin-top:8px}
 .adm-lnote input{font-size:13px;padding:7px 10px;background:var(--paper)}
@@ -2758,8 +2756,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .cr-guide{border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:10px}
 .cr-guide summary{padding:13px 16px;font-weight:700;font-size:15px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
 .cr-guide summary::-webkit-details-marker{display:none}
-.cr-guide summary::after{content:"＋";margin-left:auto;color:var(--faint);font-weight:500}
-.cr-guide[open] summary::after{content:"－"}
 .cr-guide .in{padding:0 16px 14px;font-size:14px;line-height:1.75;color:var(--ink)}
 .cr-guide .in h4{font-size:13px;color:var(--sub);margin:12px 0 4px}
 .cr-guide .in ul{margin:0 0 0 18px}
@@ -3331,9 +3327,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 /* ── 모바일 3단계: 흐름 정리 (820px 이하) ── */
 @media (max-width:820px){
   [data-m-fold]>h2{cursor:pointer;display:flex;align-items:center;gap:6px;margin-bottom:0}
-  [data-m-fold]>h2::after{content:"펼치기";margin-left:auto;font-size:13px;font-weight:500;color:var(--faint)}
+  [data-m-fold]>h2::after{content:"";flex:none;width:7px;height:7px;margin:0 4px 3px auto;border:solid var(--sub);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .3s}
   [data-m-fold].m-open>h2{margin-bottom:12px}
-  [data-m-fold].m-open>h2::after{content:"접기"}
+  [data-m-fold].m-open:not(.ac-shut)>h2::after{transform:translateY(3px) rotate(225deg)}
   [data-m-fold]:not(.m-open)>:not(h2){display:none!important}
   /* 돈 바로 기록: 금액부터, 적기 시작하면 나머지가 열려요 */
   .fin-add:not(:focus-within):not(.m-filled)>:not(#fa-amt):not([data-act=fin-add]){display:none}
@@ -4129,6 +4125,104 @@ input.mo-draw::before{animation:mo-draw .24s ease-out both}
 @keyframes mo-out{to{opacity:0}}
 .mo-done{position:fixed;left:50%;top:42%;z-index:90;display:grid;place-items:center;width:76px;height:76px;margin:-38px;border-radius:50%;background:var(--ok);box-shadow:0 10px 30px rgba(25,31,40,.18);pointer-events:none;animation:mo-ok .42s ease-out both,mo-out .22s 1s ease-in forwards}
 .mo-done path{stroke-dasharray:1;animation:mo-ok-line .28s .28s ease-out both}
+/* ── 확인 창 (ask) ── */
+@keyframes ask-in{from{opacity:0;transform:scale(.9)}}
+@keyframes ask-out{to{opacity:0;transform:scale(.96)}}
+.ask-root{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:24px}
+.ask-dim{position:absolute;inset:0;background:rgba(28,27,25,.4);animation:mo-dim .2s ease-out}
+.ask-box{position:relative;width:min(320px,100%);max-height:calc(100dvh - 48px);overflow:auto;padding:28px 20px 18px;border-radius:24px;background:var(--card);box-shadow:0 4px 16px rgba(0,0,0,.08);text-align:center;animation:ask-in .36s cubic-bezier(.2,.9,.3,1.2)}
+.ask-root.has-in{align-items:start;padding-top:20vh}
+.ask-t{font-size:16px;font-weight:700;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line}
+.ask-m{margin-top:6px;font-size:14px;line-height:1.6;color:var(--sub);word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line}
+.ask-box input{margin-top:14px;text-align:center}
+.ask-b{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:20px}
+.ask-b button{min-height:44px;border-radius:12px;font-size:14px;font-weight:600;background:var(--paper);color:var(--ink);transition:transform .2s,filter .2s}
+.ask-b button:active{transform:scale(.96)}
+.ask-b button:last-child{background:var(--action);color:#fff}.ask-b button.danger{background:var(--late)}
+@media (hover:hover){.ask-b button:hover{filter:brightness(.96)}}
+.ask-root.out>.ask-dim{opacity:0;transition:opacity .2s;animation:none}.ask-root.out>.ask-box{animation:ask-out .2s ease-in forwards}
+/* ── 디자인 랩 움직임 (LAB) ── */
+/* 아코디언: 화살표가 돌고 높이가 스르르 */
+details:not(.m-more,.app-account,.store-page-more,.store-profile,.workspace-chat-new,.chat-more-menu,.chat-reaction-picker,.store-fin-add,.sp-typefold)>summary{display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer}
+details:not(.m-more,.app-account,.store-page-more,.store-profile,.workspace-chat-new,.chat-more-menu,.chat-reaction-picker,.store-fin-add,.sp-typefold)>summary::-webkit-details-marker{display:none}
+details:not(.m-more,.app-account,.store-page-more,.store-profile,.workspace-chat-new,.chat-more-menu,.chat-reaction-picker,.store-fin-add,.sp-typefold)>summary::after{content:"";flex:none;width:6px;height:6px;margin:0 4px 3px;border:solid var(--sub);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);transition:transform .3s}
+details[open]:not(.m-more,.app-account,.store-page-more,.store-profile,.workspace-chat-new,.chat-more-menu,.chat-reaction-picker,.store-fin-add,.sp-typefold):not(.ac-shut)>summary::after{transform:translateY(3px) rotate(225deg)}
+details:is(.mk-chk,.cr-guide,.data-howto,.mp-ct,.ct-card-paste,.ed-g-rep,.dash-activity)>summary::after{margin-left:auto}
+details.mk-chk>summary>em+*,details.mk-chk>summary:has(>em)::after{margin-left:0}
+details:is(.mk-chk,.cr-guide,.data-howto,.mp-ct,.ct-card-paste,.ed-g-rep)[open]:not(.ac-shut)>summary{color:var(--accent-deep)}
+.ac-run{overflow:hidden!important}
+/* 모달: 닫힐 때 내려가요 */
+.m-ghost{position:fixed;inset:0;z-index:59;pointer-events:none}
+.m-ghost>.m-dim{animation:mo-out .22s ease-in forwards}
+@keyframes m-leave{to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes m-leave-sheet{to{transform:translateY(100%)}}
+@keyframes m-leave-side{to{transform:translateX(100%)}}
+.m-ghost>.m-box{animation:m-leave .18s ease-in forwards}
+@media (max-width:820px){.m-ghost>.m-box:not(.m-cmd){animation:m-leave-sheet .26s cubic-bezier(.4,0,.8,.4) forwards}}
+.m-ghost>.m-box.m-drawer{animation:m-leave-side .22s ease-in forwards}
+/* 하단 탭: 고른 아이콘 뒤 회색 판 */
+.tb-pill{position:absolute;left:0;top:0;z-index:-1;width:54px;height:30px;border-radius:15px;background:#EBEEF1;pointer-events:none;will-change:transform}
+body:has(#m-box .menu-grid) .tb-pill{opacity:0}
+/* 스티키 탭: 상단바 아래에 붙고 선이 생겨요 */
+@media screen{
+  #view .st-host{position:sticky;top:var(--st-top,0px);z-index:12}
+  #view .st-nav{background:var(--paper);transition:box-shadow .3s}
+  #view .st-stuck{pointer-events:none}
+  #view .st-stuck .st-nav,#view .st-stuck.st-nav,#view .st-stuck .store-tabs-edit{pointer-events:auto}
+  #view .st-stuck .st-nav,#view .st-stuck.st-nav{box-shadow:0 6px 10px -8px rgba(25,31,40,.22)}
+  #view .st-host .st-nav{z-index:2}#view .st-host .store-tabs-edit{z-index:3}
+  #view .st-side .store-subnav{z-index:3;pointer-events:auto}
+  #view .st-host .store-subnav{transform:translateY(calc(-1*var(--st-by,0px)))}
+}
+/* 탑 스낵바 */
+.snack{position:fixed;left:50%;top:calc(var(--topbar-end,56px) + 10px);z-index:80;display:flex;align-items:center;gap:6px;height:42px;max-width:min(420px,calc(100% - 32px));padding:10px 14px 10px 10px;border-radius:21px;background:#2F3742;color:#fff;box-shadow:0 4px 25px rgba(0,0,0,.25);font-size:14px;font-weight:500;line-height:18px;transform:translate(-50%,-8px);opacity:0;transition:opacity .2s,transform .2s}
+.snack.on{opacity:1;transform:translate(-50%,0)}
+.snack svg{flex:none;width:22px;height:22px;padding:4px;border-radius:50%;background:var(--accent);color:#fff}
+.snack span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snack::after{content:"";flex:none;width:6px;height:6px;margin:0 2px 0 4px;border:solid rgba(255,255,255,.6);border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+/* 텍스트 필드 박스: 로그인·가입·초대 */
+.tf{position:relative;margin-top:10px}
+.gate-box .tf>label,.gate-box .tu>label{position:absolute;left:15px;top:15px;z-index:1;margin:0;font-size:14px;line-height:20px;font-weight:500;color:var(--sub);white-space:nowrap;pointer-events:none;transform-origin:0 0;transition:transform .25s cubic-bezier(.2,.8,.2,1),color .25s}
+.gate-box .tf :is(input,textarea){height:52px;padding:23px 40px 7px 14px;border-radius:12px;font-size:16px;line-height:20px;transition:background-color .25s,border-color .25s}
+.gate-box .tf textarea{height:auto;padding-right:14px}.gate-box .tf .pw-wrap input{padding-right:64px}
+.gate-box :is(.tf,.tu) :is(input,textarea)::placeholder{color:transparent;transition:color .2s}
+.gate-box :is(.tf,.tu) :is(input,textarea):focus::placeholder{color:#949EAD}
+.gate-box .tf :is(input,textarea):focus{outline:0;border-color:var(--accent);background:color-mix(in srgb,var(--accent-soft) 45%,#fff)}
+.gate-box .tf:is(:focus-within,:has(:is(input,textarea):not(:placeholder-shown)),:has(input:-webkit-autofill))>label{transform:translateY(-7px) scale(.8)}
+.gate-box .tu:is(:focus-within,:has(input:not(:placeholder-shown)))>label{transform:translateY(-16px) scale(.86)}
+.gate-box :is(.tf,.tu):focus-within>label{color:var(--accent-deep)}
+.tf-x{position:absolute;right:6px;top:10px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;opacity:0;visibility:hidden;transition:opacity .2s}
+.tf-x::before{content:"×";display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#C4CAD3;color:#fff;font-size:14px;line-height:1}
+.tf:focus-within:has(input:not(:placeholder-shown)) .tf-x{opacity:1;visibility:visible}
+/* 텍스트 필드 밑줄형: 고객 링크 */
+.tu{position:relative;margin:22px 0 16px}.tu .opt{font-weight:500;color:var(--faint)}
+.gate-box .tu>label{left:0;top:6px}
+.gate-box .tu input{height:40px;padding:6px 0 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;font-size:16px;outline:0}
+.tu::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:0 0;transition:transform .45s cubic-bezier(.65,0,.35,1)}
+.tu:focus-within::after{transform:scaleX(1)}
+/* 프로그레스 바 */
+.progress i,.tx-prog i,.sp-rail .bar i,.up-bar i{transition:width .9s cubic-bezier(.215,.61,.355,1)}
+.up-line{display:flex;align-items:center;gap:10px;margin-top:14px}.up-line[hidden]{display:none}
+.up-bar{flex:1;height:10px;border-radius:32px;background:#F1F3F7;overflow:hidden}
+.up-bar i{display:block;width:0;height:100%;border-radius:32px;background:linear-gradient(90deg,#FFB08F,var(--accent))}
+.up-line b{min-width:38px;text-align:right;font-size:13px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums}.up-line.full b{color:var(--accent-deep)}
+/* 서치 로더: 줄을 훑는 돋보기 */
+.sl{display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 0 18px;color:var(--sub);text-align:center}
+.sl-art{position:relative;width:80px;height:46px}
+.sl-art i{position:absolute;left:0;height:6px;border-radius:3px;background:#DDE2E8;transform-origin:0 0;animation:sl-line 2.8s cubic-bezier(.65,0,.35,1) infinite}
+.sl-art i:nth-child(1){top:4px;width:68px}.sl-art i:nth-child(2){top:19px;width:68px;animation-name:sl-line2}.sl-art i:nth-child(3){top:34px;width:34px;animation-name:sl-line3}
+.sl-art svg{position:absolute;left:49px;top:15px;width:29px;height:29px;color:var(--accent);animation:sl-glass 2.8s ease-in-out infinite}
+@keyframes sl-line{0%{transform:scaleX(0)}12.5%,80%{transform:none;opacity:1}90%,100%{transform:none;opacity:0}}
+@keyframes sl-line2{0%,9%{transform:scaleX(0)}21.5%,80%{transform:none;opacity:1}90%,100%{transform:none;opacity:0}}
+@keyframes sl-line3{0%,18%{transform:scaleX(0)}30.5%,80%{transform:none;opacity:1}90%,100%{transform:none;opacity:0}}
+@keyframes sl-glass{0%,100%{transform:none}20%{transform:translate(-22px,-11px) rotate(-8deg)}40%{transform:translate(-4px,-12px) rotate(4deg)}58%{transform:translate(-26px,0) rotate(-6deg)}78%{transform:translate(-12px,6px) rotate(5deg)}}
+/* 엣지 글로우 */
+@property --eg{syntax:"<angle>";inherits:false;initial-value:180deg}
+@keyframes eg-turn{to{--eg:540deg}}
+@keyframes eg-show{0%{opacity:0}8%,83%{opacity:1}100%{opacity:0}}
+.edge-glow{position:fixed;inset:0;z-index:88;overflow:hidden;pointer-events:none;filter:blur(16px);animation:eg-show 2.4s linear both}
+.edge-glow::before{content:"";position:absolute;inset:-10px;padding:30px;border-radius:56px;background:conic-gradient(from var(--eg),#FF4712,#FFC2A3,#FF8A3D,#FFE3B8,#FF7A45,#FF4712);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:eg-turn 2.4s linear both}
+@media (prefers-reduced-motion:reduce){.sl-art *,.edge-glow{animation:none}.edge-glow{display:none}.snack,.tb-pill,.progress i,.tx-prog i,.sp-rail .bar i,.up-bar i,details>summary::after,.gate-box :is(.tf,.tu)>label,.tu::after{transition:none!important}}
 </style>
 </head>
 <body>
@@ -4285,6 +4379,7 @@ input.mo-draw::before{animation:mo-draw .24s ease-out both}
   </div>
   <aside id="global-chat-panel" aria-labelledby="global-chat-heading" hidden></aside>
   <nav id="tabbar" aria-label="휴대폰 주 메뉴"></nav>
+  <div id="lab-say" class="sr-only" role="status"></div>
 </div>
 
 <div id="modal-root"><div class="m-dim" data-g="modal-close"></div><div class="m-box" id="m-box"></div></div>
@@ -4318,7 +4413,6 @@ function josa(text) {
     return ch + (/^\s+$/.test(mid) ? "" : mid) + pick;
   });
 }
-const confirm=m=>window.confirm(josa(m));
 function toast(m){const t=$("#toast");t.textContent=josa(m);t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2400);}
 function download(name,text){const b=new Blob([text],{type:"application/json;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);}
 
@@ -4438,7 +4532,14 @@ function api(...args){
   const p=(async()=>{API_BUSY++;try{return await apiSend(...args);}finally{API_BUSY--;}})();
   API_LOG?.push(p);return p;
 }
-async function apiSend(path,body,{file,download=false}={}){
+/* 파일을 올리는 동안 얼마나 갔는지 알려 줘요 — fetch는 올리는 진행률을 알 수 없어요 */
+const sendFile=(url,headers,file,progress)=>new Promise((res,rej)=>{
+  const x=new XMLHttpRequest();x.open("POST",url);for(const [k,v] of Object.entries(headers))x.setRequestHeader(k,v);
+  x.upload.onprogress=e=>{if(e.lengthComputable)progress(e.loaded/e.total);};
+  x.onload=()=>res({ok:x.status>=200&&x.status<300,status:x.status,json:async()=>JSON.parse(x.responseText)});
+  x.onerror=x.onabort=()=>rej(new TypeError("Failed to fetch"));x.send(file);
+});
+async function apiSend(path,body,{file,download=false,progress}={}){
   if(typeof fetch!=="function")throw new Error("no-fetch");
   const token=TOKEN;
   const headers={"content-type":"application/json"};
@@ -4447,7 +4548,7 @@ async function apiSend(path,body,{file,download=false}={}){
     headers["content-type"]=file.type||"application/octet-stream";
     headers["x-myworks-file-name"]=encodeURIComponent(file.name);
   }
-  const r=await fetch("/api/"+path,{method:body||file?"POST":"GET",headers,body:file||(body?JSON.stringify(body):undefined),redirect:file||download?"error":"follow"});
+  const r=file&&progress?await sendFile("/api/"+path,headers,file,progress):await fetch("/api/"+path,{method:body||file?"POST":"GET",headers,body:file||(body?JSON.stringify(body):undefined),redirect:file||download?"error":"follow"});
   if(download&&r.ok)return r.blob();
   let j={};try{j=await r.json();}catch(e){}
   if(MODE==="cloud"&&token&&token===TOKEN&&ME&&(r.status===401||(r.status===403&&j.error==="suspended"))){cloudSignOut(r.status===401?"expired":"suspended");throw Object.assign(new Error("unauthorized"),{code:"unauthorized"});}
@@ -4519,7 +4620,7 @@ function applyRemote(rows){
   if(changed){sortActs();try{localStorage.setItem(CKEY,JSON.stringify(DB));}catch(e){}}
   return{changed,full};
 }
-function uiSafe(){const ae=document.activeElement;return !$("#modal-root").classList.contains("show")&&!(ae&&["INPUT","TEXTAREA","SELECT"].includes(ae.tagName));}
+function uiSafe(){const ae=document.activeElement;return !$("#modal-root").classList.contains("show")&&!document.querySelector(".ask-root:not(.out)")&&!(ae&&["INPUT","TEXTAREA","SELECT"].includes(ae.tagName));}
 async function pollSync(force){
   if(MODE!=="cloud"||!ME||syncBusy||refreshing)return;
   if(!force&&document.hidden)return;
@@ -5350,6 +5451,7 @@ function setNav(name){
     else if(end>tabbar.scrollLeft+tabbar.clientWidth)tabbar.scrollLeft=end-tabbar.clientWidth+8;
   }
   WORKSPACE_NAV.render(name);
+  LAB.tab();
 }
 function navList(){
   if(ME&&ME.role==="worker"){
@@ -6032,14 +6134,14 @@ function decisionItems(){
 async function decideProp(id,approve){
   const p=(DB.proposals||[]).find(x=>x.id===id);if(!p)return;
   let note="";
-  if(!approve){note=String(prompt("거절 사유를 남기면 AI가 다음 제안에 참고할 수 있어요. (비워도 돼요)")||"").trim();}
+  if(!approve){const why=await askText("거절 사유를 남기면 AI가 다음 제안에 참고할 수 있어요. (비워도 돼요)");if(why===null)return;note=why.trim();}
   const btns=$$(`[data-prop="${id}"] button`);btns.forEach(b=>b.disabled=true);
   try{
     const res=await api("proposal/decide",{id,approve,note});
     upsertLocal("prop",res.proposal);
     (res.applied||[]).forEach(x=>{if(x&&x.data)upsertLocal(x.kind,x.data);});
     saveDB();route();
-    toast(approve?"반영했어요.":"제안을 거절했어요.");
+    if(approve)LAB.glow();toast(approve?"반영했어요.":"제안을 거절했어요.");
     if(approve&&p.kind==="create-job")OUTS.refresh(true);
     if(approve&&String(p.kind).startsWith("mk-"))MK.refresh(true);
     if(approve&&String(p.kind).startsWith("cr-"))CR.refresh(true);
@@ -6819,7 +6921,7 @@ const APP_FILES=(()=>{
             `<button type="button" data-files-group="${value}" aria-pressed="${prefs.group===value}">${label}</button>`).join("")}</div>
           <div class="file-group-switch file-layout-switch" role="group" aria-label="보기 방식">${[["list","목록",'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],["grid","격자",'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>']].map(([value,label,icon])=>
             `<button type="button" data-files-layout="${value}" aria-pressed="${prefs.layout===value}" aria-label="${label}으로 보기" title="${label}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${icon}</svg></button>`).join("")}</div></div></div>
-        <p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중이에요.</p>
+        ${query?`<div class="hint" role="status" data-files-note>${LAB.search(`‘${query}’ 파일을 찾는 중이에요.`)}</div>`:'<p class="is-loading hint" role="status" data-files-note>파일을 불러오는 중이에요.</p>'}
         <div class="file-table-wrap" data-files-table hidden><table class="file-table">
           <thead><tr>${Object.entries(SORTS).map(([key,label])=>`<th class="file-col-${key==="date"?"date":key}" scope="col" aria-sort="none"><button type="button" data-files-sort="${key}">${label}<span class="file-sort-arrow" aria-hidden="true"></span></button></th>`).join("")}<th class="file-col-actions"><span class="sr-only">작업</span></th></tr></thead>
           <tbody data-files-rows></tbody></table></div><div class="file-grid-wrap" data-files-grid hidden></div></section>
@@ -6961,7 +7063,7 @@ const APP_FILES=(()=>{
       const file=button&&records.get(button.dataset.fileDownload||button.dataset.fileDelete);
       if(!file||button.disabled)return;
       const deleting=button.hasAttribute("data-file-delete");
-      if(deleting&&!confirm(`“${file.name}” 파일을 삭제할까요?`))return;
+      if(deleting&&!await ask(`“${file.name}” 파일을 삭제할까요?`))return;
       button.disabled=true;
       try{
         if(deleting){
@@ -6985,6 +7087,7 @@ const APP_FILES=(()=>{
       </div>
       <label>파일<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.pptx" required></label>
       <p class="hint file-upload-limit">PDF, JPEG, PNG, WebP, 워드, 엑셀, 파워포인트 · 파일당 최대 1MB</p>
+      <div class="up-line" data-up hidden><div class="up-bar"><i></i></div><b>0%</b></div>
       <p class="hint" role="status" data-files-upload-note></p>
       <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit">올리기</button></div>
     </form>`);
@@ -7009,14 +7112,14 @@ const APP_FILES=(()=>{
       try{
         if(id)await flushPush();
         if(!enabled()||TOKEN!==token||!modal.isConnected)return;
-        await api("files/upload?"+payload,null,{file});
+        await api("files/upload?"+payload,null,{file,progress:LAB.upload(modal.querySelector("[data-up]"))});
         if(TOKEN!==token||!modal.isConnected)return;
         closeModal();toast("파일을 첨부했어요.");
         if($("#view [data-files-library]")){
           view($("#view"));
           $("#view [data-files-open-upload]")?.focus({preventScroll:true});
         }else if(trigger.isConnected)trigger.focus({preventScroll:true});
-      }catch(error){if(modal.isConnected)note.textContent=errorText(error);}
+      }catch(error){if(modal.isConnected){note.textContent=errorText(error);modal.querySelector("[data-up]").hidden=true;}}
       finally{submit.disabled=false;}
     };
     input.focus();
@@ -7732,7 +7835,7 @@ const STORE_ORDERS=(()=>{
     const target={storeId:order.storeId,id:order.id};
     const removeButton=editor.querySelector("[data-order-delete]");
     if(removeButton)removeButton.onclick=async()=>{
-      if(!window.confirm(`“${order.itemName}” 발주를 삭제할까요? 재고에는 영향이 없고, 삭제한 발주는 되돌릴 수 없어요.`))return;
+      if(!await ask(`“${order.itemName}” 발주를 삭제할까요? 재고에는 영향이 없고, 삭제한 발주는 되돌릴 수 없어요.`))return;
       removeButton.disabled=true;
       const message=editor.querySelector(".store-order-error");message.textContent="";
       try{
@@ -8156,7 +8259,7 @@ const CHAT_UI=(()=>{
       },
       async remove(message,button){
         if(message.deleted||!(message.mine||isAdmin()))return;
-        if(!window.confirm(message.mine?"이 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없어요.":`${message.authorName||"구성원"} 님의 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없어요.`))return;
+        if(!await ask(message.mine?"이 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없어요.":`${message.authorName||"구성원"} 님의 메시지를 삭제할까요? 삭제한 내용은 되돌릴 수 없어요.`))return;
         if(button)button.disabled=true;
         await send("delete",message,{});
         if(button?.isConnected)button.disabled=false;
@@ -8580,7 +8683,7 @@ const WORKSPACE_CHAT=(()=>{
         <label for="workspace-chat-search">${invite?"초대할 구성원":"대화할 구성원"}</label>
         <input id="workspace-chat-search" type="search" placeholder="이름으로 검색" disabled>
         <ul class="workspace-chat-people" data-chat-choices></ul>
-        <p class="is-loading hint" role="status" data-chat-picker-note>구성원을 불러오는 중이에요.</p>
+        <div class="hint" role="status" data-chat-picker-note>${LAB.search("구성원을 찾는 중이에요.")}</div>
         <div class="m-foot"><button class="btn btn-ghost" type="button" data-g="modal-close">취소</button><button class="btn btn-pri" type="submit" disabled>${invite?"초대하기":group?"만들기":"대화 열기"}</button></div>
       </form>`);
     const form=$("#m-box [data-chat-picker]"),search=form.querySelector("input[type=search]"),list=form.querySelector("[data-chat-choices]");
@@ -10795,7 +10898,7 @@ function applyImport(){
   if(uT)parts.push(`${uT}건 갱신`);
   logAct(`클로드 파일을 반영했어요. (${parts.join(", ")})`);
   saveDB();PREVIEW=null;route();
-  toast(`반영 완료 — ${parts.join(", ")}`);
+  LAB.glow();toast(`반영 완료 — ${parts.join(", ")}`);
 }
 function handleImportedText(text){
   const r=parseImportText(text);
@@ -10825,9 +10928,9 @@ function doBackup(){
   }
   download(`마이웍스_백업_${todayStr()}.json`,JSON.stringify(DB,null,2));logAct("전체 백업 파일을 내려받았어요.");saveDB();toast("백업 파일을 내려받았어요.");
 }
-function restoreBackup(data){
+async function restoreBackup(data){
   if(!isAdmin())return toast("복원은 관리자만 할 수 있어요.");
-  if(!confirm("현재 데이터를 모두 지우고 백업 파일 내용으로 바꿔요. 계속할까요?"))return;
+  if(!await ask("현재 데이터를 모두 지우고 백업 파일 내용으로 바꿔요. 계속할까요?"))return;
   if(MODE==="cloud"){
     api("restore",{data}).then(async res=>{
       await cloudEnter();
@@ -10907,8 +11010,43 @@ function applyShare(data){
 
 /* ═══════════ 모달 ═══════════ */
 let modalCleanup=null;
-function openModal(html,onClose){modalCleanup?.();modalCleanup=onClose||null;$("#m-box").classList.remove("m-cmd","m-drawer");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
-function closeModal(){const cleanup=modalCleanup;modalCleanup=null;cleanup?.();$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd","m-drawer");try{if(CMD.flush()&&ME)route();}catch(e){}}
+/* 확인 창 — 브라우저 기본 창 대신, 열려 있는 입력 창 위에 겹쳐 떠요. 예·아니요를 기다려 돌려줘요 */
+function askBox({text,html=false,ok="",input}){
+  return new Promise(done=>{
+    const before=document.activeElement,root=document.createElement("div"),raw=html?String(text):josa(String(text));
+    // 첫 문장은 굵은 제목, 나머지는 아래 설명
+    const parts=raw.match(html?/^([\s\S]*?)<br>([\s\S]+)$/:/^([\s\S]*?(?:[?!]|[요다]\.))\s+([\s\S]+)$/),show=x=>html?x:esc(x);
+    const title=parts?parts[1]:raw,more=parts?parts[2]:"";
+    const label=ok||(/삭제할까요/.test(raw)?"삭제":/지울까요/.test(raw)?"지우기":/취소할까요/.test(raw)?"취소하기":"확인"),danger=/^(삭제|지우기|모두 지우기)$/.test(label)||/초기화할까요/.test(raw);
+    root.className="ask-root"+(input===undefined?"":" has-in");root.setAttribute("role","alertdialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label",raw.replace(/<[^>]+>/g," ").slice(0,120));
+    root.innerHTML=`<div class="ask-dim"></div><div class="ask-box"><div class="ask-t">${show(title)}</div>${more?`<div class="ask-m">${show(more)}</div>`:""}${input!==undefined?`<input id="cf-in" autocomplete="off" aria-label="${esc(title)}">`:""}
+      <div class="ask-b"><button type="button" id="cf-no">${/취소|닫기/.test(label)?"그만두기":"취소"}</button><button type="button" id="cf-yes" class="${danger?"danger":""}">${esc(label)}</button></div></div>`;
+    document.body.append(root);
+    const yes=root.querySelector("#cf-yes"),no=root.querySelector("#cf-no"),field=root.querySelector("#cf-in");
+    if(field)field.value=input;
+    const close=value=>{
+      removeEventListener("keydown",keys,true);removeEventListener("hashchange",cancel);
+      root.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));root.inert=true;root.classList.add("out");
+      setTimeout(()=>root.remove(),matchMedia("(prefers-reduced-motion:reduce)").matches?0:200);
+      if(before?.isConnected)before.focus?.({preventScroll:true});done(value);
+    };
+    const accept=()=>close(field?field.value:true),cancel=()=>close(field?null:false);
+    const keys=e=>{
+      e.stopImmediatePropagation();
+      if(e.isComposing)return;
+      if(e.key==="Escape"){e.preventDefault();cancel();}
+      else if(e.key==="Enter"){e.preventDefault();if(!e.repeat)document.activeElement===no?cancel():accept();}
+      else if(e.key==="Tab"){const all=[field,no,yes].filter(Boolean),at=all.indexOf(document.activeElement);e.preventDefault();all[(at+(e.shiftKey?-1:1)+all.length)%all.length].focus();}
+    };
+    addEventListener("keydown",keys,true);addEventListener("hashchange",cancel);
+    root.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button");if(b===yes)accept();else if(b===no||e.target.classList.contains("ask-dim"))cancel();});
+    (field||yes).focus({preventScroll:true});field?.select();
+  });
+}
+const ask=(text,opt={})=>askBox({text,...(typeof opt==="string"?{ok:opt}:opt)});
+const askText=(text,value="")=>askBox({text,input:value});
+function openModal(html,onClose){document.querySelector(".m-ghost")?.remove();modalCleanup?.();modalCleanup=onClose||null;$("#m-box").classList.remove("m-cmd","m-drawer");$("#m-box").innerHTML=html;$("#modal-root").classList.add("show");}
+function closeModal(){const cleanup=modalCleanup;modalCleanup=null;cleanup?.();LAB.leave();$("#modal-root").classList.remove("show");$("#m-box").innerHTML="";$("#m-box").classList.remove("m-cmd","m-drawer");try{if(CMD.flush()&&ME)route();}catch(e){}}
 const brandOpts=sel=>DB.brands.map(b=>`<option ${b===sel?"selected":""}>${esc(b)}</option>`).join("")+`<option value="__new">＋ 직접 입력…</option>`;
 function projectFormModal(p){
   const isNew=!p;
@@ -11400,9 +11538,9 @@ function renderLink(){
   const okT=v.kind==="invoice"?"내용을 확인했어요":v.kind==="quote"?"견적을 승인해요":v.kind==="po"?"발주 내용을 확인했어요":v.kind==="payslip"?"명세서를 받았어요":v.kind==="cr-deal"?"조건을 확인했어요":"결과물을 확인했어요";
   const PS=v.kind==="payslip";
   const form=(allowChange)=>`<div class="lk-act">
-      <label>이름</label><input id="lk-by" maxlength="40" placeholder="확인하시는 분 성함 (선택)">
+      <div class="tu"><label for="lk-by">이름 <span class="opt">(선택)</span></label><input id="lk-by" maxlength="40" placeholder="확인하시는 분 성함"></div>
       ${allowChange?`<label>${PS?"문의할 내용":v.kind==="po"?"변경 요청 내용":"수정 요청 내용"} <span style="font-weight:500;color:var(--faint)">(${PS?"문의할":v.kind==="po"?"변경을 요청할":"수정을 요청할"} 때만)</span></label><textarea id="lk-note" maxlength="500" style="min-height:80px" placeholder="${PS?"예: 11월 14일 근무가 빠졌어요":v.kind==="po"?"가능한 수량, 단가, 출고일 등을 적어 주세요":"바꾸고 싶은 항목, 수량, 조건 등을 적어 주세요"}"></textarea>`:""}
-      ${v.kind==="po"?`<label>출고 예정·전달 사항 <span style="font-weight:500;color:var(--faint)">(선택)</span></label><input id="lk-memo" maxlength="200" placeholder="예: 11/20 오전 출고해요">`:""}
+      ${v.kind==="po"?`<div class="tu"><label for="lk-memo">출고 예정·전달 사항 <span class="opt">(선택)</span></label><input id="lk-memo" maxlength="200" placeholder="예: 11/20 오전 출고해요"></div>`:""}
       <div class="m-foot" style="justify-content:flex-start"><button class="btn btn-pri" data-act="lk-approve">${okT}</button>${allowChange?`<button class="btn" data-act="lk-change">${PS?"문의해요":v.kind==="po"?"변경을 요청해요":"수정을 요청해요"}</button>`:""}</div>
       <div class="hint" style="margin-top:10px">버튼을 누르면 보낸 분의 마이웍스에 바로 기록돼요.</div>
     </div>`;
@@ -11782,13 +11920,7 @@ async function saveClean(payload){
 
 /* ── 공통 화면 조각 ── */
 function modal(title,body,foot){openModal(`<h2><span class="bars"></span>${title}</h2>${body}${foot?`<div class="m-foot">${foot}</div>`:""}`);}
-function confirm2(msg,ok){
-  return new Promise(res=>{
-    modal("확인",`<p style="font-size:14.5px;line-height:1.75">${josa(msg)}</p>`,`<button class="btn btn-ghost" id="cf-no">취소</button><button class="btn btn-pri" id="cf-yes">${ok||"확인"}</button>`);
-    $("#cf-no").onclick=()=>{closeModal();res(false);};
-    $("#cf-yes").onclick=()=>{closeModal();res(true);};
-  });
-}
+async function confirm2(msg,ok){const yes=await ask(josa(msg),{ok,html:true});if(yes)closeModal();return yes;}   // 아니요면 쓰던 창을 그대로 둬요
 function taskCard(t,opt={}){
   const c=cleanRec(t.key),st=c?c.status:"todo";
   const items=itemsFor(t.branch_id,t.kind);
@@ -12199,7 +12331,7 @@ function bindItems(){
   const nb=$("#nb-add");if(nb)nb.onclick=()=>{const lbl=$("#nb-lbl").value.trim();if(!lbl)return toast("항목 내용을 입력하세요.");add(Object.assign({scope:"branch",branch_id:U.itemBranch,category:"지점 특별관리",label:lbl,sort:SP.checks.length+1},LST()));};
   $$("[data-sp-iedit]").forEach(b=>b.onclick=async()=>{
     const it=SP.checks.find(x=>x.id===b.dataset.spIedit);if(!it)return;
-    const nv=(prompt("항목 내용을 고쳐 주세요.",it.label)||"").trim();
+    const nv=(await askText("항목 내용을 고쳐 주세요.",it.label)||"").trim();
     if(!nv||nv===it.label)return;
     try{const r=await call("chk/save",{id:it.id,label:nv});upd(SP.checks,r.item);route();}catch(e){failToast(e);}
   });
@@ -12985,7 +13117,7 @@ function supCatModal(items,redraw){
     try{await apply([...picked],name);closeModal();redraw();toast(`'${name}' 카테고리에 품목 ${picked.size}개를 넣었어요.`);}catch(e){failToast(e);}
   };
   document.querySelectorAll("[data-cm-ren]").forEach(b=>b.onclick=async()=>{
-    const old=b.dataset.cmRen,name=(prompt(`'${old}' 카테고리의 새 이름`,old)||"").trim().slice(0,40);
+    const old=b.dataset.cmRen,name=(await askText(`'${old}' 카테고리의 새 이름`,old)||"").trim().slice(0,40);
     if(!name||name===old)return;
     try{await apply(items.filter(x=>x.category===old).map(x=>x.id),name);redraw();supCatModal(items,redraw);toast("카테고리 이름을 바꿨어요.");}catch(e){failToast(e);}
   });
@@ -14225,7 +14357,7 @@ async function invSave(id,jid){
 async function invPaid(id,undo){
   const v=invById(id);if(!v)return;
   let paid_at=todayStr();
-  if(!undo){const d=prompt("입금일을 입력하세요 (YYYY-MM-DD). 비우면 오늘로 기록해요.",todayStr());if(d===null)return;paid_at=/^\d{4}-\d{2}-\d{2}$/.test(d.trim())?d.trim():todayStr();}
+  if(!undo){const d=await askText("입금일을 입력하세요 (YYYY-MM-DD). 비우면 오늘로 기록해요.",todayStr());if(d===null)return;paid_at=/^\d{4}-\d{2}-\d{2}$/.test(d.trim())?d.trim():todayStr();}
   try{const r=await call("invoice/save",undo?{id,status:"issued"}:{id,status:"paid",paid_at});upd(OS.invoices,r.invoice);await load();if(!undo&&U.ivF==="issued")U.ivF="paid";if(onPage())route();toast(undo?"입금 확인을 취소했어요.":"입금을 확인했어요. 돈에 수입으로 기록할 수 있어요.");}
   catch(e){failToast(e);}
 }
@@ -14252,7 +14384,7 @@ document.addEventListener("click",async e=>{
     case"job-open":e.stopPropagation();go("#/outsourcing/jobs/"+id);break;
     case"job-edit":{const j=jobById(id);if(j)jobModal(j);break;}
     case"job-save":jobSave(id);break;
-    case"job-del":{const j=jobById(id);if(!j)break;if(!confirm(`"${j.title}" 거래와 견적·청구서를 모두 삭제할까요?`))break;try{await call("job/del",{id});OS.jobs=OS.jobs.filter(x=>x.id!==id);OS.quotes=OS.quotes.filter(x=>x.job_id!==id);OS.invoices=OS.invoices.filter(x=>x.job_id!==id);go("#/outsourcing/jobs");toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"job-del":{const j=jobById(id);if(!j)break;if(!await ask(`"${j.title}" 거래와 견적·청구서를 모두 삭제할까요?`))break;try{await call("job/del",{id});OS.jobs=OS.jobs.filter(x=>x.id!==id);OS.quotes=OS.quotes.filter(x=>x.job_id!==id);OS.invoices=OS.invoices.filter(x=>x.job_id!==id);go("#/outsourcing/jobs");toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"quote-new":quoteModal(null,b.dataset.jid);break;
     case"quote-open":{const q=quoteById(id);if(q)quoteModal(q);break;}
     case"qi-add":U.draft.items.push({title:"",qty:1,unit:0,note:""});renderItems(false);break;
@@ -14260,16 +14392,16 @@ document.addEventListener("click",async e=>{
     case"quote-save":quoteSave(id,b.dataset.jid,b.dataset.send==="1");break;
     case"quote-send":{try{const r=await call("quote/save",{id,status:"sent"});upd(OS.quotes,r.quote);const j=jobById(r.quote.job_id);if(j&&j.status==="inquiry")j.status="quote";if(onPage())route();makeLink("quote",id,"견적 확인 링크");}catch(err){failToast(err);}break;}
     case"quote-link":makeLink("quote",id,"견적 확인 링크");break;
-    case"quote-approve":{const q=quoteById(id);if(!q)break;if(!confirm("고객에게 구두·메신저로 승인받은 견적이면 여기서 승인 처리해요. 거래가 '진행'으로 바뀌어요. 계속할까요?"))break;try{const r=await call("quote/save",{id,status:"approved"});upd(OS.quotes,r.quote);await load();if(onPage())route();toast("승인 처리했어요.");}catch(err){failToast(err);}break;}
-    case"quote-del":{const q=quoteById(id);if(!q)break;if(!confirm(`견적 ${q.no||""}을(를) 삭제할까요?`))break;try{await call("quote/del",{id});OS.quotes=OS.quotes.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"quote-approve":{const q=quoteById(id);if(!q)break;if(!await ask("고객에게 구두·메신저로 승인받은 견적이면 여기서 승인 처리해요. 거래가 '진행'으로 바뀌어요. 계속할까요?"))break;try{const r=await call("quote/save",{id,status:"approved"});upd(OS.quotes,r.quote);await load();if(onPage())route();toast("승인 처리했어요.");}catch(err){failToast(err);}break;}
+    case"quote-del":{const q=quoteById(id);if(!q)break;if(!await ask(`견적 ${q.no||""}을(를) 삭제할까요?`))break;try{await call("quote/del",{id});OS.quotes=OS.quotes.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"inv-new":invModal(null,b.dataset.jid);break;
     case"inv-open":{const v=invById(id);if(v)invModal(v);break;}
     case"inv-save":invSave(id,b.dataset.jid);break;
     case"inv-paid":invPaid(id,false);break;
-    case"inv-unpay":if(confirm("입금 확인을 취소할까요? 돈에 기록한 내역은 돈 메뉴에서 따로 지워야 해요."))invPaid(id,true);break;
+    case"inv-unpay":if(await ask("입금 확인을 취소할까요? 돈에 기록한 내역은 돈 메뉴에서 따로 지워야 해요."))invPaid(id,true);break;
     case"inv-link":makeLink("invoice",id,"청구서 확인 링크");break;
     case"inv-fin":invToFinance(id);break;
-    case"inv-del":{const v=invById(id);if(!v)break;if(!confirm(`청구서 ${v.no||""}을(를) 삭제할까요?`))break;try{await call("invoice/del",{id});OS.invoices=OS.invoices.filter(x=>x.id!==id);if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"inv-del":{const v=invById(id);if(!v)break;if(!await ask(`청구서 ${v.no||""}을(를) 삭제할까요?`))break;try{await call("invoice/del",{id});OS.invoices=OS.invoices.filter(x=>x.id!==id);if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"set-save":saveSettings();break;
   }
 });
@@ -15083,7 +15215,7 @@ function claimModal(o){
 }
 async function claimSave(id){
   const b={id,type:$("#cl-type").value,status:$("#cl-st").value,reason:$("#cl-why").value.trim(),pickup:$("#cl-pick").value.trim(),refund:Number($("#cl-refund").value)||0,restock:$("#cl-restock").checked};
-  if(b.status==="done"&&!confirm(b.type==="return"?"반품을 처리 완료할까요? 주문이 ‘반품’으로 바뀌고 되돌릴 수 없어요.":"교환을 처리 완료할까요? 재발송 주문이 새로 생겨요."))return;
+  if(b.status==="done"&&!await ask(b.type==="return"?"반품을 처리 완료할까요? 주문이 ‘반품’으로 바뀌고 되돌릴 수 없어요.":"교환을 처리 완료할까요? 재발송 주문이 새로 생겨요."))return;
   try{
     const r=await call("order/claim",b);upd(CM.orders,r.order);if(r.created)upd(CM.orders,r.created);
     if(b.status==="done")await load();
@@ -15218,10 +15350,10 @@ async function settleSave(ch){
   const b={ym,channel_id:ch,expected:g("expected"),received:g("received"),memo:g("memo").trim()};
   try{const r=await call("settle/save",b);const i=CM.settles.findIndex(x=>x.ym===ym&&x.channel_id===ch);if(i>-1)CM.settles[i]=r.settle;else CM.settles.push(r.settle);if(onPage())route();toast(r.settle.received!=null?"입금액을 기록했어요.":"저장했어요.");}catch(e){failToast(e);}
 }
-function pnlToFinance(){
+async function pnlToFinance(){
   const ym=U.pnlYM,rows=pnlRows(ym);const T=rows.reduce((a,r)=>{["rev","fee","ship","cogs","ads","misc"].forEach(k=>a[k]=(a[k]||0)+r[k]);return a;},{});
   if(!T.rev&&!T.ads)return toast("기록할 금액이 없어요.");
-  if(!confirm(`${ymLabel(ym)} 마이셀러 손익을 돈에 기록할까요?\n수입 ${fmt(T.rev)}원 · 지출 ${fmt(T.fee+T.ship+T.cogs+T.ads+T.misc)}원`))return;
+  if(!await ask(`${ymLabel(ym)} 마이셀러 손익을 돈에 기록할까요?\n수입 ${fmt(T.rev)}원 · 지출 ${fmt(T.fee+T.ship+T.cogs+T.ads+T.misc)}원`))return;
   const date=ym+"-"+pad2(Math.min(daysIn(ym),Number(todayStr().slice(8))||1));const tag=`마이셀러 ${ymLabel(ym)}`;
   const inc=DB.finCats.income,exp=DB.finCats.expense;const pick=(list,want,def)=>list.includes(want)?want:(list[0]||def);
   const add=(kind,amount,cat,what)=>{if(amount>0)DB.finance.push({id:uid("f"),projectId:"",storeId:"",kind,amount:Math.round(amount),category:cat,date,memo:`${tag} ${what}`,memberId:ME.id,createdAt:new Date().toISOString(),source:"commerce"});};
@@ -15291,7 +15423,7 @@ function shipModal(o){
 }
 async function shipSave(id,st){
   const b={id,status:st,carrier:$("#cw-carrier").value.trim(),tracking:$("#cw-track").value.trim(),memo:$("#cw-memo").value.trim()};
-  if(st==="shipped"&&!b.tracking&&!confirm("송장번호 없이 발송 완료로 처리할까요? (직접 전달 등)"))return;
+  if(st==="shipped"&&!b.tracking&&!await ask("송장번호 없이 발송 완료로 처리할까요? (직접 전달 등)"))return;
   try{const r=await call("order/save",b);upd(CM.orders,r.order);closeModal();if(onPage())route();toast(st==="shipped"?"발송 완료로 처리했어요.":"포장 완료로 표시했어요.");}catch(e){failToast(e);}
 }
 
@@ -15309,7 +15441,7 @@ document.addEventListener("click",async e=>{
     case"order-new":orderModal(null);break;
     case"order-open":{e.stopPropagation();const o=orderById(id);if(!o)break;if(mgr())orderModal(o);else shipModal(o);break;}
     case"order-save":orderSave(id);break;
-    case"order-del":{const o=orderById(id);if(!o)break;if(!confirm(`주문 ${o.order_no||""}을(를) 삭제할까요? 발송된 주문이면 재고는 되돌리지 않아요.`))break;try{await call("order/del",{id});CM.orders=CM.orders.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"order-del":{const o=orderById(id);if(!o)break;if(!await ask(`주문 ${o.order_no||""}을(를) 삭제할까요? 발송된 주문이면 재고는 되돌리지 않아요.`))break;try{await call("order/del",{id});CM.orders=CM.orders.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"range":rangeModal();break;
     case"range-go":{const f=$("#cr-from").value,t=$("#cr-to").value;if(!f||!t){toast("기간을 입력하세요.");break;}closeModal();shell("orders",`<div class="card"><div class="is-loading empty">불러오는 중…</div></div>`);load(f,t).then(()=>{if(onPage())route();}).catch(failToast);break;}
     case"csv":csvExport();break;
@@ -15324,14 +15456,14 @@ document.addEventListener("click",async e=>{
     case"prod-new":prodModal(null);break;
     case"prod-open":{const p=prodById(id);if(p)prodModal(p);break;}
     case"prod-save":prodSave(id);break;
-    case"prod-del":{const p=prodById(id);if(!p)break;if(!confirm(`"${pName(p)}" 상품을 삭제할까요? 주문 기록은 남고 연결만 풀려요.`))break;try{await call("product/del",{id});CM.products=CM.products.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"prod-del":{const p=prodById(id);if(!p)break;if(!await ask(`"${pName(p)}" 상품을 삭제할까요? 주문 기록은 남고 연결만 풀려요.`))break;try{await call("product/del",{id});CM.products=CM.products.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"stock-adj":stockModal(id);break;
     case"stock-save":stockSave(id);break;
     case"stock-log":logModal(id);break;
     case"sup-new":supModal(null);break;
     case"sup-open":{const s=supById(id);if(s)supModal(s);break;}
     case"sup-save":supSave(id);break;
-    case"sup-del":{const s=supById(id);if(!s)break;if(!confirm(`"${s.name}" 공급처를 삭제할까요? 연결된 상품은 공급처 없음으로 바뀌어요.`))break;try{await call("supplier/del",{id});CM.suppliers=CM.suppliers.filter(x=>x.id!==id);CM.products.forEach(p=>{if(p.supplier_id===id)p.supplier_id=null;});closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"sup-del":{const s=supById(id);if(!s)break;if(!await ask(`"${s.name}" 공급처를 삭제할까요? 연결된 상품은 공급처 없음으로 바뀌어요.`))break;try{await call("supplier/del",{id});CM.suppliers=CM.suppliers.filter(x=>x.id!==id);CM.products.forEach(p=>{if(p.supplier_id===id)p.supplier_id=null;});closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"po-new":poModal(null);break;
     case"po-sug":{const sid=b.dataset.sup||"";const ps=lowList().filter(p=>sid?p.supplier_id===sid:!(p.supplier_id&&supById(p.supplier_id)));poModal(null,{supplier_id:sid,items:ps.map(p=>({product_id:p.id,name:p.name,option:p.option||"",qty:sugQty(p),cost:p.cost||0}))});break;}
     case"po-open":{const p=poById(id);if(p)poModal(p);break;}
@@ -15341,20 +15473,20 @@ document.addEventListener("click",async e=>{
     case"po-link":{const p=poById(id);if(p)poSend(p);break;}
     case"po-msg-copy":{const t=$("#po-msg");if(t)copyText(t.value,"메시지를 복사했어요. 공급처에 보내 주세요.");break;}
     case"po-st":{const p=poById(id);if(!p)break;const st=b.dataset.st;
-      if(st==="cancel"&&!confirm(`발주서 ${p.no}를 취소할까요? 공급처 링크에서는 취소된 발주로 보여요.`))break;
+      if(st==="cancel"&&!await ask(`발주서 ${p.no}를 취소할까요? 공급처 링크에서는 취소된 발주로 보여요.`))break;
       try{const r=await call("po/status",{id,status:st});upd(CM.pos,r.po);closeModal();if(onPage())route();toast(st==="cancel"?"발주를 취소했어요.":st==="confirmed"?"공급처 확인으로 표시했어요.":"다시 고칠 수 있게 바꿨어요.");}catch(err){failToast(err);}break;}
     case"po-recv":{const p=poById(id);if(p)recvModal(p);break;}
     case"po-recv-go":recvGo(id);break;
-    case"po-del":{const p=poById(id);if(!p)break;if(!confirm(`발주서 ${p.no}를 삭제할까요?`))break;try{await call("po/del",{id});CM.pos=CM.pos.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
+    case"po-del":{const p=poById(id);if(!p)break;if(!await ask(`발주서 ${p.no}를 삭제할까요?`))break;try{await call("po/del",{id});CM.pos=CM.pos.filter(x=>x.id!==id);closeModal();if(onPage())route();toast("삭제했어요.");}catch(err){failToast(err);}break;}
     case"claim-new":pickModal();break;
     case"claim-pick":{const o=orderById(id);if(o)claimModal(o);break;}
     case"claim-open":{e.stopPropagation();const o=orderById(id);if(o)claimModal(o);break;}
     case"claim-save":claimSave(id);break;
-    case"claim-clear":{if(!confirm("이 반품·교환 접수를 취소할까요? 주문은 그대로 남아요."))break;try{const r=await call("order/claim",{id,clear:true});upd(CM.orders,r.order);closeModal();if(onPage())route();toast("접수를 취소했어요.");}catch(err){failToast(err);}break;}
+    case"claim-clear":{if(!await ask("이 반품·교환 접수를 취소할까요? 주문은 그대로 남아요."))break;try{const r=await call("order/claim",{id,clear:true});upd(CM.orders,r.order);closeModal();if(onPage())route();toast("접수를 취소했어요.");}catch(err){failToast(err);}break;}
     case"inq-new":inqModal(null);break;
     case"inq-open":{e.stopPropagation();const i=inqById(id);if(i)inqModal(i);break;}
     case"inq-save":inqSave(id,b.dataset.st);break;
-    case"inq-del":{if(!confirm("이 문의를 삭제할까요?"))break;try{await call("inquiry/del",{id});CM.inquiries=CM.inquiries.filter(x=>x.id!==id);closeModal();if(onPage())route();}catch(err){failToast(err);}break;}
+    case"inq-del":{if(!await ask("이 문의를 삭제할까요?"))break;try{await call("inquiry/del",{id});CM.inquiries=CM.inquiries.filter(x=>x.id!==id);closeModal();if(onPage())route();}catch(err){failToast(err);}break;}
     case"pnl-mon":{const d=Number(b.dataset.d);const ym=U.pnlYM||todayStr().slice(0,7);const nk=monShift(ym,d);if(nk>todayStr().slice(0,7))break;U.pnlYM=nk;U.costDraft=null;route();break;}
     case"cost-save":costSave();break;
     case"settle-save":settleSave(b.dataset.ch);break;
@@ -15362,7 +15494,7 @@ document.addEventListener("click",async e=>{
     case"ch-new":chModal(null);break;
     case"ch-edit":{const c=chById(id);if(c)chModal(c);break;}
     case"ch-save":chSave(id);break;
-    case"ch-del":{const c=chById(id);if(!c)break;if(!confirm(`"${c.name}" 채널을 삭제할까요? 주문이 있으면 '사용 안 함'으로만 바뀌어요.`))break;try{const r=await call("channel/del",{id});if(r.deactivated){c.active=0;toast("주문이 있어 '사용 안 함'으로 바꿨어요.");}else{CM.channels=CM.channels.filter(x=>x.id!==id);toast("삭제했어요.");}if(onPage())route();}catch(err){failToast(err);}break;}
+    case"ch-del":{const c=chById(id);if(!c)break;if(!await ask(`"${c.name}" 채널을 삭제할까요? 주문이 있으면 '사용 안 함'으로만 바뀌어요.`))break;try{const r=await call("channel/del",{id});if(r.deactivated){c.active=0;toast("주문이 있어 '사용 안 함'으로 바꿨어요.");}else{CM.channels=CM.channels.filter(x=>x.id!==id);toast("삭제했어요.");}if(onPage())route();}catch(err){failToast(err);}break;}
     case"set-save":{try{const s=CM.settings||{};const tpl=$("#cs-tpl").value.split("\n").map(x=>x.trim()).filter(Boolean);const r=await call("settings",{set:Object.assign({},s,{ship_fee_default:Number($("#cs-ship").value)||0,carrier:$("#cs-carrier").value,ans_tpl:tpl,memo:$("#cs-memo").value})});CM.settings=r.settings;toast("저장했어요.");}catch(err){failToast(err);}break;}
     case"ship-open":{const o=orderById(id);if(o)shipModal(o);break;}
     case"ship-save":shipSave(id,b.dataset.st);break;
@@ -16454,7 +16586,7 @@ document.addEventListener("click",async e=>{
   else if(a==="collect"){if(b.dataset.close)closeModal();htCollect(id,false);}
   else if(a==="join"){b.disabled=true;try{const r=await api("tx/ht/join",{biz_id:id,agree:$("#ht-agree").checked,form:{name:v("#ht-name").trim(),ceo:v("#ht-ceo").trim(),addr:v("#ht-addr").trim(),bizType:v("#ht-type").trim(),bizClass:v("#ht-class").trim(),contactName:v("#ht-cname").trim(),contactTel:v("#ht-ctel").trim(),contactEmail:v("#ht-cmail").trim()}});htApply(r);toast(r.already?"이미 등록된 사업자예요. 다음 단계로 넘어가요.":"등록했어요.");htSetup(id,r.account);htPaint();}catch(err){b.disabled=false;const m=htMsg(err);if(m)toast(m);}}
   else if(a==="dept"){if(!v("#ht-did").trim()||!v("#ht-dpw")){toast("부서사용자 아이디와 비밀번호를 넣어 주세요.");return;}b.disabled=true;try{const r=await api("tx/ht/dept",{biz_id:id,id:v("#ht-did").trim(),pwd:v("#ht-dpw")});htApply(r);toast(r.warn?"일부만 등록했어요 — "+r.warn:"홈택스와 이었어요.");htSetup(id);htPaint();}catch(err){b.disabled=false;if(err.data&&err.data.biz)HT.biz=err.data.biz;const m=htMsg(err);if(m)toast(m);}}
-  else if(a==="disconnect"){if(!confirm("홈택스 연결을 끊을까요? 가져온 증빙은 남고, 자동 수집은 멈춰요."))return;try{const r=await api("tx/ht/disconnect",{biz_id:id});htApply(r);toast("연결을 끊었어요.");htSetup(id);htPaint();}catch(err){const m=htMsg(err);if(m)toast(m);}}
+  else if(a==="disconnect"){if(!await ask("홈택스 연결을 끊을까요? 가져온 증빙은 남고, 자동 수집은 멈춰요."))return;try{const r=await api("tx/ht/disconnect",{biz_id:id});htApply(r);toast("연결을 끊었어요.");htSetup(id);htPaint();}catch(err){const m=htMsg(err);if(m)toast(m);}}
 });
 document.addEventListener("change",async e=>{
   const t=e.target;if(!t.dataset||!t.dataset.htAuto)return;
@@ -16477,16 +16609,16 @@ document.addEventListener("click",async e=>{
     case"kpi-pre":kpiModal(null,{name:b.dataset.n,metric:b.dataset.m,period:b.dataset.p,ref:b.dataset.m==="group"?(groups().find(g=>/마케팅/.test(g.name))||{}).id||"":"",dir:b.dataset.m==="group"?"down":"up",unit:b.dataset.m==="manual"?"명":""});break;
     case"kpi-edit":{const k=S.kpis.find(x=>x.id===id);if(k)kpiModal(k);break;}
     case"kpi-save":kpiSave(id);break;
-    case"kpi-del":{if(!confirm("이 KPI와 기간별 기록을 지울까요?"))break;try{await call("kpi/del",{id});S.kpis=S.kpis.filter(x=>x.id!==id);S.kvals=S.kvals.filter(x=>x.kpi_id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"kpi-del":{if(!await ask("이 KPI와 기간별 기록을 지울까요?"))break;try{await call("kpi/del",{id});S.kpis=S.kpis.filter(x=>x.id!==id);S.kvals=S.kvals.filter(x=>x.kpi_id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"kv-save":{const inp=[...document.querySelectorAll("[data-kv]")].find(x=>x.dataset.kv===id&&x.dataset.p===b.dataset.p);if(!inp)break;const cur=S.kvals.find(x=>x.kpi_id===id&&x.period===b.dataset.p);try{const r=await call("kval/save",{kpi_id:id,period:b.dataset.p,value:inp.value,target:cur?cur.target:null});S.kvals=S.kvals.filter(x=>!(x.kpi_id===id&&x.period===b.dataset.p));if(r.kval.value!=null||r.kval.target!=null)S.kvals.push(r.kval);route();toast("저장했어요.");}catch(err){failToast(err);}break;}
     case"tx-out":{const f=finById(id);if(f)outModal(f);break;}
     case"tx-out-go":{const f=finById(id);if(!f)break;finSet(f,{tx:"out",txr:$("#tx-or").value,txm:$("#tx-om").value.trim()});closeModal();route();toast("신고에서 뺐어요. 사유가 기록에 남아요.");break;}
     case"tx-in":{const f=finById(id);if(!f)break;finSet(f,{tx:"",txr:"",txm:""});route();break;}
-    case"bulk-proof":{const R=repState();if(!R)break;const list=repRows(R),p=$("#tx-bulk-p").value;if(!list.length)break;if(!confirm(`보이는 ${list.length}건의 증빙을 ‘${p}’(으)로 바꿀까요?`))break;const now=new Date().toISOString();list.forEach(f=>{f.proof=p;f.updatedAt=now;});saveDB();route();toast(`${list.length}건을 바꿨어요.`);break;}
+    case"bulk-proof":{const R=repState();if(!R)break;const list=repRows(R),p=$("#tx-bulk-p").value;if(!list.length)break;if(!await ask(`보이는 ${list.length}건의 증빙을 ‘${p}’(으)로 바꿀까요?`))break;const now=new Date().toISOString();list.forEach(f=>{f.proof=p;f.updatedAt=now;});saveDB();route();toast(`${list.length}건을 바꿨어요.`);break;}
     case"doc-new":docModal(null);break;
     case"doc-open":{const d=S.docs.find(x=>x.id===id);if(d)docModal(d);break;}
     case"doc-save":docSave(id);break;
-    case"doc-del":{if(!confirm("이 증빙을 대장에서 지울까요? 돈 기록은 그대로 남아요."))break;try{await call("doc/del",{id});S.docs=S.docs.filter(x=>x.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"doc-del":{if(!await ask("이 증빙을 대장에서 지울까요? 돈 기록은 그대로 남아요."))break;try{await call("doc/del",{id});S.docs=S.docs.filter(x=>x.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"doc-up":upModal();break;
     case"imp-go":impGo();break;
     case"doc-match":matchModal();break;
@@ -16500,17 +16632,17 @@ document.addEventListener("click",async e=>{
     case"gr-new":grantModal(null);break;
     case"gr-open":{const g=S.grants.find(x=>x.id===id);if(g)grantModal(g);break;}
     case"gr-save":{const body={title:$("#gr-title").value.trim(),org:$("#gr-org").value.trim(),deadline:$("#gr-dl").value,status:$("#gr-st").value,amount:$("#gr-amt").value,url:$("#gr-url").value.trim(),memo:$("#gr-memo").value.trim()};if(!body.title){toast("사업명을 적어 주세요.");break;}if(id)body.id=id;else if($("#m-box").dataset.ext)body.ext_id=$("#m-box").dataset.ext;try{const r=await call("grant/save",body);upd(S.grants,r.grant);closeModal();route();toast("저장했어요.");}catch(err){failToast(err);}break;}
-    case"gr-del":{if(!confirm("이 지원사업을 목록에서 지울까요?"))break;try{await call("grant/del",{id});S.grants=S.grants.filter(x=>x.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"gr-del":{if(!await ask("이 지원사업을 목록에서 지울까요?"))break;try{await call("grant/del",{id});S.grants=S.grants.filter(x=>x.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"feed":{U.feedErr="";b.disabled=true;const tags=[...new Set(bizAct().map(x=>({food:"음식점",retail:"소상공인",service:"소상공인",it:"IT",make:"제조",pro:"창업",rent:"소상공인"}[x.industry])).filter(Boolean))];try{const r=await call("feed",{tags,n:60});U.feed=r.items;}catch(err){U.feed=null;U.feedErr=errMsg(err)||"불러오지 못했어요.";}route();break;}
     case"feed-add":{const x=(U.feed||[])[+b.dataset.i];if(!x)break;const m=String(x.period||"").match(/(\d{4})[-.](\d{2})[-.](\d{2})\s*$/);grantModal(null,{title:x.title,org:x.org,url:x.url,deadline:m?`${m[1]}-${m[2]}-${m[3]}`:"",memo:[x.target,x.summary].filter(Boolean).join("\n"),ext_id:x.id});break;}
     case"consult":copyText(consultText(b.dataset.to),b.dataset.to==="claude"?"클로드에 붙여 넣을 문장을 복사했어요.":"세무사에게 보낼 요약을 복사했어요.");break;
     case"biz-new":bizModal(null);break;
     case"biz-open":{const x=bizById(id);if(x)bizModal(x);break;}
     case"biz-save":bizSave(id);break;
-    case"biz-del":{if(!confirm("이 사업자를 지울까요? 돈 기록은 남고 사업자 연결만 풀려요."))break;try{await call("biz/del",{id});S.biz=S.biz.filter(x=>x.id!==id);S.docs.forEach(d=>{if(d.biz_id===id)d.biz_id=null;});closeModal();route();}catch(err){failToast(err);}break;}
+    case"biz-del":{if(!await ask("이 사업자를 지울까요? 돈 기록은 남고 사업자 연결만 풀려요."))break;try{await call("biz/del",{id});S.biz=S.biz.filter(x=>x.id!==id);S.docs.forEach(d=>{if(d.biz_id===id)d.biz_id=null;});closeModal();route();}catch(err){failToast(err);}break;}
     case"g-add":U.gd=(U.gd||groups().map(g=>({...g})));U.gd.push({id:"g"+Date.now().toString(36),name:"새 항목",type:"opex"});route();break;
     case"g-del":{U.gd=(U.gd||groups().map(g=>({...g})));const i=+b.dataset.i,g=U.gd[i];if(!g)break;if(U.gd.filter(x=>x.type===g.type).length===1&&["rev"].includes(g.type)){toast("매출 항목은 하나 이상 있어야 해요.");break;}U.gd.splice(i,1);route();break;}
-    case"g-reset":if(confirm("손익 구조를 기본 9개 항목으로 되돌릴까요? 분류 연결은 자동으로 바뀌어요.")){U.gd=STRUCT0.map(g=>({...g}));route();}break;
+    case"g-reset":if(await ask("손익 구조를 기본 9개 항목으로 되돌릴까요? 분류 연결은 자동으로 바뀌어요.")){U.gd=STRUCT0.map(g=>({...g}));route();}break;
     case"g-save":{const gd=(U.gd||groups()).map(g=>({...g,name:String(g.name||"").trim()})).filter(g=>g.name);if(!gd.some(g=>g.type==="rev")){toast("매출 항목이 하나는 있어야 해요.");break;}const ids=new Set(gd.map(g=>g.id)),map={};Object.entries(st().struct.map||{}).forEach(([k,v])=>{if(ids.has(v))map[k]=v;});if(await saveSet({struct:{groups:gd,map}},"손익 구조를 저장했어요.")){U.gd=null;route();}break;}
     case"map-save":{const map={};document.querySelectorAll("[data-txm]").forEach(s=>{if(s.value)map[s.dataset.txm]=s.value;});const nod=[...document.querySelectorAll("[data-txn]")].filter(x=>x.checked).map(x=>x.dataset.txn);if(await saveSet({struct:{groups:st().struct.groups.length?st().struct.groups:STRUCT0,map},nodeduct:nod},"저장했어요."))route();break;}
     case"fx-add":{const box=$("#cs-fixed");if(box)box.insertAdjacentHTML("beforeend",fixRow({name:"",amount:"",day:25,dir:"out"},box.children.length));break;}
@@ -17020,7 +17152,7 @@ async function paySave(st){
 }
 async function payPaid(id){
   const p=S.pays.find(x=>x.id===id),s=p&&staffById(p.staff_id);if(!p||!s)return;
-  if(!confirm(`${s.name}님 ${monLabel(p.period)}분 급여 ${won(p.net)}을 지급 완료로 바꿀까요? 돈 메뉴에 인건비로 기록돼요.`))return;
+  if(!await ask(`${s.name}님 ${monLabel(p.period)}분 급여 ${won(p.net)}을 지급 완료로 바꿀까요? 돈 메뉴에 인건비로 기록돼요.`))return;
   const ex=(DB.finCats&&DB.finCats.expense)||[],cat=ex.includes("인건비")?"인건비":(ex.find(c=>/급여|인건비/.test(c))||"인건비");
   const f={id:uid("f"),projectId:"",storeId:s.store_id||"",kind:"지출",amount:p.gross+p.employer,category:cat,date:todayStr(),memo:`급여 ${s.name} ${monLabel(p.period)}분 (실지급 ${fmt(p.net)} · 원천세·4대보험 포함)`,memberId:ME.id,createdAt:new Date().toISOString(),source:"people",proof:"원천징수"};
   try{const r=await call("pay/status",{id,status:"paid",fin_id:f.id});upd(S.pays,r.pay);DB.finance.push(f);logAct(`${s.name}님 ${monLabel(p.period)}분 급여를 지급 완료로 기록했어요.`);saveDB();closeModal();route();toast("지급 완료로 바꾸고 돈 메뉴에 인건비를 기록했어요.");}catch(e){failToast(e);}
@@ -17203,10 +17335,10 @@ document.addEventListener("click",async e=>{
     case"staff-new":staffModal(null);break;
     case"staff-open":{const s=staffById(id);if(s)staffModal(s);break;}
     case"staff-save":staffSave(id);break;
-    case"staff-del":{const s=staffById(id);if(!s||!confirm(`${s.name}님 정보를 지울까요? 근무표·건당 기록도 함께 지워져요.`))break;try{await call("staff/del",{id});S.staff=S.staff.filter(x=>x.id!==id);S.shifts=S.shifts.filter(x=>x.staff_id!==id);S.jobs=S.jobs.filter(x=>x.staff_id!==id);closeModal();route();toast("지웠어요.");}catch(er){failToast(er);}break;}
+    case"staff-del":{const s=staffById(id);if(!s||!await ask(`${s.name}님 정보를 지울까요? 근무표·건당 기록도 함께 지워져요.`))break;try{await call("staff/del",{id});S.staff=S.staff.filter(x=>x.id!==id);S.shifts=S.shifts.filter(x=>x.staff_id!==id);S.jobs=S.jobs.filter(x=>x.staff_id!==id);closeModal();route();toast("지웠어요.");}catch(er){failToast(er);}break;}
     case"contract":{const s=staffById(id);if(s)printContract(s);break;}
     case"wk":{const d=+b.dataset.d;U.week=d?addDaysStr(U.week||monday(todayStr()),d):"";route();break;}
-    case"wk-copy":{const mon=U.week||monday(todayStr());if(!confirm(`${fmtD(addDaysStr(mon,-7))} 주의 근무표를 이번 주(${fmtD(mon)}~)로 복사할까요? 이미 있는 칸은 건너뛰어요.`))break;try{const r=await call("shift/copy",{from:addDaysStr(mon,-7),to:mon});(r.shifts||[]).forEach(x=>upd(S.shifts,x));route();toast(r.added?`${r.added}칸을 복사했어요.`:"복사할 근무가 없어요.");}catch(er){failToast(er);}break;}
+    case"wk-copy":{const mon=U.week||monday(todayStr());if(!await ask(`${fmtD(addDaysStr(mon,-7))} 주의 근무표를 이번 주(${fmtD(mon)}~)로 복사할까요? 이미 있는 칸은 건너뛰어요.`))break;try{const r=await call("shift/copy",{from:addDaysStr(mon,-7),to:mon});(r.shifts||[]).forEach(x=>upd(S.shifts,x));route();toast(r.added?`${r.added}칸을 복사했어요.`:"복사할 근무가 없어요.");}catch(er){failToast(er);}break;}
     case"cell":if(e.target.closest('[data-mp="shift"]'))break;shiftModal(null,b.dataset.s,b.dataset.d);break;
     case"shift":{e.stopPropagation();const x=S.shifts.find(y=>y.id===id);if(x)shiftModal(x);break;}
     case"shift-save":shiftSave(id,b.dataset.s,b.dataset.d);break;
@@ -17215,7 +17347,7 @@ document.addEventListener("click",async e=>{
     case"att-new":attModal(null,b.dataset.s);break;
     case"att-edit":{const x=S.att.find(y=>y.id===id);if(x)attModal(x);break;}
     case"att-save":attSave(id);break;
-    case"att-del":if(!confirm("이 출퇴근 기록을 지울까요?"))break;try{await call("att/del",{id});S.att=S.att.filter(x=>x.id!==id);closeModal();route();}catch(er){failToast(er);}break;
+    case"att-del":if(!await ask("이 출퇴근 기록을 지울까요?"))break;try{await call("att/del",{id});S.att=S.att.filter(x=>x.id!==id);closeModal();route();}catch(er){failToast(er);}break;
     case"loc-set":{if(!navigator.geolocation){toast("이 기기에서는 위치를 확인할 수 없어요.");break;}b.disabled=true;navigator.geolocation.getCurrentPosition(async p=>{try{const r=await call("loc/save",{store_id:id,lat:p.coords.latitude,lng:p.coords.longitude,radius:150});S.settings=r.settings;route();toast("매장 위치를 등록했어요. 반경 150m 안에서 찍은 출근은 정상으로 봐요.");}catch(er){b.disabled=false;failToast(er);}},()=>{b.disabled=false;toast("위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인하세요.");},{enableHighAccuracy:true,timeout:10000});break;}
     case"loc-clear":try{const r=await call("loc/save",{store_id:id,clear:true});S.settings=r.settings;route();}catch(er){failToast(er);}break;
     case"job-add":{const q=Number($("#jb-q").value)||0;if(q<1){toast("건수를 넣어 주세요.");break;}const r0=$("#jb-r");try{const r=await call("job/save",{staff_id:$("#jb-s").value,date:$("#jb-d").value,qty:q,rate:r0&&r0.value!==""?Number(r0.value):"",note:$("#jb-n").value.trim()});upd(S.jobs,r.job);route();toast("건당 기록을 넣었어요.");}catch(er){failToast(er);}break;}
@@ -17231,7 +17363,7 @@ document.addEventListener("click",async e=>{
     case"pay-recalc":{const P=U.pay,s=P&&staffById(P.sid);if(!s)break;const c=calcPay(s,P.ym);P.items=c.items.map(x=>({...x}));P.deds=c.deds.map(x=>({...x}));P.employer=c.employer;$("#pl-items").innerHTML=plLines("items");$("#pl-deds").innerHTML=plLines("deds");payTot();b.closest(".sp-box").remove();break;}
     case"pay-save":paySave(b.dataset.st);break;
     case"pay-paid":payPaid(id);break;
-    case"pay-del":if(!confirm("저장한 급여를 지울까요? 보낸 명세서 링크도 닫혀요."))break;try{await call("pay/del",{id});S.pays=S.pays.filter(x=>x.id!==id);closeModal();route();}catch(er){failToast(er);}break;
+    case"pay-del":if(!await ask("저장한 급여를 지울까요? 보낸 명세서 링크도 닫혀요."))break;try{await call("pay/del",{id});S.pays=S.pays.filter(x=>x.id!==id);closeModal();route();}catch(er){failToast(er);}break;
     case"slip-link":slipLink(id);break;
     case"slip-copy":copyText($("#slip-msg").value,"메시지를 복사했어요. 문자나 카카오톡에 붙여 넣어 보내세요.");break;
     case"clock":clock(b.dataset.a);break;
@@ -17244,7 +17376,7 @@ document.addEventListener("click",async e=>{
     case"work-del":{const c=ctById(id);if(!c)break;ctSaveF(c,{works:(c.works||[]).filter(x=>x.id!==b.dataset.w)});partnerModal(c);break;}
     case"ref-q":copyText(REF_Q,"질문을 복사했어요. 전화나 메시지로 물어보고 답을 아래에 남기세요.");break;
     case"ref-add":{const c=ctById(id),by=$("#mr-by").value.trim(),tx=$("#mr-text").value.trim();if(!c)break;if(!by||!tx){toast("누구에게 들었는지와 내용을 적어 주세요.");break;}const r=(c.refs||[]).slice(-29);r.push({id:uid("r"),by:by.slice(0,40),rel:$("#mr-rel").value.trim().slice(0,40),score:+$("#mr-score").value||0,text:tx.slice(0,1000),date:todayStr()});ctSaveF(c,{refs:r});partnerModal(c);break;}
-    case"ref-del":{const c=ctById(id);if(!c||!confirm("이 레퍼런스를 지울까요?"))break;ctSaveF(c,{refs:(c.refs||[]).filter(x=>x.id!==b.dataset.r)});partnerModal(c);break;}
+    case"ref-del":{const c=ctById(id);if(!c||!await ask("이 레퍼런스를 지울까요?"))break;ctSaveF(c,{refs:(c.refs||[]).filter(x=>x.id!==b.dataset.r)});partnerModal(c);break;}
     case"card-del":{const c=ctById(id);if(!c)break;try{await api("pp/card/del",{contact_id:id});partnerModal(c);}catch(er){failToast(er);}break;}
     case"to-staff":{const c=ctById(id);if(!c)break;closeModal();if(!S.ready){try{await load();}catch(er){failToast(er);break;}}staffModal(null,{name:c.name,phone:c.phone||"",contact_id:c.id});break;}
     case"card-parse":{const o=parseCard($("#ct-card").value);let n=0;[["name","ct-name"],["company","ct-company"],["phone","ct-phone"],["email","ct-email"],["title","ct-title"]].forEach(([k,i])=>{const el=$("#"+i);if(o[k]&&el&&!el.value.trim()){el.value=o[k];n++;}});if(o.address){const m=$("#ct-memo");if(m&&!m.value.includes(o.address)){m.value=(m.value?m.value+"\n":"")+"주소: "+o.address;n++;}}toast(n?`${n}칸을 채웠어요. 맞는지 확인하고 저장하세요.`:"알아볼 수 있는 내용이 없어요. 칸에 직접 넣어 주세요.");break;}
@@ -17357,7 +17489,6 @@ const onPage=()=>/^#\/marketing(\/|$)/.test(location.hash);
 const st=()=>S.settings||{set:false,mode:"basic",biz:{type:"",name:"",offer:"",aud:"",region:"",goal:"lead",aov:0,margin:0,assets:[]},budget:0,target:{cpa:0,roas:0},guard:{step:20,minClk:30,minImp:1000,minConv:3,days:7},ref:{},checks:[],metaConv:"purchase",plan:null,synced:{naver:"",meta:"",yt:""}};
 const loadScript=src=>new Promise((res,rej)=>{const ex=[...document.scripts].find(s=>s.src===src);if(ex&&ex.dataset.ok)return res();const s=document.createElement("script");s.src=src;s.onload=()=>{s.dataset.ok="1";res();};s.onerror=()=>{s.remove();rej(new Error("load"));};document.head.appendChild(s);});
 function dlCsv(name,H,rows){const csv="﻿"+[H].concat(rows).map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n");const b=new Blob([csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);}
-const ask=(msg,okLabel)=>new Promise(res=>{openModal(`<h2><span class="bars"></span>확인</h2><p style="font-size:14.5px;line-height:1.75">${msg}</p><div class="m-foot"><button class="btn btn-ghost" id="mk-no">취소</button><button class="btn btn-pri" id="mk-yes">${okLabel||"확인"}</button></div>`);$("#mk-no").onclick=()=>{closeModal();res(false);};$("#mk-yes").onclick=()=>{closeModal();res(true);};});
 const T=()=>todayStr();
 const ymOf=d=>(d||T()).slice(0,7);
 const daysIn=ym=>new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
@@ -18150,7 +18281,7 @@ async function statSave(replace){
   if(replace)b.replace=true;
   try{await call("stat/save",b);closeModal();await reload("적었어요.");U.autoAt=0;autoQueue();}
   catch(e){if(e.code==="has-detail"){const n=(e.data&&e.data.n)||0;const keep={};["date","camp","cost","imp","clk","conv","rev","fol","view","eng","memo"].forEach(f=>{keep[f]=$("#mk-t-"+f).value;});
-      if(await ask(`이 날짜에는 파일로 올린 상세 기록 ${n}줄이 있어요.<br>지금 적은 한 줄로 바꿀까요? 소재·키워드별 숫자는 사라져요.`,"바꾸기")){statModal({});Object.entries(keep).forEach(([f,v])=>{$("#mk-t-"+f).value=v;});statSave(true);}
+      if(await ask(`이 날짜에는 파일로 올린 상세 기록 ${n}줄이 있어요.<br>지금 적은 한 줄로 바꿀까요? 소재·키워드별 숫자는 사라져요.`,{ok:"바꾸기",html:true})){statModal({});Object.entries(keep).forEach(([f,v])=>{$("#mk-t-"+f).value=v;});statSave(true);}
       return;}failToast(e);}
 }
 
@@ -18520,11 +18651,11 @@ function pimRead(){
 }
 
 /* ── 돈 · 홈 · 주간 리포트 ── */
-function finSend(){
+async function finSend(){
   const ym=U.fym||ymOf(),rows=S.chans.map(c=>({c,cost:agg(IX.chan.get(c.id)||[],ym+"-01",ym+"-"+pad2(daysIn(ym))).cost})).filter(x=>x.cost>0);
   if(!rows.length)return toast("기록할 광고비가 없어요.");
   const sum=rows.reduce((s,x)=>s+x.cost,0);
-  if(!confirm(`${monLabel(ym)} 광고비 ${won(sum)}을(를) 채널 ${rows.length}곳 기준으로 돈에 기록할까요?\n이미 보낸 달이면 금액만 고쳐요.`))return;
+  if(!await ask(`${monLabel(ym)} 광고비 ${won(sum)}을(를) 채널 ${rows.length}곳 기준으로 돈에 기록할까요?\n이미 보낸 달이면 금액만 고쳐요.`))return;
   const date=ym===ymOf()?T():ym+"-"+pad2(daysIn(ym)),cat=(DB.finCats.expense||[]).includes("마케팅")?"마케팅":((DB.finCats.expense||[])[0]||"기타"),now=new Date().toISOString();let add=0,fix=0;
   for(const x of rows){const key=ym+":"+x.c.id,f=(DB.finance||[]).find(v=>v.source==="marketing"&&v.mkKey===key);
     if(f){if(f.amount!==x.cost){f.amount=x.cost;f.date=date;f.updatedAt=now;fix++;}}
@@ -18567,16 +18698,16 @@ document.addEventListener("click",async e=>{
     case"chan-new":chanModal(null);break;
     case"chan-edit":{const c=chanById(id);if(c)chanModal(c);break;}
     case"chan-save":chanSave(id);break;
-    case"chan-del":{if(!confirm("이 채널을 지울까요?"))break;try{await call("chan/del",{id});S.chans=S.chans.filter(c=>c.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"chan-del":{if(!await ask("이 채널을 지울까요?"))break;try{await call("chan/del",{id});S.chans=S.chans.filter(c=>c.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"camp-new":campModal(null);break;
     case"camp-open":campView(id);break;
     case"camp-edit":{const c=campById(id);if(c)campModal(c);break;}
     case"camp-save":campSave(id);break;
     case"camp-st":{try{const r=await call("camp/save",{id,status:b.dataset.v});upd(S.camps,r.camp);closeModal();route();toast(`‘${CST[r.camp.status][0]}’${ro(CST[r.camp.status][0]).slice(CST[r.camp.status][0].length)} 바꿨어요.`);}catch(err){failToast(err);}break;}
-    case"camp-del":{const n=campRows(campById(id)||{id}).length;if(!confirm(`이 캠페인을 지울까요?${n?`\n성과 기록 ${n}줄도 함께 지워져요. 기록을 남기려면 지우지 말고 상태를 ‘끝남’으로 바꾸세요.`:""}`))break;try{await call("camp/del",{id});closeModal();await reload("지웠어요.");}catch(err){failToast(err);}break;}
+    case"camp-del":{const n=campRows(campById(id)||{id}).length;if(!await ask(`이 캠페인을 지울까요?${n?`\n성과 기록 ${n}줄도 함께 지워져요. 기록을 남기려면 지우지 말고 상태를 ‘끝남’으로 바꾸세요.`:""}`))break;try{await call("camp/del",{id});closeModal();await reload("지웠어요.");}catch(err){failToast(err);}break;}
     case"stat-new":statModal({camp:b.dataset.camp,date:b.dataset.date});break;
     case"stat-save":statSave(false);break;
-    case"stat-del":{if(!confirm("이 기록을 지울까요?"))break;try{await call("stat/del",{id});S.stats=S.stats.filter(r=>r.id!==id);reindex();route();}catch(err){failToast(err);}break;}
+    case"stat-del":{if(!await ask("이 기록을 지울까요?"))break;try{await call("stat/del",{id});S.stats=S.stats.filter(r=>r.id!==id);reindex();route();}catch(err){failToast(err);}break;}
     case"up-open":upModal();break;
     case"up-go":upGo();break;
     case"perf-csv":perfCsv();break;
@@ -18586,11 +18717,11 @@ document.addEventListener("click",async e=>{
     case"conn-open":connModal(b.dataset.src);break;
     case"conn-save":connSave(b.dataset.src);break;
     case"conn-test":{b.disabled=true;try{const r=await call("conn/test",{src:b.dataset.src});toast(b.dataset.src==="naver"?`연결돼 있어요. 캠페인 ${r.campaigns}개가 보여요.`:`연결돼 있어요. ${r.name||"광고 계정"}`);}catch(err){failToast(err);}b.disabled=false;break;}
-    case"conn-del":{if(!confirm("연결을 끊을까요? 이미 가져온 성과 기록은 남아요."))break;try{const r=await call("conn/del",{src:b.dataset.src});S.conn=r.conn;route();toast("연결을 끊었어요.");}catch(err){failToast(err);}break;}
+    case"conn-del":{if(!await ask("연결을 끊을까요? 이미 가져온 성과 기록은 남아요."))break;try{const r=await call("conn/del",{src:b.dataset.src});S.conn=r.conn;route();toast("연결을 끊었어요.");}catch(err){failToast(err);}break;}
     case"post-new":postModal(null,b.dataset.date?{date:b.dataset.date,status:"draft"}:null);break;
     case"post-open":{e.stopPropagation();const p=S.posts.find(x=>x.id===id);if(p)postModal(p);break;}
     case"post-save":postSave(id);break;
-    case"post-del":{if(!confirm("이 콘텐츠를 지울까요?"))break;try{await call("post/del",{id});S.posts=S.posts.filter(p=>p.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"post-del":{if(!await ask("이 콘텐츠를 지울까요?"))break;try{await call("post/del",{id});S.posts=S.posts.filter(p=>p.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"post-prompt":postPrompt();break;
     case"idea-open":ideaModal();break;
     case"idea-add":{const ch=$("#mk-i-chan").value,L=IDEAS[arch()],pick=$$(".mk-idea:checked").map(x=>L[+x.value]);if(!pick.length){toast("담을 주제를 골라 주세요.");break;}b.disabled=true;try{const r=await call("plan/apply",{posts:pick.map(t=>({chan_id:ch,title:t,status:"idea"}))});closeModal();await reload(`${r.made.posts}개를 담았어요.`);}catch(err){b.disabled=false;failToast(err);}break;}
@@ -18600,7 +18731,7 @@ document.addEventListener("click",async e=>{
     case"mix-add":{const A=splitWords($("#mk-x-a").value),B=splitWords($("#mk-x-b").value),rows=[];for(const x of A)for(const y of B)if(rows.length<200)rows.push({word:x+" "+y,grp:"조합"});kwImport(rows);break;}
     case"kw-edit":{const k=S.kws.find(x=>x.id===id);if(k)kwModal(k);break;}
     case"kw-save":{const v=s=>$(s).value;try{const r=await call("kw/save",{id,word:v("#mk-w-word").trim(),grp:v("#mk-w-grp").trim(),state:v("#mk-w-state"),vol_pc:v("#mk-w-pc"),vol_mo:v("#mk-w-mo"),bid:v("#mk-w-bid"),rank:v("#mk-w-rank").trim(),memo:v("#mk-w-memo").trim()});upd(S.kws,r.kw);closeModal();route();toast("저장했어요.");}catch(err){failToast(err);}break;}
-    case"kw-del":{if(!confirm("이 키워드를 지울까요?"))break;try{await call("kw/del",{ids:[id]});S.kws=S.kws.filter(k=>k.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
+    case"kw-del":{if(!await ask("이 키워드를 지울까요?"))break;try{await call("kw/del",{ids:[id]});S.kws=S.kws.filter(k=>k.id!==id);closeModal();route();}catch(err){failToast(err);}break;}
     case"kw-csv":dlCsv("마이마케팅_키워드.csv",["키워드","묶음","상태","PC 검색","모바일 검색","경쟁","입찰가","순위","메모"],S.kws.map(k=>[k.word,k.grp,KST[k.state][0],k.vol_pc??"",k.vol_mo??"",k.comp,k.bid??"",k.rank,k.memo]));break;
     case"tool-go":{const seed=$("#mk-seed").value.trim(),words=splitWords(seed).slice(0,5);if(!words.length){toast("낱말을 적어 주세요.");break;}b.disabled=true;try{const r=await call("kwtool",{words});U.tool={seed,items:r.items||[]};route();if(!U.tool.items.length)toast("결과가 없어요.");}catch(err){b.disabled=false;failToast(err);}break;}
     case"tool-add":{const pick=$$(".mk-tk:checked:not(:disabled)").map(x=>U.tool.items[+x.value]).filter(Boolean);if(!pick.length){toast("담을 키워드를 골라 주세요.");break;}kwImport(pick.map(k=>({word:k.word,vol_pc:k.vol_pc,vol_mo:k.vol_mo,comp:k.comp,grp:"연관"})));break;}
@@ -19086,7 +19217,7 @@ async function contSave(id){
   const v=s=>$(s).value.trim(),b={title:v("#cr-c-title"),chan_id:v("#cr-c-chan"),format:v("#cr-c-fmt"),stage:v("#cr-c-stage"),deal_id:v("#cr-c-deal"),shoot_date:v("#cr-c-shoot"),post_date:v("#cr-c-post"),post_time:v("#cr-c-time"),editor:v("#cr-c-editor"),cost:num(v("#cr-c-cost")),memo:v("#cr-c-memo"),checks:$$(".cr-c-chk:checked").map(x=>x.value),url:v("#cr-c-url"),view:num(v("#cr-c-view")),likes:num(v("#cr-c-likes")),cmts:num(v("#cr-c-cmts")),shares:num(v("#cr-c-shares")),saves:num(v("#cr-c-saves")),stat_at:v("#cr-c-at")};
   if(!b.title)return toast("제목을 적어 주세요.");
   if(b.url&&!/^https?:\/\//i.test(b.url))b.url="https://"+b.url;
-  if(b.url&&b.stage!=="posted"&&b.stage!=="drop"&&confirm("게시 주소를 적으셨어요. 단계를 ‘게시’로 바꿀까요?"))b.stage="posted";
+  if(b.url&&b.stage!=="posted"&&b.stage!=="drop"&&await ask("게시 주소를 적으셨어요. 단계를 ‘게시’로 바꿀까요?"))b.stage="posted";
   if(Number(b.view)&&!b.stat_at)b.stat_at=T();
   if(id)b.id=id;
   try{const r=await call("cont/save",b);upd(S.conts,r.cont);closeModal();if(onPage())route();toast("저장했어요.");}catch(e){failToast(e);}
@@ -19105,10 +19236,10 @@ const finKey=i=>"i:"+i.id;
 const finOf=key=>(DB.finance||[]).find(f=>f.source==="creator"&&f.crKey===key)||null;
 function finMemo(i){const dl=i.deal_id?dealById(i.deal_id):null;return`마이크리에이터 ${SRC[i.src][0]} · ${i.title||(dl?dealName(dl):"")||monLabel(i.ym)}${i.wht||i.vat?` (세금 전 ${fmt(i.gross)}${i.vat?` · 부가세 ${fmt(i.vat)}`:""}${i.wht?` · 원천징수 ${fmt(i.wht)}`:""})`:""}`.trim();}
 /* 그 달의 수익과 외주비를 돈 메뉴로 보내요 — 줄마다 한 번만 들어가고, 다시 누르면 달라진 금액만 고쳐요 */
-function finSend(ym){
+async function finSend(ym){
   const rows=incOf(ym),costs=S.conts.filter(c=>D(c).cost>0&&c.stage==="posted"&&(c.post_date||"").startsWith(ym));
   if(!rows.length&&!costs.length)return toast("보낼 기록이 없어요.");
-  if(!confirm(`${monLabel(ym)} 수익 ${rows.length}건${costs.length?`과 외주비 ${costs.length}건`:""}을 돈에 기록할까요?\n수익은 실제 입금액으로 들어가고, 이미 보낸 줄은 금액이 달라졌을 때만 고쳐요.`))return;
+  if(!await ask(`${monLabel(ym)} 수익 ${rows.length}건${costs.length?`과 외주비 ${costs.length}건`:""}을 돈에 기록할까요?\n수익은 실제 입금액으로 들어가고, 이미 보낸 줄은 금액이 달라졌을 때만 고쳐요.`))return;
   const now=new Date().toISOString(),incCat=(DB.finCats.income||[]).includes("매출")?"매출":((DB.finCats.income||[])[0]||"기타"),expCat=(DB.finCats.expense||[]).includes("외주비")?"외주비":((DB.finCats.expense||[])[0]||"기타");let add=0,fix=0;
   for(const i of rows){const key=finKey(i),f=finOf(key),memo=finMemo(i);
     if(f){if(f.amount!==i.net||f.date!==i.date||f.memo!==memo){f.amount=i.net;f.date=i.date;f.memo=memo;f.updatedAt=now;fix++;}}
@@ -19456,41 +19587,41 @@ document.addEventListener("click",async e=>{
     case"chan-new":chanModal(null);break;
     case"chan-edit":{const c=chanById(id);if(c)chanModal(c);break;}
     case"chan-save":chanSave(id);break;
-    case"chan-del":{if(!confirm("이 채널을 지울까요? 달마다 적은 숫자도 함께 지워져요."))break;try{await call("chan/del",{id});S.chans=S.chans.filter(c=>c.id!==id);S.snaps=S.snaps.filter(s=>s.chan_id!==id);closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
+    case"chan-del":{if(!await ask("이 채널을 지울까요? 달마다 적은 숫자도 함께 지워져요."))break;try{await call("chan/del",{id});S.chans=S.chans.filter(c=>c.id!==id);S.snaps=S.snaps.filter(s=>s.chan_id!==id);closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
     case"snap-new":snapModal(id,b.dataset.ym);break;
     case"snap-list":snapList(id);break;
     case"snap-save":{const v=s=>$(s).value.trim(),ym=v("#cr-s-ym");if(!ym){toast("달을 골라 주세요.");break;}try{const r=await call("snap/save",{chan_id:id,ym,subs:num(v("#cr-s-subs")),views:num(v("#cr-s-views")),posts:num(v("#cr-s-posts")),memo:v("#cr-s-memo")});S.snaps=S.snaps.filter(s=>!(s.chan_id===id&&s.ym===ym));if(r.snap)S.snaps.push(r.snap);closeModal();route();toast("저장했어요.");}catch(err){failToast(err);}break;}
-    case"snap-del":{if(!confirm("이 달 기록을 지울까요?"))break;try{await call("snap/del",{id});S.snaps=S.snaps.filter(s=>s.id!==id);route();if(snapsOf(b.dataset.chan).length)snapList(b.dataset.chan);else closeModal();}catch(err){failToast(err);}break;}
+    case"snap-del":{if(!await ask("이 달 기록을 지울까요?"))break;try{await call("snap/del",{id});S.snaps=S.snaps.filter(s=>s.id!==id);route();if(snapsOf(b.dataset.chan).length)snapList(b.dataset.chan);else closeModal();}catch(err){failToast(err);}break;}
     /* 협찬 */
     case"deal-new":dealModal(null,b.dataset.amount?{amount:Number(b.dataset.amount)}:null);break;
     case"deal-open":dealView(id);break;
     case"deal-edit":{const d=dealById(id);if(d)dealModal(d);break;}
     case"deal-save":dealSave(id);break;
-    case"deal-del":{if(!confirm("이 협찬 건을 지울까요?\n만든 콘텐츠와 수익 기록은 남고 연결만 끊겨요. 보낸 확인서·보고서 링크는 닫혀요."))break;try{await call("deal/del",{id});S.deals=S.deals.filter(d=>d.id!==id);S.conts.forEach(c=>{if(c.deal_id===id)c.deal_id="";});S.incs.forEach(i=>{if(i.deal_id===id)i.deal_id="";});closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
+    case"deal-del":{if(!await ask("이 협찬 건을 지울까요?\n만든 콘텐츠와 수익 기록은 남고 연결만 끊겨요. 보낸 확인서·보고서 링크는 닫혀요."))break;try{await call("deal/del",{id});S.deals=S.deals.filter(d=>d.id!==id);S.conts.forEach(c=>{if(c.deal_id===id)c.deal_id="";});S.incs.forEach(i=>{if(i.deal_id===id)i.deal_id="";});closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
     case"deal-stage":{const d=dealById(id);if(!d||d.stage===b.dataset.v)break;await dealPatch(id,{stage:b.dataset.v},`‘${STG[b.dataset.v][0]}’ 단계로 옮겼어요.`);break;}
     case"deal-sheet":linkModal("cr-deal",id);break;
     case"deal-report":{const R=$("#cr-v-urls")?resultRead():null;if(R&&!await dealPatch(id,R,"",false))break;linkModal("cr-report",id);break;}
     case"deal-result":await dealPatch(id,resultRead(),"결과를 저장했어요.");break;
     case"deal-disc":await dealPatch(id,{disc:{how:$("#cr-v-how").value.trim(),ok:$$(".cr-v-ok:checked").map(x=>x.value)}},"저장했어요.");break;
-    case"deal-how":{const i=$("#cr-v-how");if(i&&!i.value.trim())i.value=b.dataset.v;else if(i&&confirm("적어 둔 문구를 기본 문구로 바꿀까요?"))i.value=b.dataset.v;break;}
+    case"deal-how":{const i=$("#cr-v-how");if(i&&!i.value.trim())i.value=b.dataset.v;else if(i&&await ask("적어 둔 문구를 기본 문구로 바꿀까요?"))i.value=b.dataset.v;break;}
     case"deal-reask":await dealPatch(id,{reply:""},"다시 확인받도록 돌렸어요. 조건 확인서를 보내 주세요.");break;
     case"deal-pay":e.stopPropagation();payModal(id);break;
     case"deal-paid":{b.disabled=true;try{const r=await call("deal/paid",{id,date:$("#cr-p-date").value,amount:num($("#cr-p-amount").value)});upd(S.deals,r.deal);upd(S.incs,r.inc);if(onPage())route();toast("입금을 확인했어요. 수익 탭에 기록됐어요.");dealView(id);}catch(err){b.disabled=false;failToast(err);}break;}
-    case"deal-unpaid":{if(!confirm("입금 확인을 취소할까요? 수익 탭의 기록도 함께 지워져요."))break;try{const r=await call("deal/unpaid",{id});upd(S.deals,r.deal);S.incs=S.incs.filter(i=>i.id!==r.incId);const dropped=r.incId&&finDrop("i:"+r.incId);if(onPage())route();toast(dropped?"취소했어요. 돈 메뉴의 기록도 지웠어요.":"취소했어요.");dealView(id);}catch(err){failToast(err);}break;}
+    case"deal-unpaid":{if(!await ask("입금 확인을 취소할까요? 수익 탭의 기록도 함께 지워져요."))break;try{const r=await call("deal/unpaid",{id});upd(S.deals,r.deal);S.incs=S.incs.filter(i=>i.id!==r.incId);const dropped=r.incId&&finDrop("i:"+r.incId);if(onPage())route();toast(dropped?"취소했어요. 돈 메뉴의 기록도 지웠어요.":"취소했어요.");dealView(id);}catch(err){failToast(err);}break;}
     case"deal-lost":lostModal(id);break;
     case"deal-lost-go":await dealPatch(id,{stage:"lost",lost_reason:$("#cr-l-why").value.trim()},"무산으로 옮겼어요.");break;
     /* 콘텐츠 */
     case"cont-new":contModal(null,{deal_id:b.dataset.deal||"",post_date:b.dataset.date||"",stage:b.dataset.date||b.dataset.deal?"plan":"idea"});break;
     case"cont-open":{e.stopPropagation();const c=contById(id);if(c)contModal(c);break;}
     case"cont-save":contSave(id);break;
-    case"cont-del":{if(!confirm("이 콘텐츠를 지울까요?"))break;try{await call("cont/del",{id});S.conts=S.conts.filter(c=>c.id!==id);finDrop("c:"+id);closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
+    case"cont-del":{if(!await ask("이 콘텐츠를 지울까요?"))break;try{await call("cont/del",{id});S.conts=S.conts.filter(c=>c.id!==id);finDrop("c:"+id);closeModal();route();toast("지웠어요.");}catch(err){failToast(err);}break;}
     case"idea-open":ideaModal();break;
     case"idea-save":{const ch=$("#cr-i-chan").value,f=$("#cr-i-fmt").value,rows=$("#cr-i-text").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,100).map(t=>({title:t,chan_id:ch,format:f,stage:"idea"}));if(!rows.length){toast("주제를 한 줄에 하나씩 적어 주세요.");break;}b.disabled=true;try{const r=await call("cont/bulk",{rows});closeModal();await reload(`아이디어 ${r.made}개를 담았어요.`);}catch(err){b.disabled=false;failToast(err);}break;}
     /* 수익 */
     case"inc-new":incModal(null);break;
     case"inc-edit":{const i=S.incs.find(x=>x.id===id);if(i)incModal(i);break;}
     case"inc-save":incSave(id);break;
-    case"inc-del":{const i=S.incs.find(x=>x.id===id);if(!i||!confirm(i.deal_id&&dealById(i.deal_id)?"이 기록을 지울까요? 협찬 건의 입금 확인도 함께 취소돼요.":"이 기록을 지울까요?"))break;try{await call("inc/del",{id});const dropped=finDrop("i:"+id);closeModal();await reload(dropped?"지웠어요. 돈 메뉴의 기록도 지웠어요.":"지웠어요.");}catch(err){failToast(err);}break;}
+    case"inc-del":{const i=S.incs.find(x=>x.id===id);if(!i||!await ask(i.deal_id&&dealById(i.deal_id)?"이 기록을 지울까요? 협찬 건의 입금 확인도 함께 취소돼요.":"이 기록을 지울까요?"))break;try{await call("inc/del",{id});const dropped=finDrop("i:"+id);closeModal();await reload(dropped?"지웠어요. 돈 메뉴의 기록도 지웠어요.":"지웠어요.");}catch(err){failToast(err);}break;}
     case"inc-csv":{const ym=U.iym||ymOf();dlCsv(`마이크리에이터_수익_${ym}.csv`,["입금일","귀속 월","어디서","내용","채널","통화","외화 금액","환율","세금 전","부가세","원천징수","입금","메모"],incOf(ym).map(i=>[i.date,i.ym,SRC[i.src][0],i.title,chanName(i.chan_id),i.cur,i.fx_amount??"",i.fx_rate??"",i.gross,i.vat,i.wht,i.net,i.memo]));break;}
     case"fin-send":finSend(U.iym||ymOf());break;
     /* 단가 · 견적 */
@@ -19500,11 +19631,11 @@ document.addEventListener("click",async e=>{
     case"rate-new":rateModal(null);break;
     case"rate-edit":{const r=S.rates.find(x=>x.id===id);if(r)rateModal(r);break;}
     case"rate-save":{const v=s=>$(s).value.trim(),o={name:v("#cr-r-name"),chan_id:v("#cr-r-chan"),format:v("#cr-r-fmt"),price:num(v("#cr-r-price")),note:v("#cr-r-note")};if(!o.name){toast("이름을 적어 주세요.");break;}if(id){o.id=id;o.active=$("#cr-r-active").checked;}try{const r=await call("rate/save",o);const i=S.rates.findIndex(x=>x.id===r.rate.id);if(i>-1)S.rates[i]=r.rate;else S.rates.push(r.rate);closeModal();route();toast("저장했어요.");}catch(err){failToast(err);}break;}
-    case"rate-del":{if(!confirm("이 항목을 지울까요?"))break;try{await call("rate/del",{id});S.rates=S.rates.filter(r=>r.id!==id);if(U.calc.rate===id)U.calc.rate="";closeModal();route();}catch(err){failToast(err);}break;}
+    case"rate-del":{if(!await ask("이 항목을 지울까요?"))break;try{await call("rate/del",{id});S.rates=S.rates.filter(r=>r.id!==id);if(U.calc.rate===id)U.calc.rate="";closeModal();route();}catch(err){failToast(err);}break;}
     /* 미디어킷 */
     case"kit-on":{const k=kitRead();if(!k)break;b.disabled=true;if(!S.kitLink&&!await kitLink()){b.disabled=false;break;}if(await saveSet({kit:Object.assign(k,{on:true})},"미디어킷을 열었어요. 주소를 복사해 프로필에 넣어 두세요."))route();else b.disabled=false;break;}
-    case"kit-off":{if(!confirm("미디어킷을 닫을까요? 주소를 받은 사람이 열어도 보이지 않아요. 다시 열면 같은 주소로 보여요."))break;if(await saveSet({kit:{on:false}},"미디어킷을 닫았어요."))route();break;}
-    case"kit-link":{if(!confirm("새 주소로 바꿀까요? 지금 주소는 더 열리지 않으니, 프로필에 넣어 둔 링크도 바꿔야 해요."))break;if(await kitLink()){route();toast("새 주소를 만들었어요.");}break;}
+    case"kit-off":{if(!await ask("미디어킷을 닫을까요? 주소를 받은 사람이 열어도 보이지 않아요. 다시 열면 같은 주소로 보여요."))break;if(await saveSet({kit:{on:false}},"미디어킷을 닫았어요."))route();break;}
+    case"kit-link":{if(!await ask("새 주소로 바꿀까요? 지금 주소는 더 열리지 않으니, 프로필에 넣어 둔 링크도 바꿔야 해요."))break;if(await kitLink()){route();toast("새 주소를 만들었어요.");}break;}
     case"kit-save":{const k=kitRead();if(k&&await saveSet({kit:k},"저장했어요."))route();break;}
     /* 설정 */
     case"set-save":{const v=s=>$(s).value.trim(),t=($('input[name="cr-biz"]:checked')||{}).value||"none";if(await saveSet({set:true,biz:{type:t,wht:num(v("#cr-t-wht")),name:v("#cr-t-name"),person:v("#cr-t-person"),email:v("#cr-t-email"),phone:v("#cr-t-phone")},opts:{usage:num(v("#cr-t-usage")),excl:num(v("#cr-t-excl")),rush:num(v("#cr-t-rush"))},cpv:num(v("#cr-t-cpv"))},"저장했어요."))route();break;}
@@ -20439,7 +20570,7 @@ document.addEventListener("click",async e=>{
       const nm=`${a.name||lid}(${lid})`;
       const Q={logout:`${nm} 계정을 모든 기기에서 로그아웃할까요?`,resetpw:`${nm} 계정에 임시 비밀번호를 발급할까요?
 지금 쓰던 비밀번호는 더 쓸 수 없고, 로그인된 기기는 모두 로그아웃돼요.`}[op];
-      if(Q&&!confirm(Q))break;
+      if(Q&&!await ask(Q))break;
       b.disabled=true;
       try{const r=await api("admin/accounts",{op,loginId:lid});if(op==="resetpw")tmpPwModal(a,r.pw);else toast(op==="unlock"?`${nm} 로그인 잠금을 풀었어요.`:`${nm} 계정을 모든 기기에서 로그아웃했어요.`);loadTab("acct",true);}
       catch(x){b.disabled=false;failToast(x);}
@@ -20463,7 +20594,7 @@ document.addEventListener("click",async e=>{
       catch(x){b.disabled=false;failToast(x);}break;}
     case"code-copy":{const c=(A.codes||[]).find(x=>x.code===b.dataset.v);if(!c)break;copyText(`마이웍스 베타에 초대해요.\n\n가입 주소: ${location.origin}/app/#signup\n베타 코드: ${c.code}\n\n가입 화면의 ‘베타 코드’ 칸에 코드를 넣으면 승인 없이 바로 시작할 수 있어요. (${tierTxt(c.plan,c.days,c.modules)})`,"초대 문구를 복사했어요. 메신저로 보내세요.");break;}
     case"code-toggle":{try{await api("admin/codes",{op:"toggle",code:b.dataset.v,active:b.dataset.on==="1"});loadTab("signup",true);}catch(x){failToast(x);}break;}
-    case"code-del":{if(!confirm(`베타 코드 ${b.dataset.v}을(를) 삭제할까요? 이미 가입한 워크스페이스에는 영향이 없어요.`))break;try{await api("admin/codes",{op:"delete",code:b.dataset.v});A.codes=(A.codes||[]).filter(x=>x.code!==b.dataset.v);paint();}catch(x){failToast(x);}break;}
+    case"code-del":{if(!await ask(`베타 코드 ${b.dataset.v}을(를) 삭제할까요? 이미 가입한 워크스페이스에는 영향이 없어요.`))break;try{await api("admin/codes",{op:"delete",code:b.dataset.v});A.codes=(A.codes||[]).filter(x=>x.code!==b.dataset.v);paint();}catch(x){failToast(x);}break;}
     case"ym":{const d=b.dataset.d;A.payYm=d==="all"?(A.payYm?"":todayStr().slice(0,7)):monShift(A.payYm||todayStr().slice(0,7),Number(d));A.pays=null;paint();loadTab("pay",true);break;}
     case"pay-new":payModal(null,id||"");break;
     case"pay-edit":{const p=(A.pays||[]).find(x=>x.id===id);if(p)payModal(p);break;}
@@ -20474,7 +20605,7 @@ document.addEventListener("click",async e=>{
       b.disabled=true;
       try{const r=await api("admin/pay",body);closeModal();toast(`${fmt(r.payment.amount)}원 결제를 기록했어요.${body.apply&&r.planUntil?` 프로 기한 ${r.planUntil}`:""}`);A.pays=null;await load(true);loadTab("pay",true);}
       catch(x){b.disabled=false;failToast(x);}break;}
-    case"pay-del":{const p=(A.pays||[]).find(x=>x.id===id);if(!p||!confirm(`${fmtD(p.paidAt)} ${p.wsName} ${fmt(p.amount)}원 기록을 삭제할까요? 프로 기한은 바뀌지 않아요.`))break;try{await api("admin/pay",{op:"delete",id});A.pays=A.pays.filter(x=>x.id!==id);load(true);paint();}catch(x){failToast(x);}break;}
+    case"pay-del":{const p=(A.pays||[]).find(x=>x.id===id);if(!p||!await ask(`${fmtD(p.paidAt)} ${p.wsName} ${fmt(p.amount)}원 기록을 삭제할까요? 프로 기한은 바뀌지 않아요.`))break;try{await api("admin/pay",{op:"delete",id});A.pays=A.pays.filter(x=>x.id!==id);load(true);paint();}catch(x){failToast(x);}break;}
     case"pay-csv":{const L=A.pays||[];if(!L.length){toast("내려받을 기록이 없어요.");break;}const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const csv="﻿"+[["입금일","워크스페이스","항목","기간 시작","기간 끝","방법","세금계산서","금액","메모"].map(q).join(","),...L.map(p=>[p.paidAt,p.wsName,p.item,p.from,p.to,p.method,p.invoice?"발행":"",p.amount,p.memo].map(q).join(","))].join("\n");const bl=new Blob([csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=`myworks-payments-${A.payYm||"all"}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);break;}
     case"fb-open":fbAdminModal(id);break;
     case"fb-save":{b.disabled=true;try{const r=await api("admin/fb",{op:"save",id,status:$("#af-st").value,reply:$("#af-reply").value.trim(),memo:$("#af-memo").value.trim()});A.fb=(A.fb||[]).map(x=>x.id===id?r.item:x);closeModal();toast("저장했어요.");load(true);paint();}catch(x){b.disabled=false;failToast(x);}break;}
@@ -20484,8 +20615,8 @@ document.addEventListener("click",async e=>{
       const body={op:"save",id:id||undefined,title:$("#an-t").value.trim(),body:$("#an-b").value.trim(),level:$("#an-lv").value,aud:$("#an-aud").value,from:$("#an-from").value,to:$("#an-to").value,on:$("#an-on").checked};
       if(!body.title){toast("제목을 넣으세요.");break;}
       b.disabled=true;try{const r=await api("admin/ann",body);A.ann=r.items;closeModal();toast("공지를 저장했어요.");paint();pollSync(true);}catch(x){b.disabled=false;failToast(x);}break;}
-    case"ann-del":{const a=(A.ann||[]).find(x=>x.id===id);if(!a||!confirm(`"${a.title}" 공지를 삭제할까요?`))break;try{const r=await api("admin/ann",{op:"delete",id});A.ann=r.items;paint();pollSync(true);}catch(x){failToast(x);}break;}
-    case"err-clear":{if(!confirm("서버 오류 기록을 모두 비울까요?"))break;try{A.logs=await api("admin/logs",{op:"clear-err"});load(true);paint();}catch(x){failToast(x);}break;}
+    case"ann-del":{const a=(A.ann||[]).find(x=>x.id===id);if(!a||!await ask(`"${a.title}" 공지를 삭제할까요?`))break;try{const r=await api("admin/ann",{op:"delete",id});A.ann=r.items;paint();pollSync(true);}catch(x){failToast(x);}break;}
+    case"err-clear":{if(!await ask("서버 오류 기록을 모두 비울까요?"))break;try{A.logs=await api("admin/logs",{op:"clear-err"});load(true);paint();}catch(x){failToast(x);}break;}
     case"export":exportAll();break;
   }
 });
@@ -20505,7 +20636,7 @@ document.addEventListener("change",async e=>{
   else if(k==="team-role"){
     const lid=el.dataset.v,role=el.value,m=((A.team&&A.team.members)||[]).find(x=>x.loginId===lid),prev=(m&&m.op)||"";
     const nm=role?((A.team.roles[role]||{}).name||OP_LB[role]):"운영팀 아님";
-    if(!confirm(`${m?m.name:lid}(${lid})님의 운영팀 역할을 ‘${nm}’(으)로 바꿀까요?`)){el.value=prev;return;}
+    if(!await ask(`${m?m.name:lid}(${lid})님의 운영팀 역할을 ‘${nm}’(으)로 바꿀까요?`)){el.value=prev;return;}
     try{const r=await api("admin/team",{op:"set",loginId:lid,role});A.team=r;toast(`${m?m.name:lid}님을 ‘${nm}’(으)로 정했어요.`);paint();}
     catch(x){el.value=prev;failToast(x);}
   }
@@ -21181,14 +21312,14 @@ document.addEventListener("click",async e=>{
     case"iv-go":ivGo(b);break;
     case"iv-done":closeModal();route();break;
     case"iv-send":sendModal(b.dataset.t);break;
-    case"iv-revoke":if(confirm("이 초대를 취소할까요? 보낸 링크로는 더 참여할 수 없어요."))invUpdate(b.dataset.t,"revoke");break;
+    case"iv-revoke":if(await ask("이 초대를 취소할까요? 보낸 링크로는 더 참여할 수 없어요."))invUpdate(b.dataset.t,"revoke");break;
     case"iv-renew":invUpdate(b.dataset.t,"renew");break;
     case"iv-all":F.ivAll=!F.ivAll;{const c=$("#iv-card");if(c)c.outerHTML=invitesCard();}break;
     case"sel-invite":{const ids=[...S.sel];S.sel.clear();inviteModal({contactIds:ids});break;}
     case"sel-clear":S.sel.clear();route();break;
     case"sh-open":shareModal(b.dataset.pid);break;
     case"sh-go":shareGo(b.dataset.pid,b);break;
-    case"sh-stop":if(!confirm("공유를 멈출까요? 지금 링크로는 더 볼 수 없어요."))break;try{await api("link/revoke",{token:b.dataset.t});toast("공유를 멈췄어요.");loadShare(b.dataset.pid,true);}catch(x){toast("처리하지 못했어요.");}break;
+    case"sh-stop":if(!await ask("공유를 멈출까요? 지금 링크로는 더 볼 수 없어요."))break;try{await api("link/revoke",{token:b.dataset.t});toast("공유를 멈췄어요.");loadShare(b.dataset.pid,true);}catch(x){toast("처리하지 못했어요.");}break;
     case"ct-invite":{const id=b.dataset.id;closeModal();inviteModal({contactIds:[id]});break;}
     case"my-ws":openOwnSignup();break;
     case"pcta-off":try{localStorage.setItem("mw_pcta_off","1");}catch(x){}{const c=$("#partner-cta");if(c)c.remove();}break;
@@ -21400,7 +21531,6 @@ const lkUrl=t=>location.origin.replace(/\/$/,"")+"/link/"+t;
 const num=s=>String(s??"").replace(/[^\d]/g,"");
 const sumOf=(rows,f)=>rows.reduce((a,r)=>a+(Number(f(r))||0),0);
 function dlCsv(name,H,rows){const csv="﻿"+[H].concat(rows).map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\n");const b=new Blob([csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},400);}
-function ask(msg,okLabel){return new Promise(res=>{openModal(`<div class="ed-ask"><h2><span class="bars"></span>확인</h2><div style="white-space:pre-wrap;line-height:1.7">${esc(msg)}</div><div class="m-foot"><button class="btn btn-ghost" data-edq="no">취소</button><button class="btn btn-pri" data-edq="yes">${esc(okLabel||"확인")}</button></div></div>`);const box=$("#m-box .ed-ask");box.addEventListener("click",e=>{const b=e.target.closest("[data-edq]");if(!b)return;const y=b.dataset.edq==="yes";closeModal();res(y);});});}   // 창 안쪽에만 붙여, 창이 바뀌면 함께 사라져요
 /* 시간표상 수업이 from~to(포함) 사이에 몇 번 있는지 — 서버 edSessions와 같은 셈 */
 function sessions(sched,from,to){const per={};for(const x of sched||[])per[x.w]=(per[x.w]||0)+1;if(!from||!to||from>to||!Object.keys(per).length)return 0;let n=0;for(let d=from,i=0;d<=to&&i<400;d=addDaysStr(d,1),i++)n+=per[dowOf(d)]||0;return n;}
 const schedTxt=sc=>(sc||[]).map(x=>`${DOW[x.w]} ${x.s}${x.e?"~"+x.e:""}`).join(", ");
@@ -22392,7 +22522,7 @@ document.addEventListener("click",async e=>{
   const a=b.dataset.edg,v=LINK.view,B=v.biz||{};
   if(a==="mode"){U.gmode=b.dataset.v;$$('[data-edg="mode"]').forEach(x=>x.classList.toggle("on",x===b));$("#ed-g-dwrap").style.display=U.gmode==="msg"?"none":"";$("#ed-g-note").placeholder=U.gmode==="absent"?"예: 병원 진료로 결석해요":U.gmode==="late"?"예: 학교 행사로 30분쯤 늦어요":"예: 다음 주부터 차량을 이용하고 싶어요";}
   else if(a==="send"){const note=$("#ed-g-note").value.trim();if(!note){toast("내용을 적어 주세요.");return;}b.disabled=true;const ok=await guardAct(U.gmode,{date:$("#ed-g-date")?$("#ed-g-date").value:"",note,name:$("#ed-g-name").value.trim()});b.disabled=false;if(ok){$("#ed-g-note").value="";toast(U.gmode==="msg"?"글을 남겼어요.":"선생님께 알렸어요.");}}
-  else if(a==="paid"){const name=prompt("보내신 분 이름을 적어 주세요. (예: 김하늘 엄마)")||"";b.disabled=true;const ok=await guardAct("paid",{bill_id:b.dataset.id,name:name.trim()});if(ok){b.outerHTML=`<div class="sp-box ok">입금하셨다고 알려 드렸어요. 확인되면 ‘납부’로 바뀌어요.</div>`;}else b.disabled=false;}
+  else if(a==="paid"){const name=await askText("보내신 분 이름을 적어 주세요. (예: 김하늘 엄마)");if(name===null)return;b.disabled=true;const ok=await guardAct("paid",{bill_id:b.dataset.id,name:name.trim()});if(ok){b.outerHTML=`<div class="sp-box ok">입금하셨다고 알려 드렸어요. 확인되면 ‘납부’로 바뀌어요.</div>`;}else b.disabled=false;}
   else if(a==="receipt"){const x=(v.bills||[]).find(y=>y.id===b.dataset.id);if(x)printDoc("영수증",receiptHtml(x,v.student.name,B));}
   else if(a==="cert"){const yr=v.year.y,rows=(v.bills||[]).filter(x=>x.status==="paid"&&(x.paidAt||"").startsWith(yr)).sort((p,q)=>p.paidAt.localeCompare(q.paidAt));printDoc("교육비 납입 확인서",certHtml(rows,v.student.name,B,yr));}
 });
@@ -22734,7 +22864,7 @@ async function sendMany(){
   if(!U.to.length){toast("받는 사람을 넣어 주세요.");return;}
   if(!text){toast(ERR.empty);return;}
   if(U.to.length>50){toast(ERR["too-many"]);return;}
-  if(U.to.length>1&&!confirm(`${U.to.length}명에게 보낼까요?`))return;
+  if(U.to.length>1&&!await ask(`${U.to.length}명에게 보낼까요?`))return;
   U.busy=true;
   try{
     const r=await api("msg/send",{kakao:false,items:U.to.map(t=>({to:t.phone,name:t.name,text:text.replace(/\{이름\}/g,t.name||"고객"),tpl:"free"}))});
@@ -22846,7 +22976,7 @@ document.addEventListener("click",async e=>{
   else if(a==="rm"){U.text=$("#mg-text")?$("#mg-text").value:U.text;U.to.splice(Number(b.dataset.i),1);nav("");}
   else if(a==="sendmany")sendMany();
   else if(a==="connect"){const key=$("#mg-key").value.trim(),secret=$("#mg-secret").value.trim();if(key.length<8||secret.length<8){toast("API Key와 API Secret을 모두 넣어 주세요.");return;}b.disabled=true;try{const r=await api("msg/connect",{key,secret});M.conn=r.conn;M.settings=r.settings;toast("연결했어요."+(r.conn.senders.length?"":" 솔라피에서 발신번호를 등록해 주세요."));api("msg/refresh",{}).then(x=>{M.conn=x.conn;if(onPage())nav("set");}).catch(()=>{});nav("set");}catch(err){failToast(err);b.disabled=false;}}
-  else if(a==="disconnect"){if(!confirm("발송 계정 연결을 끊을까요? 보낸 기록은 남고, 자동 안내는 멈춰요."))return;try{await api("msg/disconnect",{});await load();nav("set");toast("연결을 끊었어요.");}catch(err){failToast(err);}}
+  else if(a==="disconnect"){if(!await ask("발송 계정 연결을 끊을까요? 보낸 기록은 남고, 자동 안내는 멈춰요."))return;try{await api("msg/disconnect",{});await load();nav("set");toast("연결을 끊었어요.");}catch(err){failToast(err);}}
   else if(a==="refresh"){b.disabled=true;try{const r=await api("msg/refresh",{});M.conn=r.conn;toast("솔라피에서 다시 읽었어요.");nav("set");}catch(err){failToast(err);b.disabled=false;}}
   else if(a==="set-save")save({from:$("#mg-from").value,sign:$("#mg-sign").value,dayMax:Number($("#mg-max").value)||300},"저장했어요.");
   else if(a==="tpl-save"){const tpl={};$$(".mg-tpl-t").forEach(t=>tpl[t.dataset.k]=t.value);save({tpl},"문구를 저장했어요.");}
@@ -22900,7 +23030,7 @@ function paint(){
 function onBadges(n){
   n=Number(n)||0;if(!ok()||n===S.unread)return;
   const more=n>S.unread;S.unread=n;paint();
-  if(more)load().then(()=>{const x=(S.items||[]).find(i=>!i.read_at);if($("#nt-list"))open(true);else if(x&&!document.hidden)toast("알림 · "+x.title);}).catch(()=>{});
+  if(more)load().then(()=>{const x=(S.items||[]).find(i=>!i.read_at);if($("#nt-list"))open(true);else if(x&&!document.hidden)LAB.snack(x.title,()=>goItem(x.id,x.u||x.url||""));}).catch(()=>{});
 }
 async function init(){
   if(!ok())return;
@@ -23066,7 +23196,7 @@ function touch(){if(!ok())return;clearTimeout(S.planT);S.planT=setTimeout(()=>pl
 async function planNs(ns,items){if(!ok())return;try{await api("nt/plan",{ns,items:(items||[]).filter(x=>Date.parse(x.due)>Date.now())});}catch(e){}}
 
 /* ── 이벤트 ── */
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-nt]");if(!b)return;
   const a=b.dataset.nt;
   if(a==="go")goItem(b.dataset.id,b.dataset.u);
@@ -23075,7 +23205,7 @@ document.addEventListener("click",e=>{
   else if(a==="inbox")open(true);
   else if(a==="on")enable();
   else if(a==="off")disable(false);
-  else if(a==="offall"){if(confirm("내 모든 기기에서 푸시 알림을 끌까요?"))disable(true);}
+  else if(a==="offall"){if(await ask("내 모든 기기에서 푸시 알림을 끌까요?"))disable(true);}
   else if(a==="test")api("nt/test",{}).then(r=>toast(r.sent?"시험 알림을 보냈어요. 잠시 뒤 도착해요.":"보내지 못했어요. 껐다가 다시 켜 보세요.")).catch(err=>toast(err&&err.code==="no-device"?"등록된 기기가 없어요. 먼저 켜 주세요.":"보내지 못했어요."));
   else if(a==="save")savePrefs();
   else if(a==="admin"){closeModal();go("#/admin/signup");}
@@ -23092,7 +23222,7 @@ $("#topbar .app-account").addEventListener("keydown",event=>{
   account.querySelector("summary").focus();
   event.preventDefault();
 });
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const account=$("#topbar .app-account[open]");
   if(account){
     const action=e.target.closest(".app-account-panel button");
@@ -23111,18 +23241,18 @@ document.addEventListener("click",e=>{
     case"store-tabs-edit":b.closest("details")?.removeAttribute("open");storeTabsEditor(storeById(id));break;
     case"new-project":projectFormModal(null);break;
     case"edit-project":{const p=projectById(id);if(p&&canEditProject(p))projectFormModal(p);break;}
-    case"del-project":{const p=projectById(id);if(!p||!canEditProject(p))break;if(!confirm(`"${p.name}" 프로젝트와 소속 업무를 모두 삭제할까요?`))break;DB.projects=DB.projects.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.projectId!==id);DB.comments=DB.comments.filter(c=>c.projectId!==id);logAct(`프로젝트 "${p.name}"을(를) 삭제했어요.`);saveDB();go("#/projects");break;}
+    case"del-project":{const p=projectById(id);if(!p||!canEditProject(p))break;if(!await ask(`"${p.name}" 프로젝트와 소속 업무를 모두 삭제할까요?`))break;DB.projects=DB.projects.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.projectId!==id);DB.comments=DB.comments.filter(c=>c.projectId!==id);logAct(`프로젝트 "${p.name}"을(를) 삭제했어요.`);saveDB();go("#/projects");break;}
     case"open-project":e.stopPropagation();go("#/project/"+id);break;
     case"back-projects":go("#/projects");break;
     case"f-pj-status":F.pjStatus=b.dataset.v;route();break;
     case"task-add":{const p=projectById(id);if(!p||!canWorkProject(p))break;const t=$("#ta-title").value.trim();if(!t){toast("업무 이름을 입력하세요.");break;}DB.tasks.push({id:uid("t"),projectId:id,title:t,detail:"",status:"대기",assigneeId:$("#ta-assignee").value,assigneeName:"",due:$("#ta-due").value,priority:"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});p.updatedAt=new Date().toISOString();logAct(`"${p.name}"에 업무 "${t}"을(를) 추가했어요.`);saveDB();route();break;}
-    case"task-del":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;if(t.storeId){const st=storeById(t.storeId);if(!st||!canWorkStore(st)||ME.role==="partner")break;}else{const p=projectById(t.projectId);if(!canWorkProject(p))break;}if(!confirm(`업무 "${t.title}"을(를) 삭제할까요?`))break;DB.tasks=DB.tasks.filter(x=>x.id!==id);logAct(`업무 "${t.title}"을(를) 삭제했어요.`);saveDB();route();break;}
+    case"task-del":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;if(t.storeId){const st=storeById(t.storeId);if(!st||!canWorkStore(st)||ME.role==="partner")break;}else{const p=projectById(t.projectId);if(!canWorkProject(p))break;}if(!await ask(`업무 "${t.title}"을(를) 삭제할까요?`))break;DB.tasks=DB.tasks.filter(x=>x.id!==id);logAct(`업무 "${t.title}"을(를) 삭제했어요.`);saveDB();route();break;}
     case"task-move":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;const p=projectById(t.projectId);if(!canTouchTask(t,p))break;const i=TASK_ST.indexOf(t.status)+Number(b.dataset.dir);if(i<0||i>=TASK_ST.length)break;t.status=TASK_ST[i];t.updatedAt=new Date().toISOString();logAct(`"${t.title}" 상태를 ${TASK_ST[i]}(으)로 옮겼어요.`);saveDB();route();break;}
     case"save-notes":{const p=projectById(id);if(!p||!canWorkProject(p))break;p.notes=$("#pj-notes").value;p.updatedAt=new Date().toISOString();saveDB();toast("메모를 저장했어요.");break;}
     case"cmt-add":{const p=projectById(id);if(!p)break;const inp=$("#cmt-in"),tx=inp.value.trim();if(!tx)break;DB.comments.push({id:uid("c"),projectId:id,memberId:ME.id,text:tx,ts:nowHM()});logAct(`"${p.name}"에 의견을 남겼어요.`);saveDB();route();break;}
     case"new-store":if(ME.role!=="partner")storeFormModal(null);break;
     case"edit-store":{const st=storeById(id);if(st&&canEditStore(st))storeFormModal(st);break;}
-    case"del-store":{const st=storeById(id);if(!st||!isAdmin())break;if(!confirm(`"${st.name}" 매장과 소속 업무·의견을 모두 삭제할까요?`))break;DB.stores=DB.stores.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.storeId!==id);DB.comments=DB.comments.filter(c=>c.storeId!==id);logAct(`매장 "${st.name}"을(를) 삭제했어요.`);saveDB();go("#/stores");break;}
+    case"del-store":{const st=storeById(id);if(!st||!isAdmin())break;if(!await ask(`"${st.name}" 매장과 소속 업무·의견을 모두 삭제할까요?`))break;DB.stores=DB.stores.filter(x=>x.id!==id);DB.tasks=DB.tasks.filter(t=>t.storeId!==id);DB.comments=DB.comments.filter(c=>c.storeId!==id);logAct(`매장 "${st.name}"을(를) 삭제했어요.`);saveDB();go("#/stores");break;}
     case"open-store":e.stopPropagation();go(storeUrl(id));break;
     case"open-store-page":{
       const current=storeLocation(),page=b.dataset.storePage||b.dataset.storeGroupPage||b.dataset.storeShortcut;
@@ -23167,10 +23297,10 @@ document.addEventListener("click",e=>{
     case"sg-mode":setSgMode(b.dataset.v);break;
     case"seed-sample":if(!isAdmin())break;seedSample(ME.id);logAct("연습용 샘플 데이터를 넣었어요.");saveDB();route();toast("샘플 프로젝트와 매장을 넣었어요. 연습 후 삭제해도 돼요.");break;
     case"inv-copy":{const l=inviteLink();if(!l)break;copyText(`마이웍스 "${DB.meta.workspace}" 워크스페이스 초대 링크예요.\n${l}\n(초대 코드: ${CLOUD.ws.invite})\n링크에서 회원가입하면 관리자 승인 후 바로 함께 쓸 수 있어요.`,"초대 링크를 복사했어요. 메신저로 전달하세요.");break;}
-    case"inv-regen":{if(!confirm("새 코드를 만들면 이전 초대 링크는 더 이상 쓸 수 없어요. 계속할까요?"))break;api("ws/invite",{}).then(res=>{CLOUD.ws.invite=res.invite;route();toast("새 초대 코드를 만들었어요.");}).catch(e=>{if(e.code!=="unauthorized")toast("코드를 만들지 못했어요.");});break;}
+    case"inv-regen":{if(!await ask("새 코드를 만들면 이전 초대 링크는 더 이상 쓸 수 없어요. 계속할까요?"))break;api("ws/invite",{}).then(res=>{CLOUD.ws.invite=res.invite;route();toast("새 초대 코드를 만들었어요.");}).catch(e=>{if(e.code!=="unauthorized")toast("코드를 만들지 못했어요.");});break;}
     case"req-ok":case"req-no":{
       const lid=b.dataset.lid,sel=$('[data-role-for="'+lid+'"]'),role=sel?sel.value:"staff",yes=act==="req-ok";
-      if(!yes&&!confirm(`${lid} 님의 합류 요청을 거절할까요?`))break;
+      if(!yes&&!await ask(`${lid} 님의 합류 요청을 거절할까요?`))break;
       b.disabled=true;
       api("ws/decide",{loginId:lid,approve:yes,role}).then(res=>{
         REQS=(REQS||[]).filter(x=>x.loginId!==lid);CLOUD.badges.joinReq=REQS.length;renderNav();
@@ -23183,10 +23313,10 @@ document.addEventListener("click",e=>{
     case"adm-ws":{
       const op=b.dataset.op,w=((ADMIN&&ADMIN.workspaces)||[]).find(x=>x.id===id);if(!w)break;
       let pw="";
-      if(op==="reject"&&!confirm(`"${w.name}" 가입 신청을 반려할까요?`))break;
-      if(op==="suspend"&&!confirm(`"${w.name}" 이용을 중지할까요? 구성원 전원이 즉시 로그아웃되고, 재개할 때까지 로그인할 수 없어요.`))break;
-      if(op==="delete"&&!confirm(`"${w.name}" 워크스페이스와 모든 데이터·계정을 삭제할까요? 되돌릴 수 없어요.`))break;
-      if(op==="resetpw"){pw=String(prompt(`"${w.name}" 관리자(${w.adminLogin})의 새 비밀번호를 입력하세요. 6자 이상이며, 바꾼 뒤 직접 전달해 주세요.`)||"").trim();if(!pw)break;if(pw.length<6){toast("비밀번호는 6자 이상으로 입력하세요.");break;}}
+      if(op==="reject"&&!await ask(`"${w.name}" 가입 신청을 반려할까요?`))break;
+      if(op==="suspend"&&!await ask(`"${w.name}" 이용을 중지할까요? 구성원 전원이 즉시 로그아웃되고, 재개할 때까지 로그인할 수 없어요.`))break;
+      if(op==="delete"&&!await ask(`"${w.name}" 워크스페이스와 모든 데이터·계정을 삭제할까요? 되돌릴 수 없어요.`))break;
+      if(op==="resetpw"){pw=String(await askText(`"${w.name}" 관리자(${w.adminLogin})의 새 비밀번호를 입력하세요. 6자 이상이며, 바꾼 뒤 직접 전달해 주세요.`)||"").trim();if(!pw)break;if(pw.length<6){toast("비밀번호는 6자 이상으로 입력하세요.");break;}}
       b.disabled=true;
       api("admin/ws",{id,action:op,pw}).then(res=>{
         const msg={approve:`"${w.name}" 승인 완료 — ${res.loginId||w.adminLogin} 님이 이제 로그인할 수 있어요.`,reject:`"${w.name}" 신청을 반려했어요.`,suspend:`"${w.name}" 이용을 중지했어요.`,activate:`"${w.name}" 이용을 재개했어요.`,delete:`"${w.name}"을(를) 삭제했어요.`,resetpw:`${res.loginId} 비밀번호를 바꿨어요. 새 비밀번호를 관리자에게 전달하세요.`}[op];
@@ -23214,7 +23344,7 @@ document.addEventListener("click",e=>{
     case"bd-col":F.bdCol=b.dataset.v;route();break;
     case"st-mon":{const nk=monShift(F.stMonth,Number(b.dataset.d));if(nk>monKey())break;F.stMonth=nk;route();break;}
     case"fin-add":{if(!canFinance())break;const pid=b.dataset.pid||"",sid=b.dataset.sid||"";const amt=Math.round(Number($("#fa-amt").value)||0);if(amt<=0){toast("금액을 입력하세요.");break;}const kind=$("#fa-kind").value,cat=$("#fa-cat").value,date=$("#fa-date").value||todayStr(),memo=$("#fa-memo").value.trim();DB.finance.push({id:uid("f"),projectId:pid,storeId:sid,kind,amount:amt,category:cat,date,memo,memberId:ME.id,createdAt:new Date().toISOString()});const tgt=pid?projectById(pid):sid?storeById(sid):null;if(tgt)tgt.updatedAt=new Date().toISOString();logAct(`${pid?`"${tgt?tgt.name:""}"에 `:sid?`매장 "${tgt?tgt.name:""}"에 `:""}${kind} ${fmtWon(amt)}을 기록했어요.`);saveDB();route();if(!pid&&!sid)toast(`${kind} ${fmtWon(amt)}을 기록했어요.`);break;}
-    case"fin-del":{if(!canFinance())break;const f=DB.finance.find(x=>x.id===id);if(!f)break;if(!confirm(`${f.kind} ${fmtWon(f.amount)} (${f.category}) 내역을 삭제할까요?`))break;DB.finance=DB.finance.filter(x=>x.id!==id);saveDB();route();break;}
+    case"fin-del":{if(!canFinance())break;const f=DB.finance.find(x=>x.id===id);if(!f)break;if(!await ask(`${f.kind} ${fmtWon(f.amount)} (${f.category}) 내역을 삭제할까요?`))break;DB.finance=DB.finance.filter(x=>x.id!==id);saveDB();route();break;}
     case"fin-csv":if(canFinance())finCSV();break;
     case"mn-ym":{const d=b.dataset.d;F.mnYm=d==="0"?monKey():monShift(F.mnYm||monKey(),Number(d));route();break;}
     case"mn-pick":F.mnYm=b.dataset.v;route();break;
@@ -23224,17 +23354,17 @@ document.addEventListener("click",e=>{
     case"open-routine":{const sc=b.dataset.pid?{projectId:b.dataset.pid}:{storeId:b.dataset.sid};routineModal(sc);break;}
     case"rt-add":{const pid=b.dataset.pid||"",sid=b.dataset.sid||"";const title=$("#rt-title").value.trim();if(!title){toast("반복 업무 이름을 입력하세요.");break;}const type=$("#rt-type").value,when=Number($("#rt-when").value);const r={id:uid("r"),projectId:pid,storeId:sid,title,detail:"",type,dow:type==="weekly"?when:5,day:type==="monthly"?when:25,assigneeId:$("#rt-assignee").value,active:true,lastGen:todayStr(),createdAt:new Date().toISOString()};DB.routines.push(r);logAct(`반복 업무 "${title}"을(를) 등록했어요.`);saveDB();routineModal(pid?{projectId:pid}:{storeId:sid});toast("반복 업무를 등록했어요. 다음 주기부터 자동 생성돼요.");break;}
     case"rt-toggle":{const r=DB.routines.find(x=>x.id===id);if(!r)break;r.active=!r.active;if(r.active)r.lastGen=todayStr();saveDB();routineModal(r.projectId?{projectId:r.projectId}:{storeId:r.storeId});break;}
-    case"rt-del":{const r=DB.routines.find(x=>x.id===id);if(!r)break;if(!confirm(`반복 업무 "${r.title}"을(를) 삭제할까요? 이미 생성된 업무는 남아요.`))break;DB.routines=DB.routines.filter(x=>x.id!==id);saveDB();routineModal(r.projectId?{projectId:r.projectId}:{storeId:r.storeId});break;}
+    case"rt-del":{const r=DB.routines.find(x=>x.id===id);if(!r)break;if(!await ask(`반복 업무 "${r.title}"을(를) 삭제할까요? 이미 생성된 업무는 남아요.`))break;DB.routines=DB.routines.filter(x=>x.id!==id);saveDB();routineModal(r.projectId?{projectId:r.projectId}:{storeId:r.storeId});break;}
     case"open-tpl":{const sc=b.dataset.pid?{projectId:b.dataset.pid}:{storeId:b.dataset.sid};templateModal(sc);break;}
     case"tpl-apply":{const tp=DB.templates.find(x=>x.id===id);if(!tp)break;const pid=b.dataset.pid||"",sid=b.dataset.sid||"";let n=0;tp.items.forEach(it=>{const due=(it.off===0||it.off)?(()=>{const d=new Date(todayStr());d.setDate(d.getDate()+Number(it.off));return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})():"";DB.tasks.push({id:uid("t"),projectId:pid,storeId:sid,title:it.title,detail:it.detail||"",status:"대기",assigneeId:ME.id,assigneeName:"",due,priority:"보통",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});n++;});logAct(`템플릿 "${tp.name}"으로 업무 ${n}건을 투입했어요.`);saveDB();closeModal();route();toast(`업무 ${n}건을 추가했어요.`);break;}
     case"tpl-save":{const name=$("#tp-name").value.trim();if(!name){toast("템플릿 이름을 입력하세요.");break;}const items=$("#tp-items").value.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.lastIndexOf("|");let title=x,off=null;if(i>-1){title=x.slice(0,i).trim();const o=x.slice(i+1).replace("+","").trim();if(/^\d+$/.test(o))off=Number(o);}return{title,off};}).filter(it=>it.title);if(!items.length){toast("업무를 한 줄에 하나씩 입력하세요.");break;}DB.templates.push({id:uid("tp"),name,items});saveDB();toast(`템플릿 "${name}"을(를) 저장했어요.`);const pid=$('[data-act="tpl-apply"]')?.dataset.pid||"",sid=$('[data-act="tpl-apply"]')?.dataset.sid||"";templateModal(pid?{projectId:pid}:{storeId:sid||""});break;}
-    case"tpl-del":{const tp=DB.templates.find(x=>x.id===id);if(!tp)break;if(!confirm(`템플릿 "${tp.name}"을(를) 삭제할까요?`))break;DB.templates=DB.templates.filter(x=>x.id!==id);saveDB();closeModal();toast("템플릿을 삭제했어요.");break;}
+    case"tpl-del":{const tp=DB.templates.find(x=>x.id===id);if(!tp)break;if(!await ask(`템플릿 "${tp.name}"을(를) 삭제할까요?`))break;DB.templates=DB.templates.filter(x=>x.id!==id);saveDB();closeModal();toast("템플릿을 삭제했어요.");break;}
     case"new-member":if(isAdmin())memberFormModal(null);break;
     case"mem-reset":{if(!isAdmin())break;const m=memberById(id);if(!m)break;memberFormModal(m);break;}
     case"mem-toggle":{if(!isAdmin())break;const m=memberById(id);if(!m)break;
       if(MODE==="cloud"){api("member/update",{id,active:!m.active}).then(res=>{upsertLocal("member",res.member);logAct(`구성원 "${m.name}"을(를) ${res.member.active?"활성화":"비활성화"}했어요.`);saveDB();route();}).catch(e=>{if(e.code!=="unauthorized")toast(MEM_ERR[e.code]||"처리하지 못했어요.");});break;}
       m.active=!m.active;logAct(`구성원 "${m.name}"을(를) ${m.active?"활성화":"비활성화"}했어요.`);saveDB();route();break;}
-    case"mem-del":{if(!isAdmin())break;const m=memberById(id);if(!m)break;if(!confirm(`"${m.name}" 구성원을 삭제할까요? 담당 업무는 미배정으로 바뀌어요.`))break;
+    case"mem-del":{if(!isAdmin())break;const m=memberById(id);if(!m)break;if(!await ask(`"${m.name}" 구성원을 삭제할까요? 담당 업무는 미배정으로 바뀌어요.`))break;
       const detach=()=>{DB.tasks.forEach(t=>{if(t.assigneeId===id){t.assigneeId="";t.assigneeName=m.name;}});DB.projects.forEach(p=>{if((p.memberIds||[]).includes(id))p.memberIds=p.memberIds.filter(x=>x!==id);if(p.ownerId===id)p.ownerId=ME.id;});DB.stores.forEach(x=>{if((x.memberIds||[]).includes(id))x.memberIds=x.memberIds.filter(y=>y!==id);if(x.managerId===id)x.managerId="";});DB.comments.forEach(c=>{if(c.memberId===id)c.memberId="";});logAct(`구성원 "${m.name}"을(를) 삭제했어요.`);};
       if(MODE==="cloud"){api("member/delete",{id}).then(()=>{removeLocal("member",id);detach();saveDB();route();}).catch(e=>{if(e.code!=="unauthorized")toast(MEM_ERR[e.code]||"삭제하지 못했어요.");});break;}
       detach();DB.members=DB.members.filter(x=>x.id!==id);saveDB();route();break;}
@@ -23255,7 +23385,7 @@ document.addEventListener("click",e=>{
     case"rv-req":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;if(t.assigneeId!==ME.id&&!canReview(t))break;reviewReqModal(id);break;}
     case"rv-req-save":{const t=DB.tasks.find(x=>x.id===id);if(!t)break;t.deliverables=parseDeliverables($("#rv-dl").value);setReview(t,"requested",$("#rv-note").value.trim(),ME.name);logAct(`"${t.title}" 검수를 요청했어요.`);saveDB();closeModal();route();toast("검수 요청을 올렸어요. 홈의 '오늘 결정할 것'에 표시돼요.");break;}
     case"rv-ok":{const t=DB.tasks.find(x=>x.id===id);if(!t||!canReview(t))break;setReview(t,"approved","",ME.name);logAct(`"${t.title}" 검수를 승인했어요.`);saveDB();route();toast("승인했어요. 업무가 완료로 바뀌었어요.");break;}
-    case"rv-redo":{const t=DB.tasks.find(x=>x.id===id);if(!t||!canReview(t))break;const note=String(prompt("보완이 필요한 내용을 적어 주세요. 담당자에게 그대로 전달돼요.")||"").trim();if(!note){toast("보완 요청 사유를 적어 주세요.");break;}setReview(t,"redo",note,ME.name);logAct(`"${t.title}" 보완을 요청했어요.`);saveDB();route();toast("보완을 요청했어요.");break;}
+    case"rv-redo":{const t=DB.tasks.find(x=>x.id===id);if(!t||!canReview(t))break;const note=String(await askText("보완이 필요한 내용을 적어 주세요. 담당자에게 그대로 전달돼요.")||"").trim();if(!note){toast("보완 요청 사유를 적어 주세요.");break;}setReview(t,"redo",note,ME.name);logAct(`"${t.title}" 보완을 요청했어요.`);saveDB();route();toast("보완을 요청했어요.");break;}
     case"rv-link":{const t=DB.tasks.find(x=>x.id===id);if(!t||!canFinance())break;if(MODE!=="cloud"){toast("확인 링크는 클라우드 모드에서 쓸 수 있어요.");break;}flushPush().then(()=>makeLink("delivery",t.id,"납품 확인 링크"));break;}
     case"copy-text":copyText(b.dataset.text||"",b.dataset.msg||"복사했어요.");break;
     case"people-tab":F.peopleTab=b.dataset.v;route();break;
@@ -23263,10 +23393,10 @@ document.addEventListener("click",e=>{
     case"new-contact":if(canFinance())contactModal(null);break;
     case"ct-edit":{if(!canFinance())break;const c=contactById(id);if(c){if(MP.usable())MP.partnerModal(c);else contactModal(c);}break;}
     case"ct-save":if(canFinance())ctSave(id);break;
-    case"ct-del":{const c=contactById(id);if(!c||!canFinance())break;if(!confirm(`"${c.name}" 연락처를 삭제할까요?`))break;DB.contacts=DB.contacts.filter(x=>x.id!==id);logAct(`연락처 "${c.name}"을(를) 삭제했어요.`);saveDB();closeModal();route();break;}
+    case"ct-del":{const c=contactById(id);if(!c||!canFinance())break;if(!await ask(`"${c.name}" 연락처를 삭제할까요?`))break;DB.contacts=DB.contacts.filter(x=>x.id!==id);logAct(`연락처 "${c.name}"을(를) 삭제했어요.`);saveDB();closeModal();route();break;}
     case"tk-new":tokenModal();break;
     case"tk-create":createToken();break;
-    case"tk-revoke":{if(!confirm("이 토큰을 회수할까요? 연결된 AI는 더 이상 접속할 수 없어요."))break;b.disabled=true;api("token/revoke",{id}).then(()=>{TOKENS=(TOKENS||[]).filter(t=>t.id!==id);renderTokens();toast("토큰을 회수했어요.");}).catch(e=>{b.disabled=false;if(e.code!=="unauthorized")toast("회수하지 못했어요.");});break;}
+    case"tk-revoke":{if(!await ask("이 토큰을 회수할까요? 연결된 AI는 더 이상 접속할 수 없어요."))break;b.disabled=true;api("token/revoke",{id}).then(()=>{TOKENS=(TOKENS||[]).filter(t=>t.id!==id);renderTokens();toast("토큰을 회수했어요.");}).catch(e=>{b.disabled=false;if(e.code!=="unauthorized")toast("회수하지 못했어요.");});break;}
     case"aiauto-save":{if(!isAdmin())break;const kinds=$$(".aiauto-ck:checked").map(x=>x.value);b.disabled=true;api("ws/settings",{set:{ai_auto:kinds}}).then(res=>{WSSET=res.settings;b.disabled=false;toast("저장했어요.");}).catch(e=>{b.disabled=false;if(e.code!=="unauthorized")toast("저장하지 못했어요.");});break;}
     case"adm-plan":{const w=((ADMIN&&ADMIN.workspaces)||[]).find(x=>x.id===id);if(w)planModal(w);break;}
     case"adm-plan-save":planSave(id);break;
@@ -23275,11 +23405,11 @@ document.addEventListener("click",e=>{
     case"mf-save":mfSave(id);break;
     case"set-menu-reset":LAYOUT.resetMenu(b.closest("#set-menu"));break;
     case"set-save":setSave(b);break;
-    case"set-reset":if(isAdmin()&&confirm(MODE==="cloud"?"업무 데이터를 모두 지울까요? 구성원 계정은 유지돼요.":"정말 모든 데이터를 지울까요?")&&confirm("백업은 해 두셨나요? 이 작업은 되돌릴 수 없어요.")){if(MODE==="cloud"){closeModal();api("wipe",{}).then(async()=>{await cloudEnter();toast("업무 데이터를 초기화했어요.");}).catch(e=>{if(e.code!=="unauthorized")toast("초기화하지 못했어요.");});}else{localStorage.removeItem(KEY);localStorage.removeItem(SKEY);location.reload();}}break;
+    case"set-reset":if(isAdmin()&&await ask(MODE==="cloud"?"업무 데이터를 모두 지울까요? 구성원 계정은 유지돼요.":"정말 모든 데이터를 지울까요?")&&await ask("백업은 해 두셨나요? 이 작업은 되돌릴 수 없어요.")){if(MODE==="cloud"){closeModal();api("wipe",{}).then(async()=>{await cloudEnter();toast("업무 데이터를 초기화했어요.");}).catch(e=>{if(e.code!=="unauthorized")toast("초기화하지 못했어요.");});}else{localStorage.removeItem(KEY);localStorage.removeItem(SKEY);location.reload();}}break;
   }
 });
 function fallbackCopy(done){const ta=document.createElement("textarea");ta.value=CLAUDE_PROMPT;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done();}catch(e){toast("복사에 실패했어요. 프롬프트를 직접 선택해 복사하세요.");}ta.remove();}
-document.addEventListener("change",e=>{
+document.addEventListener("change",async e=>{
   if(e.target.matches("[data-menu-item]")){
     e.target.closest("#set-menu").querySelector(".set-menu-status").textContent="";
     return;
@@ -23308,7 +23438,7 @@ document.addEventListener("change",e=>{
     case"pl-toggle":{const p=DB.plans.find(x=>x.id===id);if(!p)break;p.done=el.checked;p.updatedAt=new Date().toISOString();saveDB();route();if(p.done)MOTION.check(id);break;}
     case"fa-kind":{const cats=el.value==="수입"?DB.finCats.income:DB.finCats.expense;$("#fa-cat").innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join("");break;}
     case"store-status":{const st=storeById(id);if(!st||!canEditStore(st))break;st.status=el.value;st.updatedAt=new Date().toISOString();logAct(`매장 "${st.name}" 상태를 ${el.value}(으)로 바꿨어요.`);saveDB();route();break;}
-    case"brand-pick":{if(el.value!=="__new")break;const nb=(prompt("새 브랜드·회사 이름을 입력하세요.")||"").trim();if(nb){if(!DB.brands.includes(nb))DB.brands.push(nb);saveDB();el.innerHTML=brandOpts(nb);toast(`브랜드 "${nb}"을(를) 추가했어요.`);}else{el.innerHTML=brandOpts(DB.brands[0]);}break;}
+    case"brand-pick":{if(el.value!=="__new")break;const nb=(await askText("새 브랜드·회사 이름을 입력하세요.")||"").trim();if(nb){if(!DB.brands.includes(nb))DB.brands.push(nb);saveDB();el.innerHTML=brandOpts(nb);toast(`브랜드 "${nb}"을(를) 추가했어요.`);}else{el.innerHTML=brandOpts(DB.brands[0]);}break;}
     case"f-st-status":F.stStatus=el.value;route();break;
     case"f-st-brand":F.stBrand=el.value;route();break;
     case"f-st-region":F.stRegion=el.value;route();break;
@@ -23570,6 +23700,139 @@ const MOTION=(()=>{
   }
   return{check,finish,roll,done};
 })();
+/* 디자인 랩에서 고른 움직임 — 아코디언·모달 닫힘·하단 탭·스티키 탭·텍스트 필드·프로그레스 바·서치 로더·탑 스낵바·엣지 글로우 */
+const LAB=(()=>{
+  const still=()=>matchMedia("(prefers-reduced-motion:reduce)").matches||!Element.prototype.animate;
+  /* 아코디언: 메뉴처럼 뜨는 details는 빼고, 내용이 펼쳐지는 것만 */
+  const POP=".m-more,.app-account,.store-page-more,.store-profile,.workspace-chat-new,.chat-more-menu,.chat-reaction-picker,.store-fin-add,.sp-typefold",SOLO=".cr-guide,.ed-g-rep";
+  const grow=(el,from,to,end)=>{
+    el.acRun?.cancel();el.classList.add("ac-run");
+    const run=el.acRun=el.animate([{height:from+"px"},{height:to+"px"}],{duration:300,easing:"ease"});
+    run.onfinish=()=>{el.acRun=null;el.classList.remove("ac-run");end?.();};
+    run.oncancel=()=>el.classList.remove("ac-run");
+  };
+  function flip(d,open){
+    const from=d.offsetHeight;d.acRun?.cancel();d.acRun=null;
+    if(open){d.classList.remove("ac-shut");d.open=true;if(!still())grow(d,from,d.offsetHeight);return;}
+    if(still()){d.open=false;return;}
+    d.open=false;const to=d.offsetHeight;d.open=true;d.classList.add("ac-shut");
+    grow(d,from,to,()=>{d.open=false;d.classList.remove("ac-shut");});
+  }
+  document.addEventListener("click",e=>{
+    const s=e.target.closest?.("summary"),d=s?.parentElement;if(e.defaultPrevented||!d||d.tagName!=="DETAILS"||d.matches(POP)||e.target.closest("a,button,input,select"))return;
+    e.preventDefault();const open=!d.open||d.classList.contains("ac-shut");
+    if(open&&d.matches(SOLO))for(const x of d.parentElement.children)if(x!==d&&x.open&&x.matches(SOLO)&&x.className===d.className)flip(x,false);
+    flip(d,open);
+  });
+  function fold(card){   // 휴대폰에서 접어 두는 카드
+    const from=card.offsetHeight,open=!card.classList.contains("m-open")||card.classList.contains("ac-shut");
+    card.acRun?.cancel();card.acRun=null;card.classList.remove("ac-shut");card.classList.toggle("m-open",open);
+    const to=card.offsetHeight;if(still()||from===to)return;
+    if(open){grow(card,from,to);return;}
+    card.classList.add("m-open","ac-shut");grow(card,from,to,()=>card.classList.remove("m-open","ac-shut"));
+  }
+  /* 모달: 닫는 순간의 모습만 남겨 내려보내요. 누를 수 없고 화면 읽기에도 잡히지 않아요 */
+  function leave(){
+    const root=$("#modal-root"),box=$("#m-box"),gone=box.dataset.gone;delete box.dataset.gone;
+    if(gone||still()||!root.classList.contains("show")||!box.firstChild||box.querySelector(".menu-grid"))return;
+    document.querySelector(".m-ghost")?.remove();
+    const g=document.createElement("div"),dim=document.createElement("div"),copy=box.cloneNode(true),was=box.querySelectorAll("input,select,textarea"),top=box.scrollTop;
+    copy.querySelectorAll("input,select,textarea").forEach((el,i)=>{el.removeAttribute("name");if(el.type!=="file")el.value=was[i].value;if("checked" in el)el.checked=was[i].checked;});
+    for(const el of [copy,...copy.querySelectorAll("*")])for(const a of [...el.attributes])if(a.name==="id"||a.name==="for"||a.name.startsWith("data-"))el.removeAttribute(a.name);
+    dim.className="m-dim";g.className="m-ghost";g.inert=true;g.setAttribute("aria-hidden","true");g.append(dim,copy);document.body.append(g);copy.scrollTop=top;
+    setTimeout(()=>g.remove(),260);
+  }
+  /* 하단 탭: 회색 판이 용수철처럼 옮겨 가며 늘어나고, 지나는 아이콘이 커졌다 돌아와요 */
+  let at=null,frame=0;
+  const mid=b=>b.offsetLeft+b.offsetWidth/2;
+  function tab(){
+    const bar=$("#tabbar"),on=bar?.querySelector("button.on"),ico=on?.querySelector(".n-ico");
+    if(!on||!on.offsetWidth){bar?.querySelector(".tb-pill")?.remove();if(bar&&!bar.offsetWidth)at=null;return;}
+    let pill=bar.querySelector(".tb-pill");if(!pill){pill=document.createElement("i");pill.className="tb-pill";pill.setAttribute("aria-hidden","true");bar.append(pill);}
+    const b=bar.getBoundingClientRect(),r=ico.getBoundingClientRect(),y=r.top+r.height/2-b.top-15,to=mid(on);
+    const put=(x,k=1)=>pill.style.transform=`translate(${x-27}px,${y}px) scale(${k},${1-(k-1)*.6})`;
+    if(at?.to===to){put(at.x,at.k);return;}
+    if(!at||still()){cancelAnimationFrame(frame);frame=0;at={x:to,to,v:0,k:1,kv:0};put(to);return;}
+    at.to=to;put(at.x,at.k);if(frame)return;
+    let last=performance.now();
+    const step=now=>{
+      const p=$("#tabbar .tb-pill");if(!p||!at){frame=0;return;}
+      for(let left=Math.min(.05,Math.max(0,(now-last)/1000));left>0;left-=.004){const h=Math.min(.004,left);
+        at.v+=(170*(at.to-at.x)-18*at.v)*h;at.x+=at.v*h;
+        const goal=Math.min(1.35,1+Math.abs(at.v)*.0009);at.kv+=(320*(goal-at.k)-9*at.kv)*h;at.k=Math.min(1.35,at.k+at.kv*h);}
+      last=now;
+      const end=Math.abs(at.to-at.x)<.3&&Math.abs(at.v)<4&&Math.abs(at.k-1)<.004&&Math.abs(at.kv)<.05,fast=Math.min(1,Math.abs(at.v)/500);
+      if(end){at.x=at.to;at.v=at.kv=0;at.k=1;}
+      p.style.transform=p.style.transform.replace(/translate\([^,]+/,`translate(${at.x-27}px`).replace(/scale\(.*\)/,`scale(${at.k},${1-(at.k-1)*.6})`);
+      for(const x of $("#tabbar").querySelectorAll("button")){const i=x.querySelector(".n-ico"),near=Math.max(0,1-Math.abs(mid(x)-at.x)/x.offsetWidth);if(i)i.style.transform=end||near*fast<.01?"":`scale(${1+.28*near*fast})`;}
+      frame=end?0:requestAnimationFrame(step);
+    };
+    frame=requestAnimationFrame(step);
+  }
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(!frame){at=null;tab();}}).observe($("#tabbar"));
+  /* 스티키 탭: 맨 위 탭 한 줄만 상단바 아래에 붙어요. 세부 세그먼트는 그 뒤로 지나가요 */
+  let host=null,nav=null,natural=0,span=false,side=false,due=0;   // side: 넓은 화면에서 세그먼트가 탭과 같은 줄에 있을 때
+  function seek(){
+    due=0;const n=[...document.querySelectorAll("#view :is(.store-page-nav,.sp-tabs,.project-page-nav)")].find(x=>x.offsetWidth)||null;
+    if(host&&n!==nav){host.classList.remove("st-host","st-stuck","st-side");nav.classList.remove("st-nav");}
+    nav=n;host=n&&(n.closest(".store-detail-header")||n.closest(".store-tabs-wrap")||n);if(!host)return;
+    nav.classList.add("st-nav");host.style.position="static";host.style.removeProperty("--st-by");
+    const end=$("#topbar").getBoundingClientRect().bottom,a=nav.getBoundingClientRect(),h=host.getBoundingClientRect(),sub=host.querySelector(".store-subnav");
+    natural=a.top+scrollY-end;side=!!sub&&sub.getBoundingClientRect().top<a.bottom-4;span=!!sub&&!side;host.classList.toggle("st-side",side);host.style.position="";
+    host.style.setProperty("--st-top",end-(a.top-h.top)+"px");host.classList.add("st-host");stick();
+  }
+  function stick(){
+    if(!host?.isConnected)return;const by=scrollY-natural;
+    host.classList.toggle("st-stuck",by>1);if(span)host.style.setProperty("--st-by",Math.max(0,by)+"px");
+  }
+  // 가려진 제목·세그먼트로 초점이 가면 원래 자리로 되돌아가요
+  document.addEventListener("focusin",e=>{if(host?.classList.contains("st-stuck")&&host.contains(e.target)&&!nav.contains(e.target)&&!e.target.closest(".store-tabs-edit")&&!(side&&e.target.closest(".store-subnav")))scrollTo(0,Math.max(0,natural));});
+  // 붙어 있는 탭을 누르면 새 화면을 처음부터 보여 줘요
+  document.addEventListener("click",e=>{if(host?.classList.contains("st-stuck")&&e.target.closest("button,a")&&nav.contains(e.target))setTimeout(()=>scrollTo(0,Math.max(0,natural)),0);});
+  const later=()=>{due=due||requestAnimationFrame(seek);};
+  addEventListener("scroll",stick,{passive:true});addEventListener("resize",later);
+  /* 프로그레스 바: 처음엔 0부터, 다시 그려지면 앞서 있던 데서 이어서 차요 */
+  const BAR=":is(.progress,.tx-prog,.sp-rail .bar)>i",seen=new WeakSet();let page="",was=[];
+  function fill(root){
+    const all=[...document.querySelectorAll(`${root} ${BAR}`)];if(!all.length)return;
+    if(page!==location.hash){page=location.hash;was=[];}
+    const fresh=all.map((el,i)=>[el,el.style.width,was[i]??"0%"]).filter(([el,w,old])=>!seen.has(el)&&w!==old);
+    all.forEach(el=>seen.add(el));was=all.map(el=>el.style.width);
+    if(still())return;
+    for(const [el,w,old] of fresh)el.animate([{width:old},{width:w}],{duration:900,easing:"cubic-bezier(.215,.61,.355,1)"});
+  }
+  for(const q of ["#view","#lk-box"]){const el=$(q);if(el)new MutationObserver(()=>{fill(q);if(q==="#view")later();}).observe(el,{childList:true,subtree:true});}
+  const upload=line=>{line.hidden=false;const show=p=>{const n=Math.round(p*100);line.querySelector("i").style.width=n+"%";line.querySelector("b").textContent=n+"%";line.classList.toggle("full",n===100);};show(0);return show;};
+  /* 텍스트 필드 박스: 이름표가 칸 안에 있다가 누르면 위로 올라가요. 칸의 id와 동작은 그대로예요 */
+  function fields(root){
+    for(const label of root.querySelectorAll("label[for]")){
+      const box=label.nextElementSibling,input=box&&(box.matches("input:not([type=checkbox]),textarea")?box:box.matches(".pw-wrap")?box.querySelector("input"):null);
+      if(!input||input.id!==label.htmlFor||label.closest(".tf,.tu"))continue;
+      const wrap=document.createElement("div");wrap.className="tf";label.before(wrap);wrap.append(label,box);
+      if(!input.placeholder)input.placeholder=" ";
+      if(box===input&&input.type==="text"){const x=document.createElement("button");x.type="button";x.className="tf-x";x.tabIndex=-1;x.setAttribute("aria-label","지우기");
+        x.onpointerdown=e=>e.preventDefault();x.onclick=()=>{input.value="";input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();};wrap.append(x);}
+    }
+  }
+  for(const q of ["#screen-setup","#screen-login","#screen-signup"]){const el=$(q);if(el)fields(el);}
+  new MutationObserver(()=>fields($("#iv-box"))).observe($("#iv-box"),{childList:true});
+  /* 서치 로더 */
+  const search=text=>`<div class="sl"><div class="sl-art" aria-hidden="true"><i></i><i></i><i></i><svg viewBox="0 0 29 29" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" fill="#fff" fill-opacity=".75"/><path d="m18.5 18.5 7 7"/></svg></div><span>${esc(text)}</span></div>`;
+  /* 탑 스낵바: 새 알림이 위에서 내려와요. 누르면 그 화면으로 가요 */
+  let bar=null,timer=0;
+  function snack(text,open){
+    bar?.remove();clearTimeout(timer);
+    const el=bar=document.createElement("button");el.type="button";el.className="snack";el.setAttribute("aria-label","새 알림: "+text);
+    el.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/></svg><span>${esc(text)}</span>`;
+    const shut=()=>{el.classList.remove("on");setTimeout(()=>el.remove(),still()?0:200);},wait=()=>{timer=setTimeout(shut,3600);};
+    el.onclick=()=>{clearTimeout(timer);shut();open();};el.onmouseenter=()=>clearTimeout(timer);el.onmouseleave=wait;
+    document.body.append(el);el.offsetWidth;el.classList.add("on");wait();
+    const say=$("#lab-say");say.textContent="";setTimeout(()=>say.textContent="새 알림: "+text,50);
+  }
+  /* 엣지 글로우: AI가 한 일을 반영한 순간에만 한 바퀴 */
+  function glow(){if(still())return;document.querySelector(".edge-glow")?.remove();const g=document.createElement("div");g.className="edge-glow";g.setAttribute("aria-hidden","true");document.body.append(g);setTimeout(()=>g.remove(),2450);}
+  return{fold,leave,tab,upload,search,snack,glow};
+})();
 /* 플랜 달력: 내 할 일을 다른 날짜로 끌어 옮기기 — 마우스는 바로 끌고, 터치는 길게 누른 뒤 끌어요. 마감 업무는 함께 보는 마감일이라 옮기지 않아요 */
 (()=>{
   let st=null,hold=0,frame=0,skipClick=false;
@@ -23732,7 +23995,7 @@ $("#sg-go").addEventListener("click",doSignup);
 <script>
 /* 모바일 접기 카드와 돈 기록 칸 */
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-jump]"))document.querySelectorAll("#view [data-m-fold]").forEach(c=>c.classList.add("m-open"));},true);
-document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("[data-m-fold]>h2");if(!h||e.target.closest("a,button,input,select"))return;h.parentElement.classList.toggle("m-open");});
+document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("[data-m-fold]>h2");if(!h||e.target.closest("a,button,input,select"))return;LAB.fold(h.parentElement);});
 /* 연동·데이터: 휴대폰에서는 설명이 긴 카드를 접어 둬요 */
 new MutationObserver(()=>{if(!/^#\/data/.test(location.hash))return;document.querySelectorAll("#view .card:not([data-m-fold])").forEach(c=>{const h=c.firstElementChild;if(h&&h.tagName==="H2"&&!/문자|알림/.test(h.textContent))c.setAttribute("data-m-fold","");});}).observe(document.getElementById("view")||document.body,{childList:true,subtree:true});
 document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest(".fin-add")?.classList.toggle("m-filled",!!e.target.value);});
@@ -23820,7 +24083,7 @@ document.addEventListener("input",e=>{if(e.target.id==="fa-amt")e.target.closest
   const start=e=>{if(!isSheet())return;const t=e.target;if(!(t.closest(".m-grab")||(t.closest("#m-box>h2")&&box.scrollTop<=0)))return;y0=(e.touches?e.touches[0]:e).clientY;dy=0;box.classList.add("m-dragging");};
   const move=e=>{if(y0==null)return;dy=Math.max(0,(e.touches?e.touches[0]:e).clientY-y0);box.style.transform=`translateY(${dy}px)`;if(dy>4&&e.cancelable)e.preventDefault();};
   const end=()=>{if(y0==null)return;y0=null;box.classList.remove("m-dragging");
-    if(dy>90){box.classList.add("m-settle");box.style.transform="translateY(100%)";setTimeout(()=>{box.classList.remove("m-settle");box.style.transform="";closeModal();},180);}
+    if(dy>90){box.classList.add("m-settle");box.style.transform="translateY(100%)";setTimeout(()=>{box.classList.remove("m-settle");box.style.transform="";box.dataset.gone="1";closeModal();},180);}
     else{box.classList.add("m-settle");box.style.transform="";setTimeout(()=>box.classList.remove("m-settle"),220);}};
   box.addEventListener("touchstart",start,{passive:true});box.addEventListener("touchmove",move,{passive:false});box.addEventListener("touchend",end);box.addEventListener("touchcancel",end);
   box.addEventListener("click",e=>{if(e.target.closest(".m-grab")&&dy<5)closeModal();});

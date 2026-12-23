@@ -66,7 +66,10 @@ async function open(token, vp) {
   const page = await ctx.newPage();
   page.on("pageerror", e => errors.push("pageerror: " + e.message + " (‘" + lastStep.slice(0, 40) + "’ 다음)"));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push("console: " + m.text()); });
-  page.on("dialog", d => d.accept());
+  await page.addInitScript(() => new MutationObserver(() => {   // 확인 창이 뜨면 바로 수락
+    const yes = document.querySelector("#cf-yes"), field = document.querySelector("#cf-in");
+    if (yes) { if (field && !field.value) field.value = "박아빠"; yes.click(); }
+  }).observe(document, { childList: true, subtree: true }));
   page.setDefaultTimeout(15000);
   await page.goto(BASE + "/app/#/marketing", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => typeof ME !== "undefined" && !!ME && document.querySelector("#view") && document.querySelector("#view").textContent.trim().length > 10, null, { timeout: 20000 });
@@ -189,7 +192,7 @@ await page.click(".page-head [data-mk='stat-new']"); await page.waitForSelector(
 await page.selectOption("#mk-t-camp", cp.bad); await page.fill("#mk-t-date", addDays(today, -1)); await page.dispatchEvent("#mk-t-date", "change");
 ok((await txt("#mk-t-hint")).includes("상세 기록 2줄"), "상세 기록이 있다고 알림");
 await page.fill("#mk-t-cost", "30000"); await page.fill("#mk-t-imp", "13000"); await page.fill("#mk-t-clk", "70"); await page.click("[data-mk='stat-save']");
-await page.waitForSelector("#mk-yes"); await page.click("#mk-yes"); await page.waitForTimeout(900);
+await page.waitForTimeout(900);
 ok(await page.evaluate(([id, d]) => { const r = MK._t.S.stats.filter(x => x.camp_id === id && x.date === d); return r.length === 1 && r[0].cost === 30000 && !r[0].label; }, [cp.bad, addDays(today, -1)]), "확인 뒤 한 줄로 바꿈");
 // 클릭 > 노출이면 막음
 await page.click(".page-head [data-mk='stat-new']"); await page.waitForSelector("#mk-t-date"); await page.selectOption("#mk-t-camp", cp.dead); await page.fill("#mk-t-date", addDays(today, -50));

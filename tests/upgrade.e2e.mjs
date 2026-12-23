@@ -41,7 +41,10 @@ async function open(token, vp, hash) {
   await ctx.route(u => !u.href.startsWith(BASE), r => r.abort());
   await ctx.addInitScript(PUSH_STUB);
   const page = await ctx.newPage(); page.setDefaultTimeout(9000);
-  page.on("pageerror", e => errors.push(String(e).slice(0, 240))); page.on("dialog", d => d.accept());
+  page.on("pageerror", e => errors.push(String(e).slice(0, 240))); await page.addInitScript(() => new MutationObserver(() => {   // 확인 창이 뜨면 바로 수락
+    const yes = document.querySelector("#cf-yes"), field = document.querySelector("#cf-in");
+    if (yes) { if (field && !field.value) field.value = "박아빠"; yes.click(); }
+  }).observe(document, { childList: true, subtree: true }));
   await page.goto(BASE + "/app/"); await page.evaluate(t => localStorage.setItem("mw_token_v1", t), token); await page.reload();
   await page.waitForSelector("#app:not(.hidden)"); await page.waitForFunction(() => typeof NT !== "undefined" && NT._t.S.at > 0);
   if (hash) { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(400); }
@@ -136,8 +139,8 @@ const prefs = (await api("nt/list", null, A)).prefs;
 ok(prefs.off.includes("digest") && prefs.quiet[0] === 23 && prefs.quiet[1] === 8 && prefs.digest === "08:30", "설정 저장: 아침 요약 푸시 끔, 방해 금지 23시부터 " + JSON.stringify(prefs));
 // 푸시가 켜진 뒤 새 알림 → 서버가 이 기기로 보냄
 await api("push", { ops: [{ kind: "comment", id: "c10", data: { id: "c10", projectId: "p9", memberId: meS, text: "색은 조금 더 밝게요", ts: "x" } }] }, S);
-await p.evaluate(() => pollSync(true)); await p.waitForFunction(() => document.querySelector("#toast").textContent.includes("알림 ·"));
-ok((await toastOf(p)).includes("의견을 남겼어요"), "앱이 열려 있으면 새 알림을 화면 아래에 잠깐 보여 줌");
+await p.evaluate(() => pollSync(true)); await p.waitForFunction(() => document.querySelector(".snack.on"));
+ok((await p.locator(".snack").innerText()).includes("의견을 남겼어요"), "앱이 열려 있으면 새 알림이 위에서 내려옴");
 const planned = await p.evaluate(async () => { await NT.plan(true); return NT._t.planItems().map(x => x.k + "|" + x.title); });
 ok(planned.some(x => x.startsWith("eve:" )) && planned.every(x => !x.includes("undefined")), "앞으로 챙길 것 맡기기: 내일 마감 업무의 전날 알림 " + JSON.stringify(planned));
 ok(await p.evaluate(() => NT._t.pushState()) === "on", "네 번째 단계(휴대폰 알림)가 끝난 것으로 인식");

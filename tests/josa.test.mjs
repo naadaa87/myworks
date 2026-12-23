@@ -3,7 +3,7 @@
 import fs from "node:fs";
 const root = new URL("..", import.meta.url).pathname;
 const pick = (file, from, to) => { const s = fs.readFileSync(root + file, "utf8"), a = s.indexOf(from), b = s.indexOf(to, a); if (a < 0 || b < 0) throw new Error(file + "에서 josa를 찾지 못했어요"); return new Function(s.slice(a, b) + "; return josa;")(); };
-const impl = { 서버: pick("functions/_middleware.js", "const JOSA = {", "const actRow = (me, text)"), 앱: pick("app/index.html", "const JOSA = {", "const confirm=m=>") };
+const impl = { 서버: pick("functions/_middleware.js", "const JOSA = {", "const actRow = (me, text)"), 앱: pick("app/index.html", "const JOSA = {", "function toast(m)") };
 const cases = [
   ['프로젝트 "모노가구"을(를) 만들었어요.', '프로젝트 "모노가구"를 만들었어요.'],
   ['연락처 "김지수"을(를) 추가했어요.', '연락처 "김지수"를 추가했어요.'],

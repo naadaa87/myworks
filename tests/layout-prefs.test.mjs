@@ -1361,6 +1361,7 @@ const STORES_TAB_FOR = {
 async function openStoresTab(page, group, sub, tap = false) {
   const press = locator => tap ? locator.tap() : locator.click();
   await press(page.locator(`#view .stores-hub [data-stores-tab="${group}"]`));
+  if (sub) await page.evaluate(() => scrollTo(0, 0));   // 내려가 있으면 세부 탭은 위에 붙은 탭 뒤로 지나가 있어요
   if (sub) await press(page.locator(`#view .stores-hub .store-subnav [data-act="${sub}"]`));
 }
 
@@ -1866,6 +1867,35 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     mobile.evaluate(() => { DB.plans = DB.plans.filter(plan => plan.id !== "mo_test"); saveDB(); }),
   ]);
   await mobile.evaluate(id => api("sp/sup/del", { id }), motionSupply);
+  // 확인 창: 아니요는 쓰던 창을 남기고, 겹쳐 뜬 창과 닫힌 창의 흔적은 사라져요
+  await mobile.emulateMedia({ reducedMotion: "no-preference" });
+  await mobile.goto(`${base}/app/#/plan`);
+  await mobile.locator(".pl-tabs .seg").waitFor();
+  await mobile.evaluate(() => { projectFormModal(null); document.querySelector("#pf-name").value = "쓰던 이름"; window.asked = []; ask("이 기록을 지울까요? 되돌릴 수 없어요.").then(x => asked.push(x)); });
+  const askBox = mobile.getByRole("alertdialog");
+  assert.deepEqual([await askBox.locator(".ask-t").innerText(), await askBox.locator(".ask-m").innerText(), await askBox.locator("#cf-yes").innerText()], ["이 기록을 지울까요?", "되돌릴 수 없어요.", "지우기"]);
+  await askBox.locator("#cf-no").tap();
+  await mobile.waitForFunction(() => asked.length === 1 && !document.querySelector(".ask-root"));
+  assert.deepEqual(await mobile.evaluate(() => [asked[0], document.querySelector("#pf-name").value]), [false, "쓰던 이름"]);
+  await mobile.evaluate(() => { askText("새 이름").then(x => asked.push(x)); closeModal(); });
+  await mobile.locator("#cf-in").fill("하루"); await mobile.keyboard.press("Enter");
+  await mobile.waitForFunction(() => asked[1] === "하루" && !document.querySelector(".ask-root,.m-ghost"));
+  // 맨 위 탭은 상단바 아래에 붙고, 세부 세그먼트는 원래 자리에서 가려지지 않아요
+  for (const page of [mobile, admin]) {
+    await page.goto(`${base}/app/#/store/${STORE_A}`);
+    await page.locator("#view .st-host .store-page-nav").waitFor();
+    const top = () => page.evaluate(() => { const nav = document.querySelector("#view .st-nav"), sub = document.querySelector("#view .store-subnav button"), r = sub.getBoundingClientRect(); return [Math.round(nav.getBoundingClientRect().top - document.querySelector("#topbar").getBoundingClientRect().bottom), sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))]; });
+    assert.equal((await top())[1], true);
+    await page.evaluate(() => { document.querySelector("#view").style.paddingBottom = "1500px"; scrollTo(0, 500); });
+    await page.waitForFunction(() => document.querySelector("#view .st-stuck"));
+    assert.deepEqual(await top(), [0, false]);
+    await page.evaluate(() => { document.querySelector("#view").style.paddingBottom = ""; scrollTo(0, 0); });
+  }
+  await admin.goto(`${base}/app/#/stores/stock`);
+  assert.equal(await admin.locator("#view .stores-hub .store-subnav button").first().evaluate(sub => { const r = sub.getBoundingClientRect(); return sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), true);
+  // 하단 탭의 회색 판이 고른 아이콘 뒤에 멈추고, 지나간 아이콘은 원래 크기로 돌아와요
+  await mobile.locator('#tabbar [data-nav="plan"]').tap();
+  await mobile.waitForFunction(() => { const pill = document.querySelector("#tabbar .tb-pill"), icon = document.querySelector("#tabbar button.on .n-ico"); if (!pill || !icon) return false; const a = pill.getBoundingClientRect(), b = icon.getBoundingClientRect(); return Math.abs(a.left + a.width / 2 - b.left - b.width / 2) < 1 && ![...document.querySelectorAll("#tabbar .n-ico")].some(x => x.style.transform); });
   // 세그먼트의 흰 판이 고른 칸으로 미끄러지고, 끝나면 흔적 없이 고른 칸만 남아요
   await mobile.emulateMedia({ reducedMotion: "no-preference" });
   await mobile.goto(`${base}/app/#/plan`);
