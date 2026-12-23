@@ -1822,7 +1822,22 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.deepEqual(await admin.locator(".pc-side .pc-todo span").allInnerTexts(), ["달력 하나", "달력 둘"]);
   await admin.locator('.pc-side [data-act="pl-open-day"]').click();
   assert.deepEqual(await admin.locator(".pl-item .tx").allInnerTexts(), ["달력 하나", "달력 둘"]);
-  for (let left = 2; left; left--) await admin.locator('[data-act="pl-del"]').first().click();
+  // 할 일을 다른 날짜로 끌어 옮겨요. Esc로 그만두면 그대로예요
+  await admin.locator('[data-act="pl-mode"][data-v="w"]').click();
+  const otherDay = await admin.evaluate(() => { const today = todayStr(), monday = mondayOf(today); return today === monday ? addDaysStr(monday, 1) : monday; });
+  const dragTodo = async () => {
+    const from = await admin.locator(".pc-todo", { hasText: "달력 하나" }).boundingBox(), to = await admin.locator(`.pc-day[data-pl-date="${otherDay}"]`).boundingBox();
+    await admin.mouse.move(from.x + 40, from.y + 10); await admin.mouse.down();
+    await admin.mouse.move(from.x + 55, from.y + 18); await admin.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 4 });
+    await admin.locator(".pc-drop").waitFor();
+  };
+  const movedTodo = admin.locator(`.pc-day[data-pl-date="${otherDay}"] .pc-todo`, { hasText: "달력 하나" });
+  await dragTodo(); await admin.keyboard.press("Escape"); await admin.mouse.up();
+  assert.equal(await movedTodo.count(), 0);
+  await dragTodo(); await admin.mouse.up();
+  await movedTodo.waitFor();
+  assert.equal(await movedTodo.locator("input").isChecked(), false);
+  for (let left = 2; left; left--) await admin.locator('.pc-todo [data-act="pl-del"]').first().click({ force: true });
   console.log("업체 대금 브라우저 검증 통과: 전체와 지점별 합계, 기존 지출 연결, 돈 내역 이동, 모바일과 권한");
 }
 
