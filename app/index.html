@@ -1599,6 +1599,21 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .lk-amt{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--paper);margin-bottom:12px}
 .lk-amt .l{font-size:13px;color:var(--sub);font-weight:600}
 .lk-amt .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.3}
+.lk-wrap .m-foot{flex-wrap:wrap}.lk-wrap .m-foot .btn{white-space:nowrap}
+.notes-view+.sp-box{margin-top:14px}.ed-g-form>.btn{margin-top:12px}
+@media (max-width:560px){
+  .lk-act .m-foot .btn{flex:1 1 auto}
+  /* 견적서·발주서: 이름을 윗줄에 넓게, 아랫줄에 '수량 × 단가'와 금액 */
+  .lk-items thead{display:none}
+  .lk-items tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 0;padding:12px 2px;border-bottom:1px solid var(--line-soft)}
+  .lk-items :is(tbody,tfoot) td{border:0;padding:0!important;font-size:14px}
+  .lk-items tbody td:first-child{grid-column:1/-1;font-weight:600}
+  .lk-items tbody td:nth-child(2),.lk-items tbody td:nth-child(3){color:var(--sub);text-align:left}
+  .lk-items tbody td:nth-child(3)::before{content:"× ";white-space:pre;margin-left:4px}
+  .lk-items tbody td:nth-child(4){font-weight:600}
+  .lk-items tfoot td:first-child{grid-column:1/3;text-align:left}
+  .lk-items tr.sum{margin-top:8px;padding-inline:10px;background:var(--paper);border:0;border-radius:10px}.lk-items tr.sum td{background:none;border:0!important}.lk-items tr{align-items:baseline}
+}
 .lk-act{margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft)}
 .ct-row:hover .m-nm{color:var(--accent-deep)}
 @media (max-width:820px){
@@ -4112,10 +4127,10 @@ input[type=file]:hover::file-selector-button{background:var(--line)}
         <div><label for="sg-pw2">비밀번호 확인</label><input id="sg-pw2" type="password" maxlength="64" autocomplete="new-password"></div>
       </div>
       <label for="sg-contact">연락처 <span id="sg-contact-opt" style="font-weight:500;color:var(--faint)"></span></label>
-      <input id="sg-contact" maxlength="60" placeholder="휴대폰 또는 이메일 — 승인 안내에 사용해요">
+      <input id="sg-contact" maxlength="60" placeholder="휴대폰 또는 이메일 (승인 안내용)">
       <div id="sg-note-wrap">
         <label for="sg-beta">베타 코드 <span id="sg-beta-opt" style="font-weight:500;color:var(--faint)">(선택)</span></label>
-        <input id="sg-beta" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="초대받은 베타 코드가 있으면 입력하세요" style="font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase">
+        <input id="sg-beta" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="받은 코드가 있으면 입력" style="font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase">
         <label for="sg-note">가입 목적 <span style="font-weight:500;color:var(--faint)">(선택)</span></label>
         <textarea id="sg-note" maxlength="300" style="min-height:66px" placeholder="어떤 일에 쓰실지 한두 줄 적어 주시면 확인이 빨라져요."></textarea>
       </div>
@@ -4679,7 +4694,7 @@ function setSgMode(m){
   $("#sg-contact-opt").textContent=SG_MODE==="new"?"":"(선택)";
   const pol=SG_POL.signup,closed=SG_MODE==="new"&&pol==="closed";
   $("#sg-beta-opt").textContent=pol==="code"?"(필수)":"(선택)";
-  $("#sg-beta").placeholder=pol==="code"?"초대받은 베타 코드를 입력하세요":"초대받은 베타 코드가 있으면 입력하세요";
+  $("#sg-beta").placeholder=pol==="code"?"받은 베타 코드를 입력":"받은 코드가 있으면 입력";
   $("#sg-form .gate-sub").textContent=SG_MODE==="new"&&pol==="open"?"가입하면 바로 워크스페이스가 열리고, 어느 기기에서든 같은 아이디로 로그인해 일할 수 있어요.":"가입 신청이 승인되면 어느 기기에서든 같은 아이디로 로그인해 일할 수 있어요.";
   $("#sg-go").textContent=SG_MODE==="new"?(pol==="open"?"워크스페이스 만들기":"가입 신청하기"):"합류 신청하기";
   $("#sg-hint").textContent=SG_MODE==="new"?(pol==="open"?"가입하면 바로 로그인해 쓸 수 있어요.":pol==="code"?"베타 코드가 맞으면 승인 없이 바로 로그인할 수 있어요.":"운영자가 확인 후 승인하면 바로 로그인할 수 있어요. 베타 코드가 있으면 바로 열려요."):"워크스페이스 관리자가 승인하면 로그인할 수 있어요.";
@@ -11246,7 +11261,7 @@ function renderShare(){   // 진행 상황 공유 (보기 전용)
   $("#lk-foot").innerHTML=`${esc(s.name||s.workspace||"보낸 분")}님이 마이웍스에서 공유한 페이지예요. 로그인 없이 보기만 할 수 있어요.`;
   const G=["진행중","검토","대기","완료"],L={"진행중":"진행 중","검토":"검토 중","대기":"할 일","완료":"완료"};
   const dd=v.due?dday(v.due):null;
-  box.innerHTML=`<div class="lk-head"><span class="pill p-line">진행 상황</span><h1>${esc(v.title||"프로젝트")}</h1><div class="hint">${esc(s.workspace||"")}${s.name?` · ${esc(s.name)}`:""}${v.updatedAt?` · ${fmtWhen(v.updatedAt)} 업데이트`:""}</div></div>
+  box.innerHTML=`<div class="lk-head"><h1>${esc(v.title||"프로젝트")}</h1><div class="hint">${esc(s.workspace||"")}${s.name?` · ${esc(s.name)}`:""}${v.updatedAt?` · ${fmtWhen(v.updatedAt)} 업데이트`:""}</div></div>
   ${v.summary?`<div class="notes-view" style="margin-bottom:14px">${esc(v.summary)}</div>`:""}
   <div class="lk-meta">${v.status?`<span>${pill(v.status)}</span>`:""}${v.start?`<span>시작 <b>${fmtD(v.start)}</b></span>`:""}${v.due?`<span>마감 <b>${fmtD(v.due)}</b>${v.status!=="완료"&&dd!=null?(dd<0?` <b style="color:var(--late)">${-dd}일 지남</b>`:dd===0?" · 오늘":` · D-${dd}`):""}</span>`:""}</div>
   <div class="lk-prog"><div><b>진행률 ${pr.pct}%</b> <span class="hint">업무 ${pr.done}/${pr.total} 완료</span></div><div class="progress ${pr.pct===100?"p-done":""}"><i style="width:${pr.pct}%"></i></div></div>
@@ -11268,7 +11283,7 @@ function renderLink(){
   let body="";
   if(v.kind==="quote"){
     const q=v.quote||{};
-    body=`<div class="tblwrap"><table class="tbl lk-tbl"><thead><tr><th>항목</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th></tr></thead><tbody>${(q.items||[]).map(it=>`<tr><td>${esc(it.title)}${it.note?`<div class="hint">${esc(it.note)}</div>`:""}</td><td class="r num">${it.qty}</td><td class="r num">${fmtWon(it.unit)}</td><td class="r num">${fmtWon(it.amount)}</td></tr>`).join("")}</tbody>
+    body=`<div class="tblwrap"><table class="tbl lk-tbl lk-items"><thead><tr><th>항목</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th></tr></thead><tbody>${(q.items||[]).map(it=>`<tr><td>${esc(it.title)}${it.note?`<div class="hint">${esc(it.note)}</div>`:""}</td><td class="r num">${it.qty}</td><td class="r num">${fmtWon(it.unit)}</td><td class="r num">${fmtWon(it.amount)}</td></tr>`).join("")}</tbody>
       <tfoot><tr><td colspan="3" class="r">공급가</td><td class="r num">${fmtWon(q.supply)}</td></tr>${q.vat?`<tr><td colspan="3" class="r">부가세 10%</td><td class="r num">${fmtWon(q.tax)}</td></tr>`:""}<tr class="sum"><td colspan="3" class="r">합계</td><td class="r num">${fmtWon(q.total)}</td></tr></tfoot></table></div>
       <div class="lk-meta">${q.no?`<span>견적번호 <b class="mono">${esc(q.no)}</b></span>`:""}${q.valid_until?`<span>유효기간 <b>${fmtD(q.valid_until)}</b></span>`:""}${q.vat?"":"<span>부가세 별도 표기 없음</span>"}</div>
       ${q.note?`<div class="sp-box info" style="white-space:pre-wrap">${esc(q.note)}</div>`:""}`;
@@ -11285,10 +11300,10 @@ function renderLink(){
   }else if(v.kind==="payslip"){
     const py=v.pay||{};
     body=`${MP.slipHtml(py,v.client)}<div class="lk-meta">${py.pfrom&&py.pto?`<span>기간 <b>${fmtD(py.pfrom)} ~ ${fmtD(py.pto)}</b></span>`:""}${py.birth?`<span>생년월일 <b class="mono">${esc(py.birth)}</b></span>`:""}${py.paid?`<span class="pill p-green">지급 완료</span>`:`<span class="pill p-blue">지급 예정</span>`}</div>
-      <div class="hint" style="margin-bottom:12px">근로기준법에 따라 임금을 줄 때 보내는 명세서예요. 내용이 맞으면 ‘명세서를 받았습니다’를, 다른 점이 있으면 ‘문의합니다’를 눌러 주세요.</div>`;
+      <div class="hint" style="margin-bottom:12px">근로기준법에 따라 임금을 줄 때 보내는 명세서예요. 내용이 맞으면 ‘명세서를 받았어요’를, 다른 점이 있으면 ‘문의해요’를 눌러 주세요.</div>`;
   }else if(v.kind==="po"){
     const po=v.po||{};
-    body=`<div class="tblwrap"><table class="tbl lk-tbl"><thead><tr><th>품목</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th></tr></thead><tbody>${(po.items||[]).map(it=>`<tr><td>${esc(it.name)}${it.option?`<div class="hint">${esc(it.option)}</div>`:""}</td><td class="r num">${Number(it.qty||0).toLocaleString("ko-KR")}</td><td class="r num">${fmtWon(it.cost)}</td><td class="r num">${fmtWon(it.qty*it.cost)}</td></tr>`).join("")}</tbody>
+    body=`<div class="tblwrap"><table class="tbl lk-tbl lk-items"><thead><tr><th>품목</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th></tr></thead><tbody>${(po.items||[]).map(it=>`<tr><td>${esc(it.name)}${it.option?`<div class="hint">${esc(it.option)}</div>`:""}</td><td class="r num">${Number(it.qty||0).toLocaleString("ko-KR")}</td><td class="r num">${fmtWon(it.cost)}</td><td class="r num">${fmtWon(it.qty*it.cost)}</td></tr>`).join("")}</tbody>
       <tfoot><tr class="sum"><td colspan="3" class="r">합계</td><td class="r num">${fmtWon(po.total)}</td></tr></tfoot></table></div>
       <div class="lk-meta">${po.no?`<span>발주번호 <b class="mono">${esc(po.no)}</b></span>`:""}${po.ordered_at?`<span>보낸 날 <b>${fmtD((d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"))(new Date(po.ordered_at)))}</b></span>`:""}${po.expected?`<span>입고 희망일 <b>${fmtD(po.expected)}</b></span>`:""}</div>
       ${po.memo?`<div class="sp-box info" style="white-space:pre-wrap">${esc(po.memo)}</div>`:""}`;
@@ -16934,14 +16949,14 @@ async function payAll(ym){
 async function slipLink(id){
   const p=S.pays.find(x=>x.id===id),s=p&&staffById(p.staff_id);if(!p||!s)return;
   let url="";try{const r=await api("link/create",{kind:"payslip",target:id,days:60});url=location.origin+location.pathname+"#/link/"+r.token;}catch(e){if(e.code!=="unauthorized")toast("링크를 만들지 못했어요.");return;}
-  const msg=`${s.name}님, ${(DB.meta&&DB.meta.workspace)||""}입니다. ${monLabel(p.period)}분 임금명세서 보내드려요. 실지급액은 ${won(p.net)}입니다.\n아래 링크에서 내역을 확인하시고 ‘명세서를 받았습니다’를 눌러 주세요. 다른 점이 있으면 ‘문의합니다’에 적어 주세요.\n${url}`;
+  const msg=`${s.name}님, ${(DB.meta&&DB.meta.workspace)||""}입니다. ${monLabel(p.period)}분 임금명세서 보내드려요. 실지급액은 ${won(p.net)}입니다.\n아래 링크에서 내역을 확인하시고 ‘명세서를 받았어요’를 눌러 주세요. 다른 점이 있으면 ‘문의해요’에 적어 주세요.\n${url}`;
   openModal(`<h2><span class="bars"></span>임금명세서 보내기</h2>
   <div class="hint" style="margin-bottom:10px">문자·카카오톡으로 보내세요. 근무자가 링크를 열어 확인하면 급여 화면에 ‘받음’으로 표시돼요. 임금명세서는 임금을 줄 때 함께 줘야 해요 (근로기준법 제48조).</div>
   <textarea id="slip-msg" style="min-height:130px">${esc(msg)}</textarea><div class="linkbox mono">${esc(url)}</div>
   <div class="m-foot">${s.phone?`<a class="btn" href="sms:${esc(String(s.phone).replace(/[^0-9+]/g,""))}${/iPad|iPhone|iPod/.test(navigator.userAgent)?"&":"?"}body=${encodeURIComponent(msg)}">내 문자 앱으로</a>`:""}<button class="btn btn-ghost" data-g="modal-close">닫기</button>${MSG.btn(()=>({to:s.phone||"",name:s.name||"",text:($("#slip-msg")||{}).value||msg,tpl:"link.payslip",ref_kind:"payslip",ref_id:id}),"문자·알림톡","btn")}<button class="btn btn-pri" data-mp="slip-copy">메시지 복사</button></div>`);
 }
 function slipHtml(p,name){
-  return`<div class="mp-slip"><div class="mp-slip-h"><b>${esc(name||"")}</b><span>${esc(p.period?monLabel(p.period.slice(0,7)):"")}분 · 지급일 ${fmtD(p.pay_date||p.paid_at||"")}</span></div>
+  return`<div class="mp-slip"><div class="mp-slip-h"><b>${esc(name||"")}</b><span>${esc(p.period?monLabel(p.period.slice(0,7)):"")}분${p.pay_date||p.paid_at?` · 지급일 ${fmtD(p.pay_date||p.paid_at)}`:""}</span></div>
   <table class="tbl" style="min-width:0"><thead><tr><th>지급 항목</th><th>계산 방법</th><th class="r">금액</th></tr></thead><tbody>${(p.items||[]).filter(x=>x.amount||x.k==="base").map(x=>`<tr><td>${esc(x.label)}</td><td class="hint">${esc(x.basis||"")}</td><td class="r num">${fmt(x.amount)}</td></tr>`).join("")}<tr class="sub"><td colspan="2">지급 합계</td><td class="r num">${fmt(p.gross)}</td></tr></tbody></table>
   <table class="tbl" style="min-width:0;margin-top:8px"><thead><tr><th>공제 항목</th><th>계산 방법</th><th class="r">금액</th></tr></thead><tbody>${(p.deds||[]).map(x=>`<tr><td>${esc(x.label)}</td><td class="hint">${esc(x.basis||"")}</td><td class="r num">${fmt(x.amount)}</td></tr>`).join("")||`<tr><td colspan="3" class="hint">공제 없음</td></tr>`}<tr class="sub"><td colspan="2">공제 합계</td><td class="r num">${fmt(p.ded)}</td></tr></tbody></table>
   <div class="mp-net"><span>실지급액</span><b>${won(p.net)}</b></div></div>`;
@@ -19289,7 +19304,7 @@ function kitPage(box,L){
       <label for="cr-iq-msg">내용</label><textarea id="cr-iq-msg" maxlength="2000" style="min-height:110px" placeholder="어떤 제품·서비스인지, 원하는 콘텐츠와 일정"></textarea>
       <input class="cr-hp" id="cr-iq-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="m-foot" style="justify-content:flex-start"><button class="btn btn-pri" data-cr="inq-send">문의 보내기</button></div></div>`;
-  box.innerHTML=`<div class="cr-kit-top"><span class="pill p-line">미디어킷</span><h1>${esc(v.title||"")}</h1>${v.tagline?`<p>${esc(v.tagline)}</p>`:""}${(v.topics||[]).length?`<div class="mk-tags" style="margin-top:10px">${v.topics.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:""}</div>
+  box.innerHTML=`<div class="cr-kit-top"><h1>${esc(v.title||"")}</h1>${v.tagline?`<p>${esc(v.tagline)}</p>`:""}${(v.topics||[]).length?`<div class="mk-tags" style="margin-top:10px">${v.topics.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:""}</div>
   ${v.bio?`<div class="cr-kit-bio">${esc(v.bio)}</div>`:""}
   ${ch.length?`<div class="lk-sec"><h3>채널${v.asOf?` <span class="hint">${monLabel(v.asOf)} 기준</span>`:""}</h3><div class="cr-kit-ch">${ch.map(c=>{const P=PLAT[c.platform]||PLAT.etc;return`<div><h4>${c.url?`<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)} ↗</a>`:esc(c.name)}</h4><div class="hint">${P[0]}${c.handle?` · ${esc(c.handle)}`:""}${c.topic?` · ${esc(c.topic)}`:""}</div><dl>${c.subs!=null?`<dt>${P[1]}</dt><dd>${fmt(c.subs)}</dd>`:""}${c.monthViews!=null?`<dt>월 조회 (최근 석 달 평균)</dt><dd>${fmt(c.monthViews)}</dd>`:""}${c.avgView!=null?`<dt>콘텐츠 평균 조회 (최근 ${c.avgN}개)</dt><dd>${fmt(c.avgView)}</dd>`:""}</dl></div>`;}).join("")}</div></div>`:""}
   ${aud.length||a.note?`<div class="lk-sec"><h3>보는 사람</h3><div class="mk-tags">${aud.map(x=>`<span class="tag">${x}</span>`).join("")}</div>${a.note?`<div class="hint" style="margin-top:6px">${esc(a.note)}</div>`:""}</div>`:""}
@@ -19303,7 +19318,7 @@ function reportPage(box,L){
   const v=L.view||{},s=v.sender||{},r=v.report||{},N=[["view","조회"],["likes","좋아요"],["cmts","댓글"],["shares","공유"],["saves","저장"],["clk","링크 클릭"]].filter(([k])=>r[k]>0);
   $("#lk-label").textContent="결과 보고서";
   $("#lk-foot").innerHTML=`${esc(s.workspace||"보낸 분")}님이 마이웍스에서 만든 결과 보고서예요. 로그인 없이 보기만 할 수 있어요.`;
-  box.innerHTML=`<div class="lk-head"><span class="pill p-line">결과 보고서</span><h1>${esc(v.title||"협찬 결과")}</h1><div class="hint">${esc(s.workspace||"")}${s.name?` · ${esc(s.name)}`:""}${v.client?` → ${esc(v.client)}${v.company?` (${esc(v.company)})`:""}`:""}</div></div>
+  box.innerHTML=`<div class="lk-head"><h1>${esc(v.title||"협찬 결과")}</h1><div class="hint">${esc(s.workspace||"")}${s.name?` · ${esc(s.name)}`:""}${v.client?` → ${esc(v.client)}${v.company?` (${esc(v.company)})`:""}`:""}</div></div>
   ${N.length?`<div class="cr-num4">${N.map(([k,l])=>`<div><b>${fmt(r[k])}</b><span>${l}</span></div>`).join("")}</div>`:`<div class="sp-box info">아직 숫자를 적지 않았어요.</div>`}
   <div class="lk-meta">${r.channel?`<span>채널 <b>${esc(r.channel)}</b></span>`:""}${r.posted_at?`<span>게시한 날 <b>${fmtD(r.posted_at)}</b></span>`:""}${r.at?`<span>숫자를 센 날 <b>${fmtD(r.at)}</b></span>`:""}</div>
   ${r.items?`<div class="hint" style="margin-bottom:10px">만든 것: ${esc(r.items)}</div>`:""}
@@ -22264,12 +22279,12 @@ function linkPage(){
   const issued=(v.bills||[]).filter(b=>b.status==="issued"),paid=(v.bills||[]).filter(b=>b.status==="paid");
   const wk=[1,2,3,4,5,6,7].map(w=>({w,c:(v.classes||[]).flatMap(c=>(c.sched||[]).filter(x=>x.w===w).map(x=>({c,x})))})).filter(d=>d.c.length);
   const att=v.att||[],ym=t.slice(0,7),mA=att.filter(a=>a.date.startsWith(ym));
-  box.innerHTML=`<div class="lk-head"><span class="pill p-line">보호자 페이지</span><h1>${esc(S2.name||"")}</h1><div class="hint">${esc(B.name||"")}${S2.grade?` · ${esc(S2.grade)}`:""}${B.phone?` · ${esc(B.phone)}`:""}</div></div>
+  box.innerHTML=`<div class="lk-head"><h1>${esc(S2.name||"")}</h1><div class="hint">${esc(B.name||"")}${S2.grade?` · ${esc(S2.grade)}`:""}${B.phone?` · ${esc(B.phone)}`:""}</div></div>
   ${(v.classes||[]).length?`<div class="lk-sec"><h3>수업 시간</h3><div class="ed-g-wk">${wk.map(d=>`<div><b>${DOW[d.w]}</b>${d.c.map(({c,x})=>`<span>${x.s}${x.e?"~"+x.e:""} ${esc(c.name)}${c.room?` · ${esc(c.room)}`:""}${c.paused?" (쉬는 중)":""}</span>`).join("")}</div>`).join("")}</div>${(v.offs||[]).length?`<div class="sp-box warn" style="margin-top:8px">휴강: ${v.offs.map(o=>`${md(o.date)} ${esc(o.class)}`).join(", ")}</div>`:""}</div>`:""}
   ${v.att?`<div class="lk-sec"><h3>출결 <span class="hint">이번 달 출석 ${mA.filter(a=>PRESENT.has(a.status)).length}회${mA.filter(a=>a.status==="abs").length?` · 결석 ${mA.filter(a=>a.status==="abs").length}회`:""}${mA.filter(a=>a.status==="late").length?` · 지각 ${mA.filter(a=>a.status==="late").length}회`:""}</span></h3>${att.length?`<div class="ed-dots">${att.slice(0,30).map(a=>`<span class="ed-dot ${a.status}" title="${esc(a.class)} ${ATT[a.status][0]}">${md(a.date)} ${ATT[a.status][0]}${a.at?` ${a.at}`:""}</span>`).join("")}</div>`:`<div class="hint">아직 기록이 없어요.</div>`}</div>`:""}
   ${v.les&&v.les.length?`<div class="lk-sec"><h3>최근 수업</h3>${v.les.slice(0,8).map(l=>`<div class="ed-g-les"><span class="d">${md(l.date)} ${esc(l.class)}</span><div>${l.topic?`<b>${esc(l.topic)}</b>`:""}${l.hw?`<div class="hint">과제 · ${esc(l.hw)}</div>`:""}</div></div>`).join("")}</div>`:""}
   ${v.bills?`<div class="lk-sec"><h3>수강료</h3>
-    ${issued.length?issued.map(b=>`<div class="ed-g-bill"><div class="lk-amt"><div class="l">${esc(b.title||"수강료")}</div><div class="v num">${fmtWon(b.total)}</div><div class="hint">${b.due?`납부 기한 ${fmtD(b.due)}`:""}${b.items.length>1?` · ${b.items.map(i=>`${esc(i.label)} ${fmtWon(i.amount)}`).join(" · ")}`:""}</div></div>${b.reported?`<div class="sp-box ok">보내셨다고 알려 주셨어요. 확인되면 ‘납부’로 바뀌어요.</div>`:v.can.paid?`<button class="btn btn-pri" data-edg="paid" data-id="${esc(b.id)}">보냈어요</button>`:""}</div>`).join(""):`<div class="hint">지금 낼 수강료가 없어요.</div>`}
+    ${issued.length?issued.map(b=>`<div class="ed-g-bill"><div class="lk-amt"><div class="l">${esc(b.title||"수강료")}</div><div class="v num">${fmtWon(b.total)}</div><div class="hint">${b.due?`납부 기한 ${fmtD(b.due)}`:""}${b.items.length>1?` · ${b.items.map(i=>`${esc(i.label)} ${fmtWon(i.amount)}`).join(" · ")}`:""}</div></div>${b.reported?`<div class="sp-box ok">입금하셨다고 알려 주셨어요. 확인되면 ‘납부’로 바뀌어요.</div>`:v.can.paid?`<button class="btn btn-pri" data-edg="paid" data-id="${esc(b.id)}">입금했어요</button>`:""}</div>`).join(""):`<div class="hint">지금 낼 수강료가 없어요.</div>`}
     ${issued.length&&(B.bank||B.pay)?`<div class="sp-box info">${B.bank?`<b>입금 계좌</b>${esc(B.bank)}`:""}${B.pay?`<a class="btn" href="${esc(B.pay)}" target="_blank" rel="noopener" style="margin-top:8px">카드로 결제 ↗</a>`:""}</div>`:""}
     ${B.note&&issued.length?`<div class="hint">${esc(B.note)}</div>`:""}
     ${(v.packs||[]).length?`<div class="ed-g-pk">${v.packs.map(p=>`<span>${esc(p.class)} <b>남은 ${p.left}회</b></span>`).join("")}</div>`:""}
@@ -22293,7 +22308,7 @@ document.addEventListener("click",async e=>{
   const a=b.dataset.edg,v=LINK.view,B=v.biz||{};
   if(a==="mode"){U.gmode=b.dataset.v;$$('[data-edg="mode"]').forEach(x=>x.classList.toggle("on",x===b));$("#ed-g-dwrap").style.display=U.gmode==="msg"?"none":"";$("#ed-g-note").placeholder=U.gmode==="absent"?"예: 병원 진료로 결석해요":U.gmode==="late"?"예: 학교 행사로 30분쯤 늦어요":"예: 다음 주부터 차량을 이용하고 싶어요";}
   else if(a==="send"){const note=$("#ed-g-note").value.trim();if(!note){toast("내용을 적어 주세요.");return;}b.disabled=true;const ok=await guardAct(U.gmode,{date:$("#ed-g-date")?$("#ed-g-date").value:"",note,name:$("#ed-g-name").value.trim()});b.disabled=false;if(ok){$("#ed-g-note").value="";toast(U.gmode==="msg"?"글을 남겼어요.":"선생님께 알렸어요.");}}
-  else if(a==="paid"){const name=prompt("보내신 분 이름을 적어 주세요. (예: 김하늘 엄마)")||"";b.disabled=true;const ok=await guardAct("paid",{bill_id:b.dataset.id,name:name.trim()});if(ok){b.outerHTML=`<div class="sp-box ok">보내셨다고 알려 드렸어요. 확인되면 ‘납부’로 바뀌어요.</div>`;}else b.disabled=false;}
+  else if(a==="paid"){const name=prompt("보내신 분 이름을 적어 주세요. (예: 김하늘 엄마)")||"";b.disabled=true;const ok=await guardAct("paid",{bill_id:b.dataset.id,name:name.trim()});if(ok){b.outerHTML=`<div class="sp-box ok">입금하셨다고 알려 드렸어요. 확인되면 ‘납부’로 바뀌어요.</div>`;}else b.disabled=false;}
   else if(a==="receipt"){const x=(v.bills||[]).find(y=>y.id===b.dataset.id);if(x)printDoc("영수증",receiptHtml(x,v.student.name,B));}
   else if(a==="cert"){const yr=v.year.y,rows=(v.bills||[]).filter(x=>x.status==="paid"&&(x.paidAt||"").startsWith(yr)).sort((p,q)=>p.paidAt.localeCompare(q.paidAt));printDoc("교육비 납입 확인서",certHtml(rows,v.student.name,B,yr));}
 });
@@ -23363,7 +23378,7 @@ document.addEventListener("input",e=>{if(e.target.id==="pl-note")F.plDrafts[plDr
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.isComposing&&e.target.id==="pl-day-in"&&F.plMode==="w"){const d=F.plAdd;F.plAdd="";F.plDayText="";route();$(`.pc-add[data-v="${d}"]`)?.focus({preventScroll:true});}});
 /* 좁은 화면 도우미 — 지금 보는 탭이 보이게 넘겨 두고, 더 있는 쪽을 표시하고, 글이 잘리는 두 칸 줄은 한 칸씩 펴요 */
 (()=>{
-  const ROOTS=["#view","#m-box"],TABS=".store-subnav,.sp-tabs,.seg",MORE=TABS+",.tblwrap,.cr-board,.store-order-wrap,.file-table-wrap,.filters";
+  const ROOTS=["#view","#m-box","#lk-box"],TABS=".store-subnav,.sp-tabs,.seg",MORE=TABS+",.tblwrap,.cr-board,.store-order-wrap,.file-table-wrap,.filters";
   const seen=new WeakSet(),fitted=new WeakMap(),pen=document.createElement("canvas").getContext("2d");let raf=0;
   const mark=el=>{const max=el.scrollWidth-el.clientWidth,v=max<4?"":(el.scrollLeft>3?"l":"")+(el.scrollLeft<max-3?"r":"");if((el.dataset.more||"")===v)return;if(v)el.dataset.more=v;else delete el.dataset.more;};
   const center=nav=>{
