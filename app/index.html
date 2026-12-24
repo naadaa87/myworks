@@ -1771,6 +1771,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 .slotbtn.hold{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--hold)}
 .sp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
 .sp-kpis .stat .s-num{font-size:23px}
+.os-bill-kpis{grid-template-columns:repeat(3,1fr)}.os-bill-kpis .s-num{white-space:nowrap}
 .sp-kpis .stat .s-sub{font-size:12px;color:var(--faint);margin-top:2px}
 .barrow{display:flex;align-items:center;gap:10px;margin:7px 0}
 .barrow .lb{width:120px;font-size:13px;font-weight:600;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4483,6 +4484,13 @@ summary>.bars{display:none}
 #view .store-page-head+.store-inline-facts{margin-top:8px}
 @media (min-width:821px){#view .dash-review{margin-bottom:8px}}
 @media (max-width:820px){.store-res-toolbar{margin-top:8px}.mon-mid:has(>input){gap:4px!important}}
+/* 휴대폰 거래: 금액은 제목 아래 왼쪽 한 줄로, 단추는 그 아래. 청구 요약은 미수금이 한 줄을 다 써서 금액이 꺾이지 않아요 */
+@media (max-width:820px){
+  .os-row:has(>.os-amt)>.os-main{flex:0 0 100%}
+  .os-row>.os-amt{order:0;flex:0 0 100%;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;margin-top:-6px;text-align:left}
+  #view .os-bill-kpis{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}#view .os-bill-kpis .s-num{font-size:20px}.os-bill-kpis>:first-child{grid-column:1/-1}
+}
+@media (max-width:359px){#view .os-bill-kpis{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>document.documentElement.dataset.look="glass";try{if(localStorage.getItem("mw.look")==="plain")delete document.documentElement.dataset.look}catch(e){}</script>
 </head>
@@ -14514,7 +14522,7 @@ function vBills(){
   const issued=OS.invoices.filter(v=>v.status==="issued"),sum=issued.reduce((s,v)=>s+Number(v.net),0);
   const paid=OS.invoices.filter(v=>v.status==="paid"),psum=paid.reduce((s,v)=>s+Number(v.net),0);
   shell("bills",`
-  <div class="sp-kpis" style="grid-template-columns:repeat(3,1fr)">
+  <div class="sp-kpis os-bill-kpis">
     <div class="stat ${issued.some(v=>v.due_date&&v.due_date<todayStr())?"warn":""}"><div class="s-num">${fmt(sum)}<em>원</em></div><div class="s-lb">미수금 ${issued.length}건</div></div>
     <div class="stat"><div class="s-num">${fmt(psum)}<em>원</em></div><div class="s-lb">입금 완료 ${paid.length}건</div></div>
     <div class="stat"><div class="s-num">${paid.filter(v=>!v.fin_id).length}<em>건</em></div><div class="s-lb">재무 미반영 입금</div></div>
