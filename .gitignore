@@ -1,0 +1,28 @@
+# 운영체제·편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# 비밀값·로컬 설정 (절대 커밋하지 않음)
+.env
+.env.*
+.dev.vars
+wrangler.jsonc
+wrangler.toml
+!.github/staging/wrangler.local.jsonc.example
+
+# 도구 산출물
+node_modules/
+.wrangler/
+test-results/
+playwright-report/
+*.log
+
+# 로컬 시험 서버가 비정상 종료될 때 남는 임시 모듈
+tests/mw_*.mjs
+
+# AI 도구 로컬 설정 (개인별)
+.claude/settings.local.json
+.codex/
