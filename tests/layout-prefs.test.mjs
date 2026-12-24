@@ -1974,7 +1974,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.equal(await barAway(), false);
   // 대화방·프로젝트 상세 같은 안쪽 화면은 탭 없이 화면을 다 쓰고, 뒤로 가기로 나오면 탭이 돌아와요
   const projectId = await mobile.evaluate(() => DB.projects[0].id);
-  for (const [route, inner] of [[`project/${projectId}`, true], ["projects", false], [`store/${STORE_A}/chat`, true], ["chat/stores", false], ["chat", false], [`store/${STORE_A}/overview`, true], ["stores", false]]) {
+  for (const [route, inner] of [[`project/${projectId}`, true], ["projects", false], [`store/${STORE_A}/chat`, true], ["chat/stores", true], ["chat", false], ["msg", true], ["msg/log", true], ["members", false], ["admin", true], ["stores/accounts", true], ["stores/reservations", false], [`store/${STORE_A}/overview`, true], ["stores", false]]) {
     await mobile.evaluate(hash => { location.hash = "#/" + hash; }, route);
     await mobile.waitForTimeout(700);
     assert.equal(await barAway(), inner, route);
@@ -2081,6 +2081,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   const touchSelect = mobile.locator("#vp-store"), touchList = mobile.locator(".dd-pop");
   const touchCenter = async target => { const box = await target.boundingBox(); await mobile.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); };
   await touchSelect.waitFor();
+  await mobile.locator("#m-box").evaluate(box => Promise.all(box.getAnimations().map(animation => animation.finished)));   // 창이 다 올라온 뒤에 자리를 재요
   await touchCenter(touchSelect);
   await touchList.locator(".dd-opt").nth(await touchSelect.locator("option").evaluateAll((all, id) => all.findIndex(option => option.value === id), STORE_B)).tap();
   assert.deepEqual([await touchSelect.inputValue(), await touchList.count()], [STORE_B, 0]);
