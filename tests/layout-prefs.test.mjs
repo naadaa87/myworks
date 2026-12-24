@@ -2035,7 +2035,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await back.tap();
     await setPage("main").waitFor();
   }
-  assert.deepEqual(seenPages, ["look", "menu", "notify", "password", "name", "brands", "expense", "income", "plan", "help", "wipe"]);
+  assert.deepEqual(seenPages, ["look", "home", "menu", "notify", "password", "name", "brands", "expense", "income", "plan", "help", "wipe"]);
   await mobile.evaluate(() => { closeModal(); return NT.open(); });
   await mobile.locator('#m-box [data-nt="set"]').first().tap();
   await mobile.locator("#nt-set").waitFor();
