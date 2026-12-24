@@ -4224,7 +4224,7 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
 }
 /* 하단 탭: 아래로 읽어 내려가면 숨고, 위로 되돌리면 용수철처럼 튀어 올라와요. 탭 위에 놓이던 것들도 함께 움직여요
-   대화방·프로젝트 상세 같은 안쪽 화면(html.no-tab)에서는 탭을 숨기고 그 자리까지 화면을 써요 */
+   대화방·매장·프로젝트 상세 같은 안쪽 화면(html.no-tab)에서는 탭을 숨기고 그 자리까지 화면을 써요 */
 :root{--spring:.6s cubic-bezier(.3,1.75,.5,1)}
 @supports (transition-timing-function:linear(0,1)){:root{--spring:.78s linear(0,0.075,0.256,0.482,0.707,0.899,1.042,1.132,1.173,1.177,1.154,1.117,1.076,1.038,1.007,0.985,0.972,0.968,0.97,0.975,0.982,0.989,0.996,1.001,1.004,1.005,1.006,1.005,1)}}
 @media (max-width:820px){
@@ -6004,7 +6004,17 @@ const NAV_BACK=(()=>{   // 앱 안에서 지나온 화면 — 뒤로 가기가 �
   const save=()=>{try{sessionStorage.setItem("mw-nav",JSON.stringify(stack.slice(-50)));}catch(e){}};
   const track=h=>{if(stack[stack.length-1]===h)return;if(stack[stack.length-2]===h)stack.pop();else stack.push(h);save();};
   const parent=h=>{const [pg,a]=h.replace(/^#\/?/,"").split("/");const up={store:"#/stores",project:"#/projects",chat:"#/chat",space:"#/dashboard"};return a&&up[pg]?up[pg]:(pg==="stores"&&a?"#/stores":"#/dashboard");};
-  const back=()=>{if(stack.length>1)history.back();else{const to=parent(location.hash);stack=[];save();go(to);}};
+  // 매장·프로젝트 안에서 탭을 여러 번 옮겼어도 위쪽 뒤로 가기는 한 번에 들어오기 전 화면으로 나가요 (휴대폰 상세 화면에는 하단 탭이 없어요)
+  const inside=h=>(String(h).match(/^#\/(?:store|project)\/[^/?]+/)||[""])[0];
+  const leave=(at,tries=3)=>{
+    let n=1;while(n<=stack.length&&inside(stack[stack.length-n])===at)n++;n--;
+    const from=location.hash,out=()=>{stack=[];save();go(parent(from));};
+    if(n>=stack.length){out();return;}
+    stack=stack.slice(0,stack.length-n);save();
+    let done=false;const landed=()=>{if(done)return;done=true;removeEventListener("hashchange",landed);if(inside(location.hash)===at)tries?leave(at,tries-1):out();};
+    addEventListener("hashchange",landed);history.go(-Math.max(1,n));setTimeout(landed,700);
+  };
+  const back=()=>{const at=inside(location.hash);if(at){leave(at);return;}if(stack.length>1)history.back();else{const to=parent(location.hash);stack=[];save();go(to);}};
   // 지금 화면을 기록에 남기지 않고 바꿉니다 (뒤로 가기가 이 화면을 건너뜀)
   const replace=h=>{if(stack[stack.length-1]===location.hash){stack.pop();save();}location.replace(h);};
   return {track,back,replace};
@@ -6019,8 +6029,8 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
   <div class="menu-foot"><button class="btn btn-sm menu-tabbar-edit" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
 }
-/* 하단 탭을 숨기는 안쪽 화면: 대화방, 프로젝트·거래 상세, 근무 체크리스트 — 위쪽 바의 뒤로 가기로 나가요 */
-const TAB_INNER=/^(chat\/(?!stores(?:[?/]|$))[^?]|store\/[^/]+\/chat|store-chat\/[^?]|project\/[^/]|space\/task\/|outsourcing\/jobs\/[^?])/;
+/* 하단 탭을 숨기는 안쪽 화면: 대화방, 매장·프로젝트·거래 상세, 근무 체크리스트 — 위쪽 바의 뒤로 가기로 나가요 */
+const TAB_INNER=/^(chat\/(?!stores(?:[?/]|$))[^?]|store\/[^/?]|store-chat\/[^?]|project\/[^/]|space\/task\/|outsourcing\/jobs\/[^?])/;
 function route(){
   if(!ME){const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);if(lm)linkPage(lm[1]);const im=location.hash.match(/^#\/invite\/([0-9a-f]{32})$/);if(im)PPL.invitePage(im[1]);return;}
   if(DB&&TASK_SEEN_DB!==DB)seenTasks();
@@ -24088,16 +24098,18 @@ const LAB=(()=>{
   }
   if(window.ResizeObserver)new ResizeObserver(()=>{if(!frame){at=null;tab();}}).observe($("#tabbar"));
   /* 하단 탭 숨기기: 손가락이 조금 움직인 것에는 반응하지 않고, 맨 위·맨 끝·짧은 화면·창이 열렸을 때는 늘 보여요 */
-  let lastY=0,run=0;
+  let lastY=0,run=0,byHand=false;   // byHand: 화면을 옮긴 뒤 손으로 움직였는지 — 보던 자리로 저절로 되돌아가는 스크롤에는 숨지 않아요
+  for(const type of ["touchmove","wheel"])addEventListener(type,()=>{byHand=true;},{passive:true});
   const away=on=>document.documentElement.classList.toggle("tab-away",on);
   function roll(){
     const end=document.documentElement.scrollHeight-innerHeight,y=Math.max(0,Math.min(end,scrollY)),d=y-lastY;lastY=y;
     if(innerWidth>820||document.documentElement.classList.contains("no-tab")||end<160||y<48||end-y<48||$("#modal-root").classList.contains("show")){run=0;away(false);return;}
+    if(!byHand){run=0;return;}
     if(!d)return;run=Math.sign(run)===Math.sign(d)?run+d:d;
     if(run>28)away(true);else if(run<-14)away(false);
   }
   addEventListener("scroll",roll,{passive:true});addEventListener("resize",roll);
-  addEventListener("hashchange",()=>{run=0;away(false);});
+  addEventListener("hashchange",()=>{run=0;byHand=false;away(false);});
   $("#tabbar").addEventListener("focusin",()=>{run=0;away(false);});
   new MutationObserver(roll).observe($("#modal-root"),{attributes:true,attributeFilter:["class"]});
   /* 스티키 탭: 맨 위 탭 한 줄만 상단바 아래에 붙어요. 세부 세그먼트는 그 뒤로 지나가요 */

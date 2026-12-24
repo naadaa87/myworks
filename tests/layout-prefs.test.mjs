@@ -1956,8 +1956,11 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.goto(`${base}/app/#/stores`);
   await mobile.locator("#view .page-head .btn-pri").waitFor();
   await mobile.evaluate(() => { const pad = document.createElement("div"); pad.id = "scroll-pad"; pad.style.height = "2400px"; document.querySelector("#view").append(pad); });
-  const barAway = () => mobile.evaluate(() => document.querySelector("#tabbar").getBoundingClientRect().top >= innerHeight), scrollBy = async steps => { for (const step of steps) { await mobile.evaluate(y => { scrollTo({ top: scrollY + y, behavior: "instant" }); }, step); await mobile.waitForTimeout(40); } await mobile.waitForTimeout(650); };
+  const barAway = () => mobile.evaluate(() => document.querySelector("#tabbar").getBoundingClientRect().top >= innerHeight), scrollBy = async steps => { await mobile.evaluate(() => { dispatchEvent(new WheelEvent("wheel")); }); for (const step of steps) { await mobile.evaluate(y => { scrollTo({ top: scrollY + y, behavior: "instant" }); }, step); await mobile.waitForTimeout(40); } await mobile.waitForTimeout(650); };
   assert.equal(await barAway(), false);
+  await mobile.evaluate(() => { scrollTo({ top: 600, behavior: "instant" }); }); await mobile.waitForTimeout(500);
+  assert.equal(await barAway(), false, "저절로 움직인 스크롤");
+  await mobile.evaluate(() => { scrollTo({ top: 0, behavior: "instant" }); }); await mobile.waitForTimeout(60);
   await scrollBy([10, 10]); assert.equal(await barAway(), false);
   await scrollBy([120, 120, 120]); assert.equal(await barAway(), true);
   assert.ok(await mobile.locator("#view .page-head .btn-pri").evaluate(el => { const r = el.getBoundingClientRect(); return r.bottom <= innerHeight - 12 && innerHeight - r.bottom < 60; }));
@@ -1971,12 +1974,19 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   assert.equal(await barAway(), false);
   // 대화방·프로젝트 상세 같은 안쪽 화면은 탭 없이 화면을 다 쓰고, 뒤로 가기로 나오면 탭이 돌아와요
   const projectId = await mobile.evaluate(() => DB.projects[0].id);
-  for (const [route, inner] of [[`project/${projectId}`, true], ["projects", false], [`store/${STORE_A}/chat`, true], ["chat/stores", false], ["chat", false], [`store/${STORE_A}/overview`, false]]) {
+  for (const [route, inner] of [[`project/${projectId}`, true], ["projects", false], [`store/${STORE_A}/chat`, true], ["chat/stores", false], ["chat", false], [`store/${STORE_A}/overview`, true], ["stores", false]]) {
     await mobile.evaluate(hash => { location.hash = "#/" + hash; }, route);
     await mobile.waitForTimeout(700);
     assert.equal(await barAway(), inner, route);
     if (inner) assert.equal(await mobile.locator("#topbar .tb-back").isVisible(), true, route);
   }
+  // 매장 안에서 탭을 몇 번 옮겨도 위쪽 뒤로 가기 한 번이면 들어오기 전 화면으로, 거기서 한 번 더 누르면 그 앞 화면으로 가요
+  for (const hash of ["plan", "stores", `store/${STORE_A}/inventory`, `store/${STORE_A}/orders`, `store/${STORE_A}/inventory`, `store/${STORE_A}/staff`]) { await mobile.evaluate(value => { location.hash = "#/" + value; }, hash); await mobile.waitForTimeout(250); }
+  await mobile.locator("#topbar .tb-back").tap();
+  await mobile.waitForFunction(() => location.hash === "#/stores");
+  await mobile.waitForTimeout(300);
+  await mobile.locator("#topbar .tb-back").tap();
+  await mobile.waitForFunction(() => location.hash === "#/plan");
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
   // 설정의 목록: 추가·이름 바꾸기(기존 기록도 함께)·순서·삭제가 바로 저장되고, 같은 이름은 막아요
@@ -2645,6 +2655,9 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobile.goto(`${base}/app/${ordersA}`);
   await header(mobile).locator('.store-subnav [data-store-page="orders"][aria-current="page"]').waitFor();
   await panel(mobile).waitFor({ state: "hidden" });
+  await mobile.locator("#tabbar button").first().waitFor({ state: "hidden" });   // 매장 상세에는 하단 탭이 없어요
+  await mobile.goto(`${base}/app/#/stores`);
+  await mobile.locator("#tabbar button:visible").first().waitFor();
   assert.deepEqual((await mobile.locator("#tabbar button:visible").allInnerTexts()).map(text => text.replace(/[\d\s+]/g, "")), ["홈", "플랜", "매장", "채팅", "메뉴"]);
   const mobileMore = mobile.locator("#tabbar").getByRole("button", { name: "메뉴", exact: true });
   await mobileMore.locator("svg").tap();
@@ -3120,6 +3133,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const mobileSettings = mobile.locator(".menu-foot [data-g='settings']");
     const resetMenu = menuSettings(mobile).locator("[data-act='set-menu-reset']");
     await section(mobile, "finance").waitFor({ state: "hidden" });
+    await mobile.goto(`${base}/app/#/stores`);   // 매장 상세에는 하단 탭이 없어요
     await mobileMenu.tap();
     await mobileSettings.waitFor();
     assert.equal(await mobileProjects.count(), 0);
