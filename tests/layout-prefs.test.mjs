@@ -1968,6 +1968,14 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.evaluate(() => { location.hash = "#/plan"; });
   await mobile.waitForTimeout(650);
   assert.equal(await barAway(), false);
+  // 대화방·프로젝트 상세 같은 안쪽 화면은 탭 없이 화면을 다 쓰고, 뒤로 가기로 나오면 탭이 돌아와요
+  const projectId = await mobile.evaluate(() => DB.projects[0].id);
+  for (const [route, inner] of [[`project/${projectId}`, true], ["projects", false], [`store/${STORE_A}/chat`, true], ["chat/stores", false], ["chat", false], [`store/${STORE_A}/overview`, false]]) {
+    await mobile.evaluate(hash => { location.hash = "#/" + hash; }, route);
+    await mobile.waitForTimeout(700);
+    assert.equal(await barAway(), inner, route);
+    if (inner) assert.equal(await mobile.locator("#topbar .tb-back").isVisible(), true, route);
+  }
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
   // 설정의 목록: 추가·이름 바꾸기(기존 기록도 함께)·순서·삭제가 바로 저장되고, 같은 이름은 막아요
