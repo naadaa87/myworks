@@ -4222,6 +4222,15 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(100dvh - var(--topbar-end,56px) - 4px - var(--tab-top) - 8px)!important}
   html.kb-open #view .workspace-chat.has-room>.workspace-chat-conversation{height:calc(var(--vvh,100dvh) - var(--topbar-end,56px) - 10px)!important}
 }
+/* 하단 탭: 아래로 읽어 내려가면 숨고, 위로 되돌리면 톡 올라와요. 탭 위에 놓이던 것들도 함께 내려와요 */
+@media (max-width:820px){
+  #tabbar{transition:transform .46s cubic-bezier(.34,1.32,.64,1),opacity .2s}
+  .workspace-chat-new,#view :is(.page-head .btn-pri,.btn.fab),#view .ed-save .btn,.sp-stick{transition:transform .46s cubic-bezier(.34,1.32,.64,1)}
+  html.tab-away #tabbar{transform:translateY(calc(var(--tab-top) + 14px));opacity:0;pointer-events:none;transition:transform .34s cubic-bezier(.4,0,.7,.2),opacity .2s .1s}
+  html.tab-away :is(.workspace-chat-new,#view .page-head .btn-pri,#view .btn.fab,#view .ed-save .btn,.sp-stick){transform:translateY(66px);transition:transform .34s cubic-bezier(.4,0,.2,1)}
+  html.tab-away #toast{bottom:calc(var(--tab-gap) + 14px)}
+}
+@media (max-width:820px) and (prefers-reduced-motion:reduce){#tabbar,html.tab-away #tabbar,.workspace-chat-new,#view :is(.page-head .btn-pri,.btn.fab),#view .ed-save .btn,.sp-stick{transition:none!important}}
 /* 홈 '매장 한눈에': 매장명 아래에 지역, 오른쪽 끝에 상태 */
 .dash-section .st-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding-block:12px}
 .dash-section .st-line .dash-row-note{grid-row:2;grid-column:1;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -24070,6 +24079,19 @@ const LAB=(()=>{
     frame=requestAnimationFrame(step);
   }
   if(window.ResizeObserver)new ResizeObserver(()=>{if(!frame){at=null;tab();}}).observe($("#tabbar"));
+  /* 하단 탭 숨기기: 손가락이 조금 움직인 것에는 반응하지 않고, 맨 위·맨 끝·짧은 화면·창이 열렸을 때는 늘 보여요 */
+  let lastY=0,run=0;
+  const away=on=>document.documentElement.classList.toggle("tab-away",on);
+  function roll(){
+    const end=document.documentElement.scrollHeight-innerHeight,y=Math.max(0,Math.min(end,scrollY)),d=y-lastY;lastY=y;
+    if(innerWidth>820||end<160||y<48||end-y<48||$("#modal-root").classList.contains("show")){run=0;away(false);return;}
+    if(!d)return;run=Math.sign(run)===Math.sign(d)?run+d:d;
+    if(run>28)away(true);else if(run<-14)away(false);
+  }
+  addEventListener("scroll",roll,{passive:true});addEventListener("resize",roll);
+  addEventListener("hashchange",()=>{run=0;away(false);});
+  $("#tabbar").addEventListener("focusin",()=>{run=0;away(false);});
+  new MutationObserver(roll).observe($("#modal-root"),{attributes:true,attributeFilter:["class"]});
   /* 스티키 탭: 맨 위 탭 한 줄만 상단바 아래에 붙어요. 세부 세그먼트는 그 뒤로 지나가요 */
   let host=null,nav=null,natural=0,span=false,side=false,due=0;   // side: 넓은 화면에서 세그먼트가 탭과 같은 줄에 있을 때
   function seek(){

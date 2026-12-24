@@ -1951,6 +1951,23 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     assert.deepEqual(floating, [true, true, true], String(width));
   }
   await mobile.setViewportSize(tabSize);
+  // 하단 탭은 아래로 내려가면 숨고, 위로 되돌리거나 맨 끝·다른 화면으로 가면 다시 나와요
+  await mobile.goto(`${base}/app/#/stores`);
+  await mobile.locator("#view .page-head .btn-pri").waitFor();
+  await mobile.evaluate(() => { const pad = document.createElement("div"); pad.id = "scroll-pad"; pad.style.height = "2400px"; document.querySelector("#view").append(pad); });
+  const barAway = () => mobile.evaluate(() => document.querySelector("#tabbar").getBoundingClientRect().top >= innerHeight), scrollBy = async steps => { for (const step of steps) { await mobile.evaluate(y => { scrollTo({ top: scrollY + y, behavior: "instant" }); }, step); await mobile.waitForTimeout(40); } await mobile.waitForTimeout(650); };
+  assert.equal(await barAway(), false);
+  await scrollBy([10, 10]); assert.equal(await barAway(), false);
+  await scrollBy([120, 120, 120]); assert.equal(await barAway(), true);
+  assert.ok(await mobile.locator("#view .page-head .btn-pri").evaluate(el => { const r = el.getBoundingClientRect(); return r.bottom <= innerHeight - 12 && innerHeight - r.bottom < 60; }));
+  await scrollBy([-6]); assert.equal(await barAway(), true);
+  await scrollBy([-30, -30]); assert.equal(await barAway(), false);
+  await scrollBy([200, 200]); assert.equal(await barAway(), true);
+  await scrollBy([9999]); assert.equal(await barAway(), false);
+  await scrollBy([-300, 200]); assert.equal(await barAway(), true);
+  await mobile.evaluate(() => { location.hash = "#/plan"; });
+  await mobile.waitForTimeout(650);
+  assert.equal(await barAway(), false);
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
   // 설정의 목록: 추가·이름 바꾸기(기존 기록도 함께)·순서·삭제가 바로 저장되고, 같은 이름은 막아요
