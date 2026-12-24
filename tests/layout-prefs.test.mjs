@@ -1895,6 +1895,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   for (const page of [mobile, admin]) {
     await page.goto(`${base}/app/#/store/${STORE_A}`);
     await page.locator("#view .st-host .store-page-nav").waitFor();
+    await page.locator("#view .store-subnav button").first().waitFor();   // 세부 탭은 매장 자료를 받은 뒤에 그려져요
     const top = () => page.evaluate(() => { const nav = document.querySelector("#view .st-nav"), sub = document.querySelector("#view .store-subnav button"), r = sub.getBoundingClientRect(); return [Math.round(nav.getBoundingClientRect().top - document.querySelector("#topbar").getBoundingClientRect().bottom), sub.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))]; });
     assert.equal((await top())[1], true);
     await page.evaluate(() => { document.querySelector("#view").style.minHeight = "2300px"; scrollTo(0, 500); });
