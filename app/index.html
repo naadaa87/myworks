@@ -4491,6 +4491,14 @@ summary>.bars{display:none}
   #view .os-bill-kpis{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}#view .os-bill-kpis .s-num{font-size:20px}.os-bill-kpis>:first-child{grid-column:1/-1}
 }
 @media (max-width:359px){#view .os-bill-kpis{grid-template-columns:minmax(0,1fr)}}
+/* 받는 분이 보는 링크 화면: 로고·제목·판 사이를 넉넉하게 */
+:is(.lk-wrap,.iv-gate)>.gate-logo{margin-bottom:18px}
+#iv-box .iv-role{margin-bottom:12px}
+#lk-box>.lk-sec{margin-top:24px}
+#lk-box :is(.lk-sec,.lk-act)>h3{margin-bottom:8px}
+#lk-box .hint+.sp-box{margin-top:14px}
+#lk-box .ed-dots{gap:6px}
+#lk-box .ed-g-bill .btn{margin-top:4px}#lk-box .ed-g-bill{margin-bottom:14px}
 </style>
 <script>document.documentElement.dataset.look="glass";try{if(localStorage.getItem("mw.look")==="plain")delete document.documentElement.dataset.look}catch(e){}</script>
 </head>
