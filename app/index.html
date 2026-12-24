@@ -6004,8 +6004,8 @@ const NAV_BACK=(()=>{   // 앱 안에서 지나온 화면 — 뒤로 가기가 �
   const save=()=>{try{sessionStorage.setItem("mw-nav",JSON.stringify(stack.slice(-50)));}catch(e){}};
   const track=h=>{if(stack[stack.length-1]===h)return;if(stack[stack.length-2]===h)stack.pop();else stack.push(h);save();};
   const parent=h=>{const [pg,a]=h.replace(/^#\/?/,"").split("/");const up={store:"#/stores",project:"#/projects",chat:"#/chat",space:"#/dashboard"};return a&&up[pg]?up[pg]:(pg==="stores"&&a?"#/stores":"#/dashboard");};
-  // 매장·프로젝트 안에서 탭을 여러 번 옮겼어도 위쪽 뒤로 가기는 한 번에 들어오기 전 화면으로 나가요 (휴대폰 상세 화면에는 하단 탭이 없어요)
-  const inside=h=>(String(h).match(/^#\/(?:store|project)\/[^/?]+/)||[""])[0];
+  // 매장·프로젝트·문자·총괄관리 안에서 탭을 여러 번 옮겼어도 위쪽 뒤로 가기는 한 번에 들어오기 전 화면으로 나가요 (휴대폰 상세 화면에는 하단 탭이 없어요)
+  const inside=h=>(String(h).match(/^#\/(?:(?:store|project)\/[^/?]+|(?:msg|admin)(?=[/?]|$))/)||[""])[0];
   const leave=(at,tries=3)=>{
     let n=1;while(n<=stack.length&&inside(stack[stack.length-n])===at)n++;n--;
     const from=location.hash,out=()=>{stack=[];save();go(parent(from));};
@@ -6029,8 +6029,8 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
   <div class="menu-foot"><button class="btn btn-sm menu-tabbar-edit" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
 }
-/* 하단 탭을 숨기는 안쪽 화면: 대화방, 매장·프로젝트·거래 상세, 근무 체크리스트 — 위쪽 바의 뒤로 가기로 나가요 */
-const TAB_INNER=/^(chat\/(?!stores(?:[?/]|$))[^?]|store\/[^/?]|store-chat\/[^?]|project\/[^/]|space\/task\/|outsourcing\/jobs\/[^?])/;
+/* 하단 탭을 숨기는 안쪽 화면: 대화방, 매장·프로젝트·거래 상세, 근무 체크리스트, 전체 매장 채팅·계정 보관함, 문자·알림톡, 총괄관리 — 위쪽 바의 뒤로 가기로 나가요 */
+const TAB_INNER=/^((?:msg|admin|stores\/(?:accounts|chat))(?:[/?]|$)|chat\/[^?]|store\/[^/?]|store-chat\/[^?]|project\/[^/]|space\/task\/|outsourcing\/jobs\/[^?])/;
 function route(){
   if(!ME){const lm=location.hash.match(/^#\/link\/([0-9a-f]{32})$/);if(lm)linkPage(lm[1]);const im=location.hash.match(/^#\/invite\/([0-9a-f]{32})$/);if(im)PPL.invitePage(im[1]);return;}
   if(DB&&TASK_SEEN_DB!==DB)seenTasks();
