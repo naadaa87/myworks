@@ -1648,6 +1648,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .sp-bar select{padding-right:28px}
 .sp-bar b{font-size:15px}
 .sp-sp{flex:1}
+.mon-mid{display:inline-flex;align-items:center;gap:8px}.mon-mid>b{font-size:15px;color:var(--ink)}
 .sp-sect{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--sub);margin:20px 2px 9px}
 .sp-sect.first{margin-top:0}
 .card.sp-typecard{margin-bottom:14px}
@@ -4271,6 +4272,13 @@ body:has(#m-box .menu-grid) .tb-pill{opacity:0}
   #view .store-res-toolbar>input[type=date]{flex:1 1 0;min-width:0}
   #view .mn-month{position:relative;justify-content:center;gap:0}
   #view .mn-month>[data-d="0"]{position:absolute;right:0;top:50%;transform:translateY(-50%);padding-inline:6px}
+}
+/* 매장 손익·확장판: 달·주·해 이동은 한 줄을 혼자 쓰며 가운데, 나머지 단추는 아랫줄 */
+@media (max-width:820px){
+  :is(.sp-bar,.sp-sect,.ed-bar,#view h2):has(>:is(.mon-mid,.mon-nav,.ed-mon,.adm-month,.seg)>:is([aria-label^="이전"],[aria-label="전날"])){flex-wrap:wrap}
+  :is(.sp-bar,.sp-sect,.ed-bar,.filters,#view h2)>:is(.mon-mid,.mon-nav,.ed-mon,.adm-month,.seg):has(>:is([aria-label^="이전"],[aria-label="전날"])){display:flex;flex:0 0 100%;justify-content:center;gap:0;margin:0!important}
+  .sp-bar:has(>:is(.mon-mid,.seg)>:is([aria-label^="이전"],[aria-label="전날"]))>.sp-sp,.sp-sect:has(>.mon-mid)>.sp-sp{display:none}
+  #view h2>.adm-month{position:relative}#view h2>.adm-month>[data-d="all"]{position:absolute;right:0;top:50%;transform:translateY(-50%);padding-inline:6px}
 }
 /* 아주 좁으면 '이번 달'을 제목 줄 오른쪽으로 올려 겹치지 않게 */
 @media (max-width:359px){
@@ -12718,7 +12726,7 @@ function resGrid(ym){
     }).join("")+"</td>").join("")+"</tr>";
   }
   const lg=SP.log;
-  return`<div class="sp-bar"><button class="btn btn-sm" id="rg-prev" aria-label="이전 달">〈</button><b>${ymLabel(ym)}</b><button class="btn btn-sm" id="rg-next" aria-label="다음 달">〉</button><span class="sp-sp"></span>
+  return`<div class="sp-bar"><span class="mon-mid"><button class="btn btn-sm" id="rg-prev" aria-label="이전 달">〈</button><b>${ymLabel(ym)}</b><button class="btn btn-sm" id="rg-next" aria-label="다음 달">〉</button></span><span class="sp-sp"></span>
     <button class="btn btn-sm" id="rg-add">＋ 상세 예약 추가</button>${SP.host.allowed?`<button class="btn btn-sm" id="rg-sync">↻ 호스트 동기화</button>`:""}</div>
   <p class="hint" style="margin:-4px 0 12px">칸을 누르면 낮·밤·올데이 예약을 바로 넣고 뺄 수 있습니다(검정 = 직접 등록). <b style="color:var(--accent-deep)">주황색은 엑셀 업로드·호스트 동기화분</b>이라 내용은 원본에서 고치고, 여기서는 "확인 후 진행" 표시만 거요. 예약이 생기면 청소 일정이 자동으로 만들어져요.${SP.host.allowed&&lg?` 마지막 동기화 ${stamp(lg.ran_at)}.`:""}</p>
   <div class="resgrid"><table><thead><tr><th style="text-align:left;padding-left:10px">날짜</th>${act.map(b=>`<th>${esc(b.name)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -13025,7 +13033,7 @@ function vKpi(){
   if(!U.kpiYM)U.kpiYM=ymNow();
   const ym=U.kpiYM,[f,t]=monthRange(ym),tb=U.kpiTab;
   if(want("kpi",f,t,`${ymLabel(ym)} 실적을 불러오는 중…`))return;
-  shell("kpi",`<div class="sp-bar"><button class="btn btn-sm" id="kp-prev" aria-label="이전 달">〈</button><b>${ymLabel(ym)}</b><button class="btn btn-sm" id="kp-next" aria-label="다음 달">〉</button><span class="sp-sp"></span><div class="seg">${["KPI 분석","비용·손익"].map((x,i)=>`<button class="${tb===i?"on":""}" data-sp-ktab="${i}">${x}</button>`).join("")}</div></div>${tb===0?kpiStats(ym):kpiCost(ym)}`);
+  shell("kpi",`<div class="sp-bar"><span class="mon-mid"><button class="btn btn-sm" id="kp-prev" aria-label="이전 달">〈</button><b>${ymLabel(ym)}</b><button class="btn btn-sm" id="kp-next" aria-label="다음 달">〉</button></span><span class="sp-sp"></span><div class="seg">${["KPI 분석","비용·손익"].map((x,i)=>`<button class="${tb===i?"on":""}" data-sp-ktab="${i}">${x}</button>`).join("")}</div></div>${tb===0?kpiStats(ym):kpiCost(ym)}`);
   $("#kp-prev").onclick=()=>{U.kpiYM=shiftYM(ym,-1);route();};
   $("#kp-next").onclick=()=>{U.kpiYM=shiftYM(ym,1);route();};
   $$("[data-sp-ktab]").forEach(b=>b.onclick=()=>{U.kpiTab=+b.dataset.spKtab;route();});
@@ -13234,14 +13242,14 @@ function vDay(){
   const mRows=all.map(b=>{const L=SP.days.filter(x=>x.branch_id===b.id&&x.date.slice(0,7)===ym);const sum=L.reduce((a,x)=>a+daySum(x),0),g=L.reduce((a,x)=>a+(+x.guests||0),0),df=L.reduce((a,x)=>a+(cashDiff(x)||0),0);return{b,n:L.length,sum,g,df,wait:L.filter(x=>x.status==="closed").length};}).filter(r=>r.n||dl.some(b=>b.id===r.b.id));
   const wait=SP.days.filter(x=>x.status==="closed").sort((a,b)=>b.date.localeCompare(a.date));
   shell("day",`
-    <div class="sp-bar"><button class="btn btn-sm" id="dy-prev" aria-label="전날">〈</button><input type="date" id="dy-d" value="${d}"><button class="btn btn-sm" id="dy-next" aria-label="다음 날">〉</button>${d!==todayStr()?`<button class="btn btn-sm btn-ghost" id="dy-today">오늘</button>`:""}<span class="sp-sp"></span></div>
+    <div class="sp-bar"><span class="mon-mid"><button class="btn btn-sm" id="dy-prev" aria-label="전날">〈</button><input type="date" id="dy-d" value="${d}"><button class="btn btn-sm" id="dy-next" aria-label="다음 날">〉</button></span>${d!==todayStr()?`<button class="btn btn-sm btn-ghost" id="dy-today">오늘</button>`:""}<span class="sp-sp"></span></div>
     ${dl.length?`<div class="sp-sect first">${md(d)} 지점별 마감 <span class="cnt">${dl.filter(b=>dayRec(b.id,d)).length}/${dl.length}</span></div>
     <div class="tblwrap card" style="padding:4px 10px"><table class="tbl dy-tbl"><thead><tr><th>지점</th>${hasCk?`<th class="c">오픈 체크</th><th class="c">마감 체크</th>`:""}<th class="r">매출</th><th class="r">시재 차이</th><th>일 마감</th><th></th></tr></thead><tbody>
       ${dl.map(b=>{const x=dayRec(b.id,d),df=x?cashDiff(x):null;return`<tr><td style="font-weight:700">${esc(b.name)}<div class="hint" style="font-weight:500">${esc(BTYPE[btype(b.id)].name)}</div></td>${hasCk?`<td class="c">${ck(b.id,"open")}</td><td class="c">${ck(b.id,"close")}</td>`:""}<td class="r num">${x?fmt(daySum(x)):"-"}</td><td class="r num ${df?"d-late":""}">${df==null?"-":(df>0?"+":"")+fmt(df)}</td><td>${x?`<span class="pill ${x.status==="checked"?"p-green":"p-blue"}">${x.status==="checked"?"확인 완료":"확인 대기"}</span> <span class="hint">${esc(x.closed_name||"")}</span>`:`<span class="pill p-amber">마감 전</span>`}</td>
         <td class="adm-tacts"><button class="btn btn-xs" data-sp-dayopen="${esc(b.id)}|${d}">${x?"보기·고치기":"마감 입력"}</button>${x&&x.status==="closed"?`<button class="btn btn-xs btn-ok" data-sp-dcheck="${esc(b.id)}|${d}">확인</button>`:""}</td></tr>`;}).join("")}
     </tbody></table></div>`:`<div class="sp-box info first"><b>일 마감을 쓰는 지점이 없어요</b>공간대여가 아닌 업종(음식·카페, 소매·무인매장, 예약형 매장)으로 정한 지점은 자동으로 일 마감을 써요. 공간대여 지점은 지점 설정에서 켤 수 있어요. <button class="btn btn-xs" data-sp-go2="set">운영 지점 설정</button></div>`}
     ${wait.length?`<div class="sp-sect">확인 대기 <span class="cnt">${wait.length}</span><span class="sp-sp"></span><button class="btn btn-xs btn-ok" id="dy-all">모두 확인</button></div><div class="sp-list">${wait.slice(0,10).map(x=>dayCard(x.branch_id,x.date)).join("")}</div>`:""}
-    <div class="sp-sect">${ymLabel(ym)} 합계 <span class="sp-sp"></span><button class="btn btn-xs" id="dy-pm" aria-label="이전 달">〈</button><button class="btn btn-xs" id="dy-nm" aria-label="다음 달">〉</button></div>
+    <div class="sp-sect">월 합계 <span class="sp-sp"></span><span class="mon-mid"><button class="btn btn-xs" id="dy-pm" aria-label="이전 달">〈</button><b>${ymLabel(ym)}</b><button class="btn btn-xs" id="dy-nm" aria-label="다음 달">〉</button></span></div>
     ${mRows.length?`<div class="tblwrap card" style="padding:4px 10px"><table class="tbl"><thead><tr><th>지점</th><th class="r">마감한 날</th><th class="r">매출</th><th class="r">하루 평균</th><th class="r">객수</th><th class="r">객단가</th><th class="r">시재 차이 합</th></tr></thead><tbody>
       ${mRows.map(r=>`<tr><td style="font-weight:700">${esc(r.b.name)}</td><td class="r num">${r.n}일${r.wait?` <span class="hint">(대기 ${r.wait})</span>`:""}</td><td class="r num">${fmt(r.sum)}</td><td class="r num">${r.n?fmt(r.sum/r.n):"-"}</td><td class="r num">${r.g?fmt(r.g):"-"}</td><td class="r num">${r.g?fmt(r.sum/r.g):"-"}</td><td class="r num ${r.df?"d-late":""}">${r.n?(r.df>0?"+":"")+fmt(r.df):"-"}</td></tr>`).join("")}
     </tbody></table></div><p class="hint">일 마감 매출은 손익 탭에 자동으로 들어가고, 손익에서 ‘돈에 기록’을 누르면 돈 메뉴로 모여요.</p>`:empty(`${ymLabel(ym)} 일 마감 기록이 없어요`)}`);
@@ -13282,7 +13290,7 @@ function apptView(){
   const cnt=k=>L.filter(r=>(r.status||"확정")===k).length;
   const block=r=>{const st=t2m(r.start_t)||s0,en=t2m(r.end_t)||st+60,top=Math.max(0,(st-s0)/30*RH),h=Math.max(RH-2,((en>st?en:st+60)-st)/30*RH-2),stt=r.status||"확정";
     return`<button class="ap-blk ap-${stt==="노쇼"?"no":stt==="취소"?"cx":stt==="완료"?"ok":"on"}" style="top:${top}px;height:${h}px" data-sp-appt="${esc(r.id)}"><b>${esc(r.start_t||"")} ${esc(r.service||"예약")}</b><span>${mgr()?esc(r.customer||""):""}${stt!=="확정"?` · ${stt}`:""}</span></button>`;};
-  return`<div class="sp-bar"><select id="ap-b">${bs.map(b=>`<option value="${esc(b.id)}" ${b.id===bid?"selected":""}>${esc(b.name)}</option>`).join("")}</select><button class="btn btn-sm" id="ap-prev" aria-label="전날">〈</button><input type="date" id="ap-d" value="${d}"><button class="btn btn-sm" id="ap-next" aria-label="다음 날">〉</button>${d!==todayStr()?`<button class="btn btn-sm btn-ghost" id="ap-today">오늘</button>`:""}<span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="ap-add">＋ 예약</button>`:""}</div>
+  return`<div class="sp-bar"><select id="ap-b">${bs.map(b=>`<option value="${esc(b.id)}" ${b.id===bid?"selected":""}>${esc(b.name)}</option>`).join("")}</select><span class="mon-mid"><button class="btn btn-sm" id="ap-prev" aria-label="전날">〈</button><input type="date" id="ap-d" value="${d}"><button class="btn btn-sm" id="ap-next" aria-label="다음 날">〉</button></span>${d!==todayStr()?`<button class="btn btn-sm btn-ghost" id="ap-today">오늘</button>`:""}<span class="sp-sp"></span>${mgr()?`<button class="btn btn-sm btn-pri" id="ap-add">＋ 예약</button>`:""}</div>
   <p class="hint" style="margin:-4px 0 10px">${md(d)} · 영업 ${h0}~${h1} · 예약 ${cnt("확정")+cnt("완료")}건${cnt("노쇼")?` · 노쇼 ${cnt("노쇼")}건`:""}${cnt("취소")?` · 취소 ${cnt("취소")}건`:""}. 빈 칸을 누르면 그 시간으로 예약을 넣어요. 담당자 목록은 지점 설정에서 바꿔요.</p>
   <div class="ap-wrap"><div class="ap-grid" style="--n:${cols.length}">
     <div class="ap-time"><div class="ap-h"></div>${[...Array(n)].map((_,i)=>`<div class="ap-tl" style="height:${RH}px">${i%2?"":m2t((s0+i*30)%1440)}</div>`).join("")}</div>
@@ -19440,7 +19448,7 @@ function vConts(){
     for(let dnum=1;dnum<=N;dnum++){const ds=ym+"-"+pad2(dnum),P=list.filter(c=>c.post_date===ds&&c.stage!=="drop"),Sh=list.filter(c=>c.shoot_date===ds&&!["posted","drop"].includes(c.stage));
       if(!P.length&&!Sh.length&&ds!==T()){cells.push(`<div class="mk-day blank" data-cr="cont-new" data-date="${ds}"><span>${dnum}</span></div>`);continue;}
       cells.push(`<div class="mk-day ${ds===T()?"today":""}" data-cr="cont-new" data-date="${ds}"><span>${dnum}${window.innerWidth<=820?` ${"월화수목금토일"[(start+dnum-1)%7]}`:""}</span>${Sh.map(c=>`<button class="mk-post s-draft" data-cr="cont-open" data-id="${c.id}" title="촬영 · ${esc(c.title)}">촬영 · ${esc(c.title)}</button>`).join("")}${P.map(c=>`<button class="mk-post ${c.stage==="posted"?"s-posted":c.stage==="sched"||c.stage==="review"?"s-ready":""}" data-cr="cont-open" data-id="${c.id}" title="${esc(c.title)}">${D(c).post_time?esc(D(c).post_time)+" ":""}${esc(c.title)}</button>`).join("")}</div>`);}
-    body=`<div class="sp-bar" style="margin-bottom:10px"><button class="btn btn-sm" data-cr="ym" data-k="cym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm" data-cr="ym" data-k="cym" data-d="1" aria-label="다음 달">›</button><span class="hint">초록은 게시한 것, 파랑은 예약·검수, 노랑은 촬영 날이에요. 날짜를 누르면 그날로 새 콘텐츠를 적어요.</span></div>
+    body=`<div class="sp-bar" style="margin-bottom:10px"><span class="mon-mid"><button class="btn btn-sm" data-cr="ym" data-k="cym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm" data-cr="ym" data-k="cym" data-d="1" aria-label="다음 달">›</button></span><span class="hint">초록은 게시한 것, 파랑은 예약·검수, 노랑은 촬영 날이에요. 날짜를 누르면 그날로 새 콘텐츠를 적어요.</span></div>
     <div class="mk-cal">${["월","화","수","목","금","토","일"].map(w=>`<div class="mk-dow">${w}</div>`).join("")}${cells.join("")}</div>`;
   }else{
     const posted=list.filter(c=>c.stage==="posted").sort((a,b)=>(b.post_date||"").localeCompare(a.post_date||"")),drop=list.filter(c=>c.stage==="drop");
@@ -19525,7 +19533,7 @@ function vInc(){
   const brands=new Map();for(const i of yrRows){if(!i.deal_id)continue;const dl=dealById(i.deal_id);if(!dl)continue;brands.set(dl.brand,(brands.get(dl.brand)||0)+i.gross);}
   const top=[...brands.entries()].sort((a,b)=>b[1]-a[1])[0],sentN=rows.filter(i=>finOf(finKey(i))).length;
   shell("inc",`
-  <div class="sp-bar"><button class="btn btn-sm" data-cr="ym" data-k="iym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm" data-cr="ym" data-k="iym" data-d="1" aria-label="다음 달">›</button></div>
+  <div class="sp-bar"><span class="mon-mid"><button class="btn btn-sm" data-cr="ym" data-k="iym" data-d="-1" aria-label="이전 달">‹</button><b>${monLabel(ym)}</b><button class="btn btn-sm" data-cr="ym" data-k="iym" data-d="1" aria-label="다음 달">›</button></span></div>
   <div class="sp-kpis">
     <div class="stat"><div class="s-num">${man(gross)}</div><div class="s-lb">수익 (세금 전)${dlt(gross,sum(p,"gross"))}</div><div class="s-sub">${rows.length}건</div></div>
     <div class="stat"><div class="s-num">${man(sum(rows,"net"))}</div><div class="s-lb">실제 입금</div><div class="s-sub">${sum(rows,"vat")?`부가세 ${man(sum(rows,"vat"))} 포함`:"통장에 들어온 돈"}</div></div>
