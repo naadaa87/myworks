@@ -1536,7 +1536,7 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .nbadge{margin-left:auto;background:var(--action);color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:0 7px;font-family:var(--mono);line-height:18px}
 #tabbar .n-ico{position:relative}
 .tdot{position:absolute;top:0;right:-5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
-.invite-code{font-family:var(--mono);font-size:21px;font-weight:600;letter-spacing:.14em;background:var(--accent-soft);border:1px dashed var(--accent);border-radius:12px;padding:5px 14px;color:var(--accent-deep)}
+.invite-code{font-family:var(--mono);font-size:21px;font-weight:600;letter-spacing:.14em;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:5px 14px;color:var(--ink)}
 .req-row,.ws-row{display:flex;align-items:flex-start;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
 .req-row:last-child,.ws-row:last-child{border-bottom:0}
 .req-row{align-items:center}
@@ -4428,6 +4428,37 @@ summary>.bars{display:none}
   .mb-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:6px 12px}
   .mb-row .m-info{min-width:0}.mb-row>:is(.m-id,.m-cnt,.tag,.m-acts){grid-column:2/-1;justify-self:start}
   .cr-stack:has(>:nth-child(10)){gap:3px}.cr-stack:has(>:nth-child(10))>div{min-width:0}.cr-stack:has(>:nth-child(10)) em{font-size:11px;letter-spacing:-.05em}
+}
+/* 화면 안의 설정 양식: 이름표와 칸 사이, 줄과 줄 사이를 어디서나 같게 */
+#view :is(.card,.m-grid2>div,.m-grid3>div)>label:not(.checkline):has(+:is(input,select,textarea)){display:block;margin:14px 0 6px;font-size:13px;font-weight:500;line-height:1.45;color:var(--sub)}
+#view :is(.m-grid2,.m-grid3)>div>label:not(.checkline):has(+:is(input,select,textarea)){margin-top:0}
+#view .card>:is(.m-grid2,.m-grid3):has(>div>label){row-gap:14px;align-items:end}#view .card>.m-grid2+:is(.m-grid2,.m-grid3){margin-top:14px}
+#view label.checkline:has(>input+.hint:last-child){display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px}#view label.checkline>input+.hint:last-child{grid-column:2}
+#view .checkline+label:not(.checkline){margin-top:18px!important}
+#view .ed-save{background:none;pointer-events:none}#view .ed-save .btn{pointer-events:auto}
+.barrow .tr i[style*="width:0%"]{display:none}
+.vendor-pick-field{position:relative}.vendor-pick-field>label{position:absolute;z-index:1;left:15px;top:8px;margin:0!important;font-size:14px;line-height:20px;font-weight:500;color:var(--sub);transform:scale(.8);transform-origin:0 0;pointer-events:none}
+.vendor-pick{padding:22px 13px 6px}
+.m-box .m-grid2>:has(>.hours-pick){grid-column:1/-1}
+@media (min-width:821px){
+  /* PC: 버튼 높이 두 가지(40·34)와 둥글기 8로 */
+  .workspace-chat-new-btn{min-height:40px;padding:0 16px;border-radius:8px}
+  .m-box .m-foot .btn{min-height:40px}
+  #view .btn-xs{min-height:34px}
+  .store-header-actions summary.store-profile-btn{border-radius:8px!important}
+  .store-detail-header>*{align-self:center}.store-heading{margin-block:0!important}
+  .store-detail-tools :is(select,.btn){height:34px;min-height:34px!important;padding-block:0;font-size:13px}
+  .file-search+.btn,#view form:has(.file-search) .btn{min-height:38px}
+  #view .ed-save .btn{box-shadow:0 6px 18px rgba(25,31,40,.18)}
+  .ed-prog>.hint{margin-left:auto}
+  /* 대화 목록과 대화 칸이 한 판으로 이어지게 */
+  #view .workspace-chat>*{border-radius:0!important}
+  #view .workspace-chat>.workspace-chat-inbox{background:var(--card)!important;border-right:1px solid var(--line-soft)!important}
+  #view .workspace-chat>.workspace-chat-inbox .workspace-chat-room-link:is(:hover,[aria-current=page]){background:var(--paper)}
+  /* 홈: 제목과 목록을 한 카드로, 하나뿐인 칸은 끝까지 */
+  #view .dash-modules>div:has(>.dash-setup){margin-top:-14px!important}
+  #view .dash-columns:is(:not(:has(>:nth-child(2))),:has(>:nth-child(2):empty)){grid-template-columns:minmax(0,1fr)}
+  .store-page-nav .nbadge{position:static!important;margin-left:4px!important}
 }
 /* 휴대폰 재고: 검색 아래 카테고리·정렬 칸을 반반 나눠 양 끝까지 채워요 */
 @media (max-width:820px){#view .stock-tools input[type=search]{flex:1 1 100%}#view .stock-tools select{flex:1 1 0;width:0;min-width:0}}
@@ -8952,7 +8983,7 @@ const WORKSPACE_CHAT=(()=>{
     const floating=!!select,marker=floating?"data-global-workspace-chat":"data-workspace-chat";
     if(viewEl.firstElementChild?.getAttribute(marker)===id)return;
     const token=TOKEN;
-    const actions=`<div class="store-page-controls"><button class="btn ${floating?"btn-sm":""}" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn btn-pri ${floating?"btn-sm":""}" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>`;
+    const actions=`<div class="store-page-controls"><button class="btn ${floating?"btn-sm":""}" type="button" data-chat-new-direct>1:1 채팅</button><button class="btn ${floating?"btn-pri btn-sm":""}" type="button" data-chat-new-group>＋ 단체방 만들기</button></div>`;
     viewEl.innerHTML=`<div class="workspace-chat-page" ${marker}="${esc(id)}">
       ${floating?"":`<div class="page-head"><h1><span class="bars"></span>채팅</h1><details class="workspace-chat-new"><summary class="workspace-chat-new-btn" aria-label="새 채팅">＋ 새 채팅</summary><div class="workspace-chat-new-menu" role="group" aria-label="새 채팅"><button type="button" data-chat-new-direct>1:1 채팅</button><button type="button" data-chat-new-group>단체방 만들기</button></div></details></div>`}
       <div class="workspace-chat ${id?"has-room":""}">
@@ -8971,7 +9002,7 @@ const WORKSPACE_CHAT=(()=>{
           <div class="chat-skel-msgs" data-chat-skel aria-hidden="true"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div>
           <button class="btn btn-sm" type="button" data-chat-history-older hidden>이전 메시지</button>
           <div class="store-chat-log workspace-chat-log" role="log" aria-label="메시지 목록" tabindex="0" hidden><ul class="store-chat-list" data-chat-history></ul></div>
-          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden",{attach:true})}`:`<div class="workspace-chat-empty"><span class="workspace-chat-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><h2>대화를 선택하세요</h2><p>왼쪽 목록에서 대화를 고르거나 새 채팅을 시작해 보세요.</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-empty="direct">1:1 채팅</button><button class="btn btn-sm btn-pri" type="button" data-chat-empty="group">＋ 단체방 만들기</button></div></div>`}
+          ${CHAT_UI.composer(floating?"global-workspace-chat-message":"workspace-chat-message","메시지","data-chat-send hidden",{attach:true})}`:`<div class="workspace-chat-empty"><span class="workspace-chat-empty-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><h2>대화를 선택하세요</h2><p>왼쪽 목록에서 대화를 고르거나 새 채팅을 시작해 보세요.</p><div class="store-page-controls"><button class="btn btn-sm" type="button" data-chat-empty="direct">1:1 채팅</button><button class="btn btn-sm" type="button" data-chat-empty="group">＋ 단체방 만들기</button></div></div>`}
         </section>
       </div></div>`;
     const el=viewEl.firstElementChild,live=()=>el.isConnected&&TOKEN===token&&enabled();
@@ -10697,7 +10728,7 @@ function inviteCard(){
     <h2><span class="bars"></span>팀 초대 코드 <span class="cnt">승인 후 합류</span></h2>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span class="invite-code">${esc(code||"------")}</span>
-      <button class="btn btn-sm btn-pri" data-act="inv-copy" ${code?"":"disabled"}>초대 링크 복사</button>
+      <button class="btn btn-sm" data-act="inv-copy" ${code?"":"disabled"}>초대 링크 복사</button>
       <button class="btn btn-sm btn-ghost" data-act="inv-regen">코드 다시 만들기</button>
     </div>
     <div style="font-size:13px;color:var(--sub);margin-top:12px;line-height:1.75">단체방처럼 여러 사람에게 같은 주소를 보낼 때 써요. 받은 사람이 회원가입하면 위의 <b>합류 요청</b>에 올라오고, 승인할 때 역할을 정해요. 한 사람씩 바로 참여시키려면 <b>사람 초대</b>를 쓰세요.</div>
@@ -10916,7 +10947,7 @@ function vData(){
     <h2>주간 리포트</h2>
     <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">이번 주 완료·지연·검토 대기${canFinance()?"와 재무 합계":""}를 한 번에 복사해요. 클로드에 붙여넣고 회고를 요청하면 다음 주 우선순위까지 정리해 줘요.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn btn-pri" data-act="report-copy" data-off="0">이번 주 리포트 복사</button>
+      <button class="btn" data-act="report-copy" data-off="0">이번 주 리포트 복사</button>
       <button class="btn" data-act="report-copy" data-off="1">지난 주</button>
       ${canFinance()?`<button class="btn" data-act="fin-csv">재무 내역 CSV 내보내기</button>`:""}
     </div>
@@ -10925,7 +10956,7 @@ function vData(){
     <h2>백업·복원</h2>
     <div style="font-size:13.5px;color:var(--sub);margin-bottom:12px">${MODE==="cloud"?"데이터는 서버에 저장되지만, 주기적으로 백업 파일을 받아 두면 언제든 복원하거나 다른 곳으로 옮길 수 있어요. 마이스토어(예약·일 마감·시설·손익)와 마이셀러 데이터도 함께 들어가요. 복원하면 다른 구성원은 다시 로그인해야 해요.":"데이터는 이 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우면 사라질 수 있으니 주 1회 이상 백업을 권장해요."}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn btn-pri" data-act="backup">전체 백업 내려받기</button>
+      <button class="btn" data-act="backup">전체 백업 내려받기</button>
       ${isAdmin()?`<button class="btn" data-act="restore">백업 파일로 복원</button>`:""}
     </div>
   </div>`}
@@ -11841,7 +11872,7 @@ const SETTINGS=(()=>{
   function enter(dir){const el=box();el.scrollTop=0;if(!matchMedia("(prefers-reduced-motion:reduce)").matches)el.querySelector(".sg-page").animate?.([{transform:`translateX(${dir*28}px)`,opacity:0},{transform:"none",opacity:1}],{duration:240,easing:"cubic-bezier(.2,.8,.2,1)"});}
   function open(){
     changed=false;openModal("",()=>{page="";if(changed){changed=false;setTimeout(()=>{if(ME)route();},0);}});draw("main");
-    if(!LAYOUT.enabled())LAYOUT.refreshMenu().then(()=>{if(page==="main"&&LAYOUT.enabled())draw("main");}).catch(()=>{});
+    if(!LAYOUT.enabled())LAYOUT.refreshMenu().then(()=>{if(page!=="main"||!LAYOUT.enabled())return;const t=document.createElement("template");t.innerHTML=PAGES.main().html;box().querySelector(".sg-group")?.replaceWith(t.content.querySelector(".sg-group"));   /* 첫 묶음만 바꿔요 — 그 순간 누른 닫기·뒤로가 사라지지 않게 */}).catch(()=>{});
   }
   const goTo=to=>{const from=page;draw(to,to==="main"?-1:1);const f=to==="main"?box().querySelector(`[data-set-go="${from}"],[data-sub="${from}"]`):box().querySelector(".sg-back");f?.focus({preventScroll:true});};
   const commit=()=>{changed=true;saveDB();};
@@ -14480,11 +14511,11 @@ function vSet(){
     <h2><span class="bars"></span>단가표 <span class="cnt">견적 항목으로 바로 추가</span></h2>
     <div class="hint" style="margin-bottom:6px">한 줄에 하나씩 "항목 | 단가(원)" 형식으로 적어 두면 견적을 만들 때 골라 넣을 수 있어요.</div>
     <textarea id="os-rates" style="min-height:110px;font-family:var(--mono);font-size:13px">${esc((s.rates||[]).map(r=>r.title+" | "+r.unit).join("\n"))}</textarea>
-    <label>플랫폼 수수료율 (%) <span style="font-weight:500;color:var(--faint)">— 실수령 계산 참고용</span></label>
+    <h3 style="margin:20px 0 10px;font-size:14px;font-weight:600">플랫폼 수수료율 (%) <span class="hint">실수령 계산 참고용</span></h3>
     <div class="m-grid3">
-      <div><input id="os-fee-kmong" type="number" min="0" max="100" value="${f.kmong||0}" placeholder="크몽"><div class="hint">크몽</div></div>
-      <div><input id="os-fee-wishket" type="number" min="0" max="100" value="${f.wishket||0}" placeholder="위시켓"><div class="hint">위시켓</div></div>
-      <div><input id="os-fee-other" type="number" min="0" max="100" value="${f.other||0}" placeholder="기타"><div class="hint">기타</div></div>
+      <div><label for="os-fee-kmong">크몽</label><input id="os-fee-kmong" type="number" min="0" max="100" value="${f.kmong||0}" placeholder="크몽"></div>
+      <div><label for="os-fee-wishket">위시켓</label><input id="os-fee-wishket" type="number" min="0" max="100" value="${f.wishket||0}" placeholder="위시켓"></div>
+      <div><label for="os-fee-other">기타</label><input id="os-fee-other" type="number" min="0" max="100" value="${f.other||0}" placeholder="기타"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-pri" data-os="set-save">설정 저장</button></div>
   </div>`);
@@ -19760,7 +19791,7 @@ function vSet(){
         <div class="mk-form" style="margin-top:6px"><div><label for="cr-t-wht">원천징수율 <span class="hint">(%)</span></label><input id="cr-t-wht" inputmode="decimal" value="${b.wht}"></div><div><label for="cr-t-name">활동명·상호</label><input id="cr-t-name" value="${esc(b.name)}" maxlength="40" placeholder="${esc(DB.meta.workspace)}"></div><div><label for="cr-t-person">이름</label><input id="cr-t-person" value="${esc(b.person)}" maxlength="30"></div><div><label for="cr-t-email">이메일</label><input id="cr-t-email" value="${esc(b.email)}" maxlength="80"></div><div><label for="cr-t-phone">전화</label><input id="cr-t-phone" value="${esc(b.phone)}" maxlength="30"></div></div>
         <div class="hint" style="margin-top:8px">사업 형태에 따라 새 협찬 건의 세금 처리 기본값이 정해집니다(건마다 바꿀 수 있어요). 이름과 연락처는 조건 확인서와 결과 보고서의 보내는 사람으로 나가요. 원천징수율은 지금 3.3%이고, 법이 바뀌면 여기서 고쳐요.</div>
         <div class="mk-sub">견적에 더하는 비율</div>
-        <div class="mk-form"><div><label for="cr-t-usage">2차 활용 <span class="hint">(%)</span></label><input id="cr-t-usage" inputmode="numeric" value="${o.usage}"></div><div><label for="cr-t-excl">독점 <span class="hint">(%)</span></label><input id="cr-t-excl" inputmode="numeric" value="${o.excl}"></div><div><label for="cr-t-rush">급한 일정 <span class="hint">(%)</span></label><input id="cr-t-rush" inputmode="numeric" value="${o.rush}"></div><div><label for="cr-t-cpv">조회 1회당 단가 <span class="hint">(원, 정해 둔 값이 있을 때)</span></label><input id="cr-t-cpv" inputmode="decimal" value="${s.cpv||""}"></div></div>
+        <div class="mk-form"><div><label for="cr-t-usage">2차 활용 <span class="hint">(%)</span></label><input id="cr-t-usage" inputmode="numeric" value="${o.usage}"></div><div><label for="cr-t-excl">독점 <span class="hint">(%)</span></label><input id="cr-t-excl" inputmode="numeric" value="${o.excl}"></div><div><label for="cr-t-rush">급한 일정 <span class="hint">(%)</span></label><input id="cr-t-rush" inputmode="numeric" value="${o.rush}"></div><div><label for="cr-t-cpv">조회 1회당 단가 <span class="hint">(원, 선택)</span></label><input id="cr-t-cpv" inputmode="decimal" value="${s.cpv||""}"></div></div>
         <div style="margin-top:14px"><button class="btn btn-pri" data-cr="set-save">저장</button></div>
       </div>
     </div>
@@ -20955,7 +20986,7 @@ const canShare=()=>typeof navigator.share==="function";
 function sendBtns(o){   // o: {to, phone, sub, body, url, key}
   const k=esc(o.key);
   return`<div class="pp-send">
-    <button class="btn btn-sm btn-pri" data-pp="copy" data-k="${k}">링크 복사</button>
+    <button class="btn btn-sm" data-pp="copy" data-k="${k}">링크 복사</button>
     ${canShare()?`<button class="btn btn-sm" data-pp="share" data-k="${k}">카톡·공유</button>`:""}
     ${MSG.btn({to:o.phone||"",name:o.name||"",text:o.body,tpl:"free"},"문자·알림톡","btn btn-sm")}
     <a class="btn btn-sm" href="${esc(smsHref(o.phone||"",o.body))}">내 문자 앱</a>
@@ -22733,7 +22764,7 @@ function vSet(){
     <div>
       <div class="card"><h2><span class="bars"></span>회차권</h2>
         ${tg("ed-s-pabs",s.pack.abs,"무단 결석도 한 회 빼기","미리 알린 결석은 빼지 않아요")}
-        <div style="margin-top:8px"><label>남은 회차 알림</label><select id="ed-s-pwarn" style="max-width:200px">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${s.pack.warn===n?"selected":""}>${n}회 이하로 남으면</option>`).join("")}</select></div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px"><label style="flex:none">남은 회차 알림</label><select id="ed-s-pwarn" style="max-width:200px">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${s.pack.warn===n?"selected":""}>${n}회 이하로 남으면</option>`).join("")}</select></div>
       </div>
       <div class="card"><h2><span class="bars"></span>보호자 페이지</h2>
         <div class="hint" style="margin-bottom:8px">${who()}마다 하나씩, 가입 없이 여는 주소예요. 연락처·상담 기록·메모는 나가지 않아요.</div>

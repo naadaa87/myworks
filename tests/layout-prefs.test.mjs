@@ -1739,6 +1739,15 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   const entries = admin.locator(".fin-row").filter({ hasText: memo });
   await entries.waitFor();
   assert.equal(await entries.count(), 1);
+  // PC: 화면 위쪽 주 버튼은 채팅·매장·프로젝트에서 높이와 둥글기가 같고, 채팅 목록과 대화 칸은 모서리 없이 이어져요
+  const heads = [];
+  for (const [route, button] of [["stores", ".page-head .btn-pri"], ["projects", ".page-head .btn-pri"], ["chat", ".workspace-chat-new-btn"]]) {
+    await admin.goto(`${base}/app/#/${route}`);
+    await admin.locator(`#view ${button}`).waitFor();
+    heads.push(await admin.locator(`#view ${button}`).evaluate(el => { const c = getComputedStyle(el); return [el.offsetHeight, c.borderRadius, c.fontSize, c.fontWeight, c.backgroundColor].join("|"); }));
+  }
+  assert.equal(new Set(heads).size, 1, heads.join("\n"));
+  assert.deepEqual(await admin.locator("#view .workspace-chat>*").evaluateAll(all => [...new Set(all.map(el => getComputedStyle(el).borderRadius))]), ["0px"]);
   // 업체 불러오기: 등록한 업체를 고르면 계좌가 채워지고, 계좌 없는 업체로 바꾸면 앞 업체의 계좌가 남지 않아요
   await admin.goto(`${base}/app/#/store/${STORE_A}/payables`);
   await admin.locator("[data-vendor-new]").first().waitFor();
