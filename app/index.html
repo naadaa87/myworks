@@ -235,7 +235,7 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 .dash-section h2 .cnt{color:var(--sub);font-size:12px;font-weight:500}
 .dash-today{border-top:0;padding-top:10px}
 .dash-task-list{list-style:none}
-.dash-today-filters{display:flex;gap:3px}
+.dash-today-filters{display:flex;gap:6px}
 .dash-today-filters .btn{min-height:32px;padding:3px 8px;color:var(--sub);background:none;border-color:transparent}
 #view :is(.dash-today-filters,.store-attention-filters) .btn{border-radius:999px;padding-inline:12px}
 .dash-today-filters .btn[aria-pressed="true"]{background:var(--ink);color:#fff}
@@ -603,7 +603,7 @@ details.schema pre{margin-top:10px}
 .store-directory~.store-attention{margin-top:36px}
 .store-attention-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:6px}
 .store-attention-head h2{font-size:17px;line-height:1.4;font-weight:750;letter-spacing:-.02em}
-.store-attention-filters{display:flex;gap:3px;flex-wrap:wrap}
+.store-attention-filters{display:flex;gap:6px;flex-wrap:wrap}
 .store-attention-filters .btn{min-height:36px;padding:4px 9px;border-color:transparent;background:transparent;color:var(--sub)}
 .store-attention-filters .btn:hover{background:var(--line-soft);color:var(--ink)}
 .store-attention-filters .btn[aria-pressed="true"]{background:var(--ink);color:#fff}
@@ -1325,15 +1325,15 @@ pre.code{background:var(--paper);border:1px solid var(--line);border-radius:12px
 .global-chat-header h2{font-size:17px;line-height:1.25}
 .global-chat-header .btn{min-height:36px;white-space:nowrap;text-decoration:none}
 .global-chat-header [data-global-chat-close]{min-width:38px;font-size:19px}
-.global-chat-modes{flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.global-chat-modes{flex-wrap:wrap;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .global-chat-modes .btn,.global-chat-store-controls .btn{min-height:36px}
 #global-chat-panel [aria-pressed=true]{background:var(--accent-soft);border-color:#F4C9B6;color:#A8320D}
 #global-chat-panel [hidden]{display:none}
 #global-chat-panel [data-global-chat-body]{display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain}
-.global-chat-store-controls{flex-wrap:wrap;padding-bottom:8px}
+.global-chat-store-controls{flex-wrap:wrap;gap:8px;padding:4px 0 14px}
 .global-chat-store-controls label{color:var(--sub);font-size:12px}
 .global-chat-store-controls select{max-width:100%;min-width:0}
-.global-chat-store-controls nav{display:flex;flex-wrap:wrap;gap:5px}
+.global-chat-store-controls nav{display:flex;flex-wrap:wrap;gap:8px}
 #global-chat-panel .workspace-chat-page{display:flex;flex:1;flex-direction:column;min-height:0}
 #global-chat-panel .workspace-chat-page>.page-head{display:flex;margin:0 0 8px}
 #global-chat-panel .workspace-chat-page:not([data-workspace-chat=""])>.page-head{display:none}
@@ -4476,6 +4476,13 @@ summary>.bars{display:none}
 }
 /* 휴대폰 재고: 검색 아래 카테고리·정렬 칸을 반반 나눠 양 끝까지 채워요 */
 @media (max-width:820px){#view .stock-tools input[type=search]{flex:1 1 100%}#view .stock-tools select{flex:1 1 0;width:0;min-width:0}}
+/* 붙어 보이던 곳 간격 벌리기 */
+.su-nm .pill+.pill{margin-left:6px}
+#view .mpx>.hint:has(+.card){margin-bottom:12px}
+#view .ed-prog:has(+.card){margin-bottom:12px}
+#view .store-page-head+.store-inline-facts{margin-top:8px}
+@media (min-width:821px){#view .dash-review{margin-bottom:8px}}
+@media (max-width:820px){.store-res-toolbar{margin-top:8px}.mon-mid:has(>input){gap:4px!important}}
 </style>
 <script>document.documentElement.dataset.look="glass";try{if(localStorage.getItem("mw.look")==="plain")delete document.documentElement.dataset.look}catch(e){}</script>
 </head>
