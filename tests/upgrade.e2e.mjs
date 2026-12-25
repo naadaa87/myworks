@@ -233,8 +233,8 @@ ok((await txt(p, "#tabbar")).replace(/\s+/g, " ").includes("홈") && (await p.lo
 ok(!(await txt(p, "#view")).includes("어떤 일을 하시나요?"), "직원에게는 시작 안내가 나오지 않음");
 await shot(p, "15-phone-home");
 await p.click('#tabbar [data-g="menu"]'); await p.waitForSelector(".menu-grid");
-const menu = await txt(p, ".menu-grid");
-ok(menu.includes("마이택스") && menu.includes("마이크리에이터") && menu.includes("연동·데이터") && (await txt(p, ".menu-foot")).includes("문자·알림톡"), "‘전체’에 모든 메뉴와 알림·문자·설정");
+const menu = (await p.locator(".menu-grid").allInnerTexts()).join(" ");
+ok(menu.includes("마이택스") && menu.includes("마이크리에이터") && menu.includes("연동·데이터") && menu.includes("문자·알림톡") && menu.includes("문의") && !(await p.locator(".menu-foot").count()), "‘전체’에 모든 메뉴와 문자·문의");
 await shot(p, "16-phone-menu");
 await p.click('.menu-grid [data-nav="tax"]'); await p.waitForFunction(() => location.hash === "#/tax");
 ok(await p.waitForFunction(() => document.querySelector("#tb-more").classList.contains("on"), null, { timeout: 4000 }).then(() => true, () => false), "아래 탭에 없는 메뉴로 가면 ‘전체’가 켜짐");

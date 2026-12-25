@@ -1948,6 +1948,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   const tabSize = mobile.viewportSize();
   for (const width of [320, 390]) {
     await mobile.setViewportSize({ width, height: 700 });
+    await mobile.waitForFunction(() => { const bar = document.querySelector("#tabbar"); return !document.documentElement.matches(".tab-away,.no-tab") && bar.getAnimations().every(x => x.playState !== "running"); }).catch(async () => assert.fail(`${width} 하단 탭이 돌아오지 않아요: ${await mobile.evaluate(() => [document.documentElement.className, scrollY, document.documentElement.scrollHeight, location.hash].join())}`));
     const floating = await mobile.evaluate(() => { const bar = document.querySelector("#tabbar"), r = bar.getBoundingClientRect(); return [innerHeight - r.bottom >= 12, r.left >= 12 && innerWidth - r.right >= 12, bar.scrollWidth <= bar.clientWidth]; });
     assert.deepEqual(floating, [true, true, true], String(width));
   }
@@ -2031,7 +2032,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   }
   // 설정의 모든 하위 화면에 뒤로 가기가 있고, 누르면 설정으로 돌아와요. 알림함에서 연 알림 설정은 알림함으로
   await mobile.evaluate(() => settingsModal());
-  const setPage = key => mobile.locator(`#m-box .sg-page[data-set-page="${key}"]`), setRows = mobile.locator("#m-box .sg-row:not([data-start])"), seenPages = [];
+  const setPage = key => mobile.locator(`#m-box .sg-page[data-set-page="${key}"]`), setRows = mobile.locator("#m-box .sg-row:not([data-start], [data-g='logout'])"), seenPages = [];
   await setPage("main").waitFor();
   for (let i = 0, count = await setRows.count(); i < count; i++) {
     await setRows.nth(i).tap();
@@ -2041,7 +2042,7 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
     await back.tap();
     await setPage("main").waitFor();
   }
-  assert.deepEqual(seenPages, ["look", "home", "menu", "notify", "password", "name", "brands", "expense", "income", "plan", "help", "wipe"]);
+  assert.deepEqual(seenPages, ["look", "home", "tabbar", "menu", "notify", "password", "name", "brands", "expense", "income", "plan", "help", "wipe"]);
   await mobile.evaluate(() => { closeModal(); return NT.open(); });
   await mobile.locator('#m-box [data-nt="set"]').first().tap();
   await mobile.locator("#nt-set").waitFor();
@@ -3137,7 +3138,7 @@ async function checkBrowser({ actors, supplies, memberIds }, labor, vendor, expi
     const mobile = await login("owner", `/store/${STORE_A}/overview`, true);
     const mobileMenu = mobile.locator("#tb-more");
     const mobileProjects = mobile.locator(".menu-grid [data-nav='projects']");
-    const mobileSettings = mobile.locator(".menu-foot [data-g='settings']");
+    const mobileSettings = mobile.locator(".menu-me[data-g='settings']");
     const resetMenu = menuSettings(mobile).locator("[data-act='set-menu-reset']");
     await section(mobile, "finance").waitFor({ state: "hidden" });
     await mobile.goto(`${base}/app/#/stores`);   // 매장 상세에는 하단 탭이 없어요
