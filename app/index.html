@@ -178,7 +178,6 @@ kbd,code,pre,.invite-code{font-family:var(--code)}
 #stage-app:not(.hidden){margin-bottom:12px}
 #global-chat-panel[hidden]{display:none}
 #tabbar{display:none}
-@media (min-width:821px){.menu-tabbar-edit{display:none!important}}   /* 하단 탭은 휴대폰에서만 보이므로 PC에선 편집 버튼도 숨깁니다 */
 
 /* ── 공통 컴포넌트 ──────────────────────────────── */
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
@@ -2950,7 +2949,6 @@ a.linkbtn{display:inline-block;margin-top:6px}
 .menu-grid button{display:flex;flex-direction:column;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:13px 6px;font-size:13px;font-weight:600;color:var(--sub);position:relative}
 .menu-grid button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-deep)}
 .menu-grid .nbadge{position:absolute;top:6px;right:6px;margin:0}
-.menu-foot{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line-soft)}
 #tabbar .tb-plus .n-ico{width:30px;height:24px;border-radius:8px;background:var(--accent);color:#fff}
 #tabbar .tb-plus{color:var(--accent-deep)}
 .tabbar-preview{display:flex;gap:2px;margin:12px 0 14px;padding:8px 6px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 2px 8px #0000000d}
@@ -3516,7 +3514,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .menu-search{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:0;border-radius:14px;padding:13px 16px;color:var(--faint);font-size:15px;margin-bottom:8px}
   .m-box:has(.menu-grid) .menu-group{margin:18px 6px 6px!important}
   .m-box:has(.menu-grid) .menu-grid{background:var(--card);border-radius:16px;padding:6px}
-  .m-box:has(.menu-grid) .menu-foot{margin-top:16px}
 }
 @media (min-width:821px){.menu-me,.menu-search{display:none}#topbar .app-context-trigger .m-ico{display:none}}
 /* ══ 휴대폰 상단바: 로고 · 찾기 · 알림만 ══ */
@@ -3555,7 +3552,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   .menu-page{padding:4px 0 24px}
   .menu-page .menu-group{margin:18px 6px 6px!important}
   .menu-page .menu-grid{background:var(--card);border-radius:16px;padding:6px}
-  .menu-page .menu-foot{margin-top:16px}
 }
 /* 채팅방: 카드 없이 화면 전체, 구성원은 아바타, 가로로 흔들리지 않게 */
 .chat-avs{display:inline-flex;align-items:center}
@@ -4422,6 +4418,9 @@ input[type=checkbox]:is(.sp-switch>*,.mg-sw>*,.ht-auto>*,.nt-sw>*,.sg-page .set-
 .sg-page .nt-dev{margin-bottom:20px;border-radius:16px;padding:14px 16px}.sg-page .nt-dev:not(.on,.warn){border-color:transparent;background:var(--card)}
 .sg-page .nt-dev b{font-size:15px;font-weight:500}.nt-card .nt-row{padding:10px 0 14px}
 .nt-card:not(:has(.nt-sw input:checked)) .nt-row{display:none}.nt-card+.nt-card{margin-top:10px}.nt-card>.nt-row{border-top:0;padding-top:0}.nt-note{margin:8px 4px 0;font-size:13px}
+/* 하단 탭 편집: 회색 바탕 위 흰 판 */
+.sg-page :is(.tabbar-preview,.tabbar-picked li){border-color:transparent;box-shadow:none}.sg-page .tabbar-add{border:0;background:var(--card)}.sg-page .tabbar-edit-h{margin:18px 4px 8px}.sg-page .tabbar-pool{gap:8px}
+.sg-row[data-g=logout]::after{display:none}
 /* 홈 화면에 추가 안내: 기기를 고르면 순서대로 따라 하는 판 */
 .sg-page .hs-seg{display:flex;margin-bottom:12px;background:var(--line)}.hs-seg>button{flex:1 1 0;min-width:0;min-height:40px;justify-content:center;padding-inline:4px;font-size:14px}
 .sg-page .hs-seg+.hs-card,.hs-card+.hs-card{margin-top:0}.hs-card{margin-bottom:10px;padding:16px;border-radius:16px;background:var(--card)}
@@ -5278,6 +5277,9 @@ const NAV_ICON_PATHS={   // Lucide 아이콘 (ISC 라이선스, lucide.dev)
   "space/fac":`<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`,
   "space/clean":`<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>`,
   "people/me":`<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>`,
+  "msg":`<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/>`,
+  "help":`<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>`,
+  "settings":`<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>`,
   "menu":`<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>`,
   "add":`<path d="M5 12h14"/><path d="M12 5v14"/>`
 };
@@ -5964,16 +5966,15 @@ const TABBAR=(()=>{
     const L=LAYOUT.visibleNav();
     let picked=items(L).map(n=>n[0]);
     const label=id=>{const n=L.find(x=>x[0]===id);return n?(n[3]||n[1]):id;};
-    openModal(`<section class="tabbar-edit" role="dialog" aria-modal="true" aria-labelledby="tabbar-edit-title">
-      <h2 id="tabbar-edit-title" tabindex="-1"><span class="bars"></span>하단 탭 편집</h2>
-      <p class="layout-help">자주 쓰는 메뉴를 최대 ${MAX}개까지 골라 원하는 순서로 두세요. 맨 끝의 '메뉴'는 늘 있습니다. 이 설정은 내 화면에만 적용됩니다.</p>
+    SETTINGS.show("tabbar","하단 탭 편집",`<section class="tabbar-edit">
+      <p class="sg-help">자주 쓰는 메뉴를 최대 ${MAX}개까지 골라 원하는 순서로 두세요. 맨 끝의 '메뉴'는 늘 있어요. 내 화면에만 적용돼요.</p>
       <div class="tabbar-preview" aria-hidden="true"></div>
       <h3 class="tabbar-edit-h">하단 탭 <span class="cnt" data-tabbar-count></span></h3>
       <ol class="tabbar-picked" aria-label="하단 탭 순서"></ol>
       <h3 class="tabbar-edit-h">추가할 수 있는 메뉴</h3>
       <div class="tabbar-pool"></div>
       <div class="layout-status" role="status"></div>
-      <div class="m-foot"><button class="btn btn-ghost left" data-tabbar-reset>기본값</button><button class="btn btn-ghost" data-g="modal-close">취소</button><button class="btn btn-pri" data-tabbar-save>저장</button></div>
+      <div class="m-foot"><button class="btn btn-ghost left" data-tabbar-reset>기본값</button><button class="btn btn-pri" data-tabbar-save>저장</button></div>
     </section>`);
     const box=$("#m-box .tabbar-edit"),status=box.querySelector(".layout-status");
     let useDefault=false;
@@ -5987,7 +5988,7 @@ const TABBAR=(()=>{
       if(picked.length>=MAX&&rest.length)status.textContent=`하단 탭은 최대 ${MAX}개입니다. 하나를 빼면 다른 메뉴를 넣을 수 있습니다.`;
       if(focusSel)box.querySelector(focusSel)?.focus();
     };
-    draw();$("#tabbar-edit-title").focus();
+    draw();
     box.addEventListener("click",async e=>{
       const b=e.target.closest("button");if(!b||b.disabled)return;
       const row=b.closest("[data-tabbar-item]"),id=row?.dataset.tabbarItem;
@@ -5997,7 +5998,7 @@ const TABBAR=(()=>{
       if(b.hasAttribute("data-tabbar-reset")){picked=defaults(L).map(n=>n[0]);useDefault=true;status.textContent="기본 배치를 골랐습니다. 저장하면 적용됩니다.";draw();return;}
       if(b.hasAttribute("data-tabbar-save")){
         b.disabled=true;
-        try{await save(useDefault?[]:picked);closeModal();renderNav();toast("하단 탭을 저장했습니다.");}
+        try{await save(useDefault?[]:picked);if(!SETTINGS.home())closeModal();renderNav();toast("하단 탭을 저장했습니다.");}
         catch(error){status.textContent="저장하지 못했습니다. 잠시 후 다시 시도하세요.";}
         finally{b.disabled=false;}
       }
@@ -6056,11 +6057,16 @@ function menuSheet(){openModal(menuHtml());}
 const isPhone=()=>matchMedia("(max-width:820px)").matches&&!!$("#tabbar #tb-more");
 function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   const L=LAYOUT.visibleNav(),cur=(location.hash.replace(/^#\/?/,"").split("/")[0])||"dashboard";
+  const item=(attr,icon,label,c=0,on=false)=>`<button ${attr} class="${on?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(icon)}</span>${label}${c?`<b class="nbadge">${c}</b>`:""}</button>`;
+  const groups=new Map(),add=(g,html)=>groups.set(g,[...(groups.get(g)||[]),html]);
+  for(const n of L)add(navGroup(n),item(`data-nav="${n[0]}"`,n[0],n[1],navBadge(n[0]),n[0]===cur));
+  // 메뉴에 없는 화면도 목록에서 바로. 하단 탭 편집과 로그아웃은 설정에 있어요
+  if(MODE==="cloud"){if(MSG.can())add("설정",item('data-nav="msg"',"msg","문자·알림톡",0,cur==="msg"));add("설정",item('data-fb="open"',"help","문의"));}
+  if(!matchMedia("(max-width:820px)").matches)add("설정",item('data-g="settings"',"settings","설정"));   // PC 창에는 설정으로 가는 이름 카드가 없어요
   return `<h2 class="menu-title">메뉴</h2>
   <button type="button" class="menu-me" data-g="settings"><span class="menu-av">${esc((ME?.name||"?").trim().charAt(0)||"?")}</span><span class="menu-me-t"><b>${esc(ME?.name||"")}</b><span>${esc($("#side-ws")?.textContent||"")} · 설정</span></span><span class="menu-chev" aria-hidden="true">›</span></button>
   <button type="button" class="menu-search" data-g="cmd">${CMD.SEARCH}<span>메뉴·업무·매장 찾기</span></button>
-  ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
-  <div class="menu-foot"><button class="btn btn-sm menu-tabbar-edit" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
+  ${[...groups].map(([g,rows])=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${rows.join("")}</div>`).join("")}`;
 }
 /* 하단 탭에 있는 메인 화면인지 — 탭을 편집하면 그에 맞춰 달라져요 */
 function markMain(){
@@ -11888,7 +11894,7 @@ const SETTINGS=(()=>{
   let page="",changed=false;
   const box=()=>$("#m-box"),meta=()=>isAdmin();
   const svg=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const IC={look:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9.5 18h5"/>',home:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',menu:'<path d="M4 6h16M4 12h16M4 18h10"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>',lock:'<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  const IC={look:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M9.5 18h5"/>',home:'<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/>',menu:'<path d="M4 6h16M4 12h16M4 18h10"/>',tabbar:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M8 17.5h.01M12 17.5h.01M16 17.5h.01"/>',exit:'<path d="M9.5 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h3.5M16 16.5l4.5-4.5L16 7.5M20.5 12H9.5"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 8H4c0-1 2-2 2-8M10 21h4"/>',lock:'<rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     ws:'<path d="M4 20.5V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14.5M15 10h3a2 2 0 0 1 2 2v8.5M2.5 20.5h19M8 8.5h3M8 12.5h3M8 16.5h3"/>',brand:'<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l6.9 6.9a2 2 0 0 0 2.8 0l7.6-7.6a2 2 0 0 0 0-2.8L14 3.6A2 2 0 0 0 12.6 3Z"/><path d="M7.8 7.8h.01"/>',
     out:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/>',inc:'<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/>',plan:'<path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.7 6.7 19.6l1.1-6L3.4 9.4l6-.8L12 3Z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8M12 16.8h.01"/>',start:'<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>',wipe:'<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'};
   /* 하나씩 고치는 목록 셋 */
@@ -11927,11 +11933,11 @@ const SETTINGS=(()=>{
   const hiddenMenus=()=>{const t=document.createElement("div");t.innerHTML=LAYOUT.menuSettings();const n=[...t.querySelectorAll("[data-menu-item]")].filter(i=>!i.defaultChecked).length;return n?`${n}개 숨김`:"모두 표시";};
   const PAGES={
     main:()=>({title:"설정",html:
-      group("내 설정",[row("look","look","휴대폰 화면 모양",document.documentElement.dataset.look==="glass"?"리퀴드 글래스":"일반"),MODE==="cloud"?row("home","home","홈 화면에 추가",standalone()&&myOs!=="pc"?"추가됨":""):"",LAYOUT.enabled()?row("menu","menu","메뉴 표시",hiddenMenus()):"",
+      group("내 설정",[row("look","look","휴대폰 화면 모양",document.documentElement.dataset.look==="glass"?"리퀴드 글래스":"일반"),MODE==="cloud"?row("home","home","홈 화면에 추가",standalone()&&myOs!=="pc"?"추가됨":""):"",matchMedia("(max-width:820px)").matches?row('data-g="tabbar-edit" data-sub="tabbar"',"tabbar","하단 탭 편집"):"",LAYOUT.enabled()?row("menu","menu","메뉴 표시",hiddenMenus()):"",
         MODE==="cloud"?row('data-nt="set" data-sub="notify"',"bell","알림"):"",row("password","lock","비밀번호 변경",MODE==="cloud"?ME.loginId||"":"")])+
       (meta()?group("워크스페이스",[row("name","ws","이름",DB.meta.workspace),row("brands","brand","브랜드·회사",DB.brands.length+"개"),row("expense","out","지출 분류",DB.finCats.expense.length+"개"),row("income","inc","수입 분류",DB.finCats.income.length+"개"),MODE==="cloud"?row("plan","plan","이용 상태",planLabel()):""]):"")+
       (MODE==="cloud"?group("도움말",[row('data-fb="open" data-sub="help"',"help","운영자에게 문의"),meta()&&DB.meta.start&&DB.meta.start.hide?row('data-start="again"',"start","시작 안내 다시 보기"):""]):"")+
-      (meta()?group("",[row("wipe","wipe",MODE==="cloud"?"업무 데이터 초기화":"전체 초기화","","danger")]):"")}),
+      group("",[row('data-g="logout"',"exit","로그아웃"),meta()?row("wipe","wipe",MODE==="cloud"?"업무 데이터 초기화":"전체 초기화","","danger"):""])}),
     look:()=>({title:"휴대폰 화면 모양",html:`<p class="sg-help">하단 탭과 상단 버튼의 모양이에요. 이 기기에만 적용돼요.</p><div class="look-pick" role="group" aria-label="휴대폰 화면 모양">${[["glass","리퀴드 글래스"],["","일반"]].map(([v,l])=>`<button type="button" data-act="look" data-v="${v}" aria-pressed="${(document.documentElement.dataset.look||"")===v}"><span class="look-demo ${v}" aria-hidden="true"></span>${l}</button>`).join("")}</div>`}),
     home:()=>({title:"휴대폰 홈 화면에 추가",html:homeGuide()}),
     menu:()=>({title:"메뉴 표시",html:`<div id="set-menu-slot">${LAYOUT.menuSettings()}</div><div class="m-foot"><button class="btn btn-ghost" data-set-go="main">취소</button><button class="btn btn-pri" data-act="set-save">저장</button></div>`}),
