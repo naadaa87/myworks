@@ -1985,8 +1985,14 @@ async function checkVendorBrowser({ admin, staff, mobile, worker, base, vendor }
   await mobile.locator("#topbar .tb-back").tap();
   await mobile.waitForFunction(() => location.hash === "#/stores");
   await mobile.waitForTimeout(300);
-  await mobile.locator("#topbar .tb-back").tap();
+  await mobile.goBack();
   await mobile.waitForFunction(() => location.hash === "#/plan");
+  // 하단 탭에 있는 메인 화면에는 뒤로 가기가 없고, 그 밖의 화면에는 있어요
+  for (const [route, shown] of [["dashboard", false], ["plan", false], ["stores", false], ["stores/reservations", false], ["chat", false], ["menu", false], ["projects", true], ["money", true], ["board", true], ["members", true], ["space", true], ["data", true]]) {
+    await mobile.evaluate(hash => { location.hash = "#/" + hash; }, route);
+    await mobile.waitForTimeout(250);
+    assert.equal(await mobile.locator("#topbar .tb-back").isVisible(), shown, route);
+  }
   // 화면 모양: 설정에서 고르면 바로 바뀌고, 다시 열어도 남고, 일반으로 돌아와요
   const look = () => mobile.evaluate(() => { const glass = q => { const c = getComputedStyle(document.querySelector(q)); return (c.backdropFilter || "").includes("blur(3px)"); }; return [document.documentElement.dataset.look || "", glass("#tabbar"), glass("#topbar .tb-back"), glass("#topbar .app-search"), glass("#top-nt")]; });
   // 설정의 목록: 추가·이름 바꾸기(기존 기록도 함께)·순서·삭제가 바로 저장되고, 같은 이름은 막아요
@@ -2666,7 +2672,7 @@ async function checkWorkspaceShellBrowser({ admin, staff, mobile, base, storeA, 
   await mobileMore.locator("svg").tap();   // 메뉴는 한 페이지 — 다시 눌러도 메뉴에 머물러요
   await mobile.waitForTimeout(200);
   assert.equal(await mobile.evaluate(() => location.hash), "#/menu");
-  await mobile.locator("#topbar .tb-back").tap();   // 뒤로 가기로 보던 매장으로
+  await mobile.goBack();   // 뒤로 가기로 보던 화면으로
   await mobile.locator(".menu-grid").waitFor({ state: "hidden" });
   await mobile.evaluate(id => { location.hash = `#/store/${id}/orders`; }, storeB.id);   // 휴대폰은 매장 전환 목록 없이 목록·뒤로 가기로 이동
   await atHash(mobile, `#/store/${storeB.id}/orders`);
