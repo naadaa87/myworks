@@ -5937,8 +5937,8 @@ const WORKSPACE_NAV=(()=>{
   });
   return {render,toggle,reset};
 })();
-const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"설정",ext:"설정",admin:"설정"};
-const NAV_GROUP_LABEL={"일":"업무","돈":"거래·돈","사람":"사람","설정":"설정"};
+const NAV_GROUP={dashboard:"일",plan:"일",projects:"일",stores:"일",space:"일",board:"일",chat:"일",files:"일","store-chat":"일",outsourcing:"돈",money:"돈",tax:"돈",commerce:"돈",marketing:"돈",creator:"돈",members:"사람",people:"사람",edu:"사람",data:"기타",ext:"기타",admin:"기타"};
+const NAV_GROUP_LABEL={"일":"업무","돈":"거래·돈","사람":"사람","기타":"기타"};
 const navGroup=n=>isField()?"일":NAV_GROUP[String(n[0]).split("/")[0]]||"기타";
 // 휴대폰 하단 탭 — 내가 고른 메뉴를 순서대로 최대 5개, 맨 끝에는 늘 '메뉴'. 고르지 않았으면 기본 배치
 const TABBAR=(()=>{
@@ -6061,8 +6061,8 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   const groups=new Map(),add=(g,html)=>groups.set(g,[...(groups.get(g)||[]),html]);
   for(const n of L)add(navGroup(n),item(`data-nav="${n[0]}"`,n[0],n[1],navBadge(n[0]),n[0]===cur));
   // 메뉴에 없는 화면도 목록에서 바로. 하단 탭 편집과 로그아웃은 설정에 있어요
-  if(MODE==="cloud"){if(MSG.can())add("설정",item('data-nav="msg"',"msg","문자·알림톡",0,cur==="msg"));add("설정",item('data-fb="open"',"help","문의"));}
-  if(!matchMedia("(max-width:820px)").matches)add("설정",item('data-g="settings"',"settings","설정"));   // PC 창에는 설정으로 가는 이름 카드가 없어요
+  if(MODE==="cloud"){if(MSG.can())add("기타",item('data-nav="msg"',"msg","문자·알림톡",0,cur==="msg"));add("기타",item('data-fb="open"',"help","문의"));}
+  if(!matchMedia("(max-width:820px)").matches)add("기타",item('data-g="settings"',"settings","설정"));   // PC 창에는 설정으로 가는 이름 카드가 없어요
   return `<h2 class="menu-title">메뉴</h2>
   <button type="button" class="menu-me" data-g="settings"><span class="menu-av">${esc((ME?.name||"?").trim().charAt(0)||"?")}</span><span class="menu-me-t"><b>${esc(ME?.name||"")}</b><span>${esc($("#side-ws")?.textContent||"")} · 설정</span></span><span class="menu-chev" aria-hidden="true">›</span></button>
   <button type="button" class="menu-search" data-g="cmd">${CMD.SEARCH}<span>메뉴·업무·매장 찾기</span></button>
