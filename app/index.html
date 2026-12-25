@@ -3550,6 +3550,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 @media (max-width:820px){
   html:not([data-page="dashboard"]) .tb-back{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-8px;border:0;background:none;color:var(--ink);padding:0}
   html:not([data-page="dashboard"]) #topbar .tb-logo{display:none!important}
+  html.tab-main #topbar .tb-back{display:none!important}   /* 하단 탭에 있는 메인 화면은 탭으로 오가니 뒤로 가기가 없어요 */
   .menu-page{padding:4px 0 24px}
   .menu-page .menu-group{margin:18px 6px 6px!important}
   .menu-page .menu-grid{background:var(--card);border-radius:16px;padding:6px}
@@ -6001,6 +6002,7 @@ function renderNav(){
     const dot=L.some(n=>!main.includes(n)&&navBadge(n[0]));
     $("#tabbar").innerHTML=main.map(tb).join("")+tabMenu(dot);
   }
+  markMain();
   const pg=location.hash.replace(/^#\/?/,"").split(/[/?]/)[0];
   setNav(pg==="project"?"projects":pg==="store"?"stores":pg||"dashboard");
   ADM.renderAnn();
@@ -6036,6 +6038,11 @@ function menuHtml(){   // 휴대폰 ‘메뉴’ — 모든 메뉴를 한 장에
   ${[...new Set(L.map(navGroup))].map(g=>`<h3 class="menu-group">${g}</h3><div class="menu-grid">${L.filter(n=>navGroup(n)===g).map(n=>{const c=navBadge(n[0]);return`<button data-nav="${n[0]}" class="${n[0]===cur?"on":""}"><span class="n-ico" aria-hidden="true">${navIcon(n[0])}</span>${n[1]}${c?`<b class="nbadge">${c}</b>`:""}</button>`;}).join("")}</div>`).join("")}
   <div class="menu-foot"><button class="btn btn-sm menu-tabbar-edit" data-g="tabbar-edit">하단 탭 편집</button>${MODE==="cloud"?`<button class="btn btn-sm" data-g="nt">알림</button>${MSG.can()?`<button class="btn btn-sm" data-nav="msg">문자·알림톡</button>`:""}`:""}<button class="btn btn-sm" data-g="settings">설정</button>${MODE==="cloud"?`<button class="btn btn-sm" data-fb="open">문의</button>`:""}<button class="btn btn-sm btn-ghost" data-g="logout">로그아웃</button></div>`;
 }
+/* 하단 탭에 있는 메인 화면인지 — 탭을 편집하면 그에 맞춰 달라져요 */
+function markMain(){
+  const [page,sub]=location.hash.replace(/^#\/?/,"").split("?")[0].split("/"),at=page||"dashboard",root=document.documentElement;
+  root.classList.toggle("tab-main",!root.classList.contains("no-tab")&&(at==="menu"||$$("#tabbar [data-nav]").some(b=>b.dataset.nav===at||b.dataset.nav===at+"/"+(sub||""))));
+}
 /* 하단 탭을 숨기는 안쪽 화면: 대화방, 매장·프로젝트·거래 상세, 근무 체크리스트, 전체 매장 채팅·계정 보관함, 문자·알림톡, 총괄관리, 연동·데이터, 확장판 — 위쪽 바의 뒤로 가기로 나가요 */
 const TAB_INNER=/^((?:msg|admin|data|ext|stores\/(?:accounts|chat))(?:[/?]|$)|chat\/[^?]|store\/[^/?]|store-chat\/[^?]|project\/[^/]|space\/task\/|outsourcing\/jobs\/[^?])/;
 function route(){
@@ -6045,7 +6052,7 @@ function route(){
   const parts=h.split("/"),page=parts[0],arg=parts.slice(1).join("/");
   const v=$("#view");
   document.documentElement.dataset.page=page||"dashboard";
-  document.documentElement.classList.toggle("no-tab",TAB_INNER.test(h));
+  document.documentElement.classList.toggle("no-tab",TAB_INNER.test(h));markMain();
   NAV_BACK.track(location.hash||"#/dashboard");
   if(page==="menu"){if(!isPhone()){location.replace("#/dashboard");return;}WORKSPACE_NAV.reset?.();setNav("menu");v.innerHTML=`<div class="menu-page">${menuHtml()}</div>`;window.scrollTo(0,0);return;}
   if(typeof SPACE!=="undefined")SPACE.unscope();
